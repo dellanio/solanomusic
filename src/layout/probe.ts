@@ -14,6 +14,7 @@ function valid(head: Head) {
 
 /** Resultados ambíguos devem ser tratados pela seleção, sem escolher uma voz ao acaso. */
 export function hitTest(heads: readonly Head[], x: number, y: number): string | undefined {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return undefined;
   let found: string | undefined;
   for (const head of heads) {
     if (!valid(head) || x < head.left || x >= head.left + head.width ||

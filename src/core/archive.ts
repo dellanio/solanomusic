@@ -81,14 +81,22 @@ export async function readProject(bytes: Uint8Array): Promise<ReadResult> {
   const allowed = new Set<string>(["manifest.json", ...names]);
   const seen = new Set<string>();
   let total = 0;
+  let unknownEntries = false;
   const entries = unzipSync(bytes, {
     filter(entry) {
       total += entry.originalSize;
-      if (!allowed.has(entry.name) || seen.has(entry.name) || total > maxBytes ||
-          entry.compression !== 0 || entry.size !== entry.originalSize) {
-        throw new Error("Entrada ZIP inválida ou incompatível.");
+      if (seen.size >= 64 || seen.has(entry.name) || total > maxBytes) {
+        throw new Error("Estrutura ZIP inválida.");
       }
       seen.add(entry.name);
+      // Nunca extrair arquivos desconhecidos. Uma versão futura pode ter outro inventário.
+      if (!allowed.has(entry.name)) {
+        unknownEntries = true;
+        return false;
+      }
+      if (entry.compression !== 0 || entry.size !== entry.originalSize) {
+        throw new Error("Entrada ZIP inválida ou incompatível.");
+      }
       return true;
     },
   });
@@ -101,6 +109,7 @@ export async function readProject(bytes: Uint8Array): Promise<ReadResult> {
       message: "Versão " + schemaVersion + " incompatível. Arquivo original preservado." };
   }
 
+  if (unknownEntries) throw new Error("Arquivo inesperado no formato 1.");
   const { files } = manifest.parse(raw);
   for (const name of names) {
     const entry = entries[name];
