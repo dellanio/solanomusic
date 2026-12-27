@@ -1,7 +1,8 @@
-"""Prepara o ambiente de documentação da worktree sem alterar o Python global."""
+"""Prepara a documentação e o núcleo musical em uma nova worktree."""
 
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import venv
@@ -20,6 +21,14 @@ def main():
     if ENV.exists() and not (ENV / "pyvenv.cfg").is_file():
         sys.exit("A pasta .venv já existe e não é um ambiente virtual. Verifique seu conteúdo.")
 
+    node = shutil.which("node")
+    npm = shutil.which("npm")
+    if not node or not npm:
+        sys.exit("Instale Node.js 22.22.0 com npm para preparar o núcleo musical.")
+    modules = ROOT / "node_modules"
+    if modules.is_symlink() or modules.resolve() != modules:
+        sys.exit("A pasta node_modules deve pertencer a esta worktree.")
+
     python = ENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if not python.is_file():
         venv.create(ENV, with_pip=True)
@@ -34,7 +43,12 @@ def main():
         [str(python), "-c", "import fitz, reportlab"],
         cwd=ROOT, check=True,
     )
-    print("SolanoMusic · Ambiente pronto. Protótipo em docs/solanomusic-interativo.html")
+    print("SolanoMusic · Instalando as dependências travadas do núcleo musical", flush=True)
+    subprocess.run(
+        [npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--engine-strict"],
+        cwd=ROOT, check=True,
+    )
+    print("SolanoMusic · Ambiente pronto. Verifique o núcleo com npm run check.")
 
 
 if __name__ == "__main__":

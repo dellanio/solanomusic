@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '22.22.0'
           package-manager-cache: false
-      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: python3 tools/orca_setup.py
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:layout
