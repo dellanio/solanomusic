@@ -1,0 +1,22 @@
+{
+  "name": "solanomusic",
+  "version": "0.1.0",
+  "dependencies": {
+    "fflate": "0.8.3",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vitest": "4.1.10"
+  },
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test"
+  }
+}
