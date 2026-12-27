@@ -1,0 +1,3 @@
+scripts:
+  setup: python3 tools/orca_setup.py
+setupAgentStartupPolicy: wait-for-setup

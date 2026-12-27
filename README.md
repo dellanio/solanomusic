@@ -24,3 +24,20 @@ A migração inicial prevê MusicXML. O suporte direto a arquivos do Encore e do
 
 - O [registro técnico](docs/registro-tecnico.md) reúne decisões, ferramentas, resultados das verificações, limitações e o ponto de retomada do desenvolvimento.
 - As [fontes editáveis](tools/documentacao/README.md) permitem regerar os três documentos, comparar a saída com esta edição e preparar uma cópia do plano compatível com o Superpowers.
+
+## Configurar uma worktree no Orca
+
+Com a cópia principal atualizada, use a configuração do repositório em [orca.yaml](orca.yaml). Nas configurações do repositório no Orca, habilite a execução do setup e selecione **orca.yaml only** como origem dos comandos. Deixe em branco o campo de script local. Autorize o comando se o Orca solicitar. O agente aguarda a conclusão da preparação da nova worktree.
+
+O [script de configuração](tools/orca_setup.py) cria ou reutiliza uma `.venv` própria da worktree, instala as dependências de documentação e confirma as importações. Use Python 3.12 com suporte a `venv` e `pip`. Para rodar manualmente na raiz de uma worktree existente, use o comando disponível no computador.
+
+| Sistema | Comando |
+| --- | --- |
+| macOS, Linux e WSL | `python3 tools/orca_setup.py` |
+| Windows com o inicializador Python | `py -3.12 tools/orca_setup.py` |
+
+Se `python3` não estiver disponível no Windows, selecione **Local only** no Orca e cole o comando de Windows no campo de script local. Não compartilhe a pasta `.venv` entre worktrees.
+
+**Variáveis de ambiente** podem ficar em branco. Nesta etapa não há migrações de banco nem credenciais obrigatórias para Google, Firebase ou Drive. Em worktrees Git locais, o [arquivo de inclusão](.worktreeinclude) permite ao Orca copiar apenas o `.env.local` ignorado pelo Git, se ele existir na raiz da cópia principal. Reserve esse arquivo para configurações de desenvolvimento sem segredos. Use **Secrets** no Orca para valores sensíveis. Executar o script manualmente não copia arquivos de ambiente.
+
+Para conferir os documentos depois da preparação, execute `.venv/bin/python tools/documentacao/gerar.py --conferir` em macOS, Linux ou WSL. No Windows, use `.venv\Scripts\python.exe tools\documentacao\gerar.py --conferir`. Consulte também a [documentação de worktrees do Orca](https://orca.dev/docs/model/orca-yaml) e a [configuração de variáveis e segredos](https://orca.dev/docs/model/secrets-and-environment).

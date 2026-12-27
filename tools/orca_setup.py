@@ -1,0 +1,41 @@
+"""Prepara o ambiente de documentação da worktree sem alterar o Python global."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import venv
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ENV = ROOT / ".venv"
+DOCS = ROOT / "tools" / "documentacao"
+
+
+def main():
+    if sys.version_info < (3, 10):
+        sys.exit("Use Python 3.10 ou superior. Recomendado: Python 3.12.")
+    if ENV.is_symlink() or ENV.resolve() != ENV:
+        sys.exit("A pasta .venv deve ser local a esta worktree. Remova o compartilhamento no Orca.")
+    if ENV.exists() and not (ENV / "pyvenv.cfg").is_file():
+        sys.exit("A pasta .venv já existe e não é um ambiente virtual. Verifique seu conteúdo.")
+
+    python = ENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if not python.is_file():
+        venv.create(ENV, with_pip=True)
+
+    print("SolanoMusic · Instalando dependências da documentação em .venv", flush=True)
+    subprocess.run(
+        [str(python), "-m", "pip", "--disable-pip-version-check", "--require-virtualenv",
+         "install", "-r", str(DOCS / "requirements.txt")],
+        cwd=ROOT, check=True,
+    )
+    subprocess.run(
+        [str(python), "-c", "import fitz, reportlab"],
+        cwd=ROOT, check=True,
+    )
+    print("SolanoMusic · Ambiente pronto. Protótipo em docs/solanomusic-interativo.html")
+
+
+if __name__ == "__main__":
+    main()
