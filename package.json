@@ -18,8 +18,9 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --exclude tests/layout/probe.browser.test.ts",
+    "test": "vitest run --exclude '**/*.browser.test.ts'",
     "check": "npm run typecheck && npm test",
-    "test:layout": "vitest run tests/layout/probe.browser.test.ts"
+    "test:layout": "vitest run tests/layout/probe.browser.test.ts",
+    "test:reference": "vitest run tests/layout/reference.browser.test.ts"
   }
 }
