@@ -188,10 +188,21 @@ test("voz 2 no terceiro tempo a 100% e 200%, inclusive após redistribuir os com
           (n) => document.querySelectorAll(".staff svg").length === n,
           width === 390 ? 4 : 2,
         );
-        const first = page.locator("[data-measure-id]").first();
-        await first.scrollIntoViewIfNeeded();
-        const box = (await first.boundingBox())!;
-        await first.click({ position: { x: box.width * 0.57, y: box.height * 0.56 }, force: true });
+        // O ResizeObserver troca o SVG após a redistribuição. Espere a fonte e
+        // a pintura seguinte antes de obter as coordenadas do compasso atual.
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+        });
+        const target = await page.locator("[data-measure-id]").first().evaluate((el) => {
+          el.scrollIntoView({ block: "center", inline: "nearest" });
+          const box = el.getBoundingClientRect();
+          const x = box.left + box.width * 0.57;
+          const y = box.top + box.height * 0.56;
+          return { x, y, visible: !!document.elementFromPoint(x, y)?.closest(".staff") };
+        });
+        expect(target.visible).toBe(true);
+        await page.mouse.click(target.x, target.y);
         const actual = await page.evaluate(() => {
           const id = localStorage.getItem("solano:atual");
           const voices = JSON.parse(localStorage.getItem("solano:obra:" + id)!).project.score.parts[0]
