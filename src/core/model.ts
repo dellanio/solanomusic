@@ -41,7 +41,7 @@ export type Voice = z.infer<typeof voice>;
 export type MusicEvent = z.infer<typeof musicalEvent>;
 
 /** Uma voz é uma linha do tempo completa. Pausas ocultas também ocupam tempo. */
-export function validateScore(score: Score) {
+export function collectIds(score: Score) {
   const ids = new Set<string>();
   function unique(id: string) {
     if (ids.has(id)) throw new Error("Identificador repetido: " + id);
@@ -69,6 +69,11 @@ export function validateScore(score: Score) {
       }
     }
   }
+  return ids;
+}
+
+export function validateScore(score: Score) {
+  collectIds(score);
   return score;
 }
 

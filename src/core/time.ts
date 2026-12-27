@@ -7,35 +7,42 @@ function check([n, d]: Fraction) {
   }
 }
 
-function reduce(n: bigint, d: bigint): Fraction {
+function reduce(n: bigint, d: bigint): [bigint, bigint] {
   if (n < 0n) throw new RangeError("Duração negativa.");
   let a = n;
   let b = d;
   while (b !== 0n) [a, b] = [b, a % b];
-  const value: Fraction = [Number(n / a), Number(d / a)];
+  return [n / a, d / a];
+}
+
+function checked([n, d]: [bigint, bigint]): Fraction {
+  const value: Fraction = [Number(n), Number(d)];
   check(value);
   return value;
 }
 
 export function fraction(n: number, d: number): Fraction {
   check([n, d]);
-  return reduce(BigInt(n), BigInt(d));
+  return checked(reduce(BigInt(n), BigInt(d)));
 }
 
-function combine(left: Fraction, right: Fraction, sign: bigint): Fraction {
+export function sum(values: readonly Fraction[]): Fraction {
+  let n = 0n;
+  let d = 1n;
+  for (const value of values) {
+    check(value);
+    const [a, b] = value;
+    [n, d] = reduce(n * BigInt(b) + d * BigInt(a), d * BigInt(b));
+  }
+  return checked([n, d]);
+}
+
+export function subtract(left: Fraction, right: Fraction): Fraction {
   check(left);
   check(right);
   const [a, b] = left;
   const [c, d] = right;
-  return reduce(BigInt(a) * BigInt(d) + sign * BigInt(b) * BigInt(c), BigInt(b) * BigInt(d));
-}
-
-export function sum(values: readonly Fraction[]): Fraction {
-  return values.reduce<Fraction>((total, value) => combine(total, value, 1n), [0, 1]);
-}
-
-export function subtract(left: Fraction, right: Fraction): Fraction {
-  return combine(left, right, -1n);
+  return checked(reduce(BigInt(a) * BigInt(d) - BigInt(b) * BigInt(c), BigInt(b) * BigInt(d)));
 }
 
 export function compare(left: Fraction, right: Fraction) {

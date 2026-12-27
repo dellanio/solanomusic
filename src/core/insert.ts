@@ -1,4 +1,4 @@
-import { identifier, insertion, validateScore, type Score, type MusicEvent, type Voice } from "./model";
+import { collectIds, insertion, validateScore, type Score, type MusicEvent, type Voice } from "./model";
 import { compare, fraction, subtract, sum, type Fraction } from "./time";
 
 export type Intent = {
@@ -35,25 +35,34 @@ export function insert(score: Score, intent: Intent): Score {
   const duration = fraction(...parsed.duration);
   const end = sum([start, duration]);
 
+  const ids = collectIds(score);
+  if (ids.has(parsed.id)) throw new Error("Identificador já em uso.");
+  ids.add(parsed.id);
+
   return updateVoice(score, v => v.id === parsed.voiceId, voice => {
-    const index = voice.events.findIndex(event =>
-      event.kind === "rest" && compare(event.start, start) <= 0 &&
-      compare(end, sum([event.start, event.duration])) <= 0);
-    const rest = voice.events[index];
-    if (rest?.kind !== "rest") throw new Error("A nota deve caber em uma pausa disponível.");
-    if (parsed.id === rest.id) throw new Error("Identificador da pausa já em uso.");
+    const first = voice.events.findIndex(event => compare(start, sum([event.start, event.duration])) < 0);
+    const last = voice.events.findIndex(event => compare(end, sum([event.start, event.duration])) <= 0);
+    const left = voice.events[first];
+    const right = voice.events[last];
+    if (left?.kind !== "rest" || right?.kind !== "rest" ||
+        voice.events.slice(first, last + 1).some(e => e.kind !== "rest")) {
+      throw new Error("A nota deve caber nas pausas disponíveis.");
+    }
 
     const replacement: MusicEvent[] = [];
-    if (compare(start, rest.start) > 0) {
-      replacement.push({ ...rest, duration: subtract(start, rest.start) });
-    }
+    const keepLeft = compare(start, left.start) > 0;
+    if (keepLeft) replacement.push({ ...left, duration: subtract(start, left.start) });
     replacement.push({ kind: "note", id: parsed.id, midi: parsed.midi, start, duration });
-    const restEnd = sum([rest.start, rest.duration]);
+    const restEnd = sum([right.start, right.duration]);
     if (compare(end, restEnd) < 0) {
-      const id = replacement.length === 1 ? rest.id : identifier.parse(parsed.id + ":after");
-      replacement.push({ ...rest, id, start: end, duration: subtract(restEnd, end) });
+      let id = right.id;
+      if (first === last && keepLeft) {
+        let suffix = 0;
+        do { id = "rest-" + suffix++; } while (ids.has(id));
+      }
+      replacement.push({ ...right, id, start: end, duration: subtract(restEnd, end) });
     }
-    return [...voice.events.slice(0, index), ...replacement, ...voice.events.slice(index + 1)];
+    return [...voice.events.slice(0, first), ...replacement, ...voice.events.slice(last + 1)];
   });
 }
 
