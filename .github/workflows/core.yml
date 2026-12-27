@@ -23,3 +23,9 @@ jobs:
       - run: npm test
       - run: npm run test:layout
       - run: npm run test:reference
+      - name: Conferir a árvore após os testes
+        if: always()
+        run: |
+          git status --short --ignored
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard)"

@@ -76,41 +76,47 @@ function decode(bytes: Uint8Array): unknown {
   return JSON.parse(decoder.decode(bytes));
 }
 
-export async function readProject(bytes: Uint8Array): Promise<ReadResult> {
-  if (bytes.length < 22 || bytes.length > maxBytes) throw new Error("Tamanho de projeto inválido.");
-  const allowed = new Set<string>(["manifest.json", ...names]);
+export async function readProject(input: Uint8Array): Promise<ReadResult> {
+  if (input.length < 22 || input.length > maxBytes) throw new Error("Tamanho de projeto inválido.");
+  // Uma cópia explícita também isola Buffer do Node, cujo slice compartilha memória.
+  const bytes = new Uint8Array(input);
   const seen = new Set<string>();
   let total = 0;
-  let unknownEntries = false;
-  const entries = unzipSync(bytes, {
+
+  // Ler somente o manifesto até saber qual contrato aplicar aos demais arquivos.
+  const { "manifest.json": header } = unzipSync(bytes, {
     filter(entry) {
       total += entry.originalSize;
       if (seen.size >= 64 || seen.has(entry.name) || total > maxBytes) {
         throw new Error("Estrutura ZIP inválida.");
       }
       seen.add(entry.name);
-      // Nunca extrair arquivos desconhecidos. Uma versão futura pode ter outro inventário.
-      if (!allowed.has(entry.name)) {
-        unknownEntries = true;
-        return false;
-      }
-      if (entry.compression !== 0 || entry.size !== entry.originalSize) {
-        throw new Error("Entrada ZIP inválida ou incompatível.");
+      if (entry.name !== "manifest.json") return false;
+      if (entry.compression !== 0 || entry.size !== entry.originalSize || entry.size > 16384) {
+        throw new Error("Manifesto incompatível.");
       }
       return true;
     },
   });
-  const header = entries["manifest.json"];
-  if (!header || header.length > 16384) throw new Error("Manifesto ausente ou grande demais.");
+  if (!header) throw new Error("Manifesto ausente.");
   const raw = decode(header);
   const { schemaVersion } = z.object({ schemaVersion: z.number().int().positive().safe() }).parse(raw);
   if (schemaVersion !== 1) {
-    return { status: "unsupported", bytes: bytes.slice(),
+    return { status: "unsupported", bytes,
       message: "Versão " + schemaVersion + " incompatível. Arquivo original preservado." };
   }
 
-  if (unknownEntries) throw new Error("Arquivo inesperado no formato 1.");
   const { files } = manifest.parse(raw);
+  const allowed = new Set<string>(names);
+  const entries = unzipSync(bytes, {
+    filter(entry) {
+      if (entry.name === "manifest.json") return false;
+      if (!allowed.has(entry.name) || entry.compression !== 0 || entry.size !== entry.originalSize) {
+        throw new Error("Entrada ZIP incompatível com o formato 1.");
+      }
+      return true;
+    },
+  });
   for (const name of names) {
     const entry = entries[name];
     if (!entry || entry.length !== files[name].size || await sha256(entry) !== files[name].sha256) {
