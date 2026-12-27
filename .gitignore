@@ -7,3 +7,23 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Ferramentas locais e registros privados
+.agents/
+.claude/
+.codex/
+.mcp.json
+CLAUDE.md
+AGENTS.md
+HANDOFF.md
+*.local
+.DS_Store
+
+# Node e artefatos gerados
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+/test-results/
+/playwright-report/
