@@ -1,0 +1,16 @@
+Y02|fXFLjc-1jdc|19/01/23|#02|36:39|O programa não abre. Separar abertura do editor e carregamento de sons.
+Y03|w-BXr4yJe8g|03/02/23|#03|01:38, 10:35, 26:04, 31:48|Anacruse tardia, cópia parcial e áudio entrecortado. Manter o comando junto ao compasso e oferecer reprodução leve.
+Y04|BGDyl_kUtA8|16/02/23|#04|28:03|Encerramento inesperado. Recuperar a última operação persistida.
+Y07|17EOtXIxUV8|13/04/23|#07|16:20, 39:26, 47:00|Armadura transposta, saída para estação de áudio e TAB. Explicar a tonalidade e mostrar a lista de faixas.
+Y08|g8s6f4YZRs0|20/04/23|#08|03:40, 17:59, 29:47|Bateria, pausa que altera o compasso e formação própria. Oferecer troca por pausa, mapa de golpes e modelos.
+Y09|dkzXlpAmR4M|11/05/23|#09|05:14, 16:24|Áudio travando e vínculo com a TAB. Oferecer uma só ação para exibir duas representações.
+Y10|aCZDuonuz8g|26/05/23|#10|03:31, 17:24, 38:07, 1:07:20, 1:09:52|Cavaquinho, bandolim, fechamento inesperado, violão tenor, falhas de som e anacruse.
+Y11|z-aqxLNXVOI|01/07/23|#11|27:15, 49:19|Áudio defeituoso e falha de abertura. Iniciar com recursos mínimos e permitir baixar cópia.
+Y12|nlW-Kya6Oto|04/08/23|#12|38:29, 46:25, 51:30|Repetição falha e partes sem som após alterações. Testar a saída após mudar a instrumentação.
+Y13|I6IJ7JOrSCw|01/03/26|Musescore Tutorials · Tire suas dúvidas ao vivo|13:25, 18:18, 32:10, 54:25|Abrir PDF, publicar de modo privado e ocultar pautas. Usar referência visual, privacidade inicial e filtros de impressão.
+Y14|ynJ71gPMHgE|21/05/11|VideoaulasEncore · PDF para Encore 5, parte 1|—|Tutorial com conversão externa para 5.0.2. Não demonstra defeito do Encore 5.3. Separar leitura óptica da impressão.
+Y15|W0kIuSLId_Q|11/02/21|Elvis Chaves · Conversão de arquivos, aula 6|—|Tutorial entre programas. Salvar projeto, duplicar e exportar precisam de nomes e resultados diferentes.
+Y16|2rA1OynDfVw|05/02/25|Music from Humans · Michael Cooke, Issues with Dorico Importing MusicXML|03:24, 08:20, 13:53|Perda de notas depois de ornamento antes de tercina, percussão e cifras incorretas. Verificar o trecho seguinte e a contagem de eventos.
+Y17|V3U3fUE5RJA|10/03/25|Music from Humans · Michael Cooke, More MusicXML Import Issues|01:21, 03:52, 13:40, 16:30|Posição de dinâmicas, fórmulas, marcas de ensaio e ligaduras. Comparar âncoras musicais e destacar desvios.
+Y18|Yqaon6YHzaU|02/05/25|Tantacrul · Finale, How Music Software Dies|26:18, 33:05, 39:45, 41:46|Crítica à dificuldade de começar fora do primeiro tempo e elogio à velocidade com teclado MIDI. Expor os tempos clicáveis e os atalhos.
+Y19|sNWjMHMCQbA|02/12/25|Cj Rhen · Got Dorico Engraving Issues? Page Templates|02:46, 03:32, 10:34|Demonstração de modelo divergente e substituições locais. Exibir origem do ajuste e ação para voltar ao modelo.

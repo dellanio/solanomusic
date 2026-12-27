@@ -1,0 +1,388 @@
+[
+  {
+    "familia": "Vozes solistas e corais",
+    "modelo": "Pauta vocal com letra por estrofe e melismas",
+    "prioridade": "P0",
+    "candidatos": [
+      "Soprano",
+      "Mezzo-soprano",
+      "Contralto",
+      "Tenor",
+      "Barítono",
+      "Baixo vocal"
+    ],
+    "validar": "Conferir claves, oitavas e separação das vozes em pautas compartilhadas."
+  },
+  {
+    "familia": "Teclas e foles",
+    "modelo": "Pauta dupla com divisão por mãos e indicação de pedais ou baixos",
+    "prioridade": "P0",
+    "candidatos": [
+      "Piano",
+      "Piano elétrico",
+      "Órgão eletrônico",
+      "Teclado arranjador",
+      "Acordeon de piano"
+    ],
+    "validar": "Revisar cruzamento entre pautas, pedais e convenções dos baixos do acordeon."
+  },
+  {
+    "familia": "Madeiras e saxofones",
+    "modelo": "Pauta melódica em som real ou escrita transposta",
+    "prioridade": "P0",
+    "candidatos": [
+      "Flauta doce soprano",
+      "Flauta transversal",
+      "Flautim",
+      "Oboé",
+      "Clarinete em Si bemol",
+      "Fagote",
+      "Saxofone soprano",
+      "Saxofone alto",
+      "Saxofone tenor",
+      "Saxofone barítono"
+    ],
+    "validar": "Testar oitavas, armaduras transpostas e trocas de instrumento pelo mesmo músico."
+  },
+  {
+    "familia": "Metais de banda e orquestra",
+    "modelo": "Pauta melódica com clave e transposição por parte",
+    "prioridade": "P0",
+    "candidatos": [
+      "Trompete em Si bemol",
+      "Trompa em Fá",
+      "Trombone tenor",
+      "Eufônio",
+      "Tuba"
+    ],
+    "validar": "Conferir as convenções de leitura de bandas e orquestras para cada parte."
+  },
+  {
+    "familia": "Cordas de arco",
+    "modelo": "Pauta melódica com arcadas, digitação e cordas duplas",
+    "prioridade": "P0",
+    "candidatos": [
+      "Violino",
+      "Viola de arco",
+      "Violoncelo",
+      "Contrabaixo acústico"
+    ],
+    "validar": "Revisar claves, oitavas, harmônicos e alternância entre arco e pizzicato."
+  },
+  {
+    "familia": "Cordas populares e brasileiras",
+    "modelo": "Pauta e TAB vinculadas, cifras e diagramas por corda ou ordem",
+    "prioridade": "P0",
+    "candidatos": [
+      "Violão de seis cordas",
+      "Violão de sete cordas",
+      "Violão tenor",
+      "Guitarra elétrica",
+      "Baixo elétrico de quatro cordas",
+      "Baixo elétrico de cinco cordas",
+      "Ukulele",
+      "Cavaquinho",
+      "Bandolim",
+      "Viola caipira"
+    ],
+    "validar": "Conferir ordens duplas, afinações regionais, capotraste e posições possíveis."
+  },
+  {
+    "familia": "Bateria",
+    "modelo": "Pauta de kit com vozes de mãos e pés e painel de toque",
+    "prioridade": "P0",
+    "candidatos": [
+      "Bateria acústica",
+      "Bateria eletrônica"
+    ],
+    "validar": "Testar chimbal aberto e fechado, aros, pedais e mapas de entrada MIDI."
+  },
+  {
+    "familia": "Percussão brasileira",
+    "modelo": "Linha individual ou kit com legenda de golpes e painel de toque",
+    "prioridade": "P0",
+    "candidatos": [
+      "Pandeiro",
+      "Surdo",
+      "Tamborim",
+      "Repinique",
+      "Zabumba",
+      "Triângulo",
+      "Agogô",
+      "Ganzá",
+      "Cuíca",
+      "Reco-reco",
+      "Tantã",
+      "Atabaque"
+    ],
+    "validar": "Validar golpes, abafamentos e convenções de escrita com percussionistas brasileiros."
+  },
+  {
+    "familia": "Percussão de banda e orquestra",
+    "modelo": "Uma ou mais linhas com símbolos de toque e rulo",
+    "prioridade": "P0",
+    "candidatos": [
+      "Caixa-clara",
+      "Bumbo sinfônico",
+      "Pratos de choque",
+      "Prato suspenso"
+    ],
+    "validar": "Checar baquetas, rulos, abafamentos e distinção entre pratos."
+  },
+  {
+    "familia": "Percussão de altura definida",
+    "modelo": "Pauta melódica simples ou dupla com indicação de baquetas",
+    "prioridade": "P0",
+    "candidatos": [
+      "Tímpanos",
+      "Xilofone",
+      "Marimba",
+      "Vibrafone",
+      "Glockenspiel"
+    ],
+    "validar": "Checar oitavas, afinação dos tímpanos e pedal do vibrafone."
+  },
+  {
+    "familia": "Síntese e produção musical",
+    "modelo": "Pauta melódica ou harmônica com pista de eventos MIDI",
+    "prioridade": "P0",
+    "candidatos": [
+      "Sintetizador solista",
+      "Baixo sintetizado",
+      "Sintetizador de ambiência"
+    ],
+    "validar": "Distinguir nome da parte, timbre sintetizado e programa MIDI de substituição."
+  },
+  {
+    "familia": "Vozes e fala",
+    "modelo": "Pauta vocal ou linha rítmica com texto alinhado",
+    "prioridade": "P1",
+    "candidatos": [
+      "Contratenor",
+      "Baixo-barítono",
+      "Voz falada",
+      "Percussão vocal",
+      "Voz infantil"
+    ],
+    "validar": "Distinguir fala, canto e fonemas percussivos sem impor altura a todos os eventos."
+  },
+  {
+    "familia": "Teclas históricas, órgãos e foles",
+    "modelo": "Pautas por manual, pedaleira ou mão com indicações de registro",
+    "prioridade": "P1",
+    "candidatos": [
+      "Órgão de tubos",
+      "Cravo",
+      "Clavicórdio",
+      "Fortepiano",
+      "Celesta",
+      "Harmônio",
+      "Escaleta",
+      "Bandoneón",
+      "Acordeon cromático de botões",
+      "Sanfona de oito baixos"
+    ],
+    "validar": "Revisar registros, pedaleira, disposição de botões e sentido do fole."
+  },
+  {
+    "familia": "Madeiras e palhetas especiais",
+    "modelo": "Pauta melódica com variante de transposição e oitava",
+    "prioridade": "P1",
+    "candidatos": [
+      "Flauta doce contralto",
+      "Flauta doce tenor",
+      "Flauta doce baixo",
+      "Flauta alto",
+      "Flauta baixo",
+      "Corne inglês",
+      "Oboé d’amore",
+      "Clarinete em Lá",
+      "Clarinete em Mi bemol",
+      "Clarinete baixo",
+      "Clarinete contrabaixo",
+      "Contrafagote",
+      "Saxofone baixo"
+    ],
+    "validar": "Verificar variantes de afinação, claves e intervalos compostos em cada modelo."
+  },
+  {
+    "familia": "Metais especiais e históricos",
+    "modelo": "Pauta melódica com perfis por tradição instrumental",
+    "prioridade": "P1",
+    "candidatos": [
+      "Trompete em Dó",
+      "Trompete piccolo",
+      "Trompete natural",
+      "Cornetim",
+      "Flugelhorn",
+      "Trompa natural",
+      "Trombone alto",
+      "Trombone baixo",
+      "Tuba wagneriana",
+      "Sousafone",
+      "Oficleide"
+    ],
+    "validar": "Conferir transposição, claves, surdinas e limitações dos instrumentos naturais."
+  },
+  {
+    "familia": "Cordas de arco e fricção de diferentes tradições",
+    "modelo": "Pauta melódica com símbolos de técnica e afinação alternativa",
+    "prioridade": "P1",
+    "candidatos": [
+      "Rabeca",
+      "Viola da gamba",
+      "Viola d’amore",
+      "Viola de roda",
+      "Erhu",
+      "Kamancheh",
+      "Sarangi",
+      "Morin khuur"
+    ],
+    "validar": "Validar com instrumentistas a representação de bordões, ornamentos e afinações."
+  },
+  {
+    "familia": "Cordas dedilhadas e de acompanhamento",
+    "modelo": "Pauta e TAB opcionais por corda ou ordem com diagramas",
+    "prioridade": "P1",
+    "candidatos": [
+      "Violão de doze cordas",
+      "Banjo de cinco cordas",
+      "Banjo brasileiro",
+      "Guitarra portuguesa",
+      "Viola de cocho",
+      "Viola de machete",
+      "Guitarra baiana",
+      "Alaúde renascentista",
+      "Teorba",
+      "Charango",
+      "Cuatro venezuelano",
+      "Tres cubano"
+    ],
+    "validar": "Mapear ordens, cordas curtas, afinações reentrantes e variantes de tablatura."
+  },
+  {
+    "familia": "Harpas, cítaras e alaúdes de outras tradições",
+    "modelo": "Pauta simples ou dupla com afinação por corda e marcas específicas",
+    "prioridade": "P1",
+    "candidatos": [
+      "Harpa de pedais",
+      "Harpa de alavancas",
+      "Kora",
+      "Koto",
+      "Guzheng",
+      "Qanun",
+      "Oud",
+      "Sitar",
+      "Sarod",
+      "Shamisen",
+      "Pipa chinesa",
+      "Bouzouki"
+    ],
+    "validar": "Revisar pedais, alavancas, microtons e limites da representação em pauta ocidental."
+  },
+  {
+    "familia": "Sopros populares e tradicionais",
+    "modelo": "Pauta melódica com ornamentos, bordões e digitação opcional",
+    "prioridade": "P1",
+    "candidatos": [
+      "Pífano brasileiro",
+      "Gaita diatônica",
+      "Gaita cromática",
+      "Gaita de foles escocesa",
+      "Ocarina",
+      "Flauta de Pã",
+      "Quena",
+      "Bansuri",
+      "Shakuhachi",
+      "Ney",
+      "Duduk",
+      "Didgeridoo"
+    ],
+    "validar": "Consultar especialistas sobre digitação, sopro, aspiração, bordões e recursos microtonais."
+  },
+  {
+    "familia": "Instrumentos brasileiros de tradição regional",
+    "modelo": "Linha de ritmo, pauta de alturas ou mapa de gestos conforme o instrumento",
+    "prioridade": "P1",
+    "candidatos": [
+      "Berimbau",
+      "Alfaia",
+      "Caixa de maracatu",
+      "Gonguê",
+      "Abê de maracatu",
+      "Caxixi",
+      "Frigideira de samba",
+      "Matraca de bumba meu boi",
+      "Tambor de crioula",
+      "Curimbó",
+      "Timbal baiano",
+      "Pandeirão de boi"
+    ],
+    "validar": "Revisar nomes, técnicas e legendas com músicos das comunidades de origem."
+  },
+  {
+    "familia": "Percussão popular e de diferentes regiões",
+    "modelo": "Linhas ou kit por peça com mapa de mãos, baquetas e articulações",
+    "prioridade": "P1",
+    "candidatos": [
+      "Congas",
+      "Bongôs",
+      "Timbales latinos",
+      "Cajón",
+      "Claves",
+      "Maracas",
+      "Güiro",
+      "Cowbell",
+      "Djembê",
+      "Darbuka",
+      "Bodhrán",
+      "Taiko",
+      "Tabla",
+      "Mridangam"
+    ],
+    "validar": "Definir variantes, alturas relativas, técnicas de mão e legendas com especialistas."
+  },
+  {
+    "familia": "Percussão melódica e lamelofones",
+    "modelo": "Pauta por altura com mapas de lâminas, teclas ou superfícies",
+    "prioridade": "P1",
+    "candidatos": [
+      "Sinos tubulares",
+      "Crotales",
+      "Kalimba",
+      "Mbira",
+      "Steelpan",
+      "Handpan",
+      "Balafon",
+      "Santoor",
+      "Cimbalom"
+    ],
+    "validar": "Conferir afinações disponíveis, distribuição física das notas e ressonância."
+  },
+  {
+    "familia": "Efeitos e percussão orquestral complementar",
+    "modelo": "Linhas de percussão com sinais de duração e modo de execução",
+    "prioridade": "P1",
+    "candidatos": [
+      "Tam-tam orquestral",
+      "Castanholas",
+      "Bloco de madeira",
+      "Chicote orquestral",
+      "Guizos",
+      "Flexatone",
+      "Pau de chuva"
+    ],
+    "validar": "Especificar ataque, duração, abafamento e símbolos pouco usuais."
+  },
+  {
+    "familia": "Eletrônica experimental",
+    "modelo": "Pauta de alturas e curvas de controle contínuo",
+    "prioridade": "P1",
+    "candidatos": [
+      "Teremim",
+      "Ondas Martenot",
+      "Sintetizador modular"
+    ],
+    "validar": "Explicitar quais gestos permitem áudio interno, controle externo ou apenas indicação gráfica."
+  }
+]

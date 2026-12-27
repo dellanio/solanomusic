@@ -1,0 +1,297 @@
+<div class="paleta" role="group" lang="pt-BR" aria-label="Exercício interativo com paleta de durações">
+<style>
+.paleta{container:sol-pan / inline-size;isolation:isolate;position:relative;max-width:800px;width:100%;background:#eef3f2;border:1px solid #bcd3cf;border-radius:12px;overflow:hidden;color:#123536;font:400 14px/1.36 Inter,Arial,sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact;break-inside:avoid}
+.paleta,.paleta *{box-sizing:border-box}
+.paleta svg{display:block;flex-shrink:0}
+.paleta button{font:600 13px/1.15 Inter,Arial,sans-serif;color:inherit;appearance:none;display:inline-flex;justify-content:center;align-items:center;text-align:center;background:transparent;min-height:44px;min-width:44px;gap:7px;border:1px solid transparent;border-radius:7px;cursor:pointer;padding:0 10px;margin:0;white-space:nowrap;touch-action:manipulation}
+.paleta button:hover{background:#e2f1ec}
+.paleta button:focus-visible{outline:3px solid #005fcc;outline-offset:1px;position:relative;z-index:5}
+.paleta button[aria-pressed="true"]{background:#00695e;border-color:#00564d;color:#fff;box-shadow:inset 0 -2px #004c43}
+.paleta .pl-top,.paleta .pl-row,.paleta .pl-tools,.paleta .pl-foot,.paleta .pl-title,.paleta .pl-where{display:flex;align-items:center;gap:8px}
+.paleta .pl-top{padding:0 13px 0 18px;height:54px;background:#123536;color:white}
+.paleta .pl-top b{font-size:17px;letter-spacing:-.4px}
+.paleta .pl-top span{color:#cbe3df;border-left:1px solid #53807c;padding-left:13px;margin-left:6px;font-size:13px}
+.paleta .pl-top button{margin-left:auto;background:#214b4b;color:#fff;min-height:44px}
+.paleta .pl-top button:hover{background:#286261}
+.paleta .pl-top button:focus-visible{outline-color:white;outline-offset:-3px}
+.paleta .pl-stage{position:relative;height:222px;isolation:isolate;overflow:hidden}
+.paleta .pl-stage:before{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,#a7c2bc 0.8px,transparent 1.1px);background-size:14px 14px;opacity:.54}
+.paleta .pl-stage[data-snap="left"]:after,.paleta .pl-stage[data-snap="right"]:after{content:"";position:absolute;top:6px;bottom:6px;border-radius:7px;border:2px dashed #00695e;background:#00695e08;width:262px;pointer-events:none;z-index:0}
+.paleta .pl-stage[data-snap="left"]:after{left:4px}
+.paleta .pl-stage[data-snap="right"]:after{right:4px}
+.paleta .pl-paper{position:absolute;inset:13px;border:1px solid #cfdfda;background:white;border-radius:8px;overflow:hidden}
+.paleta .pl-sheet{height:100%;display:flex;flex-direction:column;justify-content:center;position:absolute;left:0;width:calc(100% - 298px);padding:0 16px}
+.paleta .pl-stage[data-side="left"] .pl-sheet{left:auto;right:0}
+.paleta .pl-stage[data-dock="left"] .pl-paper{left:276px}
+.paleta .pl-stage[data-dock="right"] .pl-paper{right:276px}
+.paleta .pl-stage[data-dock] .pl-sheet{width:100%}
+.paleta .pl-row{justify-content:space-between;color:#48635f;font-size:12px;gap:3px}
+.paleta .pl-row b{font-size:14px;color:#123536}
+.paleta .pl-music{height:112px;display:block;width:100%;margin:6px 0 0}
+.paleta .pl-event{display:flex;gap:8px;align-items:center;font-size:13px;color:#00695e;font-weight:700}
+.paleta .pl-event:before{content:"";width:7px;height:7px;flex-shrink:0;background:#00695e;border-radius:50%}
+.paleta .pl-window{position:absolute;top:28px;left:calc(100% - 294px);width:252px;background:#fff;border:1px solid #91b9b0;border-radius:11px;box-shadow:0 6px 24px #0d3e3623,0 1px 3px #0d3e361a;z-index:2;padding:0 9px 9px;user-select:none;-webkit-user-select:none}
+.paleta .pl-stage[data-dock] .pl-window{box-shadow:none;border-color:#94b6af}
+.paleta .pl-window[data-busy]{box-shadow:0 8px 18px #12353630;outline:2px solid #00695e}
+.paleta .pl-title{height:48px;justify-content:space-between;padding:0 2px;margin:0 -7px 7px;background:#f1f7f5;border-bottom:1px solid #d6e5e1;border-radius:10px 10px 0 0}
+.paleta .pl-grip{cursor:grab;flex:1;justify-content:flex-start;touch-action:none;font-size:14px;padding:0 6px}
+.paleta .pl-grip small{font:400 12px/1 Inter,Arial,sans-serif;color:#43625f}
+.paleta .pl-stage .pl-grip:active,.paleta .pl-window[data-busy] .pl-grip{cursor:grabbing}
+.paleta .pl-window[data-busy] .pl-grip{touch-action:none}
+.paleta .pl-collapse[aria-expanded="false"] svg{transform:rotate(180deg)}
+.paleta .pl-content{display:grid;gap:7px}
+.paleta .pl-window[data-mini]{padding-bottom:0}
+.paleta .pl-window[data-mini] .pl-content{display:none}
+.paleta .pl-window[data-mini] .pl-title{margin-bottom:0;border-bottom:0;border-radius:10px}
+.paleta .pl-tools{gap:6px}
+.paleta .pl-tools button{flex:1;padding:0 5px;border-color:#bed4d0;gap:5px;font-variant-numeric:tabular-nums}
+.paleta .pl-tools svg{height:26px;width:21px}
+.paleta .pl-foot{justify-content:space-between;min-height:62px;gap:9px;padding:6px 14px;background:#fff;border-top:1px solid #d0e0dc}
+.paleta .pl-where{font-size:13px;font-weight:600;gap:4px}
+.paleta .pl-where>span{margin-right:5px}
+.paleta .pl-where button{padding:0 11px}
+.paleta .pl-hint{font-size:12px;color:#405e5a;text-align:right;max-width:300px}
+.paleta .pl-narrow,.paleta .pl-tray{display:none}
+.paleta .pl-sr{display:block;position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@container sol-pan (max-width:579px){
+.paleta .pl-top{padding:0 6px 0 11px;gap:5px}
+.paleta .pl-top b{font-size:15px}
+.paleta .pl-top button{padding:0 8px}
+.paleta .pl-top>span,.paleta .pl-grip,.paleta .pl-foot,.paleta .pl-stage:after{display:none!important}
+.paleta .pl-narrow{display:block;font-size:14px;padding-left:12px}
+.paleta .pl-tray{display:inline-flex;margin-left:auto;font-size:12px;padding:0 9px;border:1px solid #b4d1ca;gap:4px}
+.paleta .pl-stage[data-above] .pl-window{order:-1}
+.paleta .pl-stage[data-above] .pl-tray svg{transform:rotate(180deg)}
+.paleta .pl-stage{height:auto;padding:8px 8px 10px;display:flex;flex-direction:column;gap:8px}
+.paleta .pl-stage .pl-paper{position:relative;inset:auto!important;min-height:164px;padding:12px 0}
+.paleta .pl-stage .pl-sheet{position:relative;width:100%;height:auto;padding:0 11px;inset:auto}
+.paleta .pl-music{margin:0;height:105px}
+.paleta .pl-window{position:relative;left:auto!important;top:auto!important;width:100%;box-shadow:none}
+.paleta .pl-tools{gap:7px}
+.paleta .pl-event{font-size:12px}
+.paleta .pl-row{font-size:11px}
+}
+@media (forced-colors:active){.paleta button[aria-pressed="true"]{outline:3px solid ButtonText;outline-offset:-4px}}
+</style>
+<div class="pl-top">
+<svg width="23" height="24" viewBox="0 0 23 24" fill="none" aria-hidden="true"><path d="M3 12v5M8.5 7v14M14 3v14M19.5 7v5" stroke="#88e5c9" stroke-width="3.2" stroke-linecap="round"/></svg>
+<b>solanomusic</b><span>Exercício 01</span>
+<button type="button" class="pl-reset" title="Restaurar posição e abrir a paleta sem alterar a música"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 3v5h5M2.2 7.8A6.7 6.7 0 1 1 4 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Restaurar</button></div>
+<div class="pl-stage" data-side="right">
+<div class="pl-paper"><div class="pl-sheet">
+<div class="pl-row"><b>Flauta</b><span>Compasso 1 · Voz 1</span></div>
+<svg class="pl-music" viewBox="0 0 320 114" role="img" aria-label="Clave de sol, quatro por quatro. Sol4, semínima, pausa de semínima e pausa de mínima.">
+<rect x="81" y="19" width="51" height="85" rx="6" fill="#e0f3ed" stroke="none"/><path d="M0 39.5H320M0 51.5H320M0 63.5H320M0 75.5H320M0 87.5H320M.5 39.5v48M311 39.5v48" stroke="#354645" stroke-width="1"/><rect x="315" y="39" width="5" height="49" rx="0" fill="#172c2c" stroke="none"/><path fill="#172c2c" fill-rule="evenodd" d="M28.6 55.7C25 40.8 23 31 30.6 21.3C32.7 18.6 34.6 18 35.9 20C43 31.2 40.4 46.3 31.3 55.8L34.1 68C49.4 65.6 51.3 87.6 38.2 91.2L39.8 99.4C42.2 113.7 21.3 115.5 21.3 104.6C21.3 98.1 30.6 98.1 30.6 103.9Q30.5 108.1 26.5 108.7C32.9 112.5 39.8 108.2 38.1 99.8L36.5 91.7C24.5 94.9 12.1 87.5 12.1 75.5C12.1 65.1 21 57.5 27.9 51.1L28.6 55.7ZM29.5 49.5C35.9 43.3 40.5 30.1 35 27.5C31.2 25.4 25.8 37.2 29.5 49.5ZM30 57C23.6 63.1 15.1 70.1 15.9 78.5C16.7 87.7 26.8 92.6 36.2 90.1L32.8 73.9C26.9 75.3 25 81.6 30.5 85Q31.4 85.6 30.2 85.5C21.3 82.7 22.7 70.6 31.8 68.4ZM34.9 73.5 37.9 89.6C47.5 85.9 44.2 72.8 34.9 73.5Z"/><g fill="#172c2c" fill-rule="evenodd" transform="translate(-38 0)">
+        <path d="M104 40H111L100 55H106V50L111.7 47V55H115V57.3H111.7V60.6L114 61V62.8H103.5V61L106 60.6V57.3H95V55Z"/>
+        <path transform="translate(0 24)" d="M104 40H111L100 55H106V50L111.7 47V55H115V57.3H111.7V60.6L114 61V62.8H103.5V61L106 60.6V57.3H95V55Z"/>
+      </g><rect x="84" y="26" width="2" height="72" rx="1" fill="#00695e" stroke="none"/><g class="pl-figures"><ellipse cx="105" cy="75.5" rx="8.1" ry="5.5" transform="rotate(-23 105 75.5)" fill="#00695e"/><rect x="111.1" y="34.5" width="1.6" height="40" rx="0" fill="#00695e" stroke="none"/><path d="M15 45.5 23 55Q14.8 63.7 23 72L22 73.2Q12 68 16 81Q5 73.1 12.1 69Q15 67.2 20 70L11.1 59Q20.3 51.9 13.4 45.5Z" transform="translate(145 0)" fill="#172c2c"/><rect x="235" y="57.5" width="16" height="6" rx="0" fill="#172c2c" stroke="none"/></g></svg>
+<div class="pl-event" role="status" aria-live="polite">Sol4 · Semínima · 1 tempo</div>
+</div></div>
+<div class="pl-window" role="group" aria-label="Durações">
+<div class="pl-title">
+<b class="pl-narrow">Durações</b>
+<button class="pl-tray" type="button" aria-label="Acima da pauta"><svg width="15" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12M3 10l5-5 5 5M8 5v10" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Acima</span></button>
+<button type="button" class="pl-grip" title="Arraste ou use as setas. Enter confirma e Esc cancela." aria-label="Mover Durações com as setas" aria-describedby="pal-help">
+<svg width="12" height="18" viewBox="0 0 12 18" fill="#496c66" aria-hidden="true"><circle cx="3" cy="3" r="1.55" fill="#496c66"/><circle cx="3" cy="9" r="1.55" fill="#496c66"/><circle cx="3" cy="15" r="1.55" fill="#496c66"/><circle cx="9" cy="3" r="1.55" fill="#496c66"/><circle cx="9" cy="9" r="1.55" fill="#496c66"/><circle cx="9" cy="15" r="1.55" fill="#496c66"/></svg>Durações <small>Mover</small></button>
+<button type="button" class="pl-collapse" aria-expanded="true" aria-label="Recolher Durações" aria-controls="pal-tools"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10 8 5l5 5" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="pl-content" id="pal-tools">
+<div class="pl-tools" role="group" aria-label="Figura rítmica">
+<button type="button" aria-label="Mínima, 1/2" title="Mínima" data-num="8" aria-pressed="false"><svg viewBox="0 0 21 26" aria-hidden="true"><ellipse cx="8" cy="20.5" rx="4.8" ry="3.3" transform="rotate(-23 8 20.5)" fill="currentColor"/><rect x="11.5" y="2" width="1.2" height="18" rx="0" fill="currentColor" stroke="none"/><ellipse cx="8" cy="20.5" rx="3.8" ry="1.6" transform="rotate(-32 8 20.5)" fill="white"/></svg>1/2</button><button type="button" aria-label="Semínima, 1/4" title="Semínima" data-num="4" aria-pressed="true"><svg viewBox="0 0 21 26" aria-hidden="true"><ellipse cx="8" cy="20.5" rx="4.8" ry="3.3" transform="rotate(-23 8 20.5)" fill="currentColor"/><rect x="11.5" y="2" width="1.2" height="18" rx="0" fill="currentColor" stroke="none"/></svg>1/4</button><button type="button" aria-label="Colcheia, 1/8" title="Colcheia" data-num="2" aria-pressed="false"><svg viewBox="0 0 21 26" aria-hidden="true"><ellipse cx="8" cy="20.5" rx="4.8" ry="3.3" transform="rotate(-23 8 20.5)" fill="currentColor"/><rect x="11.5" y="2" width="1.2" height="18" rx="0" fill="currentColor" stroke="none"/><path fill="currentColor" d="M11.5 2h1.2c1 5 9 5 4.1 14-1-2 3-5-5.3-9Z"/></svg>1/8</button>
+</div>
+<div class="pl-tools">
+<button type="button" class="pl-rest" aria-pressed="false" aria-label="Pausa em vez de nota"><svg viewBox="0 0 21 26" aria-hidden="true"><path fill="currentColor" transform="translate(.5 -25) scale(.6)" d="M15 45.5 23 55Q14.8 63.7 23 72L22 73.2Q12 68 16 81Q5 73.1 12.1 69Q15 67.2 20 70L11.1 59Q20.3 51.9 13.4 45.5Z"/></svg>Pausa</button>
+<button type="button" class="pl-dot" aria-pressed="false" aria-label="Ponto de aumento"><svg viewBox="0 0 21 26" aria-hidden="true"><circle cx="11" cy="13" r="2.9" fill="currentColor"/></svg>Ponto</button>
+</div></div></div>
+</div>
+<div class="pl-foot"><div class="pl-where" role="group" aria-label="Posição da janela"><span>Posição</span>
+<button type="button" data-position="left" aria-pressed="false">Esquerda</button>
+<button type="button" data-position="free" aria-pressed="true">Livre</button>
+<button type="button" data-position="right" aria-pressed="false">Direita</button></div>
+<div class="pl-hint" role="status">Arraste a alça ou use as setas.</div></div>
+<span class="pl-sr" id="pal-help">Use as setas para mover. Enter confirma. Escape cancela. Para encaixar, use também os botões de posição.</span>
+<template id="pal-pdf"><svg xmlns="http://www.w3.org/2000/svg" width="680" height="340" viewBox="0 0 680 340"><rect x="0.5" y="0.5" width="679" height="339" rx="11" fill="#eef3f2" stroke="#bcd3cf"/><rect x="0" y="0" width="680" height="54" rx="10" fill="#123536" stroke="none"/><rect x="0" y="40" width="680" height="14" rx="0" fill="#123536" stroke="none"/><g transform="translate(18 14)"><path d="M3 12v5M8.5 7v14M14 3v14M19.5 7v5" stroke="#88e5c9" fill="none" stroke-width="3.2" stroke-linecap="round"/></g><text x="49" y="33" fill="#ffffff" font-family="Helvetica" font-size="17" font-weight="bold">solanomusic</text><rect x="166" y="17" width="1" height="19" rx="0" fill="#53807c" stroke="none"/><text x="181" y="32" fill="#cbe3df" font-family="Helvetica" font-size="13" font-weight="normal">Exercício 01</text><rect x="554" y="5" width="113" height="44" rx="7" fill="#214b4b" stroke="none"/><g transform="translate(566 17)"><path d="M2 3v5h5M2.2 7.8A6.7 6.7 0 1 1 4 14" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><text x="591" y="32" fill="#ffffff" font-family="Helvetica" font-size="13" font-weight="bold">Restaurar</text><rect x="14" y="68" width="652" height="194" rx="8" fill="#ffffff" stroke="#cfdfda"/><text x="31" y="98" fill="#123536" font-family="Helvetica" font-size="14" font-weight="bold">Flauta</text><text x="240" y="98" fill="#405e5a" font-family="Helvetica" font-size="12" font-weight="normal">Compasso 1 · Voz 1</text><g transform="translate(31 105)"><rect x="81" y="19" width="51" height="85" rx="6" fill="#e0f3ed" stroke="none"/><path d="M0 39.5H320M0 51.5H320M0 63.5H320M0 75.5H320M0 87.5H320M.5 39.5v48M311 39.5v48" stroke="#354645" stroke-width="1"/><rect x="315" y="39" width="5" height="49" rx="0" fill="#172c2c" stroke="none"/><path fill="#172c2c" fill-rule="evenodd" d="M28.6 55.7C25 40.8 23 31 30.6 21.3C32.7 18.6 34.6 18 35.9 20C43 31.2 40.4 46.3 31.3 55.8L34.1 68C49.4 65.6 51.3 87.6 38.2 91.2L39.8 99.4C42.2 113.7 21.3 115.5 21.3 104.6C21.3 98.1 30.6 98.1 30.6 103.9Q30.5 108.1 26.5 108.7C32.9 112.5 39.8 108.2 38.1 99.8L36.5 91.7C24.5 94.9 12.1 87.5 12.1 75.5C12.1 65.1 21 57.5 27.9 51.1L28.6 55.7ZM29.5 49.5C35.9 43.3 40.5 30.1 35 27.5C31.2 25.4 25.8 37.2 29.5 49.5ZM30 57C23.6 63.1 15.1 70.1 15.9 78.5C16.7 87.7 26.8 92.6 36.2 90.1L32.8 73.9C26.9 75.3 25 81.6 30.5 85Q31.4 85.6 30.2 85.5C21.3 82.7 22.7 70.6 31.8 68.4ZM34.9 73.5 37.9 89.6C47.5 85.9 44.2 72.8 34.9 73.5Z"/><g fill="#172c2c" fill-rule="evenodd" transform="translate(-38 0)">
+        <path d="M104 40H111L100 55H106V50L111.7 47V55H115V57.3H111.7V60.6L114 61V62.8H103.5V61L106 60.6V57.3H95V55Z"/>
+        <path transform="translate(0 24)" d="M104 40H111L100 55H106V50L111.7 47V55H115V57.3H111.7V60.6L114 61V62.8H103.5V61L106 60.6V57.3H95V55Z"/>
+      </g><rect x="84" y="26" width="2" height="72" rx="1" fill="#00695e" stroke="none"/><ellipse cx="105" cy="75.5" rx="8.1" ry="5.5" transform="rotate(-23 105 75.5)" fill="#00695e"/><rect x="111.1" y="34.5" width="1.6" height="40" rx="0" fill="#00695e" stroke="none"/><path d="M15 45.5 23 55Q14.8 63.7 23 72L22 73.2Q12 68 16 81Q5 73.1 12.1 69Q15 67.2 20 70L11.1 59Q20.3 51.9 13.4 45.5Z" transform="translate(145 0)" fill="#172c2c"/><rect x="235" y="57.5" width="16" height="6" rx="0" fill="#172c2c" stroke="none"/></g><circle cx="35" cy="232" r="3.5" fill="#00695e"/><text x="45" y="237" fill="#00695e" font-family="Helvetica" font-size="13" font-weight="bold">Sol4 · Semínima · 1 tempo</text><rect x="385" y="87" width="252" height="162" rx="11" fill="#dae5e2" stroke="none"/><rect x="385" y="83" width="252" height="162" rx="11" fill="#ffffff" stroke="#91b9b0"/><rect x="387" y="84" width="248" height="47" rx="9" fill="#f1f7f5" stroke="none"/><rect x="387" y="130" width="248" height="1" rx="0" fill="#d6e5e1" stroke="none"/><g transform="translate(397 98)"><circle cx="3" cy="3" r="1.55" fill="#496c66"/><circle cx="3" cy="9" r="1.55" fill="#496c66"/><circle cx="3" cy="15" r="1.55" fill="#496c66"/><circle cx="9" cy="3" r="1.55" fill="#496c66"/><circle cx="9" cy="9" r="1.55" fill="#496c66"/><circle cx="9" cy="15" r="1.55" fill="#496c66"/></g><text x="417" y="112" fill="#123536" font-family="Helvetica" font-size="14" font-weight="bold">Durações</text><text x="491" y="112" fill="#405e5a" font-family="Helvetica" font-size="12" font-weight="normal">Mover</text><g transform="translate(605 99)"><path d="M3 10 8 5l5 5" stroke="#123536" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><rect x="395" y="139" width="73" height="44" rx="7" fill="#ffffff" stroke="#bed4d0"/><g transform="translate(408 148)"><ellipse cx="8" cy="20.5" rx="4.8" ry="3.3" transform="rotate(-23 8 20.5)" fill="#123536"/><rect x="11.5" y="2" width="1.2" height="18" rx="0" fill="#123536" stroke="none"/><ellipse cx="8" cy="20.5" rx="3.8" ry="1.6" transform="rotate(-32 8 20.5)" fill="white"/></g><text x="434" y="166" fill="#123536" font-family="Helvetica" font-size="13" font-weight="bold">1/2</text><rect x="474" y="139" width="73" height="44" rx="7" fill="#00695e" stroke="#00695e"/><g transform="translate(487 148)"><ellipse cx="8" cy="20.5" rx="4.8" ry="3.3" transform="rotate(-23 8 20.5)" fill="#ffffff"/><rect x="11.5" y="2" width="1.2" height="18" rx="0" fill="#ffffff" stroke="none"/></g><text x="513" y="166" fill="#ffffff" font-family="Helvetica" font-size="13" font-weight="bold">1/4</text><rect x="553" y="139" width="73" height="44" rx="7" fill="#ffffff" stroke="#bed4d0"/><g transform="translate(566 148)"><ellipse cx="8" cy="20.5" rx="4.8" ry="3.3" transform="rotate(-23 8 20.5)" fill="#123536"/><rect x="11.5" y="2" width="1.2" height="18" rx="0" fill="#123536" stroke="none"/><path fill="#123536" d="M11.5 2h1.2c1 5 9 5 4.1 14-1-2 3-5-5.3-9Z"/></g><text x="592" y="166" fill="#123536" font-family="Helvetica" font-size="13" font-weight="bold">1/8</text><rect x="395" y="190" width="113" height="44" rx="7" fill="#ffffff" stroke="#bed4d0"/><rect x="514" y="190" width="113" height="44" rx="7" fill="#ffffff" stroke="#bed4d0"/><g transform="translate(419 199)"><path fill="#123536" transform="translate(.5 -25) scale(.6)" d="M15 45.5 23 55Q14.8 63.7 23 72L22 73.2Q12 68 16 81Q5 73.1 12.1 69Q15 67.2 20 70L11.1 59Q20.3 51.9 13.4 45.5Z"/></g><text x="445" y="217" fill="#123536" font-family="Helvetica" font-size="13" font-weight="bold">Pausa</text><circle cx="548" cy="212" r="2.9" fill="#123536"/><text x="563" y="217" fill="#123536" font-family="Helvetica" font-size="13" font-weight="bold">Ponto</text><rect x="1" y="277" width="678" height="62" rx="10" fill="#ffffff" stroke="none"/><rect x="1" y="277" width="678" height="1" rx="0" fill="#d0e0dc" stroke="none"/><text x="15" y="313" fill="#123536" font-family="Helvetica" font-size="13" font-weight="bold">Posição</text><text x="82" y="313" fill="#123536" font-family="Helvetica" font-size="13" font-weight="bold">Esquerda</text><rect x="157" y="286" width="60" height="44" rx="7" fill="#00695e" stroke="none"/><text x="171" y="313" fill="#ffffff" font-family="Helvetica" font-size="13" font-weight="bold">Livre</text><text x="233" y="313" fill="#123536" font-family="Helvetica" font-size="13" font-weight="bold">Direita</text><text x="492" y="313" fill="#405e5a" font-family="Helvetica" font-size="12" font-weight="normal">Arraste a alça ou use as setas.</text></svg></template>
+<script>
+(() => {
+  const root = document.currentScript.closest('.paleta');
+  const el = k => root.querySelector('.pl-'+k);
+  const buttons = k => [...root.querySelectorAll('[data-'+k+']')];
+  const stage = el('stage'), win = el('window'), grip = el('grip');
+  const hint = t => { if(el('hint').textContent !== t) el('hint').textContent=t; };
+  const pressed = (b,v) => b.setAttribute('aria-pressed',String(v));
+  let count=4, dot=false, rest=false;
+  const names={8:'Mínima',4:'Semínima',2:'Colcheia',1:'Semicolcheia'};
+  const restShape = (n,x,fill='#172c2c') => {
+    const d={
+      8:'M-8 57.5h16v6h-16Z',
+      4:'M-2 45.5 6 55Q-2.2 63.7 6 72L5 73.2Q-5 68 -1 81Q-12 73.1 -4.9 69Q-2 67.2 3 70L-5.9 59Q3.3 51.9 -3.6 45.5Z',
+      2:'M-2 75.5 4.1 58Q-7 63-7 55a3.6 3.6 0 1 1 7 1.8Q4 56 6.2 52.8L.4 75.5Z',
+      1:'M-4 81.5 1 64Q-10 69-10 61a3.6 3.6 0 1 1 7 1.8Q0 62 1.6 61L4 52Q-7 57-7 49a3.6 3.6 0 1 1 7 1.8Q4 50 6.2 46.8L-1.7 81.5Z'
+    };
+    return '<path d="'+d[n]+'" transform="translate('+x+' 0)" fill="'+fill+'"/>';
+  };
+  function draw(){
+    const units=count*(dot?1.5:1);
+    const label=names[count]+(dot?' pontuada':'');
+    const value=(units/4).toLocaleString('pt-BR')+(units===4?' tempo':' tempos');
+    let graphics='';
+    if(rest) graphics=restShape(count,105,'#00695e');
+    else {
+      graphics='<g fill="#00695e"><ellipse cx="105" cy="75.5" rx="8.1" ry="5.5" transform="rotate(-23 105 75.5)"/><rect x="111.1" y="34.5" width="1.6" height="40"/>';
+      if(count===8) graphics+='<ellipse cx="105" cy="75.5" rx="6.6" ry="2.4" transform="rotate(-32 105 75.5)" fill="#e0f3ed"/>';
+      if(count===2) graphics+='<path d="M111.1 34.5h1.6c2 11 17 12 7.6 29 1-8 3-14-9.2-20Z"/>';
+      graphics+='</g>';
+    }
+    if(dot) graphics+='<circle cx="119" cy="'+(rest?57.5:69.5)+'" r="2.2" fill="#00695e"/>';
+    const description=[(rest?'Pausa de ':'Sol4, ')+label.toLowerCase()];
+    // Completar primeiro a subdivisão do tempo, depois a metade do compasso.
+    for(let at=units; at<16;) {
+      const n=[8,4,2,1].find(n=>at%n===0 && at+n<=16);
+      graphics+=restShape(n,105+at*14.25+(n===8?24:0));
+      description.push('pausa de '+names[n].toLowerCase());
+      at+=n;
+    }
+    el('figures').innerHTML=graphics;
+    el('music').setAttribute('aria-label','Clave de sol, quatro por quatro. '+description.join(', ')+'.');
+    el('event').textContent=(rest?'Pausa':'Sol4')+' · '+label+' · '+value;
+    buttons('num').forEach(b=>pressed(b,+b.dataset.num===count));
+    pressed(el('rest'),rest);
+    pressed(el('dot'),dot);
+  }
+  buttons('num').forEach(b=>b.onclick=()=>{count=+b.dataset.num;draw();});
+  el('rest').onclick=()=>{rest=!rest;draw();};
+  el('dot').onclick=()=>{dot=!dot;draw();};
+
+  const narrow=()=>stage.clientWidth<580;
+  const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
+  const limit=()=>stage.clientWidth-win.offsetWidth;
+  let state={mode:'free',side:'right',gap:42,y:28}, moving=null;
+  const coords=(x,y)=>{
+    win.style.left=x+'px';
+    win.style.top=clamp(y,6,stage.clientHeight-win.offsetHeight-6)+'px';
+  };
+  function place(){
+    const {mode,side,gap,y}=state;
+    if(mode==='free') delete stage.dataset.dock;
+    else stage.dataset.dock=side;
+    stage.dataset.side=side;
+    buttons('position').forEach(b=>pressed(b,b.dataset.position===mode));
+    if(!narrow()) coords(side==='left'?gap:limit()-gap,y);
+  }
+  function preview(x,y){
+    const w=limit();
+    moving.x=clamp(x,8,w-8);
+    moving.y=clamp(y,6,stage.clientHeight-win.offsetHeight-6);
+    coords(moving.x,moving.y);
+    const snap=moving.x<=24?'left':w-moving.x<=24?'right':'';
+    if(snap) stage.dataset.snap=snap;
+    else delete stage.dataset.snap;
+    const name=snap==='left'?'Encaixar à esquerda':snap==='right'?'Encaixar à direita':'Posição livre';
+    hint(name+(moving.id==null?' · Enter confirma · Esc cancela':' · Esc cancela'));
+  }
+  function start(id=null){
+    if(narrow() || moving) return;
+    moving={id,x:win.offsetLeft,y:win.offsetTop};
+    win.dataset.busy='';
+    delete stage.dataset.dock;
+    preview(moving.x,moving.y);
+  }
+  function finish(apply){
+    if(!moving) return;
+    const {id,x,y}=moving;
+    moving=null;
+    const mode=stage.dataset.snap||'free';
+    delete win.dataset.busy;
+    delete stage.dataset.snap;
+    if(id!=null && grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
+    if(apply){
+      const side=x<limit()/2?'left':'right';
+      const gap=mode==='free'?Math.min(52,x,limit()-x):13;
+      state={mode,side,gap,y};
+      hint(mode==='free'?'Paleta livre · Pauta visível.':mode==='left'?'Encaixada à esquerda.':'Encaixada à direita.');
+    }else hint('Movimento cancelado.');
+    place();
+  }
+  grip.onpointerdown=e=>{
+    if(e.button!==0 || !e.isPrimary || narrow()) return;
+    if(moving) finish(false);
+    grip.focus({preventScroll:true});
+    grip.setPointerCapture(e.pointerId);
+    start(e.pointerId);
+    moving.dx=e.clientX-moving.x;
+    moving.dy=e.clientY-moving.y;
+  };
+  grip.onpointermove=e=>{
+    if(moving && moving.id===e.pointerId) preview(e.clientX-moving.dx,e.clientY-moving.dy);
+  };
+  grip.onpointerup=e=>{
+    if(!moving || moving.id!==e.pointerId)return;
+    preview(e.clientX-moving.dx,e.clientY-moving.dy);
+    finish(true);
+  };
+  grip.onpointercancel=grip.onlostpointercapture=e=>{
+    if(moving && moving.id===e.pointerId) finish(false);
+  };
+  grip.onkeydown=e=>{
+    if(narrow()) return;
+    if(e.key==='Escape' && moving){
+      e.preventDefault(); e.stopPropagation(); finish(false);return;
+    }
+    if(e.key==='Enter'||e.key===' '){
+      e.preventDefault();
+      if(!e.repeat) moving?finish(true):start();
+      return;
+    }
+    const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!delta || (moving && moving.id!=null)) return;
+    e.preventDefault();e.stopPropagation();
+    if(!moving) start();
+    const step=e.shiftKey?32:12;
+    preview(moving.x+delta[0]*step,moving.y+delta[1]*step);
+  };
+  grip.onblur=()=>finish(false);
+  window.addEventListener('blur',()=>finish(false));
+  grip.onclick=e=>{if(e.detail===0) moving?finish(true):start();};
+  buttons('position').forEach(b=>b.onclick=()=>{
+    finish(false);
+    const mode=b.dataset.position;
+    state={mode,side:mode==='free'?state.side:mode,gap:mode==='free'?42:13,y:28};
+    place();
+    hint(mode==='free'?'Arraste a alça ou use as setas.':mode==='left'?'Encaixada à esquerda.':'Encaixada à direita.');
+  });
+  const mini=compact=>{
+    win.toggleAttribute('data-mini',compact);
+    el('collapse').setAttribute('aria-expanded',String(!compact));
+    el('collapse').setAttribute('aria-label',(compact?'Abrir':'Recolher')+' Durações');
+    place();
+  };
+  el('collapse').onclick=()=>mini(!win.hasAttribute('data-mini'));
+  function tray(above){
+    stage.toggleAttribute('data-above',above);
+    const next=above?'Abaixo':'Acima';
+    el('tray').querySelector('span').textContent=next;
+    el('tray').setAttribute('aria-label',next+' da pauta');
+  }
+  el('tray').onclick=()=>tray(!stage.hasAttribute('data-above'));
+  el('reset').onclick=()=>{
+    tray(false);
+    finish(false);
+    state={mode:'free',side:'right',gap:42,y:28};
+    mini(false);hint('Posição restaurada. A música foi mantida.');
+  };
+  let w=stage.clientWidth;
+  const resize=()=>{
+    if(w===stage.clientWidth) return;
+    w=stage.clientWidth;
+    const refocus=narrow() ? document.activeElement===grip || el('where').contains(document.activeElement) : document.activeElement===el('tray');
+    finish(false);place();
+    if(refocus) el('collapse').focus({preventScroll:true});
+  };
+  if(window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+  else window.addEventListener('resize',resize);
+  place();
+})();
+</script>
+</div>

@@ -1,0 +1,7 @@
+C1|Y10|UgwUEGMufW6M2Bw6OYt4AaABAg|A TAB simples deixou sem resposta a afinação por corda do violão tenor.|Exibir afinação e ordem das cordas na criação e na edição. Salvar um perfil reutilizável.
+C2|Y10|UgwRk1E13MAQjjyAobF4AaABAg|Uma pessoa procurou a ferramenta para levar exercícios ao Word.|Disponibilizar “Copiar trecho como imagem” na seleção e exportar PNG se o navegador impedir a cópia.
+C3|Y10|UgwCds538Y5a3BCD7JJ4AaABAg|Como colocar sete compassos em uma linha?|Oferecer “Compassos por sistema” na região selecionada. Alertar quando a legibilidade ficar comprometida.
+C4|Y03|Ugy073fx5KxULGUV7M14AaABAg|A pessoa queria uma anacruse de semicolcheia numa peça já escrita.|Permitir criar 1/16 antes do primeiro compasso, sem alterar a métrica exibida nem remanejar a obra.
+C5|Y03|UgwMsARJnkkEn57RRzB4AaABAg|Como reduzir espaço entre as pautas em claves de sol e fá?|Alça e campo numérico em milímetros. Alertar sobre colisões e permitir restaurar o automático.
+C6|Y09|UgxSSidls2d6xIjNclt4AaABAg|Dificuldade com agrupamentos de notas e início acéfalo.|Separar barras de união do ajuste de duração. Explicar a diferença entre pausa inicial e anacruse.
+C7|Y10|Ugyeet3lCC6IBVSVZL54AaABAg|O avanço para a próxima nota não se comportava como esperado.|Explicitar se as setas percorrem eventos ou tempos de reprodução. Dar retorno visual imediato.

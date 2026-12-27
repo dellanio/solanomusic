@@ -1,0 +1,128 @@
+E1|Encore 5 · manual em inglês, GVOX / Passport|pp. 26–28, 44–46, 69–72, 102–103, 111–115, 120–121, 126, 161–162|https://www.musictime.de/encore_handbuch/Encore-5-Manual.pdf#page=1
+E2|Encore 5 · manual em português, GVOX / Passport|Folha de rosto, letra na p. 67 e transposição na p. 108|https://wimelo.com/wp-content/uploads/2016/10/Manual-do-Encore-GVOX.pdf#page=2
+E3|Passport Music · fórum do produto|Relato individual sobre exportação XML e conteúdo ausente|https://passportmusic.com/topic/encore/
+F1|Finale · Note entry|Simple Entry, Speedy Entry, HyperScribe e arquivos MIDI|https://usermanuals.finalemusic.com/FinaleWin/Content/Finale/Note_entry.htm?Highlight=note+entry
+F2|Finale · Simple Entry Options|Excesso rítmico, pausas e camadas|https://usermanuals.finalemusic.com/FinaleWin/Content/Finale/IDD_SIMPLE_OPTIONS.htm
+F3|Finale · Simple Entry Tuplets|Proporções e grupos já escritos|https://usermanuals.finalemusic.com/FinaleWin/Content/Finale/SIMPLETUPLETS.htm
+F4|Finale · Transposing instruments|Vista em som real e mudanças de instrumento|https://usermanuals.finalemusic.com/FinaleWin/Content/Finale/Transposing_instruments.htm
+F5|Finale · Transposing music|Transposição do material selecionado|https://usermanuals.finalemusic.com/FinaleWin/Content/Finale/Transposing_music.htm
+F6|Finale · Linking Details for Linked Parts|Vínculos, posições, visibilidade e exceções|https://usermanuals.finalemusic.com/FinaleWin/Content/Finale/Linking_Details_for_Linked_Parts.htm
+F7|Finale · Percussion|Relação entre mapa MIDI e símbolo gráfico|https://usermanuals.finalemusic.com/FinaleWin/Content/Finale/Percussion.htm
+F8|Finale · Export submenu|PDF, áudio, MIDI, MusicXML e lotes|https://usermanuals.finalemusic.com/FinaleWin/Content/Finale/sub-export.htm?Highlight=export+pdf
+F9|Finale · Save As Audio File|Restrição de MP3 com a opção Play Through VST|https://usermanuals.finalemusic.com/FinaleWin/Content/Finale/IDD_SAVEASAUDIO.htm
+F10|Finale · MIDI files|Organização em tipos 0 e 1|https://usermanuals.finalemusic.com/FinaleWin/Content/Finale/MIDI_files.htm
+F11|Finale · What’s new|Histórico da série 27, MusicXML e exportação|https://usermanuals.finalemusic.com/FinaleWin/Content/Finale/What_s_new.htm
+F12|MakeMusic · comunicado de 2024|Encerramento do desenvolvimento do Finale|https://www.makemusic.com/press-room/press-releases-2024/makemusic-sunsets-finale/
+M1|MuseScore Studio · Inserindo notas e pausas|Entradas, duração e altura|https://handbook.musescore.org/pt_br/basics/entering-notes-and-rests
+M2|MuseScore Studio · Working with multiple voices|Limites das vozes, filtros e fusão de ritmos|https://handbook.musescore.org/en_gb/basics/working-with-multiple-voices
+M3|MuseScore Studio · Lyrics|Sílabas, melismas, navegação e estrofes|https://handbook.musescore.org/text/lyrics
+M4|MuseScore Studio · Cifras|Tipos e convenções de símbolos harmônicos|https://handbook.musescore.org/pt_br/text/chord-symbols
+M5|MuseScore Studio · Inputting percussion notation|Painel de percussão, audição e mapeamento|https://handbook.musescore.org/idiomatic-notation/percussion/inputting-percussion-notation
+M6|MuseScore Studio · File export|Seleção de partes e formatos disponíveis|https://handbook.musescore.org/file-management/file-export
+M7|MuseScore Studio · Acessibilidade|Teclado e tecnologias assistivas|https://handbook.musescore.org/pt_br/navigation/accessibility
+D1|Dorico Pro 6.2 · Layouts|Conteúdo musical compartilhado e formatação local|https://www.steinberg.help/r/dorico-pro/6.2/en/dorico/topics/setup_mode/setup_mode_layouts_c.html
+D2|Dorico Pro 6.2 · Insert mode|Deslocamento rítmico, escopo e limite|https://www.steinberg.help/r/dorico-pro/6.2/en/dorico/topics/write_mode/write_mode_insert_mode/write_mode_insert_mode_c.html
+D3|Dorico Pro 6.2 · Creating custom instruments|Claves, família, transposição e extensão|https://www.steinberg.help/r/dorico-pro/6.2/en/dorico/topics/library/library_instruments_custom_creating_t.html
+D4|Dorico Pro 6.2 · Instrument changes|Mesmo músico, múltiplos instrumentos|https://www.steinberg.help/r/dorico-pro/6.2/en/dorico/topics/setup_mode/setup_mode_instrument_changes_c.html
+D5|Dorico Pro 6.2 · Microtonal playback|Reprodução condicionada ao instrumento virtual|https://www.steinberg.help/r/dorico-pro/6.2/en/dorico/topics/library/library_tonality_systems_custom_playback_r.html
+S1|Sibelius · Reference Guide 2024.3|Magnetic Layout, colisões e navegação, p. 655|https://resources.avid.com/SupportFiles/Sibelius/2024.3/Sibelius_Reference.pdf#page=655
+S2|Sibelius · Reference Guide 2024.3|§9.1 Working with Parts, p. 702|https://resources.avid.com/SupportFiles/Sibelius/2024.3/Sibelius_Reference.pdf#page=702
+L1|Flat · Modo offline|Disponibilidade no aparelho e retorno à rede|https://help.flat.io/pt-br/music-notation-software/offline/
+L2|Flat · Histórico|Sincronização, recuperação e consulta de revisões|https://help.flat.io/pt-br/music-notation-software/history/
+L3|Flat · Importação|Preferência por MusicXML e limites do legado|https://help.flat.io/pt-br/music-notation-software/import/
+L4|Flat · Instrumentos|Definição de pautas, som e mapa de percussão|https://help.flat.io/pt-br/music-notation-software/instruments/
+L5|Flat · Afinação e capotraste|Cordas e efeito nas alturas|https://help.flat.io/pt-br/music-notation-software/tuning/
+A1|Soundslice · Working with tablature|Pauta e TAB vinculadas|https://www.soundslice.com/help/en/creating/instruments/234/tablature/
+A2|Soundslice · Looping|Seleção de trecho para estudo e limites|https://www.soundslice.com/help/en/player/basic/4/looping/
+N1|Noteflight · Viewing and Playing Parts|Visibilidade, reprodução e mixagem na exportação|https://support.noteflight.com/hc/en-us/articles/360057613971-Viewing-and-Playing-Parts
+N2|Noteflight · Transposição na impressão|Diferença de tonalidade entre parte e grade|https://support.noteflight.com/hc/en-us/articles/5863066479380-Why-Are-My-Individual-Parts-Printing-and-Exporting-With-Different-Pitches
+T1|Firebase Auth · Google Sign-In|Provedor Google, pop-up e redirecionamento|https://firebase.google.com/docs/auth/web/google-signin
+T2|Firebase Admin · Verify ID Tokens|Identificação da sessão no servidor|https://firebase.google.com/docs/auth/admin/verify-id-tokens
+T3|Google Identity Services · Token model|Incremento de permissões e vencimento do acesso|https://developers.google.com/identity/oauth2/web/guides/use-token-model
+T4|Drive API · Scopes|Acesso por arquivo com drive.file e Picker|https://developers.google.com/workspace/drive/api/guides/api-specific-auth
+T5|Drive API · Uploads|Envio simples, multipart e retomável|https://developers.google.com/workspace/drive/api/guides/manage-uploads
+T6|Drive API · Files|fileId, version, modificações e metadados|https://developers.google.com/workspace/drive/api/reference/rest/v3/files
+T7|Cloud Firestore · Offline|Persistência local e última escrita prevalecente|https://firebase.google.com/docs/firestore/manage-data/enable-offline
+T8|Cloud Firestore · Quotas|Tamanho máximo de documento|https://firebase.google.com/docs/firestore/quotas
+T9|Brasil · Lei 13.709/2018, LGPD|Arts. 6º, 14, 18 e 46, princípios, direitos e segurança|https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm
+X1|MusicXML 4.0 · W3C Music Notation Community Group|Especificação de intercâmbio e contêiner MXL|https://www.w3.org/2021/06/musicxml40/
+X2|MusicXML · transpose|Intervalo da escrita para o som|https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/transpose/
+X3|MusicXML · unpitched|Percussão sem altura definida|https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/unpitched/
+X4|MusicXML · staff-tuning|Afinação da pauta por linha|https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/staff-tuning/
+X5|MIDI Association · Standard MIDI Files|Arquivos e faixas de eventos|https://midi.org/standard-midi-files
+X6|MIDI Association · General MIDI Level 1|Programas de referência para reprodução|https://midi.org/general-midi-level-1
+X7|MDN · Web MIDI API|Disponibilidade restrita e contexto seguro|https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API
+X8|W3C · Web Audio API|Agendamento e contexto de áudio|https://www.w3.org/TR/webaudio-1.0/
+X9|SMuFL 1.4 · Standard Music Font Layout|Convenção de glifos musicais|https://www.w3.org/2021/03/smufl14/
+X10|W3C · WCAG 2.2|Teclado, foco, contraste, arrastar e tamanho de alvo|https://www.w3.org/TR/WCAG22/
+X11|VexFlow · documentação do projeto|Candidato para desenho da notação web|https://github.com/vexflow/vexflow
+X12|OpenSheetMusicDisplay · documentação|Leitura e visualização de MusicXML|https://github.com/opensheetmusicdisplay/opensheetmusicdisplay
+X13|FFmpeg · codecs de áudio|Avaliar codificação MP3 e distribuição licenciada|https://ffmpeg.org/ffmpeg-codecs.html#libmp3lame
+B1|Flat · tabela de preços|Basic e Power, limite de partituras e instrumentos|https://flat.io/pricing/
+B2|Flat · assinatura individual|Exportações e restrições da versão grátis|https://help.flat.io/en/general/which-flat-subscrption-is-the-best-for-me/
+B3|Flat Desktop · planos e perguntas frequentes|Windows e macOS, edição local, sincronização e saídas|https://flat.io/desktop
+B4|Flat · contas e acesso|Entrada com Google e contas duplicadas|https://help.flat.io/en/general/two-accounts-or-missing-scores/
+B5|Flat · Google Drive e Classroom|Integração com pasta e permissões, artigo atualizado em 2023|https://blog.flat.io/updating-google-classroom-and-google-drive-support-on-flat/
+B6|Flat · referência da API|Campo googleDriveFolder na criação de partitura|https://flat.io/developers/docs/api/reference
+B7|Noteflight · planos|Basic e Premium, limite de partituras|https://www.noteflight.com/plans
+B8|Noteflight · guia de uso|Exporting Files, impressão de partes e instrumentos Basic|https://www.noteflight.com/guide/new
+B9|Noteflight · formatos de entrada e saída|Saídas Premium e limitação de áudio no Safari|https://support.noteflight.com/hc/en-us/articles/360021512951-Importing-and-Exporting-Music
+B10|Noteflight · conexão com Google|Contas Basic vinculadas e ambientes de ensino|https://support.noteflight.com/hc/en-us/articles/5748538711316-Troubleshooting-Student-and-Teacher-Login-issues-with-a-Google-Classroom-Integrated-Noteflight-Learn-site
+B11|Soundslice · planos|Criação ilimitada, arquivos e créditos de digitalização|https://www.soundslice.com/plans/
+B12|Soundslice · exportação|Cinco formatos, planos pagos e limites de MP3 e MIDI|https://www.soundslice.com/help/en/creating/slice-manager/161/exporting/
+B13|Soundslice · login|Métodos exibidos no formulário público|https://www.soundslice.com/login/
+B14|Soundslice · formatos de entrada|Visão geral da importação de partituras|https://www.soundslice.com/help/en/creating/importing/61/overview/
+B15|Soundslice · migração do Finale|Sem leitura de arquivo nativo, caminho por MusicXML|https://www.soundslice.com/help/en/creating/importing/67/finale/
+B16|ScoreCloud · planos lado a lado|Free, Plus, Songwriter e Pro. Ver itens próprios do Studio|https://scorecloud.com/plans-comparison-chart/
+B17|ScoreCloud · central de ajuda|Studio, sistema operacional e formatos de saída|https://scorecloud.com/support/
+B18|ScoreCloud · portal de inscrição|Menção indexada a login Google no portal Pro|https://my.scorecloud.com/plans/get/pro/monthly
+B19|MuseScore Studio · migração do Finale|Conversão separada do .musx, plataformas e gratuidade|https://musescore.org/en/finale-to-musescore
+B20|MuseScore · publicar no MuseScore.com|Conta online e cadastro com Google|https://handbook.musescore.org/file-management/publish-to-musescore.com
+B21|MuseScore · discussão sobre Encore|Demanda por importação e limites do planejamento divulgado|https://musescore.org/en/comment/1339451
+B22|Dorico SE · edição gratuita|PDF, MP3 e ativação da edição|https://www.steinberg.net/dorico/se/
+B23|Dorico SE 6.2 · Players|Até oito intérpretes ou naipes e leitura acima do limite|https://www.steinberg.help/r/dorico-se/6.2/en/dorico/topics/setup_mode/setup_mode_players_c.html
+B24|Dorico SE 6.2 · Exporting MIDI|Procedimento de exportação da edição SE|https://www.steinberg.help/r/dorico-se/6.2/en/dorico/topics/project_file_handling/project_file_handling_midi_exporting_t.html
+B25|Dorico SE 6.2 · Exporting MusicXML files|Saída MusicXML na edição SE|https://www.steinberg.help/r/dorico-se/6.2/en/dorico/topics/project_file_handling/project_file_handling_musicxml_files_exporting_t.html
+B26|Steinberg · fórum sobre arquivos Finale|Caminho por XML e ausência de leitura nativa relatada|https://forums.steinberg.net/t/open-finale-files-in-dorico-directly-without-xml-export/930530
+B27|Avid · Sibelius First, outubro de 2025|Limite atualizado, cadastro, plataformas e impressão|https://www.avid.com/es/resource-center/sibelius-october-2025-release
+B28|Avid · comparação de edições|Coluna First, vozes e opções de importação e exportação|https://www.avid.com/sibelius/comparison
+B29|Avid · First, salvamento local e PDF|Distinção entre salvar .sib e exportar PDF|https://kb.avid.com/pkb/articles/en_US/compatibility/Is-export-to-PDF-and-local-saving-possible-in-Sibelius-First
+B30|Avid · Sibelius para dispositivos móveis|Abertura de arquivos do Drive pelo sistema, p. 13|https://resources.avid.com/SupportFiles/Sibelius/2025.10/Using_Sibelius_for_mobile.pdf#page=13
+R1|Steinberg · rcmdavid|Montagem de quatro exercícios numa só página no Dorico 3.5|https://forums.steinberg.net/t/joining-flows-together-on-one-page/975954
+R2|Google Play Brasil · Flat para Android|Caio Samuel e Éricles Ribeiro ferraz. A listagem varia por consulta|https://play.google.com/store/apps/details?hl=pt_BR&id=com.tutteo.flat
+R3|Trustpilot · Flat|Colin Rowley, dificuldade com menus suspensos|https://www.trustpilot.com/review/flat.io
+R4|Trustpilot · Noteflight|mr flame, falha de acesso ao tentar salvar|https://www.trustpilot.com/review/noteflight.com
+R5|Trustpilot · Soundslice|Chace, oitava na entrada por teclado|https://www.trustpilot.com/review/soundslice.com
+R6|App Store Brasil · Flat|LizHchr, relato sobre salvamento e travamento|https://apps.apple.com/br/app/flat-editor-de-partituras/id1177592149
+R7|Reddit · r/Musescore|Samstercraft comenta seleção e articulação no Flat|https://www.reddit.com/r/Musescore/comments/1j0qsej/comment/mfonhou/
+R8|App Store EUA · Sibelius|Puzzle Paramour, posição do teclado e resposta da Avid|https://apps.apple.com/us/app/sibelius/id1503221259?platform=iphone&see-all=reviews
+R9|Reddit · r/musicproduction|TopUnderstanding5305, MIDI do Noteflight|https://www.reddit.com/r/musicproduction/comments/1gbzgl9/comment/n2vrdho/
+R10|Reddit · r/composer|ebks, transição do Finale para o Dorico|https://www.reddit.com/r/composer/comments/1hbe9ae/how_to_make_the_transition_from_finale_to_dorico/
+R11|Steinberg · Chris_Lee|Encore 5.0.6 e cifras ausentes no XML. Ver também resposta 11|https://forums.steinberg.net/t/chord-symbols-not-importing-in-musicxml-files-from-encore-to-dorico-3-5/691358
+R12|Steinberg · dhcfield|Conversão do Finale para Dorico Pro 4, trecho ausente|https://forums.steinberg.net/t/incomplete-musxml-import-from-finale-to-dorico/820599
+R13|Passport Music · Encore 5.0.2|Dificuldade de uso em Windows 11 e acesso ao acervo|https://passportmusic.com/topic/encore-5-0-2-in-windows-11/
+R14|Reddit · r/Choir|iPlayKeys, leitura óptica no Soundslice|https://www.reddit.com/r/Choir/comments/1wxro0f/comment/pdx83oq/
+R15|Passport Music · migração de partituras|Retrabalho com arquivos antigos do Encore|https://passportmusic.com/topic/if-you-moved-on-from-encore-what-are-you-now-using/
+K1|music21 · leitor e conversores|Análise de estrutura e comparação de MusicXML|https://music21.org/music21docs/moduleReference/moduleConverter.html
+K2|music21 · código e termos|Licença do código e exceções para acervo e terceiros|https://github.com/cuthbertLab/music21
+K3|Mido · arquivos e mensagens MIDI|Ferramenta independente para verificar .mid|https://github.com/mido/mido
+K4|FluidSynth · biblioteca de síntese|Motor para instrumentos SoundFont 2|https://github.com/FluidSynth/fluidsynth
+K5|FluidSynth · manual|Renderização e opções de saída de áudio|https://www.fluidsynth.org/wiki/UserManual/
+K6|Verovio · biblioteca de gravação musical|MEI, MusicXML e SVG para comparação gráfica|https://github.com/rism-digital/verovio
+K7|Enc2MusicXML · conversor experimental|Limitações de letra, articulação e quiálteras aninhadas|https://github.com/lvinken/Enc2MusicXML
+K8|OpenMusx · Denigma|Ferramenta de conversão de arquivos do Finale|https://github.com/openmusx/denigma
+K9|OpenMusx · musxdom|Modelo de dados para o formato EnigmaXML|https://github.com/openmusx/musxdom
+K10|OWASP · recebimento de arquivos|Limites, formatos e isolamento|https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+K11|W3C · WCAG 2.2, critério 2.5.7|Alternativas sem movimento de arrastar|https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html
+K12|Superpowers · obra|Visão geral da metodologia|https://github.com/obra/superpowers
+K13|Superpowers · brainstorming|Definir a necessidade e confrontar alternativas|https://github.com/obra/superpowers/blob/main/skills/brainstorming/SKILL.md
+K14|Superpowers · writing plans|Dividir por responsabilidades, dependências e testes|https://github.com/obra/superpowers/blob/main/skills/writing-plans/SKILL.md
+K15|Superpowers · desenvolvimento guiado por testes|Observar a falha, implementar o mínimo e verificar|https://github.com/obra/superpowers/blob/main/skills/test-driven-development/SKILL.md
+Z1|Noteflight · cota do plano Basic|Confirma o limite de dez partituras editáveis, inclusive cópias|https://www.noteflight.com/purchasing-and-selling
+Z2|Noteflight · impressão|Distingue impressão da grade de partes individuais|https://support.noteflight.com/hc/en-us/articles/360030499232-Printing-Scores
+Z3|Noteflight · vantagens do Premium|Instrumentos, mixer, impressão, modelos e transcrição|https://support.noteflight.com/hc/en-us/articles/360020463631-Noteflight-Premium-Benefits
+Z4|Dorico SE 6.2 · áudio|Exportar para MP3, WAV ou FLAC no manual SE|https://www.steinberg.help/r/dorico-se/6.2/en/dorico/topics/project_file_handling/project_file_handling_audio_exporting_t.html
+Z5|Dorico SE 6.2 · PDF|Exportar páginas e intervalos em formatos gráficos|https://www.steinberg.help/r/dorico-se/6.2/en/dorico/topics/print_mode/print_mode_layouts_exporting_as_graphics_files_t.html
+Z6|Trustpilot · avaliação de Colin Rowley|Link individual sem acesso direto. Texto lido em R3|https://www.trustpilot.com/reviews/6a6234c807e5841f1ee5cbd3
+Z7|Trustpilot · avaliação de mr flame|Link individual sem acesso direto. Texto lido em R4|https://www.trustpilot.com/reviews/69989d3295a650fbc80245f0
+Z8|Trustpilot · avaliação de Chace|Link individual sem acesso direto. Texto lido em R5|https://www.trustpilot.com/reviews/670e8863994d852d22a27a67

@@ -1,0 +1,597 @@
+@Decisões|Para quem o SolanoMusic deve começar|Recomendação para o primeiro piloto em português brasileiro. Atender professores que também fazem arranjos para alunos, corais ou pequenos conjuntos, incluindo quem vem do Encore.
+## O problema que merece prioridade
+O professor tem hora para começar a aula. Ele precisa juntar exercícios, mudar uma parte para outro instrumento, imprimir e ouvir o resultado. Uma sessão expirada ou uma quebra de página inesperada pode inutilizar o material no momento do uso. Há relatos diretos dos dois problemas. [R1] [R2]
+|26 37 37|Recorte|Dor observada|Decisão e prova
+|Professores que adaptam repertório|Retrabalho para reunir trechos e risco de não acessar a partitura na aula.|**Público inicial.** Preparar quatro exercícios de uma linha e recuperar a cópia de aula em conexão instável. [R1] [R2] [C2]
+|Músicos e arranjadores de pequenos grupos|Oitava inesperada, edição repetitiva e MIDI que precisa de revisão.|**Segundo recorte.** Editar uma seleção, gerar partes transpostas e abrir o MIDI em outro programa. [R5] [R7] [R9]
+|Ex-usuários com acervo do Encore|O programa antigo pode não abrir. Cifras e letra podem faltar após conversão.|**Dor mais aguda.** Recuperar um arquivo sem redigitar. Criar um estudo de viabilidade à parte, com critérios de fidelidade antes de prometer suporte. [R11] [R13] [R15]
+## Como confirmar essa escolha
+Recrutar 12 pessoas, quatro por tarefa predominante. Registrar também quem pertence a mais de um grupo. Pedir que demonstrem o último trabalho real, quanto demorou, que parte repetem e o que não conseguiram entregar. Usar apenas arquivos próprios ou autorizados.
+^Hipótese falsificável|Priorizar o fluxo docente se pelo menos 3 de 4 professores confirmarem uso semanal e concluírem o exercício de aula com ganho de tempo em relação ao processo atual. Se precisarem sobretudo recuperar .enc, reavaliar a prioridade do conversor. A amostra orienta o piloto, sem estimar o mercado.
+
+@Decisões|Auditoria da primeira edição|A edição 1.0 descrevia o editor em detalhe. O que ainda faltava para decidir por onde começar e o que anunciar?
+|25 29 46|Critério|Edição 1.0|Mudança nesta revisão
+|Público|Parcial. Havia exemplos e participantes para o piloto.|Escolha explícita do primeiro grupo, tarefa semanal, perfil secundário e hipótese para rejeitar a escolha.
+|Concorrentes|Parcial. Predominavam recursos de manuais, inclusive edições profissionais.|Oito ofertas em sete famílias. Comparação separada de gratuidade, exportações, identidade, Drive, .enc e .musx. Distinção entre limite de pautas e de músicos.
+|Dores reais|Havia sínteses do YouTube. Faltavam depoimentos literais em outras fontes.|Trechos curtos no idioma original, contexto, fonte clicável, incerteza e consequência para o produto.
+|Edição e bibliotecas|Motor gráfico citado. Faltava delimitar as responsabilidades do servidor e do modelo de edição.|Divisão entre desenho, comandos, validação, conversão, áudio e armazenamento. Critérios para descartar uma dependência.
+|Interface|Exemplos de escrita e exportação. Faltavam regras de arraste e recuperação de painéis.|Fluxos e hierarquia definidos antes das figuras. Tipografia, cores, encaixe, comportamento em tela pequena e alternativa ao arraste.
+|Planejamento|Seis etapas e 22 testes. A execução ainda era ampla.|Metas menores com dependências, casos negativos, tarefas verificáveis e plano editável em Markdown. Os testes antigos permanecem como regressão.
+## Limite do compromisso
+PDF, MP3, MIDI, Google e Drive continuam no escopo de lançamento. MusicXML é a ponte inicial de migração. A prova de leitura .enc e .musx começa cedo. Sua liberação para o público depende de resultados medidos por formato e versão.
+^Regra comercial proposta|Mostrar restrições antes de criar ou importar. Manter download do projeto e portabilidade das obras do próprio autor. Preço, franquia de armazenamento e custo por renderização ainda precisam de medição e decisão comercial.
+
+@Decisões|O que precisa funcionar no primeiro ensaio|Uma pessoa escreve a música uma vez. Quem rege, toca, canta ou estuda recebe o material certo, sem redigitação.
+## A experiência que define o produto
+Uma professora entra com o Google, abre um modelo de voz e instrumentos, acrescenta uma anacruse e corrige uma nota na parte do clarinete. A grade recebe a correção. Ela ajusta a virada de página só para o clarinetista, ouve uma passagem e entrega PDFs transpostos, MP3 de estudo e MIDI para o arranjador. Uma cópia editável fica no Google Drive.
+|24 76|Prioridade|Compromisso de produto
+|P0 · lançamento|Editor online em português brasileiro, login Google via Firebase, biblioteca privada, recuperação, Drive, notação tradicional, letra, cifras, percussão, TAB, partes vinculadas e exportação em PDF, MP3, MIDI e MusicXML. Instrumento personalizado e folha de exercícios desde a primeira versão.
+|P1 · expansão|Mais perfis de instrumento, captura MIDI em tempo real, edição avançada de orquestra, marcações especializadas, mixagens em lote e compartilhamento por convite. A ativação depende dos testes de cada família.
+|P2 · pesquisa|Coedição simultânea, reconhecimento óptico de partituras, leitura nativa de formatos proprietários e sistemas de escrita especializados. Só divulgar compatibilidade depois de medi-la.
+## Três decisões para aprovar
+**Uma obra por arranjo.** A grade, as partes e a TAB representam os mesmos eventos. A folha reúne blocos independentes. Duplicar um bloco cria novos eventos.
+**Salvamento independente do Drive.** A conta mantém o original, com recuperação local em aparelho confiável. O Drive recebe uma cópia editável, com data e revisão próprias.
+**Catálogo aberto.** O músico pode cadastrar o que falta. Cada perfil informa separadamente se há notação, reprodução aproximada ou timbre próprio.
+^Como interpretar|Este documento especifica uma plataforma a desenvolver. Prioridades, números de catálogo e metas de desempenho são propostas para validação. Os exemplos interativos demonstram decisões de interface, sem acessar contas, tocar áudio ou gravar arquivos.
+
+@Pesquisa|Como ler as evidências|O estudo dos oito editores de referência e de 16 vídeos foi ampliado com a análise de oito ofertas gratuitas e depoimentos públicos.
+|24 76|Material|Método e limite
+|Manuais|Consulta dirigida por tarefa nas edições identificadas. Foram comparados comportamentos descritos, sem ensaio de bancada dos aplicativos. Os identificadores entre colchetes abrem as fontes.
+|YouTube|Leitura das descrições e capítulos de 16 vídeos, com conferência de trechos de dez transcrições e de comentários públicos selecionados. Consulta em 27 de dezembro de 2026. As legendas automáticas podem conter erros.
+|Recorrência|Apenas as nove lives de 2023 do mesmo canal entram na contagem. Seleção intencional. Cada assunto conta uma vez por live, mesmo que seja repetido. Um vídeo pode entrar em vários temas.
+|Interpretação|Uma dúvida indica dificuldade de descoberta. Um tutorial mostra um caminho. Uma crítica ou um relato registra uma experiência específica. Nenhum deles prova a causa, a frequência na população ou um defeito ainda presente.
+## Quais referências entram na comparação
+**Encore e Finale** ajudam a detalhar os hábitos de quem já escreve com atalhos, partes e MIDI. O encerramento do desenvolvimento do Finale reforça o valor de manter a obra exportável. [F12]
+**MuseScore Studio, Dorico Pro e Sibelius** ajudam a decidir como tratar vozes, paginação, instrumentos, colisões e vínculos. **Flat, Soundslice e Noteflight** oferecem exemplos de edição e estudo no navegador.
+^Limite importante sobre o Encore|As folhas de rosto localizadas em inglês e português identificam a versão 5. Não encontrei um manual que confirme “5.3”. Não presumi equivalência com 5.0.3. As páginas citadas adiante seguem a numeração impressa da edição inglesa, salvo indicação. [E1] [E2]
+
+@Pesquisa|Encore 5 e a escrita rápida|O princípio mais útil é manter altura, duração e voz à mão. O cuidado maior é impedir que uma edição rítmica esconda ou descarte informação.
+|25 38 37|Manual [E1]|Comportamento documentado|Decisão para o SolanoMusic
+|pp. 26–28 e 44–46|A paleta e o teclado definem durações. R alterna nota e pausa. Há entrada passo a passo por MIDI e até oito vozes por pauta.|Uma única barra mostra duração, voz e cursor. Permitir até oito vozes independentes, expondo duas de início. Mostrar prévia antes de gravar.
+|pp. 26–28|Uma anacruse tem capacidade diferente da fórmula visível. Exceder a capacidade pode afetar o que se ouve.|Mostrar duração usada e disponível. Propor ligar à próxima barra ou voltar. Nunca gravar um excesso mudo.
+|pp. 69–72|Sílabas acompanham notas e acordes. Hífens e extensões dão continuidade à letra. Na tradução, ver p. 67. [E2]|A letra pertence à voz e ao evento. O cursor salta pausas e notas ligadas por prolongamento. Deslocar a sílaba mantém o vínculo.
+|pp. 111–115 e 126|Agrupamentos, transposição de trecho e opções de armadura e cifra convivem com durações de execução ajustáveis.|Separar som real, escrita e transposição da música. Permitir encurtar a execução sem mudar o valor da figura.
+|pp. 120–121|A quantização interpreta uma execução e enfrenta ambiguidades em tercinas e pausas.|Guardar o registro original. Comparar as grades de quantização e marcar os compassos duvidosos antes de aceitar.
+|pp. 102–103 e 161–162|A extração cria outra partitura, com opções de texto e pausas múltiplas. Há exportação MIDI e MusicXML.|Criar partes vinculadas por padrão e uma opção explícita de cópia independente. Manter juntas as pautas do piano.
+^Teste de migração|Um relato no fórum Passport aponta ausências de letra e expressão no XML. O importador pode identificar perdas entre o XML recebido e o novo projeto. Para verificar o que já faltava na origem, oferecer comparação com um PDF fornecido pelo músico. [E3]
+
+@Pesquisa|Finale 27 e o trabalho editorial|O fluxo profissional exige velocidade, controle de escopo e uma relação previsível entre partitura geral e partes.
+|26 37 37|Recurso|O que o manual explica|Como aplicar
+|Entrada de notas [F1] [F2]|Simple Entry aceita clique, teclado e MIDI. Speedy combina altura e duração. HyperScribe registra em tempo real. Há controle de excesso e preenchimento.|Aceitar duração ou altura primeiro com o mesmo cursor. P0 inclui entrada por etapas. Captura em tempo real entra em P1 com revisão.
+|Camadas e quiálteras [F2] [F3]|Ao iniciar outra camada no meio do compasso, pausas podem completar a região anterior. Grupos permitem razões livres.|Mostrar pausas automáticas em tom discreto. Criar uma tercina sobre notas já escritas com prévia do espaço ocupado.
+|Transposição [F4] [F5]|A vista em som real, a configuração de um instrumento e a alteração das alturas são operações distintas.|O seletor de vista não modifica os eventos. A ação “Transpor música” pede intervalo, escopo e opção para cifras.
+|Partes [F6]|Certos elementos são sempre vinculados. Outros são locais ou herdam a grade até uma mudança individual.|Na seleção, indicar “Toda a obra” ou “Só esta parte”. Uma exceção de posição pode voltar ao valor da grade sem apagar notas.
+|Percussão [F7]|O desenho de uma peça na pauta e sua chave de reprodução MIDI usam mapas próprios.|Editar peça, golpe, cabeça, linha, voz, som e tecla de entrada sem alterar os outros atributos por acidente.
+|Exportação [F8] [F9] [F10] [F11]|Há saídas por finalidade, MIDI 0 e 1 e suporte a MusicXML. O manual restringe MP3 quando Play Through VST está ativo.|Usar renderização própria para MP3. Verificar os timbres antes do envio e oferecer prévia da alternativa se faltar uma amostra.
+^Condição de aceite|Na parte de trompete, corrija uma nota e mova uma dinâmica. A nova altura deve aparecer na grade. O deslocamento local deve permanecer só nessa parte. Restaurar a posição herdada não pode desfazer a nota.
+
+@Pesquisa|Três editores de referência|A mesma operação pode afetar uma nota, uma voz, uma parte ou toda a obra. A interface precisa dizer qual será o alcance antes da confirmação.
+## MuseScore Studio
+A entrada por mouse, teclado, piano virtual ou MIDI permite escolher duração ou altura primeiro. O manual descreve quatro vozes, duas visíveis de início, e casos em que uma troca parcial atinge o compasso inteiro. [M1] [M2]
+**Aplicação.** Destacar o intervalo efetivo antes de trocar vozes e oferecer um filtro. No painel de percussão, separar ouvir um golpe de escrevê-lo. Mostrar como será exportada cada parte. Atalhos, letra e cifras devem permanecer acessíveis sem arrastar. [M3] [M4] [M5] [M6] [M7]
+## Dorico Pro 6.2
+A grade pode aparecer em som real e as partes em altura escrita. A diagramação é independente. O modo de inserção desloca eventos com escopo e limite. Há instrumentos personalizados e trocas para o mesmo músico. A reprodução de microtons depende do recurso sonoro. [D1] [D2] [D3] [D4] [D5]
+**Aplicação.** Por padrão, substituir apenas na voz ativa. Uma operação que desloque música mostra até onde vai atuar. Ao trocar de flauta para flautim, simular a leitura e o som da nova parte antes de confirmar.
+## Sibelius 2024.3
+O guia descreve agrupamento gráfico, posição automática e navegação entre colisões restantes. A edição da parte e da grade é bidirecional dentro do mesmo projeto. [S1] [S2]
+**Aplicação.** A revisão de impressão lista “Parte de viola, compasso 18, dinâmica sobre a letra”. Um clique abre o local exato. Uma correção de quebra de sistema modifica só aquela vista.
+^Critério comum|Permitir voltar ao mesmo compasso ao mudar de grade para parte, reabrir o projeto ou concluir uma correção. Um usuário deve identificar o alcance de uma alteração sem precisar desfazê-la para descobrir.
+
+@Pesquisa|Três produtos que rodam na web|O navegador acrescenta três perguntas ao trabalho musical. Qual cópia está atualizada? O que vou ouvir? O que vai para o arquivo?
+|23 39 38|Produto|O que está documentado|Requisito derivado
+|Flat [L1] [L2]|Disponibilidade offline e histórico dão ao músico informação sobre a obra e sua última sincronização.|Mostrar estados independentes do dispositivo, da conta e do Drive. Proteger rascunhos após queda de rede.
+|Flat [L3]|O fluxo recomenda MusicXML e apresenta limites para arquivos proprietários mais antigos.|Reconhecer extensões de origem, orientar a conversão e oferecer relatório do que o arquivo realmente contém.
+|Flat [L4] [L5]|Instrumentos personalizados combinam clave, pauta, afinação e som. A mudança do capotraste pode preservar posições e alterar alturas.|Perguntar se o usuário deseja manter o som ou as casas. Exibir posições impossíveis e não substituí-las em silêncio.
+|Soundslice [A1] [A2]|Pauta e tablatura podem representar a mesma música. Há repetição para estudo com limites ajustados e controle de toque.|Um comando “Mostrar TAB vinculada”. Para ensaiar, repetir seleção sem escrever novos sinais de repetição.
+|Noteflight [N1] [N2]|Ver uma parte, ouvi-la e exportá-la têm escopos diferentes. A documentação explica por que um PDF pode sair em outra tonalidade.|Exibir a tonalidade por parte e os canais de áudio incluídos. Um solo de estudo só entra no MP3 se a pessoa o escolher.
+## Decisão de desenho
+Na janela de saída, **Imprimir** escolhe a grade e as partes. **Ouvir** escolhe a mistura. **Produzir** escolhe faixas MIDI. **Continuar editando** oferece MusicXML e o arquivo nativo. Os nomes dos formatos aparecem ao lado desses verbos.
+^Falha que o fluxo deve evitar|Silenciar o baixo para estudar e depois enviar, sem perceber, um MP3 incompleto à banda. Antes de renderizar, mostrar “Mix completo · 6 instrumentos” ou “Mix atual · 5 de 6 instrumentos”.
+@Concorrência|O que o plano gratuito entrega|Comparação documental em 27/12/2026. São oito ofertas de sete famílias. Uma obra própria é o caso de referência. Foram excluídos testes temporários e descontos educacionais.
+|24 30 12 11 11 12|Oferta|Limite ou condição|PDF|MP3|MIDI|XML
+|Flat Web Basic [B1] [B2]|15 partituras. Crédito da versão nas saídas gratuitas.|Sim|Sim|Pago|Pago
+|Flat Desktop [B3]|Sem conta. 15 obras no cartão do plano. FAQ diz uso local ilimitado.|Sim|Ver 1|Pago|Ver 1
+|Noteflight Basic [B7] [B8] [B9]|10 partituras. Imprime a grade. Partes individuais pagas. [Z1] [Z2]|NC|NC|NC|NC
+|Soundslice Free [B11] [B12]|Obras ilimitadas. Duas páginas de digitalização por mês. Exportações pagas.|Pago|Pago|Pago|Pago
+|ScoreCloud Studio Free [B16] [B17]|10 músicas na nuvem. Sem gravação de projeto local. Impressão com marca.|Marca|NC|Pago|Pago
+|MuseScore Studio [M2] [M6] [B19]|Editor local livre. Até quatro vozes por pauta. Sem cota de obras locais identificada.|Sim|Sim|Sim|Sim
+|Dorico SE 6.2 [B23] [B24] [B25] [Z4] [Z5]|Até oito intérpretes ou naipes. Acima disso, abre para leitura.|Sim|Sim|Sim|Sim
+|Sibelius First [B27] [B28] [B29]|Até oito pautas editáveis. Abre projetos .sib maiores para tocar e imprimir.|Ver 2|Não|Não|Não
+## Como ler
+**XML** significa saída MusicXML. **NC** indica que não foi possível confirmar gratuidade para aquele formato. **Pago** identifica oferta fora do gratuito. **Não** refere-se à saída dedicada da edição comparada.
+**1 · Desktop.** O Flat promete áudio grátis sem isolar MP3 na FAQ. A tabela do Desktop inclui MusicXML no grátis, enquanto a ajuda comum o reserva ao Power. Confirmar na versão instalada.
+**2 · First.** A edição permite imprimir. A Avid separa essa operação da exportação própria em PDF. Um gerador de PDF do sistema operacional pode aparecer na impressão. Não foi testado aqui.
+
+@Concorrência|Login, Google Drive e acervos antigos|Entrar com Google, abrir um arquivo de uma pasta sincronizada e gravar uma cópia editável pela API são operações diferentes.
+|22 24 25 14 15|Oferta|Conta Google|Drive dentro do produto|.enc direto|.musx direto
+|Flat Web [B4] [B5] [B6] [L3]|Sim, conta individual.|Integração documentada. Arquivo vinculado, plano a verificar.|Tenta ler|Tenta ler
+|Flat Desktop [B3]|Conta dispensável no uso local. Google NC no app.|NC. Sincronizar a biblioteca Flat exige Power.|NC no app|NC no app
+|Noteflight [B9] [B10]|Sim, inclusive vínculo Basic.|NC. Classroom é outra integração.|NL|NL
+|Soundslice [B13] [B14] [B15]|Login público com e-mail e senha. Google NC.|NC para abrir ou salvar projeto.|NL|Não. Via XML.
+|ScoreCloud Studio [B16] [B17] [B18]|Há indício no portal Pro. NC no Studio Free.|NC. A nuvem oferecida é própria.|NL|NL
+|MuseScore Studio [B19] [B20] [B21]|Dispensável no desktop. Google no serviço online.|NC. Salvar em pasta local é outra operação.|NC|Não. Conversão externa.
+|Dorico SE [B22] [B26]|Conta Steinberg. Google NC.|NC para abrir ou salvar projeto.|NL|Via XML. Ver ressalva.
+|Sibelius First [B27] [B28] [B30]|Sem cadastro obrigatório. Google NC.|Seletor do sistema no móvel. API própria NC.|NL|NL. Via XML.
+## Limites da comparação
+**NC** significa não confirmado. **NL** significa não listado entre as entradas consultadas. **Tenta ler** significa que o usuário pode enviar o arquivo diretamente, sem suporte oficial ou garantia de fidelidade. A confirmação do Flat é do guia geral para web, sem garantia separada por plano ou Desktop.
+^Decisão para o SolanoMusic|Depois de salvar no Drive, o usuário deve conseguir baixar o projeto, reabri-lo em outro aparelho e verificar as notas e as partes. Uma referência que apenas redireciona ao editor não passa nesse teste.
+
+@Concorrência|O que exige uma conta de teste|A comparação orienta o escopo. Não houve cadastro, assinatura nem exportação real com as contas das oito ofertas.
+## Divergências e cuidados por produto
+**Flat.** A tabela Web anuncia 30 instrumentos e a ajuda individual fala em mais de 100. No Desktop, o cartão gratuito diz até 15 obras, enquanto a FAQ descreve armazenamento local ilimitado. Não inferir que a franquia na nuvem e a capacidade local sejam iguais. Testar a 16ª obra local com e sem conta. [B1] [B2] [B3]
+**Noteflight e Soundslice.** O guia do Noteflight descreve as saídas, mas o suporte não identifica com precisão quais opções são Premium e alerta sobre áudio no Safari. Verificar PDF, MP3, MIDI e MusicXML separadamente. No Soundslice, os formatos de saída ficam em planos pagos. O guia limita MIDI e MP3 a 16 instrumentos. [B8] [B9] [B12]
+**ScoreCloud.** O quadro Free aceita execução em teclado MIDI, mas não importação ou exportação de arquivo MIDI. A menção ao Google apareceu no portal Pro indexado. Sua página direta não exibiu texto útil. A oferta de MP3 no Studio Free exige verificação. [B16] [B17] [B18]
+**MuseScore, Dorico e Sibelius.** O serviço online do MuseScore pode converter um arquivo do Finale antes de abri-lo no Studio. Para Dorico, a orientação de migração por XML vem do fórum do fabricante e não atesta todas as versões futuras. Para First, a comunicação de 2025 atualizou o limite de edição. [B19] [B26] [B27]
+## Protocolo de confirmação
+Criar uma obra própria com duas pautas, cifra, letra e anacruse. Registrar versão, plataforma, país e plano sem período promocional. Tentar cada formato, identificar pedido de upgrade e reabrir a saída. Para Drive, registrar se o item é atalho ou arquivo independente. Para .enc e .musx, iniciar por Arquivo → Abrir, sem conversão prévia.
+^Posicionamento|Os quatro formatos já existem em editores gratuitos de desktop. A vantagem a testar é concluir a aula no navegador, com pouca configuração, cópia recuperável e explicação do que se preservou na migração.
+
+@YouTube|O que se repetiu nas dúvidas|Nas nove lives de 2023 selecionadas do canal Musescore Tutorials, falhas de áudio e de abertura merecem atenção já no primeiro protótipo.
+!bars
+## Por que isso muda a prioridade
+O canal mostra um caso em que a pessoa muda a formação de coral para cordas e não consegue ouvir as novas partes. Há vários diagnósticos possíveis. A plataforma deve mostrar qual timbre está pronto, se uma faixa está silenciada e como testar o som sem mudar a escrita. [Y12]
+Outro inscrito relata que o programa fechou durante um trabalho. Mesmo sem conhecer a causa, é possível testar o resultado que importa. Depois de interromper o navegador, o músico consegue recuperar o último compasso confirmado localmente? [Y10]
+## O que a contagem não resolve
+Essas pautas são de um único canal e se concentram em uma geração do MuseScore. A seleção inclui episódios com dúvidas conhecidas. Não estima percentuais de usuários, não compara qualidade entre marcas e não comprova falhas atuais. O valor da contagem é orientar testes exploratórios.
+^Um risco grave mesmo sem recorrência alta|Michael Cooke relata que o trecho após um ornamento desapareceu ao importar. Uma única ocorrência desse tipo já justifica bloquear uma importação que apresente perda estrutural sem aviso. [Y16]
+
+@YouTube|Nove lives brasileiras, ponto a ponto|Musescore Tutorials, série “Musescore 4 — LIVE Tira-Dúvidas”. Selecione uma referência ou um horário para abrir o vídeo no trecho indicado.
+!videos1
+^Como conferir|Os números da série identificam os episódios originais. As transcrições de #03, #07, #08, #09, #10 e #12 foram consultadas por trechos. Os demais registros desta página são das pautas publicadas pelo canal.
+
+@YouTube|Críticas, migração e conversão|Estes sete vídeos complementam o levantamento e ficam fora da contagem. Os títulos estão abreviados para facilitar a consulta.
+!videos2
+^Tipo de evidência|Foram verificados trechos das transcrições de Y13, Y16, Y17 e Y18. Para os demais, foram usados os títulos, descrições e capítulos publicados. Os relatos individuais de migração dependem do arquivo e da versão usados.
+
+@YouTube|Sete comentários que mudam a interface|Os links levam aos comentários públicos. As descrições abaixo são sínteses sem identificação dos participantes. Comentários podem ser editados ou removidos.
+!comments
+## Como validar a solução
+Na próxima rodada de pesquisa, entregar a tarefa sem indicar o botão. Registrar o primeiro lugar em que a pessoa procura a ação, quantas tentativas faz e se percebe o resultado. Repetir em tela pequena.
+^Uma distinção musical decisiva|Um compasso acéfalo pode começar com uma pausa e ainda ter duração completa. A anacruse é um compasso inicial incompleto. A interface deve mostrar o efeito rítmico de cada escolha antes de aplicá-la. [C4] [C6]
+
+@Depoimentos|Quando a aula começa|Trechos literais no idioma original. Os códigos levam à publicação ou à página pública de avaliações. Os nomes e as datas ajudam a localizar comentários que mudam de posição.
+|24 39 37|Quem e onde|Trecho literal|Decisão e prova
+|rcmdavid · Dorico 3.5 · fórum Steinberg · mar/2025 [R1]|“I have made four different flows and want to put them all on one page. I am a little stuck.”|Folha de exercícios. Quatro trechos curtos para alunos devem caber em um A4, com título e numeração automáticos.
+|Caio Samuel · Flat · Google Play BR · set/2026 [R2]|“aí quando vou dar aula nao consigo acessar minhas partituras.”|Indicar a disponibilidade neste aparelho. Testar com rede interrompida e, separadamente, com sessão vencida. I02 e I05.
+|Éricles Ribeiro Ferraz · Flat · Google Play BR · jul/2026 [R2]|“o app não é muito otimizado para o celular, os sons ficam engasgando.”|Modo leve selecionável antes de ouvir. Tocar cinco minutos no telefone de referência e registrar cortes e falhas.
+|LizHchr · Flat · App Store BR · ago/2021 [R6]|“O único problema é que ele não salva e trava muito”|Relato histórico. Matar a aba após a confirmação local, reabrir e conferir nota, voz e letra. I02.
+|mr flame · Noteflight · Trustpilot · fev/2026 [R4]|“every time I tried to click save it wouldn't let me access the score.”|Permitir exportar o rascunho autorizado se a sincronização falhar. Verificar o histórico e a restauração. I03 e I11.
+## Leitura crítica
+Uma falha percebida como “não salva” pode estar na autenticação, no armazenamento ou na rede. Registrar separadamente as três etapas, sem conteúdo musical na telemetria. O relato de Caio foi localizado no resultado indexado. Ao reabrir a loja, a seleção destacada já era outra.
+^O que observar na escola|Na visita à escola, observar a última preparação antes de sair de casa e o primeiro acesso em sala. Medir se a pessoa consegue saber qual versão está pronta sem abrir a obra.
+
+@Depoimentos|O custo de procurar ferramentas|Um painel fixo pode exigir deslocamentos repetidos. Um painel móvel também pode encobrir o alvo. Os relatos sugerem testar as duas situações.
+|24 39 37|Fonte e contexto|Trecho literal|Resposta verificável
+|Colin Rowley · Flat · Trustpilot · jul/2026 [R3]|“trying to make sense of the drop down boxes frustrating.”|Pausa, voz e duração à vista. O participante encontra “Anacruse” pelo compasso ou pela busca sem percorrer uma árvore de menus.
+|Chace · Soundslice · Trustpilot · out/2024 [R5]|“If I wanted it to be a E4 it might put it as an E5”|Exibir Mi4 antes de confirmar. Subir uma oitava muda para Mi5, desfazer retorna à mesma posição e voz.
+|Samstercraft · Flat · Reddit r/Musescore [R7]|“can't select a bunch of notes to apply the same articulation”|Selecionar quatro notas e aplicar um acento com um gesto. Um desfazer retira os quatro acentos e conserva as notas.
+|Puzzle Paramour · Sibelius no iPad · App Store EUA · jan/2022 [R8]|“you can’t move the keypad window”|**Caso histórico corrigido.** O desenvolvedor diz que passou a permitir a movimentação. Validar fixação e retorno da paleta depois de girar a tela.
+|ebks · migração Finale para Dorico · Reddit r/composer [R10]|“But coming from Finale the learning curve is too steep.”|Busca por tarefa e termos conhecidos. Ajudar a localizar duração, ligadura e parte. Permitir ver o atalho equivalente e reconfigurá-lo.
+|Musescore Tutorials · YouTube · live 10 · {Y10~1:07:20}|“Como fazer o som não travar na reprodução?”|Pergunta escrita no índice da live. Exibir diagnóstico por instrumento, testar o timbre e permitir a reprodução leve. I10.
+^Atribuição correta|O relato sobre o iPad não identifica o plano First. Versões e planos de outras avaliações nem sempre são conhecidos. Não transportar uma dificuldade de uma edição para outra.
+
+@Depoimentos|O que some na migração|Quando o original já está inacessível, o músico pode não ter como comparar a cópia. É o caso em que um falso “sucesso” causa mais dano.
+|24 39 37|Contexto|Trecho literal|Prevenção e teste
+|Chris_Lee · Encore 5.0.6 para Dorico 3.5 · Steinberg · jan/2021 [R11]|“I’m hoping I don’t have to manually enter the chords on hundreds of charts.”|O XML de origem já não tinha as cifras segundo a discussão. Exibir “Nenhuma cifra encontrada” e pedir conferência quando faltarem referências.
+|Passport Music · Encore 5.0.2 [R13]|“I have Encore 5.0.2 but even with a disc, I can’t get it to load on Windows 11.”|Se a pessoa só tem o .enc, indicar que o original continua necessário. Não criar um projeto vazio nem prometer recuperação.
+|Passport Music · conversão do Encore [R15]|“When converting the old Encore files, a lot of information such as lyrics and dynamic accidentals are lost.”|Comparar letras, alterações e sinais com a referência. Assinalar o que não pôde ser conferido.
+|dhcfield · Finale para Dorico Pro 4 · Steinberg · dez/2022 [R12]|“I get a perfect conversion for about 200 bars and then everything, with the exception of dynamics, disappears.”|Usar arquivo longo com eventos de controle nos compassos 200, 201 e final. Verificar o fim de cada voz.
+|TopUnderstanding5305 · Noteflight · Reddit [R9]|“noteflight allows you to export scores as midi, but the midi files are broken”|Queixa individual. Validar mensagens e duração em leitor separado e importar em duas estações de áudio. I08.
+|iPlayKeys · Soundslice · Reddit [R14]|“it can’t handle when a measure is split into multiple lines.”|Relato sobre leitura óptica. Se P2 avançar, testar um compasso partido entre sistemas sem duplicar sua duração.
+^Limite da conclusão|Estes casos levantam hipóteses sobre conversão e leitura. O exemplo do compasso 200 orienta uma prova de integridade. Não identifica a causa do problema relatado.
+
+@Depoimentos|Como conferir os relatos|Amostra intencional. Foram escolhidos problemas com uma ação observável, ligação com a tarefa do músico e um teste possível. Não há classificação de marcas por popularidade ou satisfação.
+## Leitura no YouTube
+O comentário [C1] pede “Desculpe, mas você não explicou como alterar a afinação das cordas, que seriam para violão tenor.” Ele motivou o teste M07. O comentário [C4] pergunta “Depois de uma partitura pronta, como colocar anacruze de semicolcheia”. A grafia foi mantida. Esse caso virou M02.
+Na primeira coleta foram conferidos os comentários e trechos identificados na seção YouTube. Nesta revisão, a página direta de reprodução não carregou na consulta textual. O capítulo de 1 h 07 min 20 s foi conferido pela descrição pública indexada da live 10. As perguntas do índice são texto do canal e não transcrições literais de espectadores.
+## O que abriu e o que ficou de fora
+**Trustpilot.** As páginas públicas de cada marca mostraram os textos. Os endereços individuais das três avaliações não abriram na ferramenta de consulta. Os links [R3] [R4] [R5] levam às listagens. Os endereços individuais são [Z6] [Z7] [Z8]. Localizar pelo nome do autor e pelo trecho.
+**Lojas.** As páginas da App Store exibiram as avaliações e a resposta sobre o teclado. No Google Play, o comentário de Éricles estava na página. O de Caio apareceu no resultado indexado. A ordem depende do idioma e da seleção exibida. [R2] [R6] [R8]
+**Fóruns e Reddit.** Foram usados tópicos públicos e comentários que puderam ser lidos. Dois outros links do Reddit, de IDs 1ddiekp e 1p2eu58, não abriram e ficaram fora da evidência. Quando a data não era estável, foi omitida.
+^Como atualizar a pesquisa|Em cada ciclo, registrar URL, trecho, edição, plano quando disponível, resposta do fabricante e data de nova consulta. Retirar alegações de defeito atual sem reprodução e manter o teste de prevenção se ele ainda proteger o músico.
+
+@Interface|Cinco caminhos até o ensaio|O ponto de partida é a tarefa do músico. Na biblioteca há três ações principais, Continuar, Nova partitura e Importar. Quem já tem uma obra aberta começa na última seleção.
+|20 47 33|Fluxo P0|Passos visíveis|Saída e recuperação
+|A · Preparar aula|Nova partitura → Folha de exercícios → instrumento → adicionar quatro trechos → Prévia A4 → PDF.|Quatro exercícios numerados em uma página se couberem. Se faltar espaço, indicar qual trecho irá para a segunda.
+|B · Recuperar acervo|Importar → escolher arquivo → identificar formato → comparar prévia com PDF opcional → abrir cópia.|Se só houver .enc ou .musx sem leitor validado, explicar opções para obter MusicXML. Nunca exigir acesso ao programa antigo para ler o diagnóstico.
+|C · Escrever|Tocar no tempo → selecionar duração e altura → aplicar articulação à seleção → ouvir → desfazer.|Pausas completam os tempos livres. O painel oferece “Desfazer acento em 4 notas” e preserva a voz ativa.
+|D · Adaptar|Escolher parte → alternar “Escrita” e “Som real” → “Transpor música” se desejar alterar a obra → revisar cifras → prova.|O cabeçalho identifica a parte. Uma mudança de vista não muda o som. A transposição efetiva tem prévia e cria revisão.
+|E · Entregar|Exportar → finalidade → parte ou mistura → formato → destino → confirmar. Para continuar editando, escolher “Guardar projeto”.|O resumo exibe a revisão e o que será entregue. Se o Drive falhar, a cópia da conta continua válida e o download permanece disponível.
+## Acesso no momento da aula
+Oferecer “Disponível neste aparelho” somente em dispositivo confiável. Ao ativar, guardar a revisão, fontes e som leve permitidos. Informar a data. Em sessão expirada, oferecer o PDF local que o próprio usuário já baixou e reautenticação para dados protegidos. Em aparelho compartilhado, sugerir download consciente antes da aula.
+^Decisão de navegação|Apenas um nível de opções contextuais. A busca “Comandos” encontra símbolos, nomes informais e atalhos. Voltar sempre preserva compasso, instrumento e nível de zoom.
+
+@Interface|Hierarquia e linguagem visual|A partitura ocupa o centro. O professor precisa enxergar a nota que está ensinando enquanto altera a duração ou consulta a letra.
+## Ordem de atenção
+**1 · Música.** Papel branco e tinta escura. O contorno marca a seleção e um cursor vertical indica o tempo. O aviso de erro fica ao lado da pauta, nunca sobre a nota.
+**2 · Ação.** Faixa compacta para Selecionar, Escrever, duração, pausa, acidente, voz e Mais. Propriedades só aparecem quando há seleção. Atalho junto do nome, com dica curta e sem exigir passar o mouse.
+**3 · Contexto.** Cabeçalho com título, revisão e Exportar. O rodapé combina posição, reprodução e zoom. Clicar no estado de salvamento abre as três cópias. As ferramentas raras ficam na busca.
+|27 36 37|Elemento|Regra proposta|Verificação
+|Tipografia|Inter 16/24 px no texto, 14/20 nos controles e 20/26 nos títulos. Algarismos tabulares para tempo e revisão.|Manter escala do sistema e nome completo por leitor de tela. Música em fonte SMuFL licenciada, com alternativa para glifo ausente.
+|Papel e texto|Papel #FFFFFF, área de trabalho #EEF3F2, texto #123536, tinta da pauta #172C2C.|O tema da interface não altera o PDF. Contraste de texto comum de pelo menos 4,5 para 1.
+|Ações e alertas|Verde #00695E para estado ativo com texto branco, foco #005FCC, aviso #93410B e falha #A12A33 sobre branco.|Combinar cor com texto, ícone e contorno. Ação primária única por janela.
+|Espaço e toque|Ritmo de 8 px, margem de 16 px, controles de toque de 44 × 44 px. Unidade de espaçamento musical definida pela pauta.|Validar larguras de 360, 768, 1024 e 1440 px. Permitir ampliar a música sem ampliar os painéis.
+^Escolha de projeto|Uma faixa fixa com todas as ferramentas ocupa o papel. Janelas inteiramente soltas podem esconder notas. Adotar uma faixa curta e painéis opcionais com encaixe, uma bandeja no celular e um comando para restaurar a organização. [R3] [R8]
+
+@Interface|Janelas flutuantes e gestos|Os painéis podem mudar de lugar. O gesto de mover a janela não insere, desloca ou apaga notas.
+|25 75|Componente|Comportamento definido antes do desenho
+|Durações|Paleta com alça “Mover”, duração ativa por nome, pausa e ponto. Soltar na borda esquerda ou direita oferece encaixe. “Posição” permite fixar sem arrastar. Recolher mantém a duração.
+|Símbolos e texto|Mostrar itens recentes, busca por nome, dinâmica, articulação, cifra e letra. Soltar um símbolo realça os alvos válidos. Alternativa equivalente, selecionar notas e tocar no símbolo uma vez.
+|Som e instrumentos|Mixer ao abrir, sem carregar todos os timbres. Arrastar uma alça reordena partes na grade com prévia. “Subir” e “Descer” fazem o mesmo. A ordem visual não troca o timbre nem a voz.
+|Propriedades|Na seleção, exibir instrumento, voz e alcance da mudança. Mostrar “Esta parte” ou “Toda a obra”. Mais opções abrem uma seção do painel, sem cascata de menus.
+|Prévia e exportação|Uma janela de cada vez. Mostrar formato, escopo, alertas e destino. Esc cancela sem alterar a composição e devolve o foco. Confirmação só ao substituir, enviar ou remover conteúdo.
+## Regras para mover e recuperar
+No computador, no máximo duas paletas flutuantes. Alça com ponteiro e teclado, Esc cancela o arraste, Enter confirma. Ao soltar, manter o título inteiro na área útil, afastar a paleta da seleção e oferecer encaixe a 24 px da borda. Em zoom ou rotação, recalcular posições e preservar o foco.
+No celular, usar uma bandeja abaixo da pauta, com opções de posição e alvos grandes. Rolagem com dedo não modifica alturas. Em “Escrever”, mover uma nota exige seleção anterior, prévia de altura e soltura em alvo válido. Toque mais botões de grau são a alternativa.
+^Persistência e segurança|Guardar a posição por usuário, dispositivo e largura de tela fora da partitura. Restaurar o espaço de trabalho em um comando. Soltar fora do alvo não muda a música. Testar sem mouse e sem gesto de arrastar. [X10]
+
+@Interface|Uma paleta que sai do caminho|Exemplo de uso para flauta. A semínima inicial ocupa um tempo em 4/4. Alterar a duração atualiza a nota e as pausas de preenchimento.
+!paleta
+## Experimente na versão HTML
+Escolha a duração do Sol4. Alterne “Pausa” e “Ponto” e confira como o compasso se completa. Arraste a alça ou use as setas, Enter e Esc. Para posicionar sem arrastar, escolha Esquerda ou Direita. No celular, alterne a bandeja entre Acima e Abaixo.
+**Restaurar** reorganiza a paleta e preserva a sua escolha musical. Recolher e abrir a janela tem o mesmo compromisso. Este exemplo só demonstra a relação entre duração e organização do espaço. [K11]
+^Teste de uso|Pedir a quem escreve com a mão esquerda que deixe o papel livre, troque para uma colcheia pontuada e recupere a disposição inicial. Conferir o nome da figura por leitor de tela. Repetir com uma mão no celular.
+
+@Interface|Quatro exercícios em uma folha|O professor monta um roteiro curto, muda a ordem das atividades e leva uma cópia para a sala de aula. A régua de conferência é o A4 impresso. [R1] [C2]
+## Um documento, quatro trechos independentes
+Em Nova partitura, escolher “Folha de exercícios”. Criar um trecho ou copiar compassos selecionados como exercício independente. Mostrar título curto, número, pauta e botão Ouvir. Duplicar gera IDs novos. Reordenar atualiza a numeração, preservando notas, métricas e indicações de cada trecho.
+O projeto mantém uma lista ordenada de blocos. Cada bloco tem blockId, título, compassos e tempo local a partir de zero. Uma obra comum começa com um bloco único. Partes de cada bloco continuam vinculadas à respectiva grade. Uma cópia de outro projeto registra a origem sem receber alterações futuras.
+|25 75|Controle|Decisão e aceite
+|Mover exercício|A alça apresenta o destino antes de soltar. As ações “Subir” e “Descer” têm o mesmo efeito. A audição segue a ordem visível. Um desfazer restaura a ordem anterior.
+|Ajustar ao A4|Amostra de aceitação com quatro exercícios de uma pauta e dois compassos simples cada, título curto, margens de 15 mm e altura de pauta de 7 mm. Exigir uma página, sem sobreposição nem corte. Não reduzir a pauta sem consentimento.
+|Se faltar espaço|Apontar o primeiro trecho que não coube. Oferecer segunda página ou editar o espaçamento. O PDF deve respeitar a escolha. “Copiar trecho” entrega imagem para uma atividade em outro aplicativo.
+|Saídas|PDF da folha inteira ou de um trecho. Áudio e MIDI da sequência com pausa explícita de um segundo entre trechos ou de um exercício. MusicXML por trecho em pacote, com nomes numerados. O projeto conserva todos os blocos.
+^Verificação em sala|Depois de salvar e baixar, fechar o navegador e abrir o PDF local sem rede. Conferir número, legibilidade e ordem do primeiro e do último exercício. Só indicar “Disponível” quando os recursos necessários estiverem confirmados.
+
+@Interface|A biblioteca e a primeira partitura|A primeira tela útil deve permitir continuar a última obra, iniciar uma nova ou abrir um arquivo existente.
+## Fluxo de entrada · P0
+**01  Entrar com Google.** A tela informa onde o projeto será salvo. Se o usuário cancelar, permanece na tela de entrada com opção de tentar novamente. Permissão do Drive aparece apenas quando ele usa esse destino.
+**02  Minhas partituras.** Busca por título, autor, instrumento ou etiqueta. Recentes primeiro, com data, origem, estado de salvamento, miniatura leve e menu para renomear, mover, duplicar, baixar e excluir. Pastas, favoritos, lixeira e modelos ficam no menu da biblioteca.
+**03  Nova partitura.** Escolher um modelo ou procurar um instrumento. Exemplos iniciais incluem voz e violão, piano, quatro vozes SATB, quarteto de cordas, banda escolar, choro e percussão brasileira. É possível salvar a formação sem as notas como modelo pessoal. [Y08]
+**04  Configurar e escrever.** Prévia imediata. Título opcional, tonalidade de concerto, fórmula de compasso, pulsação, andamento, anacruse e número inicial de compassos. O padrão editável é Dó maior, 4/4, semínima a 96, oito compassos. Foco no primeiro tempo ao criar.
+|28 72|Se algo falhar|Saída visível
+|Biblioteca vazia|“Crie sua primeira partitura” com ações Nova e Importar. Exemplo opcional sem alterar a lista pessoal.
+|Queda de conexão|Exibir apenas obras recuperáveis neste aparelho. Em dispositivo compartilhado, oferecer baixar a cópia em memória.
+|Arquivo incompatível|Explicar qual exportação solicitar no programa de origem. Não criar uma obra vazia com o nome do arquivo.
+|Conflito de nomes|Permitir títulos iguais e mostrar pasta, data e revisão. Nunca localizar um projeto só pelo nome.
+^Teste de uso|Partindo da biblioteca, um iniciante deve criar uma obra de um instrumento e inserir uma nota em até 90 segundos sem ajuda. O tempo de autenticação é medido à parte.
+
+@Interface|O terceiro tempo é clicável|O músico deve conseguir começar em qualquer tempo de um compasso vazio. As pausas completam os espaços restantes e mostram a duração disponível. [Y18]
+!mock
+## Como ler o exemplo
+A figura demonstra um único evento do clarinete em Si bemol. Na versão HTML, selecione outro tempo, alterne a vista e desfaça uma mudança de posição. No produto completo, inserir novas notas acrescentará eventos. O recorte move uma só nota para deixar o efeito visível.
+**No computador.** Barra superior com nome, estado de salvamento e Exportar. Abaixo ficam selecionar, escrever, duração, pausa, acidente, ligação, voz e busca. O painel lateral abre propriedades da seleção. A reprodução permanece acessível na base.
+**No celular.** Uma pauta ou trecho por vez na vista contínua. Uma bandeja inferior troca entre notas, símbolos, som e propriedades. Ampliar com gesto ou botões. Uma linha de posição mostra compasso, tempo e voz.
+^Regra de segurança musical|Passar de Ré4 escrito para Dó4 de concerto no clarinete em Si bemol não muda o áudio nem gera outra revisão. Transpor o trecho é uma operação diferente. [F4] [X2]
+
+@Interface|O que vai no arquivo de saída|Um exemplo de ensaio com seis instrumentos. O músico deixou o sax em solo para estudar, a conta chegou à revisão 18 e o Drive ainda conserva uma cópia da revisão 16.
+!export
+## Decisões visíveis antes de confirmar
+**Imprimir.** A pessoa escolhe a parte e vê o tom escrito, o tamanho do papel e a quantidade de páginas. Mudar a impressão não afeta o som do conjunto.
+**Ouvir ou produzir.** O MP3 inclui os seis instrumentos por padrão, mesmo depois de um ensaio em solo. O MIDI preserva as faixas e alturas reais. O programa de destino escolhe os timbres. [N1]
+**Continuar editando.** A cópia .solano preserva a diagramação do projeto. MusicXML permite trocar de editor com revisão de compatibilidade. Escolher Drive identifica a conta, a pasta e a revisão que será salva.
+^Na versão HTML|Experimente alternar os cinco formatos e os dois destinos. Os nomes e avisos são exemplos locais. A demonstração não envia, baixa ou substitui arquivos.
+
+@Interface|Comandos que se deixam descobrir|O modo atual fica por escrito e por ícone. O foco decide se uma tecla edita música, digita texto ou navega.
+|25 35 40|Contexto|Entrada padrão sugerida|Retorno e proteção
+|Selecionar|Clique ou toque. Shift estende até outro ponto. Esc encerra a ação atual.|Contorno mais rótulo com instrumento, compasso, tempo, duração e voz. Toque em dois extremos para selecionar trecho.
+|Escrever|N ativa a escrita. 1 a 7 selecionam da semibreve à semifusa, em ordem de duração decrescente. 3 é semínima.|Barra mostra a figura e o nome. R alterna pausa. Ponto adiciona aumento. Alturas por A–G, botões Dó–Si ou teclado MIDI. Esc volta a selecionar.
+|Navegar|Setas horizontais percorrem eventos da voz. Shift com seta estende. Enter abre propriedades. Espaço toca ou pausa.|Na escrita, setas verticais ajustam altura por grau, com prévia. Na reprodução, controles de avanço anunciam a unidade. Campo de texto captura os caracteres.
+|Acorde e letra|Shift com A–G acrescenta altura ao evento. Ações “Letra” e “Cifra” ficam na seleção ou na busca.|A mesma tecla não dispara música durante a digitação de sílabas ou cifras. Esc volta à nota de origem.
+|Revisar|Ctrl ou Cmd com Z desfaz, com Shift refaz. Busca de ações pelo botão “Comandos”.|Exibir nome, sinônimos, escopo e atalho. Personalizar, detectar colisões, desativar teclas de uma letra e restaurar padrões.
+## Padrões visuais e acesso
+Fundo cinza-claro, papel branco, texto #123536 e ação #00695E. Fonte de interface Inter com alternativa do sistema. Glifos musicais compatíveis com SMuFL. Texto de 16 px, controles de toque de 44 × 44 px e foco visível. O impresso independe do tema. [X9] [X10]
+^Leitores de tela|Expor uma vista por eventos em paralelo ao desenho, com descrição de posição, escrita, som, articulação e estado. Oferecer botões equivalentes para todo gesto de arrastar. Testar com NVDA, VoiceOver e TalkBack. [M7]
+
+@Edição|Tempo, voz e altura|A escrita opera em frações exatas de uma semibreve. A posição na página é consequência da notação, nunca a unidade de tempo.
+|26 74|Operação P0|Contrato musical
+|Inserir e substituir|A sugestão de nota segue a posição e a clave. A entrada preenche uma pausa ou substitui a região indicada da voz ativa. Se atingir notas existentes, mostrar o alcance antes de confirmar. As outras vozes permanecem intactas.
+|Durações|Oferecer breve a semifusa e valores até 1/128, pausas equivalentes, um a três pontos, fermata e notas de ornamento. A duração de execução admite ajuste sem modificar a figura.
+|Excesso na barra|Simular a divisão em figuras ligadas nas barras necessárias ou cancelar. Havendo conflito no próximo compasso, pedir confirmação explícita de substituição. Nunca truncar notas.
+|Pausas e exclusão|Apagar a nota mantém o intervalo como pausa. Ocultar uma pausa conserva o tempo. Remover tempo desloca a região indicada e exige prévia com início, fim e vozes afetadas. [Y08]
+|Polifonia|Até oito vozes por pauta com hastes, pausas e filtros independentes. Usar uma voz para alturas simultâneas com mesma duração. Usar vozes separadas para ritmos independentes. Mostrar conflitos ao fundir. [M2]
+|Quiálteras|Criar proporção n no espaço de m com unidade explícita, incluindo pausas. Uma tercina de colcheias ocupa 1/4. Rejeitar denominador zero e grupo incompleto sem indicação. Aninhamento em P1.
+|Agrupamentos|Separar ou unir barras manualmente e restaurar conforme métrica. Acentos de 6/8 e 3/4 são diferentes. Em 7/8, permitir escolher, por exemplo, 2+2+3. [C6]
+^Caso de regressão|Em 4/4, inserir uma mínima no quarto tempo antes de outro compasso vazio. Aceitar a divisão produz duas semínimas ligadas. O MIDI tem um ataque, uma liberação e duração total de dois tempos. Desfazer restaura ambos os compassos.
+
+@Edição|Forma, seleção e sinais musicais|As operações por região devem preservar a estrutura e oferecer uma única ação de desfazer.
+## Estrutura da obra · P0
+**Compassos.** Inserir antes ou depois, duplicar, mover, dividir, unir e excluir com validação das vozes. Mudar fórmula, clave, armadura e andamento no ponto selecionado. Renumerar a partir de uma referência, mantendo identificadores internos estáveis.
+**Anacruse.** Criar antes da obra ou converter o primeiro compasso. Mostrar capacidade real, como 1/16, mantendo o 4/4 impresso. Na conversão, bloquear se houver excesso sem destino escolhido. Não encurtar automaticamente o último compasso. [Y03] [C4]
+**Repetições.** Barras simples, duplas e finais, ritornelos, casas numeradas, D.C., D.S., Coda, Segno e Fine. A visualização “Ordem de execução” enumera os saltos. Um destino ausente ou ciclo sem término impede a saída sonora até revisão ou escolha de execução linear.
+|25 75|Ferramenta|Comportamento
+|Copiar e colar|Selecionar fração de compasso ou múltiplas pautas. Filtrar notas, texto, cifras, articulações e dinâmica. Colar preservando som real por padrão. A alternativa de manter escrita mostra o novo resultado sonoro. [Y03]
+|Ligaduras|Prolongamento une mesma altura sem reataque. Expressão abrange um gesto e permite novos ataques. Marcar pontas órfãs após qualquer corte, com opção de reparar.
+|Expressividade|Oferecer staccato, tenuto, acento, marcato, respiração, fermata, trinados, apojaturas, mordentes, arpejo, tremolo, dinâmicas e reguladores. Informar se o som implementa o sinal, o aproxima ou só o imprime.
+|Indicações|Andamento com unidade e valor, mudanças graduais, marcas de ensaio, texto de sistema ou de pauta, dedilhado, arco, pedal e oitava. Ancorar ao tempo, evento ou intervalo indicado.
+^Validação estrutural|Recalcular apenas a região afetada. Após mudar a métrica, conferir soma por voz, grupos, ligaduras, letra e destinos de salto. Prévia e exportação devem percorrer a mesma ordem de execução.
+
+@Edição|Letra, cifras e notação instrumental|O professor precisa preparar um exercício curto. Um arranjador precisa preservar sílabas, posições e sinais ao mudar a tonalidade.
+## Voz e coral
+Cada estrofe se associa a uma voz e idioma. Espaço avança palavra, hífen divide sílabas e sublinhado prolonga melisma. Acentos e elisões são preservados. Colar um texto abre distribuição prévia por notas, ignora pausas e mostra sílabas excedentes. Trocar a voz ativa não pode deslocar verso já inserido. [E2] [M3]
+Em SATB, oferecer quatro pautas ou duas pautas com duas vozes cada. Em cada parte vocal, escolher letra própria e linhas adicionais de referência. Mostrar numeração de versos e alinhar extensões entre sistemas.
+## Harmonia e cordas
+Cifras por tempo, com raiz, qualidade, tensões, alterações e baixo alternativo. P0 aceita letras e nomes latinos, preserva a grafia digitada e avisa quando a análise falha. Só transpor símbolos reconhecidos, incluindo o baixo. Algarismos romanos e Nashville em P1. [M4]
+Um diagrama armazena afinação, posição inicial, casas, dedos, pestana e cordas soltas ou abafadas. Mudança de tom pede revisão da digitação. Na TAB, cada nota indica corda ou ordem e casa. Duas digitações possíveis não devem apagar a preferência manual. [L5] [A1]
+## Percussão e piano
+Percussão admite linha única, grade e kit com legenda. Golpes da mesma peça podem compartilhar uma posição e ter cabeça e som diferentes. Pré-escuta não escreve. No piano, independentemente da mão, transferir uma nota visualmente entre pautas mantém seu tempo, voz lógica e execução. [F7] [M5]
+^Exercício de aceitação|Criar duas estrofes com melisma, inserir uma cifra com baixo alternativo e mudar a quebra de linha. A cifra e as sílabas acompanham os eventos. Trocar a afinação de uma corda oferece manter a altura ou a casa, com aviso quando for impossível.
+@Instrumentos|Como oferecer qualquer instrumento|Há três capacidades distintas. O músico precisa poder definir o instrumento, escrever a parte e saber como ela vai soar.
+## Catálogo aberto e pesquisável
+Proposta de **194 perfis candidatos**, incluindo vozes e variantes. São 66 para o lançamento e 128 para expansão, em 24 grupos. A lista inicial aparece no apêndice. Ainda exige revisão musical, licenciamento dos timbres e testes. “Criar instrumento” está disponível mesmo quando a busca não retorna resultados.
+|27 73|Definição|Campos e comportamento
+|Identidade|Identificador, versão, nome completo, abreviação, família, variantes, região e nomes alternativos em português e inglês. Busca aceita acento omitido, “sax alto”, “saxofone alto” e “alto sax”.
+|Escrita|Uma ou várias pautas, linhas por pauta, clave padrão e alternativas, armadura, escrita oitavada, intervalo diatônico e cromático, extensão sugerida e absoluta. Aviso de extensão permite exceção consciente.
+|Organização|Pessoas, instrumentos, pautas e partes são objetos distintos. Um músico pode alternar instrumentos. Avisar se houver sobreposição impossível e indicar a troca na parte. [D3] [D4]
+|Cordas e ordens|Quantidade de linhas, ordem física, altura de cada corda, pares em uníssono ou oitava, casas, limite, capo e afinação reentrante. Salvar variantes pessoais e não sobrescrever a original. [X4]
+|Golpes|Cada peça liga técnica, linha, cabeça, haste, voz, tecla de entrada, chave de saída e amostra. Testar a audição de cada golpe isoladamente. [X3]
+|Som|Perfil com amostra e licença verificadas, substituto declarado ou somente notação. Mostrar a situação na busca, no mixer e antes de gerar áudio. Sem timbre, escolher substituto ou excluir do áudio explicitamente.
+^O limite de “todos”|Um cadastro aberto aceita novos nomes e combinações de pautas. Sistemas de escrita inéditos, afinações não convencionais e técnicas regionais podem exigir extensões. A plataforma deve indicar esses limites e nunca prometer um timbre autêntico sem validação.
+
+@Instrumentos|O que muda ao trocar de tonalidade|A interface oferece três operações distintas. A mesma escolha precisa produzir resultados consistentes em tela, impressão e reprodução.
+|25 39 36|Comando|O que muda|O que se conserva
+|Ver som real ou escrita|Notas, oitavas, armadura e cifras configuradas para seguir a vista.|Eventos sonoros, original, histórico musical, tempo e ritmo.
+|Trocar instrumento|Clave, extensão, rótulo, timbre e escrita do trecho. Prévia alerta sobre notas impraticáveis.|Altura sonora por padrão. A alternativa “manter escrita” informa que o som pode mudar.
+|Transpor música|Alturas do trecho por intervalo ou tonalidade, direção e grafia. Opções para armadura e cifras.|Ritmo, relações de voz e letra. Pular percussão sem altura definida.
+## Casos de prova para a equipe musical
+Convenção de oitavas deste produto, Dó4 representa o Dó central, nota MIDI 60. Guardar a grafia musical e o som, evitando conversões sucessivas sobre o mesmo valor. A relação escrita → som segue o papel de transpose no MusicXML. [X2]
+|32 22 23 23|Instrumento|Escrito|Soa|Saída MIDI
+|Flauta transversal em Dó|Dó4|Dó4|60
+|Clarinete em Si bemol|Ré4|Dó4|60
+|Sax alto em Mi bemol|Lá4|Dó4|60
+|Trompa em Fá|Sol4|Dó4|60
+|Violão, clave de sol oitavada|Dó5|Dó4|60
+^Teste de ida e volta|Alterne a vista dez vezes, exporte a parte, volte à grade e reabra o projeto. A altura MIDI deve continuar 60. Para a obra em Dó maior, a parte de clarinete em Si bemol deve indicar Ré maior e duas alterações na armadura. [F4] [N2]
+
+@Produção|Partes prontas para imprimir|Uma correção musical vale em todas as representações. Um ajuste de página pode ser exclusivo de uma parte.
+## Diagramação automática · P0
+Partir de A4 ou Carta, retrato ou paisagem. Ajustar margens em milímetros, tamanho da pauta, espaçamento entre pautas e sistemas, alinhamento vertical, número de compassos, cabeçalho, título, compositor, arranjador, rodapé, nome da parte e numeração. Oferecer modo contínuo para edição e modo página para prova.
+O sistema mede os glifos e textos, distribui espaço segundo a duração, acomoda acidentes e vozes e alinha letra e dinâmicas. Em seguida, resolve colisões, aplica quebras manuais e sinaliza o que permaneceu problemático. Cada alerta é navegável. [S1]
+|29 71|Escopo|Regra de herança
+|Em toda a obra|Altura, duração, ritmo, sílaba, texto musical, valor de dinâmica, andamento, compasso e estrutura de repetição. A correção na parte propaga-se para a grade.
+|Só neste layout|Papel, margem, tamanho de pauta, quebras de sistema ou página, distribuição de compassos, pautas vazias ocultas e pausas de vários compassos.
+|Herdado até alteração|Deslocamento, direção e visibilidade contextual. Uma marca identifica a exceção. “Usar posição padrão” apaga só a exceção selecionada. [F6] [Y19]
+|Regras por parte|Escolher instrumentos, partitura de estudo ou partitura individual. Manter o piano agrupado. Evitar comprimir pausas através de mudança de tom, de andamento, marca de ensaio ou repetição.
+## Prova antes da saída
+Listar texto cortado, símbolo sem glifo, colisão, página vazia e virada com pouco descanso. Permitir ir ao problema, corrigir, voltar e gerar novamente. Falta de glifo visível bloqueia o arquivo final até substituição. Aviso estético pode ser aceito.
+^Teste do regente|Ajustar sete compassos por sistema em uma parte e a distância entre pautas do piano na grade. Em um PDF de cada vista, conferir margens, tamanho, legibilidade, último compasso e isolamento das mudanças. [C3] [C5]
+
+@Produção|Ouvir, ensaiar e diagnosticar|A música deve começar no ponto escolhido. O usuário precisa saber por que uma parte ficou muda e como recuperá-la.
+## Reprodução e estudo
+Tocar, pausar, parar, voltar ao início, selecionar compasso, avançar evento e seguir o cursor sem perder o foco. Oferecer contagem inicial, metrônomo, reprodução das repetições escritas e repetição de seleção com limites editáveis. A velocidade de estudo vai de 25% a 200% sem alterar a partitura. [A2]
+O mixer oferece volume, panorama, timbre, solo, mudo e teste por instrumento. Zerar solos e silêncios de uma vez. Uma camada de estudo pode realizar as cifras com som guia, desligada inicialmente. O estado de ensaio fica fora da impressão e só entra no áudio por escolha explícita.
+|28 72|Sintoma|Diagnóstico apresentado ao músico
+|Não sai som|Mostrar primeiro “Ativar áudio” quando faltar uma interação do usuário. Depois testar a saída, checar volume, solos, faixas mudas e se há notas no trecho.
+|Só um naipe falha|Indicar carregamento do timbre, ausência de amostra, troca de instrumento, chave de percussão sem destino ou canal indisponível. Permitir som substituto e nova tentativa.
+|Som picotado|Ativar conjunto leve, reduzir efeitos e polifonia de prévia e pausar animações dispensáveis. O perfil da exportação não muda automaticamente. [Y03] [Y09]
+|Repetição errada|Mostrar a sequência prevista, casas e destinos. A repetição temporária A–B não deve ser confundida com o ritornelo da partitura.
+## Motor de execução
+Compilar as repetições em uma linha de eventos. Converter posição musical em segundos segundo pulsação e andamento local. Uma ligadura de prolongamento funde ataques. Dinâmicas e articulações alteram a expressão. Pausa, salto ou desconexão encerram as notas ativas. [X8]
+^Aceite|Carregar uma obra sem a amostra de cordas. A página ainda abre, informa o problema e permite pré-ouvir com substituto. A área de exportação deve mencionar exatamente quais partes terão som aproximado. [Y12]
+
+@Produção|PDF, MP3 e MIDI sem surpresas|Cada saída parte de uma revisão identificada. O músico pode continuar editando sem alterar o trabalho que já está sendo renderizado.
+|22 46 32|Saída P0|Configurações e padrão|Critério de aceite
+|PDF · imprimir|Grade, partes individuais ou pacote ZIP. Uma prévia por vista com papel, margens, tonalidade e páginas. Texto e pautas vetoriais, fontes incorporáveis licenciadas.|Contagem, quebras e posições coincidem com a prova. Não imprimir foco, cursores, alertas ou controles. Abrir em dois leitores.
+|MP3 · ouvir|Obra ou trecho, mix completo por padrão ou mix atual. Estéreo, 44,1 kHz, 192 kbit/s por padrão. Sem clique ou contagem, a menos que solicitado. Preservar a cauda de reverberação.|Decodificar, conferir duração prevista com tolerância de codificação, ouvir início e fim, testar canais e pico. Sinalizar silêncio inesperado e saturação.
+|MIDI · produzir|Arquivo .mid Standard MIDI File tipo 1 com trilha de andamento e faixas nomeadas por instrumento. Tipo 0 opcional. Altura real, fórmula, andamento, mudanças de programa e dinâmica suportada. [X5] [F10]|Reabrir em dois leitores independentes. Conferir alturas, ataques, durações, pausas, repetições e fim de cada nota. Não avaliar timbre por identidade com o MP3.
+|MusicXML · editar|.musicxml e .mxl com versão de destino explícita. Preservar partes, grafia, TAB, vozes, sinais e medidas compatíveis. Relatório de diferenças. [X1]|Reimportar e comparar estrutura. Marcar recursos não portáveis. Um arquivo aberto em outro programa pode repaginar.
+|Projeto · arquivar|.solano versionado. Baixar ou salvar no Drive. Inclui dados editáveis, partes, ajustes e perfis incorporados. Não incluir bancos de som sem licença.|Reabrir em conta autorizada sem perder edições. Identificar recursos externos ausentes e perfil sonoro necessário.
+^Ações e erros|Mostrar destino, escopo, revisão e tamanho estimado. Estados em fila, processando, pronto, cancelado ou falhou. Repetir com a mesma revisão. Oferecer download se a autorização do Drive expirar.
+
+@Produção|Importar com um relatório de perdas|A pessoa deve conseguir julgar a conversão antes de confiar nela. Um arquivo que abre pode ter perdido música.
+## Entradas aceitas
+**Projeto nativo.** Verificar versão, manifesto, integridade e perfis. Uma versão futura desconhecida abre diagnóstico e oferece preservar o original. Migrar uma cópia e manter um caminho de retorno.
+**MusicXML.** Priorizar 4.0 e testar arquivos 3.1 e legados recebidos. Identificar partwise e timewise, normalizar quando suportado e indicar incompatibilidades. Em MXL, resolver o documento raiz pelo manifesto. Ler partes, divisões, recuos e avanços, vozes, transposição, notas de ornamento e sinais. [X1]
+**MIDI.** Importar tipos 0 e 1. Exibir faixas, canais, bateria, divisão de mãos e resolução. Comparar quantização reta e ternária antes de aplicar. O arquivo de execução não permite recuperar toda a grafia, a paginação ou as vozes originais. [X5]
+## Origem de outros editores
+Para .enc, .mus, .musx, .sib e .dorico, indicar como obter MusicXML/MXL no aplicativo original. Quando indisponível, orientar MIDI para a execução e PDF como conferência visual. Não enviar a conversores de terceiros automaticamente. Um PDF de referência não é uma partitura reconhecida. [L3] [Y13] [Y14] [Y15]
+|25 75|Resultado|Exemplo de mensagem e ação
+|Importado|“12 partes, 86 compassos. Nenhuma diferença detectada nas verificações executadas.” Permitir ouvir, comparar ou criar cópia.
+|Revisar|“Percussão, c. 32. Dois golpes sem equivalência de som.” Abrir mapa. “Viola, c. 48. Diferença após ornamento.” Abrir região e mostrar contagem esperada e obtida.
+|Interrompido|Se a leitura perder compassos, oferecer cópia diagnóstica isolada. Impedir gravação sobre uma obra existente. Guardar arquivo de entrada e relatório para download.
+^Comparação verificável|Conferir contagens por parte, duração, altura sonora, vozes, âncoras, cifras, dinâmicas, letras e ligaduras. A ausência de algo no arquivo de origem só é verificável com referência adicional. [Y16] [Y17]
+@Tecnologia|Login Google, conta e Drive|O login abre a biblioteca privada. O acesso ao Google Drive é uma permissão adicional, solicitada quando o usuário escolhe abrir ou salvar ali.
+## Autenticação e autorização
+Habilitar o provedor Google no Firebase Authentication. Configurar domínios, origens e redirecionamentos autorizados por ambiente. Usar pop-up quando apropriado, com retorno por redirecionamento testado no celular. Fechamento ou erro leva de volta ao ponto anterior. A API valida o token de identidade Firebase e determina o proprietário pelo UID autenticado. [T1] [T2]
+Para Drive, usar Google Identity Services e consentimento incremental com **drive.file**. Selecionar arquivos via Google Picker. Mostrar a conta de destino e pedir correção se não coincidir com a conta vinculada. Manter o token de acesso temporário somente em memória. Solicitar renovação por ação do usuário quando necessário. [T3] [T4]
+## Fluxo “Salvar cópia no Drive” · P0
+**1.** Confirmar a revisão da conta. Mostrar nome, conta de destino, pasta e formato. O padrão é o projeto editável. PDF, MP3 e MIDI são exportações adicionais.
+**2.** Criar o arquivo com nome legível e identificadores do projeto e da revisão. Guardar o fileId e a versão confirmada. O modo padrão cria cópias versionadas. Repetir a mesma ação deve localizar a cópia já confirmada em vez de duplicá-la.
+**3.** Abrir pelo seletor, baixar e validar o arquivo. Se a cópia divergir da obra, mostrar as duas revisões. Abrir como nova obra ou restaurar como nova revisão. Evitar substituir silenciosamente uma cópia alterada externamente. [T5] [T6]
+**4.** Desconectar interrompe futuros acessos e remove o vínculo da conta. Informar que arquivos já salvos no Drive continuam lá e podem herdar o acesso da pasta escolhida.
+^O que “salvo” significa|“Neste aparelho · 14h21”, “Na conta · rev. 18” e “Drive · cópia da rev. 16”. Um erro no Drive não deve impedir editar ou salvar na conta. Sincronização automática em segundo plano com o Drive é uma decisão futura, com autorização própria.
+
+@Tecnologia|Recuperação e conflitos|Perda de rede, aba fechada e sessão expirada não podem se confundir com confirmação de salvamento.
+## Política proposta para o original
+Em aparelho confiável, registrar cada operação em IndexedDB com UID, projeto, revisão base e identificador único. Só exibir “Neste aparelho” após confirmação da transação local. Agrupar mudanças por até dois segundos, enviar à API e substituir a revisão corrente em transação condicional. Manter a fila até receber confirmação.
+Em aparelho compartilhado, oferecer modo só em memória com gravação online. Explicar que fechar a aba durante uma falha pode perder alterações pendentes. Bloqueio de armazenamento, modo privado e falta de espaço acionam aviso persistente e download de resgate. [T7]
+|28 72|Condição|Comportamento obrigatório
+|Duas abas ou aparelhos|Se a revisão base for antiga, retornar conflito. Preservar as duas cópias. Comparar autor, hora e compassos alterados. Permitir manter ambas ou aplicar restauração como nova revisão.
+|Conexão interrompida|Continuar editando obra já aberta com recursos disponíveis. Mostrar quantidade pendente. Ao reconectar, reenviar em ordem, com deduplicação. Nunca mostrar confirmação remota antes da resposta.
+|Sessão expirada|Congelar envio, proteger o rascunho e pedir reautenticação. Se entrar outro UID, não expor nem enviar a fila anterior. Permitir retornar à conta de origem.
+|Drive recusa ou lota|Distinguir acesso cancelado, cota, arquivo removido e falha temporária. Reconectar, escolher destino ou baixar. Após envio incerto, procurar identificador da operação antes de repetir.
+|Arquivo corrompido|Isolar versão inválida. Mostrar última revisão íntegra e a opção de recuperar uma cópia. Registrar diagnóstico sem conteúdo musical.
+^Histórico|Criar marcos antes de importar, restaurar e mudar a estrutura. Proposta inicial de histórico móvel de 30 dias e versões nomeadas até exclusão. Restaurar cria nova revisão. Testar restauração remota separadamente da recuperação local.
+
+@Tecnologia|Arquitetura proposta para a web|Separar o modelo musical do desenho, da reprodução e do armazenamento permite verificar cada resultado de forma independente.
+|25 75|Componente|Responsabilidade e decisão técnica
+|Cliente web|TypeScript e componentes acessíveis. Comandos de entrada, seleção, desfazer e atalhos independem da ferramenta de desenho. Carregar editor e sons sob demanda. Cache versionado para recursos estáticos.
+|Núcleo musical|Modelo temporal determinístico e comandos reversíveis. Validar antes de aplicar. Leitura e gravação nativas, conversores MusicXML e MIDI e compilador de execução usam o mesmo núcleo.
+|Diagramação|Calcular em trabalhador separado quando possível. Renderizar SVG por sistemas visíveis com índice de seleção por evento. Recalcular a região afetada até estabilizar as quebras seguintes. Páginas do PDF usam a mesma geometria e fontes.
+|Reprodução|Web Audio com fila agendada pelo relógio de áudio, banco leve inicial e timbres opcionais. Web MIDI só em HTTPS, com permissão e detecção de suporte. Manter piano virtual, mouse, toque e digitação disponíveis. [X7] [X8]
+|Persistência|Firebase Auth, API autenticada em Cloud Run, Firestore para metadados, revisões e estados de trabalhos. Cloud Storage privado para documentos maiores, originais e artefatos. Firestore limita cada documento a 1 MiB. [T8]
+|Exportações|Fila com tarefas isoladas por usuário e revisão. Gerar PDF vetorial, MIDI e MusicXML a partir do modelo. Para MP3, sintetizar PCM offline e codificar no servidor. Limitar concorrência, tempo e memória. Remover temporários.
+## Escolha do motor de notação
+Comparar uma implementação sobre VexFlow com OpenSheetMusicDisplay como referência de leitura MusicXML. Medir paginação, digitação em vozes, TAB, precisão da seleção, PDF e custo de extensão antes de fixar dependências. Validar licenças de fontes, timbres e codificador separadamente. [X11] [X12] [X13]
+^Caminho inicial|Construir primeiro um trecho com piano, clarinete, letra e percussão. O mesmo evento deve responder ao clique, à edição por teclado, ao som e ao PDF. Reprovar a opção que não preserve essa correspondência.
+
+@Tecnologia|Quais bibliotecas experimentar|A edição pertence ao núcleo do SolanoMusic. As bibliotecas recebem uma representação de uma revisão e devolvem desenho, arquivo ou diagnóstico. A licença indicada é uma triagem inicial.
+|24 38 38|Candidato|Aplicação viável|Limite e decisão de teste
+|VexFlow · MIT [X11]|Desenhar figuras, pautas, vozes e sinais em SVG ou Canvas a partir de dados preparados em TypeScript.|Primeira opção de desenho. Construir paginação, mapeamento dos símbolos para eventos, seleção, histórico e semântica de tempo.
+|OpenSheetMusicDisplay · BSD-3-Clause [X12]|Mostrar uma cópia MusicXML no navegador ou em Node. Usa VexFlow. Útil para a comparação de importação.|Ajustes visuais não garantem edição musical persistente. Usar como segunda leitura do XML. Compartilha o motor gráfico, portanto não é prova independente de gravação.
+|Verovio · LGPL 3 [K6]|Gerar SVG a partir de MEI e comparar resultados com entrada MusicXML. Candidato para provas no servidor.|Avaliar perdas de conversão, itens GPL e opções de compilação. Evitar que tela e PDF de produção usem regras diferentes.
+|music21 · BSD-3-Clause [K1] [K2]|Análise independente em Python. Conferir durações, partes e vozes nos arquivos de teste XML.|Separar direitos do código, acervos e dependências. Uma transformação com perdas não pode regravar o original.
+|Mido · MIT [K3]|Decodificar o MIDI entregue e contar mensagens, canais, pulsos e eventos de andamento em um processo de teste.|Verificar notas presas e transposição. Uma reprodução correta não comprova fidelidade de cifras, letra ou layout.
+|FluidSynth e FFmpeg [K4] [K5] [X13]|Sintetizar com SoundFont 2 no servidor, gerar PCM, medir níveis e codificar em MP3 por libmp3lame.|Revisar LGPL 2.1 do sintetizador, configuração do codificador e direitos de cada banco. Perfil sem autorização é excluído antes da execução.
+^Critério de seleção|Em uma prova pequena, medir tempo p95, memória, divergências por compasso, tamanho entregue e esforço para corrigir um caso de TAB. Recusar um caminho que perca dados ou impeça substituição do motor.
+
+@Tecnologia|O editor que ainda precisa ser feito|Exemplo de contrato para um comando. Uma semínima começa no terceiro tempo, na segunda voz de um compasso 4/4.
+|23 77|Etapa|Responsabilidade exclusiva do produto
+|1 · Localizar|Converter tela, rolagem e zoom em pauta, compasso, voz e instante. Em espaço vazio, usar o mapa temporal do sistema. O clique deve retornar início 1/2 de semibreve, mesmo após repaginação.
+|2 · Preparar|Gerar a intenção com IDs estáveis, início 1/2, duração 1/4, grafia, altura real e revisão de base. Prévia apresenta a nota e seu alcance. A paleta não modifica o documento por conta própria.
+|3 · Validar|Verificar capacidade, quiálteras, ligaduras e colisão com outra nota da voz 2. Se já houver conteúdo, oferecer substituir, juntar ao acorde quando compatível ou cancelar. Nenhuma mudança em cancelamento.
+|4 · Aplicar|Gerar novo estado, operação inversa e conjunto de compassos alterados numa transação. Recalcular as pausas da voz 2. Marcar os vínculos da parte, TAB e letra, preservando IDs não afetados.
+|5 · Mostrar e ouvir|Redesenhar os sistemas afetados e atualizar áreas clicáveis. Reposicionar o foco pelo ID. Preparar eventos de áudio apenas uma vez. Anunciar “Voz 2, tempo 3, semínima”.
+|6 · Persistir|Registrar o comando localmente quando autorizado. Enfileirar com ID de operação para que uma repetição de rede seja idempotente. O servidor revalida o comando e responde com revisão ou conflito.
+## Separação de responsabilidades
+No navegador ficam interação, desenho, cache autorizado e pré-escuta. O serviço recebe e autoriza revisões, gerencia filas, conversões isoladas e arquivos. O mesmo núcleo de regras deve produzir resultados equivalentes nos dois ambientes.
+^Prova de substituição|Desligar a camada de desenho e executar inserir, desfazer e refazer. A estrutura e a saída MIDI devem continuar verificáveis. Trocar o desenho não exige migrar as obras do usuário.
+
+@Tecnologia|Como testar arquivos do Encore e Finale|A leitura direta pode reduzir o retrabalho de acervos. Ela é uma pesquisa em paralelo ao lançamento. O caminho previsto para P0 é MusicXML/MXL, com uma cópia do original preservada.
+## Dois experimentos independentes
+**Encore · .enc.** Avaliar Enc2MusicXML em ambiente isolado, GPL v3 ou posterior. A documentação exclui letra e quiálteras aninhadas e aponta articulações ignoradas. Preparar um caso positivo simples e um com cada limitação. Se o conversor não identificar a perda, mostrar “letra não verificável” e encaminhar para conferência. [K7] [R15]
+**Finale · .musx.** Comparar a conversão por Denigma com uma referência exportada pelo autor. Avaliar musxdom para estudar a estrutura EnigmaXML. Os dois projetos indicam MIT. Confirmar a versão, componentes e cobertura. Um teste em .musx não dá suporte ao antigo .mus. [K8] [K9] [R12]
+|24 76|Condição|Evidência exigida antes de anunciar compatibilidade
+|Amostragem|Para cada combinação de formato e versão a anunciar, reunir pelo menos 20 exemplos autorizados, com PDF ou contagem manual de referência. Cobrir arquivo curto e longo, coro, cifras, repetições, vozes, instrumentos transpositores e percussão.
+|Integridade|Exigir 100% de equivalência de compassos, ataques, alturas, durações e vozes do subconjunto anunciado. Zero perdas silenciosas conhecidas. Identificar versão desconhecida e limitar o resultado a prévia quando houver dúvida.
+|Transparência|Registrar conversor e versão, original, observação por parte, resultado e confiança. Se um teste falhar, reduzir escopo e publicar a lista de recursos sem suporte. Repetir o conjunto após cada atualização.
+|Isolamento|Processo sem acesso de saída à rede, área temporária privada, limites de tamanho expandido, CPU, memória e tempo. Validar o conteúdo, impedir entidades externas e caminhos fora da pasta. Verificar permissões e licenças. [K10]
+^Sem arquivo de referência|O sistema pode confirmar a integridade estrutural do que leu. Não pode certificar que o conteúdo musical original foi preservado. Mostrar essa distinção antes de criar uma cópia.
+
+@Tecnologia|Modelo de dados e invariantes|Uma revisão precisa descrever a obra com precisão suficiente para reconstruir qualquer vista sem depender de coordenadas de tela.
+|26 74|Objeto|Dados indispensáveis
+|Projeto|projectId, ownerUid no servidor, título, créditos, idioma, schemaVersion, headRevision e datas. O proprietário é resolvido no servidor e nunca aceito como autoridade a partir de um arquivo.
+|Intérprete e perfil|playerId, instrumentId, versão do perfil, período de uso, transposição diatônica e cromática, claves, linhas, extensão, cordas, mapa de golpes, referência sonora e alternativa.
+|Compasso|measureId, ordem, fórmula exibida, capacidade racional real, agrupamentos e mudanças posicionadas. A primeira barra pode ter duração real menor. A numeração é derivada.
+|Evento|eventId, pauta, voz, compasso, início e duração reduzidos em fração de semibreve, espécie, grafia, altura sonora de referência ou golpe. Um acorde agrupa alturas simultâneas com mesma duração.
+|Relação e sinal|Âncora em evento, instante ou intervalo. Guardar início e fim de ligaduras, quiálteras, pedal, regulador e oitava. Letra tem voz, estrofe e sílaba. Cifra preserva texto original e estrutura interpretada.
+|Vista e parte|layoutId, filtros de instrumentação, modo de altura, papel, estilos e exceções por objeto. TAB referencia a mesma nota com posição de corda e casa. O áudio não deve dobrar.
+|Revisão e trabalho|revisionId, parentId, operationId, resumo de integridade, URI privada, instante e versão do renderizador. Trabalho inclui formato, escopo, estado, avisos e prazo de disponibilidade.
+## Contrato do arquivo .solano
+Contêiner ZIP com manifest.json, score.json, layouts.json, instruments.json e miniatura opcional. Manifesto inclui versão, tamanhos e verificadores de integridade. Sem credenciais, UID como permissão, logs ou URLs temporárias. Migrar versões antigas em cópia. Validar antes de publicá-la como revisão ativa.
+^Invariantes testáveis|Identificadores únicos, denominadores positivos, referências válidas, duração efetiva por voz dentro da capacidade e transposição aplicada uma única vez. Uma mudança apenas visual não altera eventos MIDI.
+
+@Tecnologia|Contratos de serviço e de arquivo|As rotas representam uma proposta de implementação. Os nomes e limites podem ser ajustados durante a prova técnica.
+|32 68|Rota sob /v1|Contrato mínimo
+|POST /scores|Receber modelo ou referência de importação validada. Exigir chave de idempotência. Responder 201 com scoreId e revisão inicial, ou devolver o resultado anterior de uma repetição idêntica.
+|GET /scores e /scores/{id}|Listar por cursor e filtro. Abrir a revisão autorizada com perfis e layouts. Resposta uniforme de recurso ausente para IDs inexistentes ou fora do acesso do usuário.
+|POST /scores/{id}/revisions|Enviar baseRevision, operationId e lote de comandos ou referência de documento já validado. Confirmar a revisão sob condição de versão. Responder 409 com a revisão atual quando a base divergir.
+|POST /imports|Analisar uma cópia isolada. Devolver importId, contagens, erros por localização e ações sugeridas. A criação efetiva ocorre depois da revisão do usuário.
+|POST /exports|Receber scoreId, revisionId, formato, partes e opções. Retornar 202 com jobId. A tarefa acessa exclusivamente a revisão indicada e os recursos autorizados.
+|GET /jobs/{id}|Mostrar estado, etapa, avisos e resultado temporário. Para cancelar, usar DELETE na mesma rota. Cancelamento impede a publicação de um resultado tardio.
+|POST /scores/{id}/restore|Receber revisão alvo e base atual. Validar dono e integridade. Criar nova revisão, preservando histórico e informando a origem da restauração.
+## Resolução e canais MIDI
+No MIDI, usar resolução base de 960 pulsos por semínima e arredondar limites absolutos quando a divisão for inexata. Nunca acumular erro de duração. Separar trilha e canal. Em perfil General MIDI, reservar canal 10 para percussão. Se faltarem canais independentes, oferecer conjuntos separados com aviso. [X5] [X6]
+^Falhas previsíveis|401 pede sessão, 409 oferece comparação, 413 explica o limite, 422 indica dados inválidos e 429 informa espera. Repetir falhas transitórias de forma limitada. Armazenar o código de erro e o ID da operação, sem notas ou letra.
+
+@Tecnologia|Privacidade, direitos e operação|Partituras e gravações podem conter trabalho inédito. O padrão proposto é biblioteca privada, sem indexação pública ou treinamento com as obras.
+## Controles mínimos para liberação
+**Isolamento.** A API verifica a identidade Firebase e o acesso a cada projeto, arquivo, revisão e trabalho. Restringir serviços a suas funções. Negar leitura pública em bancos e armazenamento. Fazer testes com duas contas, inclusive por URL direta e após logout.
+**Dados mínimos.** Registrar apenas os dados necessários à conta, obra e suporte. Não guardar tokens de Drive no projeto ou em logs. Excluir títulos, cifras, letras e sequências de notas da telemetria. Usar métricas agregadas e explicar a coleta ao usuário.
+**Exclusão e controle.** Prever exportação dos dados, correção, encerramento de conta e lixeira por 30 dias como política proposta. Informar o prazo de retenção em cópias de segurança e o destino das cópias no Drive. Submeter bases legais, fornecedores, transferências e uso por menores à revisão de privacidade antes da operação. [T9]
+**Importação segura.** Conferir tipo real, tamanho total descompactado e número de itens. Limitar recursos, recusar caminhos externos ao pacote e desativar referências a entidades XML externas. Remover conteúdo ativo de campos exibidos e processar arquivos em ambiente isolado.
+**Direitos.** Documentar a origem, licença, versão e permissão de distribuição de cada banco sonoro, fonte e codificador. Conferir separadamente o direito de renderizar e entregar MP3. Não incorporar amostras restritas ao arquivo do usuário.
+## Operação e custo
+Medir tempo de renderização por minuto de áudio, armazenamento por obra e por revisão, leituras de metadados e tráfego de timbres. Limitar uma exportação pesada simultânea por conta no piloto e enfileirar as demais. Propor validade de 24 horas para resultados intermediários e emissão de links breves após nova checagem de acesso.
+^Plano de recuperação|Estabelecer cópias remotas, ensaiar a volta a uma revisão íntegra e testar isolamento de conta a cada entrega. Metas iniciais para desastre de infraestrutura, sujeitas a ensaio, são perda de até 24 horas e restauração em até 4 horas. Não se confundem com o salvamento cotidiano.
+@Plano|Plano de desenvolvimento por entregas|Cada etapa encerra com uma demonstração reproduzível. As etapas 1 a 6 compõem o lançamento proposto. Nenhum prazo ou orçamento foi presumido.
+|21 43 36|Entrega|Trabalho e dependência|Evidência para avançar
+|1 · Núcleo|Equipe musical e engenharia. Criar amostras originais curtas e contratos de tempo, escrita, som e identidade. Comparar motores de notação.|Compasso com duas vozes, mudança de vista, pausa e desfazer. Mesmos eventos ao reabrir.
+|2 · Editor|Após 1. UX e aplicação web. Biblioteca, modelos, entrada por teclado, clique e toque, letra, símbolos e revisão local.|Iniciantes completam tarefa. Correção de nota não remaneja outra voz. Controles funcionam sem mouse.
+|3 · Conta e Drive|Após 1, em paralelo com 2. Implementar autenticação, permissões, revisões, cópias versionadas e recuperação.|Recusar Drive mantém a conta. Duas abas em conflito preservam as cópias. Um segundo UID não acessa arquivos.
+|4 · Instrumentos|Após 2. Perfis P0, edições pessoais, kits, TAB, transposição, mixer, modo leve e execução de sinais.|Para cada perfil, conferir tela, parte, nota real e resultado sonoro ou substituto indicado. Revisão por instrumentista.
+|5 · Entrega musical|Após 2 e 4. Partes, colisões, prova, PDF, música renderizada, MIDI, MusicXML e importação com avisos.|Gerar um pacote de ensaio. Abrir todos os arquivos em ferramentas independentes. Validar com músicos.
+|6 · Piloto|Integrar 3 e 5. Cobrir navegadores, rede instável, acessibilidade, carga, custos, privacidade e restauração.|Passar nos casos críticos, fechar riscos de licença e testar recuperação. Comparar as métricas propostas com o piloto.
+^Depois do piloto|Priorizar P1 segundo tempo perdido e gravidade. Captura em tempo real, mais 128 perfis, polimetria, vozes condensadas, sugestões de viradas e colaboração por convite exigem testes próprios. Coedição e reconhecimento óptico ficam em pesquisa.
+
+@Plano|Como executar as 63 tarefas|O plano adapta o método público do Superpowers por unidade funcional. O escopo foi dividido em seis entregas e nove grupos de tarefas. Os testes descrevem resultados esperados para a implementação futura. [K12] [K13] [K14] [K15]
+## Sequência recomendada
+**Primeiro corte demonstrável.** Uma pessoa cria a obra, coloca a nota no terceiro tempo, corrige a oitava, move a paleta sem alterar a música e reabre o documento. Percorrer as tarefas 02 a 12. As entrevistas 01 podem ocorrer enquanto o núcleo é construído. Só afirmar a preferência de público com os dados do piloto 62.
+**Em paralelo.** Após o núcleo, trabalhar em conta e Drive com projetos de teste. Iniciar as provas de acervo sem ligá-las ao editor de produção. A equipe de edição prepara a folha docente antes de expandir a instrumentação.
+|23 77|Passo|Evidência de conclusão por tarefa de engenharia
+|1 · Preparar|Selecionar uma tarefa com dependências atendidas. Identificar o arquivo de teste e o módulo no plano Markdown. Fixar uma amostra mínima e o resultado esperado.
+|2 · Ver falhar|Escrever a asserção primeiro. Rodar o teste isolado e comprovar que falha pelo comportamento ausente. Corrigir erros de ambiente antes de prosseguir.
+|3 · Implementar|Construir apenas a mudança necessária para o caso passar. Manter contratos estáveis e a ação de desfazer quando o documento for alterado.
+|4 · Conferir|Rodar novamente, executar regressões relacionadas e testar a alternativa sem arrastar quando houver gesto. Guardar a evidência, versão e condição de falha.
+|5 · Revisar|Revisar a aderência ao requisito e depois a qualidade da implementação. Registrar a mudança em um commit pequeno. Na pesquisa, entregar a matriz, inclusive se ela refutar a hipótese.
+^Como ler as próximas páginas|“Após” indica dependências mínimas pelo número da tarefa. M e I identificam as provas de regressão. O arquivo solanomusic-plano.md traz os caminhos propostos, comandos de teste e listas marcáveis para a equipe.
+
+!tarefas
+
+@Validação|Testes musicais de aceitação|Casos de lançamento. Preparar arquivos de teste próprios, registrar versão do motor, dispositivo e resultado esperado. Estes testes ainda serão executados no produto.
+|14 38 48|ID|Ação de teste|Resultado obrigatório
+|M01|Iniciar no tempo 3 de um 4/4 vazio. [Y18]|Dois tempos iniciais em pausa, semínima no terceiro, pausa no quarto. Um único desfazer volta ao compasso vazio.
+|M02|Acrescentar anacruse de 1/16 à peça pronta. [C4]|A fórmula impressa continua 4/4. Os tempos fortes seguintes mantêm a localização dentro de seus compassos.
+|M03|Apagar nota da voz 2 e ocultar a pausa. [Y08]|Voz 1 e duração total inalteradas. Reexibir a pausa não duplica eventos.
+|M04|Estender uma nota por duas barras e depois trocar por ligadura de expressão.|O prolongamento cria apenas um ataque. A expressão mantém os dois ataques escritos.
+|M05|Copiar só o segundo tempo, com quiáltera, para outra parte. [Y03]|Conservar a razão, preservar altura real e limitar o impacto. Grupo incompleto exige prévia de tratamento.
+|M06|Editar uma nota da parte e mover a quebra de página. [F6]|Correção na grade e na parte. A quebra muda apenas na parte. Restaurar posição não altera a música.
+|M07|Mudar afinação da última corda com TAB visível. [C1]|Escolha entre manter som e posição. Identificar digitação impossível. Não duplicar áudio entre pauta e TAB.
+|M08|Alternar clarinete entre vistas e exportar MIDI. [Y07]|Ré4 escrito soa Dó4. A nota MIDI 60 permanece 60 em qualquer vista.
+|M09|Dois golpes na mesma linha, com cabeças diferentes. [F7]|O mapa toca a técnica indicada. A pré-escuta não grava. Reabrir conserva o mapa.
+|M10|Repetição com duas casas e salto para Coda.|A ordem prevista e executada coincide. Retirar a Coda gera aviso localizado e bloqueia execução ambígua.
+|M11|Duas estrofes com hífen e melisma em parte coral.|Texto sem sobreposição, voz correta em cada estrofe e sílabas ancoradas após repaginar.
+^Regra de liberação|Qualquer perda silenciosa, ataque duplicado por vínculo, transposição indevida ou alteração involuntária da grade impede a aprovação do fluxo afetado.
+
+@Validação|Testes de integração e entrega|O piloto deve verificar o arquivo entregue e a capacidade de recuperação, além da mensagem mostrada na tela.
+|14 38 48|ID|Cenário|Resultado obrigatório
+|I01|Entrar com Google e recusar o Drive. [T1] [T4]|Criar, salvar na conta e baixar. Conectar o Drive depois sem repetir a criação.
+|I02|Interromper a rede, editar, fechar e reabrir em aparelho confiável.|Recuperar a última mudança persistida localmente. Sincronizar uma vez e mostrar a revisão correta.
+|I03|Editar a mesma base em duas abas.|A primeira recebe confirmação. A segunda oferece cópia e comparação, preservando o conteúdo em conflito.
+|I04|Expirar o acesso ao Drive durante envio e tentar novamente.|Reautorizar por gesto. Conferir operação anterior antes de repetir. Uma única cópia para o mesmo pedido.
+|I05|Trocar a conta do navegador, tentar abrir projeto, revisão e tarefa alheios.|Não exibir metadados, conteúdo, rascunhos nem downloads da outra conta.
+|I06|Exportar grade e partes com letra e quebras diferentes.|As páginas do PDF coincidem com a prova individual e não contêm controles. Nomes de arquivos são únicos.
+|I07|Solar o sax para estudo e exportar MP3 completo. [N1]|O áudio inclui todos os instrumentos previstos. A prévia declara substituições. Nenhuma trilha muda sem aviso.
+|I08|Exportar MIDI tipo 1 com percussionista e andamento variável.|Faixas nomeadas, notas em som real, tempos preservados e cada ataque encerrado. Testar em duas estações de áudio.
+|I09|Importar ornamento antes de tercina em trecho de MusicXML. [Y16]|O compasso seguinte permanece íntegro. Se falhar, o relatório identifica a perda e impede substituição do original.
+|I10|Trocar coral por cordas com um timbre indisponível. [Y12]|Mostrar a causa conhecida, testar a faixa e gerar MP3 só após resolver ou aceitar a alternativa.
+|I11|Abrir cópia .solano em outro aparelho e restaurar versão anterior.|Vozes, relações, TAB e quebras preservadas. A restauração cria uma revisão e permite voltar à mais recente.
+^Teste de migração|Guardar o resultado observado junto a versão, arquivo de referência, trecho afetado, gravidade e responsável. Separar divergência de som, mudança de paginação e perda de conteúdo.
+
+@Validação|Metas para medir no piloto|Estes limites são objetivos de engenharia propostos. Não representam medições existentes nem compromissos comerciais.
+## Matriz de ambientes
+Testar versões estável e anterior de Chrome, Edge, Firefox e Safari em desktop, Chrome no Android e Safari no iOS. Incluir telefone de 4 GB, notebook de 8 GB, teclado sem bloco numérico, toque, tela de 360 px e zoom de 200%. Medir com cache vazio e aquecido, rede de 10 Mbit/s com latência de 80 ms e uma etapa sem rede.
+Usar obras de teste novas e controladas. **Pequena** com 2 pautas e 32 compassos. **Média** com 12 pautas, 120 compassos e 10 mil eventos. **Grande** com 32 pautas, 300 compassos e 60 mil eventos. Repetir pelo menos 30 vezes por configuração para tempos técnicos e registrar p50 e p95.
+|30 70|Indicador|Meta inicial de aceite
+|Abertura e resposta|Obra média editável em até 4 s no notebook e 7 s no celular, p95. Nota visível em até 100 ms e 150 ms respectivamente. Banco sonoro não bloqueia a escrita.
+|Som e arquivos|Executar obra média por 5 minutos sem cortes audíveis no perfil leve. MP3 de 3 minutos pronto em até 90 s no servidor, p95, medindo a fila à parte. Verificar cada PDF visualmente.
+|Persistência|Operação local em até 250 ms e confirmação remota em até 5 s, p95 em rede estável. Nenhuma perda nos cenários de interrupção após a confirmação correspondente.
+|Uso sem ajuda|No piloto de uso, recrutar 12 músicos, quatro iniciantes, quatro professores e quatro arranjadores. Separar esta rodada das entrevistas de segmentação. Pelo menos 10 de 12 concluem criar, editar e exportar sem ajuda. Registrar diferenças por grupo.
+|Qualidade de acesso|Meta WCAG 2.2 AA. Testar teclado, leitores de tela, nome e estado de botões, contraste, zoom e alternativas a arrastar. Incluir avaliação com usuários de tecnologia assistiva. [X10]
+^Ponto de decisão|Antes de prometer cobertura profissional, confirmar com o piloto a fidelidade gráfica, o custo do áudio por minuto, o uso em celulares e a adequação dos 66 perfis iniciais. Se um limite falhar, documentar o dispositivo, o cenário e a ação corretiva.
+
+@Catálogo|Vozes, teclas, sopros e cordas|Perfis de lançamento propostos. Cada variante precisa de validação em som real, escrita instrumental, PDF e arquivo reaberto.
+!cat0
+@Catálogo|Percussão, síntese e voz|P0 identifica o catálogo inicial e P1 a expansão. Para técnicas sem amostra equivalente, informar a substituição antes da exportação.
+!cat1
+@Catálogo|Do órgão à harpa|Perfis adicionais de P1. A variedade de registros, sistemas de afinação e convenções exige revisão por especialistas.
+!cat2
+@Catálogo|Tradições regionais e eletrônica|Perfis adicionais de P1. O editor deve permitir nomes, legendas e variantes definidos pelos instrumentistas, inclusive em tradições com mais de uma escrita.
+!cat3
+@Fontes|Encore e Finale|As referências abrem o texto consultado ou o manual na página indicada. Os manuais do Encore estão hospedados em cópias públicas. O fórum registra experiência individual.
+!ref0
+@Fontes|MuseScore, Dorico e Sibelius|Documentação dos produtos. No caso do Sibelius, os dois links apontam a trechos diferentes da mesma edição do guia de referência.
+!ref1
+@Fontes|Editores online e serviços Google|Documentação de recursos de escrita, estudo e interoperabilidade. As opções de arquitetura do SolanoMusic são propostas próprias.
+!ref2
+@Fontes|Dados, música digital e acesso|Normas, especificações, documentação técnica e projetos candidatos. A seleção de uma tecnologia para teste não equivale à aprovação da licença para uso comercial.
+!ref3
+
+@Fontes|Planos e acesso na web|Condições de contratação e suporte do Flat, Noteflight e Soundslice. O suporte a arquivos do Encore e do Finale no Flat está descrito em [L3].
+!ref4
+
+@Fontes|Planos e acesso no desktop|ScoreCloud, MuseScore Studio, Dorico SE e Sibelius First. A consulta do portal do ScoreCloud em B18 foi parcial.
+!ref5
+
+@Fontes|Avaliações e fóruns|Os trechos literais estão em Depoimentos. Os links de lojas e do Trustpilot abrem listagens dinâmicas. Para relatos do YouTube, consultar o capítulo correspondente.
+!ref6
+
+@Fontes|Bibliotecas, acesso e planejamento|Projetos candidatos para a prova técnica, critérios de acessibilidade e guias públicos de planejamento do repositório obra/superpowers.
+!ref7
+
+@Fontes|Conferências complementares|A documentação de suporte permite conferir pontos omitidos nas telas comerciais. Os três últimos endereços foram identificados nas páginas de avaliações e podem exigir outra forma de acesso.
+!ref8
+## Onde a leitura foi parcial
+O site de planos e o guia do Noteflight exigiram JavaScript na abertura direta. Informações indexadas foram confrontadas com [Z1] [Z2] [Z3] e com a página pública de formatos [B9]. A impressão da grade está documentada. O plano exigido pelo botão de PDF não ficou inequívoco.
+A apresentação do Dorico SE [B22] também carregou parcialmente. Os manuais específicos da edição 6.2 confirmam os formatos [B24] [B25] [Z4] [Z5]. A informação do portal Pro do ScoreCloud [B18] permaneceu parcial e foi excluída como prova de login Google no Studio Free.
+^Próxima verificação|Para cada item “NC”, guardar uma captura autorizada contendo a versão e o nome do plano, o resultado de uma tentativa com obra própria e a data. Só trocar “NC” por “Sim” após reabrir a saída e confirmar a licença do plano.

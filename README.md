@@ -19,3 +19,8 @@ Projeto de um editor de partituras online em português brasileiro para professo
 A versão 2.0 se refere à documentação. As demonstrações ilustram decisões de interface. O editor completo, a reprodução, a geração dos arquivos, a autenticação com Firebase e o acesso ao Google Drive ainda fazem parte do plano de desenvolvimento.
 
 A migração inicial prevê MusicXML. O suporte direto a arquivos do Encore e do Finale depende de testes de fidelidade por formato e versão.
+
+## Continuidade do projeto
+
+- O [registro técnico](docs/registro-tecnico.md) reúne decisões, ferramentas, resultados das verificações, limitações e o ponto de retomada do desenvolvimento.
+- As [fontes editáveis](tools/documentacao/README.md) permitem regerar os três documentos, comparar a saída com esta edição e preparar uma cópia do plano compatível com o Superpowers.

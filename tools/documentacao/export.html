@@ -1,0 +1,55 @@
+<div class="outdemo" role="group" aria-label="Simulação de escolha de formato e destino">
+<style>
+.outdemo{margin:22px 0;background:#f1f7f5;color:#123536;border:1px solid #c4d9d4;border-radius:13px;overflow:hidden;container-type:inline-size;line-height:1.45}
+.outtop{background:#123536;color:white;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;font-size:13px;padding:15px 18px}
+.outtop b{font-size:18px;letter-spacing:-.02em}
+.outdemo fieldset{padding:0;margin:0;border:0;min-width:0}
+.outdemo .outrow{padding:17px 18px 0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+.outdemo legend,.outdlabel{font-weight:700;font-size:14px;padding:0;margin:0 0 8px}
+.outdemo label{display:flex;align-items:center;border:1px solid #c6dbd6;border-radius:7px;padding:10px;background:white;gap:10px;min-height:46px;cursor:pointer;margin:0 0 7px;font-size:14px}
+.outdemo label:has(input:checked){border-color:#00695e;box-shadow:inset 0 0 0 1px #00695e;color:#00584f;background:#e1f2ee}
+.outdemo label:hover{background:#f9fbfa}
+.outdemo input{margin:0;accent-color:#00695e;width:18px;height:18px}
+.outdemo label b{margin-left:auto;font-size:12px}
+.outdemo select{width:100%;color:#163534;border-radius:7px;border:1px solid #a4c2bd;min-height:46px;padding:7px 10px;font:inherit;font-size:14px;background:white}
+.outdemo .outconfig{font-size:14px;color:#375853;margin-top:12px;line-height:1.5}
+.outdemo .outsummary{margin:10px 18px 17px;background:white;border-radius:9px;border-left:4px solid #00695e;font-size:14px;padding:12px 16px;overflow-wrap:anywhere}
+.outdemo .outfilename{display:block;font-size:16px;color:#005c52;margin:0 0 5px}
+@container (max-width:560px){.outdemo .outrow{grid-template-columns:minmax(0,1fr);gap:10px;padding:14px 12px 0}.outdemo .outsummary{margin:14px 12px}.outdemo .outtop{padding:13px 12px}}
+</style>
+<div class="outtop"><b>Exportar ou salvar cópia</b><span>Estudo 01 · Revisão 18</span></div>
+<div class="outrow"><fieldset><legend>O que você quer fazer?</legend>
+<label><input type="radio" name="formato" value="pdf" checked>Imprimir a parte<b>PDF</b></label>
+<label><input type="radio" name="formato" value="mp3">Ouvir o conjunto<b>MP3</b></label>
+<label><input type="radio" name="formato" value="mid">Produzir em pistas<b>MIDI</b></label>
+<label><input type="radio" name="formato" value="mxl">Abrir em outro editor<b>MXL</b></label>
+<label><input type="radio" name="formato" value="solano">Guardar o projeto<b>.solano</b></label>
+</fieldset>
+<div><div class="outdlabel" id="outdestlabel">Destino</div>
+<select aria-labelledby="outdestlabel" class="outdest"><option value="local">Baixar neste aparelho</option><option value="drive">Minha pasta no Google Drive</option></select>
+<div class="outconfig" aria-live="polite"><b>Parte de clarinete em Si bemol</b><br>Ré maior escrito · Dó maior de concerto · A4 · 2 páginas.</div>
+</div></div>
+<div class="outsummary" role="status"><b class="outfilename">Estudo-01_clarinete_r18.pdf</b><span class="outinfo">O PDF usa as quebras da parte. O projeto editável continua na conta.</span></div>
+<script>
+(()=>{
+const box=document.currentScript.parentElement;
+const cfg={
+pdf:['Estudo-01_clarinete_r18.pdf','Parte de clarinete em Si bemol','Ré maior escrito · Dó maior de concerto · A4 · 2 páginas.','O PDF usa as quebras da parte. O projeto editável continua na conta.'],
+mp3:['Estudo-01_conjunto_r18.mp3','Mix completo · 6 de 6 instrumentos','O solo de estudo foi ignorado. Estéreo · 44,1 kHz · 192 kbit/s.','Revise o som aproximado do cavaquinho antes de confirmar a exportação.'],
+mid:['Estudo-01_r18.mid','MIDI tipo 1 · Som real','Seis trilhas instrumentais e uma trilha de andamento. Ré4 escrito no clarinete sai como Dó4.','O arquivo guarda eventos. O som final depende dos instrumentos da estação de áudio.'],
+mxl:['Estudo-01_r18.mxl','MusicXML 4.0 compactado','Seis partes. Vozes, letra e cifras seguem com o material musical.','A paginação pode mudar em outro editor. Revise o relatório de compatibilidade.'],
+solano:['Estudo-01_r18.solano','Cópia editável · Revisão 18','Grade, partes, ajustes e instrumentos personalizados. Bancos externos ficam de fora.','A cópia pode ser reaberta para continuar editando.']
+};
+const el=s=>box.querySelector(s);
+function show(){
+let k=el('input:checked').value;
+let [name,title,desc,info]=cfg[k];
+let b=document.createElement('b');b.textContent=title;el('.outconfig').replaceChildren(b,document.createElement('br'),desc);
+const dr=el('.outdest').value==='drive';
+el('.outfilename').textContent=(dr?'Drive · ':'')+name;
+el('.outinfo').textContent=info+(dr?' A cópia da revisão 16 permanece no Drive. Se a autorização tiver expirado, será preciso reconectar.':'');
+}
+box.addEventListener('change',show);show();
+})();
+</script>
+</div>

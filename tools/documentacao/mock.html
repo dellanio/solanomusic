@@ -1,0 +1,185 @@
+<div class="demo" lang="pt-BR" role="group" aria-label="Demonstração de entrada de uma semínima no clarinete em Si bemol">
+<style>
+.demo{container:sm-example / inline-size;position:relative;width:100%;max-width:100%;margin:0;padding:0;box-sizing:border-box;isolation:isolate;overflow:hidden;border:1px solid #cbdad7;border-radius:12px;background:#eef3f2;color:#123536;print-color-adjust:exact;-webkit-print-color-adjust:exact;break-inside:avoid;font:400 13px/1.22 Inter,Arial,sans-serif;letter-spacing:normal;text-transform:none;text-align:left}
+.demo *{box-sizing:border-box;letter-spacing:normal;padding:0;margin:0;line-height:1.22}
+.demo svg{display:block;max-width:none;overflow:visible;flex-shrink:0;vertical-align:middle}
+.demo .dm-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.demo .dm-logo{display:flex;align-items:center;gap:8px;font-size:17px;letter-spacing:-.7px;font-weight:700;color:white;white-space:nowrap}
+.demo .dm-top{height:50px;padding:0 16px;background:#123536;color:white}
+.demo .dm-title{padding-left:14px;margin-left:7px;border-left:1px solid #63837f;font-size:12px;letter-spacing:0;font-weight:400;color:#dceae7}
+.demo button{appearance:none;-webkit-appearance:none;display:inline-flex;justify-content:center;align-items:center;gap:7px;flex-shrink:0;padding:0 12px;height:34px;width:auto;min-width:0;min-height:0;border-radius:6px;border:1px solid transparent;background:none;color:inherit;font:700 12px/1.2 Inter,Arial,sans-serif;text-transform:none;box-shadow:none;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.demo button:focus-visible{outline:3px solid #cb6516;outline-offset:1px;z-index:4}
+.demo .dm-back{background:#25504c;color:white;border:1px solid #5d817a}
+.demo .dm-back:disabled{opacity:.53;cursor:default}
+.demo .dm-back:hover:enabled{background:#00695e}
+.demo .dm-tools{height:52px;padding:0 16px}
+.demo .dm-ghost{display:flex;align-items:center;gap:11px;white-space:nowrap;font-size:11px;color:#4a6865}
+.demo .dm-ghost svg{color:#526e6b}
+.demo .dm-ghost .dm-selected{background:#cfebe4;padding:5px;border-radius:5px;color:#00695e}
+.demo .dm-switch{display:flex;align-items:center;background:white;border:1px solid #c6d7d3;border-radius:8px;padding:2px;gap:2px}
+.demo .dm-switch button{height:32px;color:#375752}
+.demo .dm-switch button:hover{background:#eef3f2}
+.demo .dm-switch button[aria-pressed="true"]{color:white;background:#00695e}
+.demo .dm-page{margin:0 10px;padding:11px 15px 5px;border:1px solid #d2e0dc;border-radius:7px;background:#fff}
+.demo .dm-part{font-weight:700;font-size:13px;color:#123536}
+.demo .dm-part .dm-pos{font-size:11px;font-weight:400;color:#4a6865;white-space:nowrap}
+.demo .dm-score{display:flex;align-items:stretch;position:relative;margin-top:2px;height:148px;color:#172c2c}
+.demo .dm-head{width:128px;height:148px;flex-shrink:0;position:relative;z-index:1}
+.demo .dm-measure{flex:1;display:flex;align-items:stretch;position:relative;border:0}
+.demo .dm-lines{position:absolute;left:0;top:0;width:100%;height:148px;pointer-events:none;z-index:1}
+.demo .dm-beat{display:flex;align-items:center;justify-content:center;position:relative;width:25%;height:148px;border:0;padding:0;flex-shrink:1;background:transparent;color:#182f30}
+.demo .dm-beat:before{position:absolute;content:"";display:block;top:12px;bottom:5px;width:clamp(32px,80%,63px);border-radius:7px;left:50%;transform:translateX(-50%)}
+.demo .dm-beat:hover:before{background:#f0f6f5}
+.demo .dm-beat[aria-pressed="true"]:before{background:#dff3ee}
+.demo .dm-beat svg{position:relative;z-index:2;pointer-events:none}
+.demo .dm-beat.dm-whole svg{left:50%}
+.demo .dm-beat .dm-num{position:absolute;bottom:9px;display:inline-grid;place-items:center;background:transparent;width:24px;height:24px;font-size:12px;line-height:1;color:#455f5d;border-radius:6px}
+.demo .dm-beat[aria-pressed="true"] .dm-num{background:#00695e;color:white}
+.demo .dm-key[hidden],.demo .dm-off{display:none}
+.demo .dm-foot{padding:0 16px;height:46px;color:#405e5a;font-size:11.5px}
+.demo .dm-desc{display:flex;align-items:center;gap:7px;color:#005c51;font-weight:700;font-size:12px;white-space:nowrap}
+.demo .dm-desc:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#00695e}
+.demo .dm-part,.demo .dm-foot,.demo .dm-ghost{letter-spacing:0}
+@container sm-example (max-width:510px){
+.demo .dm-title,.demo .dm-icon-extra{display:none}
+.demo .dm-top,.demo .dm-tools{padding:0 9px}
+.demo .dm-ghost{gap:5px;font-size:10px}
+.demo .dm-back{padding:0 8px}
+.demo .dm-switch button{font-size:11px;padding:0 7px}
+.demo .dm-page{margin:0 5px;padding:11px 7px 3px}
+.demo .dm-foot{flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;height:55px;padding:0 12px}
+.demo .dm-part{font-size:12px}
+.demo .dm-head{width:109px}
+.demo .dm-beat svg{width:34px}
+}
+@container sm-example (max-width:350px){
+.demo .dm-ghost .dm-arr{display:none}
+.demo .dm-ghost{gap:2px}
+.demo .dm-part .dm-pos{font-size:10px}
+.demo .dm-switch button{padding:0 4px}
+.demo .dm-ghost{white-space:normal;max-width:130px}
+}
+</style>
+<div class="dm-top dm-row">
+  <div class="dm-logo">
+    <svg width="23" height="24" viewBox="0 0 23 24" fill="none" aria-hidden="true">
+      <path d="M3 12v5M8.5 7v14M14 3v14M19.5 7v5" stroke="#88e5c9" stroke-width="3.2" stroke-linecap="round"/>
+    </svg>
+    solanomusic<span class="dm-title">Estudo 01</span>
+  </div>
+  <button type="button" class="dm-back" title="Desfazer a última edição da nota">
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 2 2 6l4 4M2 6h7a5 5 0 0 1 5 5v2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Desfazer
+  </button>
+</div>
+<div class="dm-tools dm-row">
+  <div class="dm-ghost" aria-label="Ícones de ferramentas ilustrativos. Semínima selecionada.">
+    <svg class="dm-arr" width="17" height="20" viewBox="0 0 17 20" aria-hidden="true"><path d="M2 2 15 11 9 12 6 18Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    <svg width="30" height="30" viewBox="0 0 20 20" class="dm-selected" fill="currentColor" aria-hidden="true"><ellipse cx="8.5" cy="15" rx="4.2" ry="2.9" transform="rotate(-24 8.5 15)"/><path d="M12 14V2" stroke="currentColor" stroke-width="1.65"/></svg>
+    <svg class="dm-icon-extra" width="16" height="22" viewBox="0 0 16 22" aria-hidden="true"><path fill="currentColor" d="M6 1 12 7Q7 11 12 15L11.5 16Q5 13 7.5 21Q1 18 4.5 14Q6 12 9.7 14L4 8Q9 5 5 1Z"/></svg>
+    <svg class="dm-icon-extra" width="16" height="20" viewBox="0 0 16 20" aria-hidden="true"><path d="M5 3v16M11 1v16M2 9l12-4M2 15l12-4" stroke="currentColor" stroke-width="1.7"/></svg>
+    <span>Ícones ilustrativos</span>
+  </div>
+  <div role="group" class="dm-switch" aria-label="Altura apresentada">
+    <button type="button" aria-pressed="true" data-dm-pitch="written">Escrita</button>
+    <button type="button" aria-pressed="false" data-dm-pitch="concert">Som real</button>
+  </div>
+</div>
+<div class="dm-page">
+  <div class="dm-part dm-row"><span>Clarinete em Si♭</span><span class="dm-pos">Compasso 1 · Tempo 3</span></div>
+  <div class="dm-score">
+    <svg viewBox="0 0 128 148" preserveAspectRatio="none" class="dm-head" aria-hidden="true">
+      <g stroke="currentColor" stroke-width="1" fill="none"><path d="M0 39.5H128M0 51.5H128M0 63.5H128M0 75.5H128M0 87.5H128M.75 39.5V87.5"/></g>
+      <path fill="currentColor" fill-rule="evenodd" d="M28.6 55.7C25 40.8 23 31 30.6 21.3C32.7 18.6 34.6 18 35.9 20C43 31.2 40.4 46.3 31.3 55.8L34.1 68C49.4 65.6 51.3 87.6 38.2 91.2L39.8 99.4C42.2 113.7 21.3 115.5 21.3 104.6C21.3 98.1 30.6 98.1 30.6 103.9Q30.5 108.1 26.5 108.7C32.9 112.5 39.8 108.2 38.1 99.8L36.5 91.7C24.5 94.9 12.1 87.5 12.1 75.5C12.1 65.1 21 57.5 27.9 51.1L28.6 55.7ZM29.5 49.5C35.9 43.3 40.5 30.1 35 27.5C31.2 25.4 25.8 37.2 29.5 49.5ZM30 57C23.6 63.1 15.1 70.1 15.9 78.5C16.7 87.7 26.8 92.6 36.2 90.1L32.8 73.9C26.9 75.3 25 81.6 30.5 85Q31.4 85.6 30.2 85.5C21.3 82.7 22.7 70.6 31.8 68.4ZM34.9 73.5 37.9 89.6C47.5 85.9 44.2 72.8 34.9 73.5Z"/>
+      <g class="dm-key" fill="currentColor">
+        <path d="M57 28h1.4v27H57ZM63.3 24h1.4v27h-1.4ZM54 35l14-5v4.3l-14 5ZM54 45.5l14-5v4.3l-14 5Z"/>
+        <path d="M73 46h1.4v27H73ZM79.3 42h1.4v27h-1.4ZM70 53l14-5v4.3l-14 5ZM70 63.5l14-5v4.3l-14 5Z"/>
+      </g>
+      <g fill="currentColor" fill-rule="evenodd" class="dm-meter">
+        <path d="M104 40H111L100 55H106V50L111.7 47V55H115V57.3H111.7V60.6L114 61V62.8H103.5V61L106 60.6V57.3H95V55Z"/>
+        <path transform="translate(0 24)" d="M104 40H111L100 55H106V50L111.7 47V55H115V57.3H111.7V60.6L114 61V62.8H103.5V61L106 60.6V57.3H95V55Z"/>
+      </g>
+    </svg>
+    <div role="group" class="dm-measure" aria-label="Selecione em qual tempo inserir a semínima">
+      <svg class="dm-lines" viewBox="0 0 100 148" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 39.5H100M0 51.5H100M0 63.5H100M0 75.5H100M0 87.5H100" fill="none" stroke="currentColor" stroke-width="1"/>
+        <path d="M99.8 39V88" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <button type="button" class="dm-beat" aria-label="Tempo 1" aria-pressed="false">
+        <svg width="34" height="148" viewBox="0 0 34 148" aria-hidden="true"><path fill="currentColor" d="M8.5 57.5h17v6h-17z"/></svg>
+        <span class="dm-num">1</span>
+      </button>
+      <button type="button" class="dm-beat" aria-label="Tempo 2" aria-pressed="false">
+        <svg width="34" height="148" viewBox="0 0 34 148" aria-hidden="true"></svg>
+        <span class="dm-num">2</span>
+      </button>
+      <button type="button" class="dm-beat" aria-label="Tempo 3 com semínima" aria-pressed="true">
+        <svg width="34" height="148" viewBox="0 0 34 148" aria-hidden="true"><g fill="#00695e"><path d="M23.3 92.2V52" stroke="#00695e" stroke-width="1.65"/><ellipse cx="17" cy="93.5" rx="7.5" ry="5.25" transform="rotate(-23 17 93.5)"/></g></svg>
+        <span class="dm-num">3</span>
+      </button>
+      <button type="button" class="dm-beat" aria-label="Tempo 4" aria-pressed="false">
+        <svg width="34" height="148" viewBox="0 0 34 148" aria-hidden="true"><path fill="currentColor" d="M15 45.5 23 55Q14.8 63.7 23 72L22 73.2Q12 68 16 81Q5 73.1 12.1 69Q15 67.2 20 70L11.1 59Q20.3 51.9 13.4 45.5Z"/></svg>
+        <span class="dm-num">4</span>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="dm-foot dm-row">
+  <span role="status" aria-live="polite" aria-atomic="true" class="dm-desc">Ré4 escrito · Dó4 real</span>
+  <span class="dm-guide">Clique em outro tempo para mover a semínima.</span>
+</div>
+<template id="dm-pdf"><svg xmlns="http://www.w3.org/2000/svg" width="680" height="332" viewBox="0 0 680 332"><rect x="0.5" y="0.5" width="679" height="331" rx="12" fill="#eef3f2" stroke="#cbdad7"/><rect x="0" y="0" width="680" height="51" rx="12" fill="#123536" stroke="none"/><rect x="0" y="25" width="680" height="26" rx="0" fill="#123536" stroke="none"/><g transform="translate(17 13) scale(1)" fill="none">
+      <path d="M3 12v5M8.5 7v14M14 3v14M19.5 7v5" stroke="#88e5c9" stroke-width="3.2" stroke-linecap="round"/>
+    </g><text x="49" y="32" fill="#ffffff" font-family="Helvetica" font-weight="bold" font-size="18">solanomusic</text><rect x="173" y="16" width="1" height="18" rx="0" fill="#63837f" stroke="none"/><text x="188" y="30" fill="#dceae7" font-family="Helvetica" font-weight="normal" font-size="13">Estudo 01</text><rect x="555" y="8" width="106" height="34" rx="6" fill="#25504c" stroke="#5d817a"/><g transform="translate(568 17) scale(1)" fill="none"><path d="M6 2 2 6l4 4M2 6h7a5 5 0 0 1 5 5v2" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><text x="592" y="30" fill="#ffffff" font-family="Helvetica" font-weight="bold" font-size="13">Desfazer</text><g transform="translate(18 66) scale(1)" fill="none"><path d="M2 2 15 11 9 12 6 18Z" fill="none" stroke="#172c2c" stroke-width="1.5" stroke-linejoin="round"/></g><rect x="46" y="61" width="30" height="30" rx="5" fill="#cfebe4" stroke="none"/><g transform="translate(51 66) scale(1)" fill="#00695e"><ellipse cx="8.5" cy="15" rx="4.2" ry="2.9" transform="rotate(-24 8.5 15)"/><path d="M12 14V2" stroke="#00695e" stroke-width="1.65"/></g><g transform="translate(87 65) scale(1)" fill="none"><path fill="#526e6b" d="M6 1 12 7Q7 11 12 15L11.5 16Q5 13 7.5 21Q1 18 4.5 14Q6 12 9.7 14L4 8Q9 5 5 1Z"/></g><g transform="translate(114 66) scale(1)" fill="none"><path d="M5 3v16M11 1v16M2 9l12-4M2 15l12-4" stroke="#526e6b" stroke-width="1.7"/></g><text x="142" y="81" fill="#405e5a" font-family="Helvetica" font-weight="normal" font-size="12">Ícones ilustrativos</text><rect x="483" y="57" width="178" height="38" rx="8" fill="#ffffff" stroke="#c6d7d3"/><rect x="486" y="60" width="81" height="32" rx="6" fill="#00695e" stroke="none"/><text x="505" y="81" fill="#ffffff" font-family="Helvetica" font-weight="bold" font-size="13">Escrita</text><text x="583" y="81" fill="#375752" font-family="Helvetica" font-weight="bold" font-size="13">Som real</text><rect x="11" y="103" width="658" height="182" rx="7" fill="#ffffff" stroke="#d2e0dc"/><text x="27" y="127" fill="#123536" font-family="Helvetica" font-weight="bold" font-size="14">Clarinete em Si</text><g transform="translate(131 119) scale(0.9)" fill="none"><path d="M0 -5V8Q8 3 6 1Q4 -1 0 3" fill="none" stroke="#123536" stroke-width="1.3"/></g><text x="535" y="127" fill="#4a6865" font-family="Helvetica" font-weight="normal" font-size="11">Compasso 1 · Tempo 3</text><rect x="434.75" y="145" width="63" height="131" rx="7" fill="#dff3ee" stroke="none"/><g transform="translate(27 133) scale(1)" fill="none">
+      <g stroke="#172c2c" stroke-width="1" fill="none"><path d="M0 39.5H128M0 51.5H128M0 63.5H128M0 75.5H128M0 87.5H128M.75 39.5V87.5"/></g>
+      <path fill="#172c2c" fill-rule="evenodd" d="M28.6 55.7C25 40.8 23 31 30.6 21.3C32.7 18.6 34.6 18 35.9 20C43 31.2 40.4 46.3 31.3 55.8L34.1 68C49.4 65.6 51.3 87.6 38.2 91.2L39.8 99.4C42.2 113.7 21.3 115.5 21.3 104.6C21.3 98.1 30.6 98.1 30.6 103.9Q30.5 108.1 26.5 108.7C32.9 112.5 39.8 108.2 38.1 99.8L36.5 91.7C24.5 94.9 12.1 87.5 12.1 75.5C12.1 65.1 21 57.5 27.9 51.1L28.6 55.7ZM29.5 49.5C35.9 43.3 40.5 30.1 35 27.5C31.2 25.4 25.8 37.2 29.5 49.5ZM30 57C23.6 63.1 15.1 70.1 15.9 78.5C16.7 87.7 26.8 92.6 36.2 90.1L32.8 73.9C26.9 75.3 25 81.6 30.5 85Q31.4 85.6 30.2 85.5C21.3 82.7 22.7 70.6 31.8 68.4ZM34.9 73.5 37.9 89.6C47.5 85.9 44.2 72.8 34.9 73.5Z"/>
+      <g class="dm-key" fill="#172c2c">
+        <path d="M57 28h1.4v27H57ZM63.3 24h1.4v27h-1.4ZM54 35l14-5v4.3l-14 5ZM54 45.5l14-5v4.3l-14 5Z"/>
+        <path d="M73 46h1.4v27H73ZM79.3 42h1.4v27h-1.4ZM70 53l14-5v4.3l-14 5ZM70 63.5l14-5v4.3l-14 5Z"/>
+      </g>
+      <g fill="#172c2c" fill-rule="evenodd" class="dm-meter">
+        <path d="M104 40H111L100 55H106V50L111.7 47V55H115V57.3H111.7V60.6L114 61V62.8H103.5V61L106 60.6V57.3H95V55Z"/>
+        <path transform="translate(0 24)" d="M104 40H111L100 55H106V50L111.7 47V55H115V57.3H111.7V60.6L114 61V62.8H103.5V61L106 60.6V57.3H95V55Z"/>
+      </g>
+    </g><g transform="translate(155 133) scale(1)" fill="none"><path fill="none" stroke="#172c2c" d="M0 39.5H498M0 51.5H498M0 63.5H498M0 75.5H498M0 87.5H498M497.5 39V88"/></g><g transform="translate(200.25 133) scale(1)" fill="none"><path fill="#172c2c" d="M8.5 57.5h17v6h-17z"/></g><text x="213.5" y="264" fill="#456561" font-family="Helvetica" font-weight="bold" font-size="13">1</text><g transform="translate(324.75 133) scale(1)" fill="none"></g><text x="338.0" y="264" fill="#456561" font-family="Helvetica" font-weight="bold" font-size="13">2</text><g transform="translate(449.25 133) scale(1)" fill="none"><g fill="#00695e"><path d="M23.3 92.2V52" stroke="#00695e" stroke-width="1.65"/><ellipse cx="17" cy="93.5" rx="7.5" ry="5.25" transform="rotate(-23 17 93.5)"/></g></g><rect x="454.25" y="248" width="24" height="24" rx="6" fill="#00695e" stroke="none"/><text x="462.5" y="264" fill="#ffffff" font-family="Helvetica" font-weight="bold" font-size="13">3</text><g transform="translate(573.75 133) scale(1)" fill="none"><path fill="#172c2c" d="M15 45.5 23 55Q14.8 63.7 23 72L22 73.2Q12 68 16 81Q5 73.1 12.1 69Q15 67.2 20 70L11.1 59Q20.3 51.9 13.4 45.5Z"/></g><text x="587.0" y="264" fill="#456561" font-family="Helvetica" font-weight="bold" font-size="13">4</text><rect x="17" y="305" width="7" height="7" rx="3.5" fill="#00695e" stroke="none"/><text x="31" y="313" fill="#005c51" font-family="Helvetica" font-weight="bold" font-size="13">Ré4 escrito · Dó4 real</text><text x="405" y="313" fill="#405e5a" font-family="Helvetica" font-weight="normal" font-size="12">A versão HTML permite mover a semínima.</text></svg></template>
+<script>
+(function(){
+  const box=document.currentScript.parentElement;
+  const one=s=>box.querySelector(s);
+  const beats=Array.from(box.querySelectorAll('.dm-beat'));
+  const modes=Array.from(box.querySelectorAll('[data-dm-pitch]'));
+  const half=beats[0].querySelector('svg').innerHTML;
+  const quarter=beats[3].querySelector('svg').innerHTML;
+  const note=beats[2].querySelector('svg').innerHTML;
+  const edits=[0,3];
+  let written=true;
+  function draw(){
+    const at=edits[edits.length-1];
+    const pos=at?'Tempo '+at:'Vazio';
+    one('.dm-pos').textContent='Compasso 1 · '+pos;
+    one('.dm-key').classList.toggle('dm-off',!written);
+    one('.dm-meter').setAttribute('transform',written?'translate(0 0)':'translate(-33 0)');
+    modes.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===Number(!written))));
+    const symbol=written?note:'<path d="M5 99.5H29" stroke="currentColor" stroke-width="1.4"/><g transform="translate(0 6)">'+note+'</g>';
+    const values=at===0?['','<path fill="currentColor" d="M8.5 51.5h17v6h-17z"/>','','']:
+      at===1?[symbol,quarter,half,'']:at===2?[quarter,symbol,half,'']:at===3?[half,'',symbol,quarter]:[half,'',quarter,symbol];
+    beats.forEach((b,i)=>{
+      b.querySelector('svg').innerHTML=values[i];
+      b.classList.toggle('dm-whole',at===0 && i===1);
+      b.setAttribute('aria-pressed',String(i+1===at));
+      b.setAttribute('aria-label','Tempo '+(i+1)+(i+1===at?' com semínima em '+(written?'Ré4 escrito':'Dó4 real'):', inserir semínima'));
+    });
+    one('.dm-back').disabled=edits.length===1;
+    one('.dm-desc').textContent=at?(written?'Ré4 escrito · Dó4 real':'Dó4 real · Ré4 escrito'):'Pausa de compasso';
+    one('.dm-guide').textContent=at?'Clique em outro tempo para mover a semínima.':'Escolha um tempo para inserir a semínima.';
+    one('.dm-measure').setAttribute('aria-label','Compasso quatro por quatro em '+(written?'Ré maior escrito':'Dó maior real')+'. '+(at?'Semínima no tempo '+at+'.':'Pausa de compasso.'));
+  }
+  beats.forEach((b,i)=>b.addEventListener('click',()=>{
+    if(edits[edits.length-1]!==i+1){edits.push(i+1);draw()}
+  }));
+  modes.forEach((m,i)=>m.addEventListener('click',()=>{written=i===0;draw()}));
+  one('.dm-back').addEventListener('click',()=>{if(edits.length>1){edits.pop();draw()}});
+  draw();
+})();
+</script>
+</div>
