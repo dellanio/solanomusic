@@ -15,11 +15,14 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "types": [
-      "node"
-    ]
+      "node",
+      "vite/client"
+    ],
+    "jsx": "react-jsx"
   },
   "include": [
     "src/**/*.ts",
-    "tests/**/*.ts"
+    "tests/**/*.ts",
+    "src/**/*.tsx"
   ]
 }

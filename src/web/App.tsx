@@ -1,0 +1,1220 @@
+import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
+import {
+  BookOpen,
+  ChevronDown,
+  CircleHelp,
+  Download,
+  FileMusic,
+  FilePlus2,
+  FileText,
+  FolderOpen,
+  Guitar,
+  KeyboardMusic,
+  Library,
+  ListMusic,
+  Minus,
+  Music2,
+  Pause,
+  Play,
+  Plus,
+  Printer,
+  Redo2,
+  Save,
+  Search,
+  SkipBack,
+  SlidersVertical,
+  Undo2,
+  X,
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  PenLine,
+  MonitorCheck,
+  Keyboard,
+} from "lucide-react";
+import { parseProject, readProject, writeProject, type Project } from "../core/archive";
+import { type Fraction } from "../core/time";
+import { displayPitch } from "../core/pitch";
+import { transposeChord } from "../core/harmony";
+import { addLyrics } from "../core/lyrics";
+import { addPickup, setPickup } from "../core/pickup";
+import { copyRegion } from "../core/region";
+import { categories, commands, byId, type Command } from "./catalog";
+import { Palette } from "./Palette";
+import { Staff, type StaffProps } from "./Staff";
+import { initial, library, loadScore, save, download, prefix } from "./storage";
+import {
+  allEvents,
+  blank,
+  createScore,
+  demo,
+  duplicate,
+  instruments,
+  locate,
+  paginate,
+  profile,
+  ratio,
+  reorder,
+  sections,
+  uid,
+  validate,
+} from "./music";
+import { defaults, edit, notesOf, checkTies, put, selectedPosition, startAt, type Position } from "./edit";
+import { midiBytes, play } from "./playback";
+
+const titles = {
+  library: "Minhas partituras",
+  create: "Nova partitura",
+  instruments: "Instrumentos",
+  mixer: "Mixagem",
+  settings: "Página e exercícios",
+  rename: "Título da partitura",
+  tempo: "Andamento",
+  transpose: "Transpor",
+  rehearsal: "Marca de ensaio",
+  text: "Texto livre",
+  lyric: "Letra",
+  chord: "Cifra",
+  pickup: "Anacruse",
+  export: "Exportar",
+  help: "Atalhos de escrita",
+  pitch: "Inserir nota",
+  addPitch: "Formar acorde",
+};
+type Panel = keyof typeof titles;
+type Snapshot = { p: Project; pos: Position };
+const entry: Record<string, number> = { c: 60, d: 62, e: 64, f: 65, g: 67, a: 69, b: 71 };
+const noOffset = { writtenOffset: 0 };
+
+function Modal({
+  title,
+  close,
+  children,
+  submit,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  submit: (data: FormData) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current!;
+    d.showModal();
+    d.querySelector<HTMLElement>(".pitch-preview, input:not([type=hidden]), textarea, select")?.focus();
+    return () => d.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit(new FormData(e.currentTarget));
+        }}
+      >
+        <div className="modal-heading">
+          <h2>{title}</h2>
+          <button type="button" aria-label="Fechar" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </form>
+    </dialog>
+  );
+}
+function Logo() {
+  return (
+    <svg width="37" height="43" viewBox="0 0 40 48" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M30 11c-5-12-12 1-13 12-2 12-2 22-11 22-8 0-6-11 1-11 2 0 4 1 4 3 2-4 2-11 4-18C17 7 21 0 30 2c7 2 5 11 0 9Z"
+      />
+      <path
+        fill="currentColor"
+        d="M23 10c-2 10 11 9 12 18 2 9-11 15-15 10-4-6 4-11 9-8 1 1 2 2 1 4 10-8-16-12-7-24Z"
+      />
+    </svg>
+  );
+}
+function Tool({
+  name,
+  click,
+  children,
+  disabled = false,
+  cls = "",
+}: {
+  name: string;
+  click: () => void;
+  children: ReactNode;
+  disabled?: boolean;
+  cls?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={cls}
+      aria-label={name}
+      title={name}
+      onClick={click}
+      disabled={disabled}
+    >
+      {children}
+    </button>
+  );
+}
+const cursorAt = (p: Project) => startAt(p, p.score.id === "aula-ritmo" && p.score.revision === 0);
+const message = (error: unknown) =>
+  error instanceof Error && error.name !== "ZodError"
+    ? error.message
+    : "Confira o formato e os valores informados.";
+
+export function App() {
+  const [state, setState] = useState<Snapshot>(() => {
+    const p = initial();
+    return { p, pos: cursorAt(p) };
+  });
+  const { p, pos } = state;
+  const past = useRef<Snapshot[]>([]),
+    future = useRef<Snapshot[]>([]);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [issue, setIssue] = useState("");
+  const [toast, setToast] = useState("");
+  const timer = useRef(0);
+  const [input, setInput] = useState(defaults);
+  const [palette, showPalette] = useState(true),
+    [second, setSecond] = useState(false);
+  const [search, setSearch] = useState(0);
+  const [requestedTab, requestTab] = useState({ tab: "", seq: 0 });
+  const [printing, setPrinting] = useState(false);
+  const [width, setWidth] = useState(window.innerWidth);
+  const [zoom, setZoom] = useState(100);
+  const [pitch, setPitch] = useState(60);
+  const [volume, setVolume] = useState(0.55);
+  const [playing, setPlaying] = useState(false);
+  const [sounding, setSounding] = useState("");
+  const [saved, setSaved] = useState(() => library().some((item) => item.id === p.score.id));
+  const stopPlay = useRef<(() => void) | null>(null);
+  const openFile = useRef<HTMLInputElement>(null);
+  const workspace = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(1);
+  const clipboard = useRef<{ ids: string[] } | null>(null);
+  const mobile = width <= 920;
+  const ms = p.score.parts[0]!.measures;
+  const inst = p.instruments.find((i) => i.id === p.score.parts[0]!.instrumentId)!;
+  const offset = p.layouts.view === "written" ? inst.writtenOffset : 0;
+  const point = locate(p, pos.voiceId, pos.start);
+  const voice = point.m.voices.indexOf(point.v);
+  const printPages = paginate(p, 4);
+  const pages = printing
+    ? printPages
+    : mobile
+      ? paginate(p, width < 540 ? 2 : 3)
+      : second && width < 1130
+        ? paginate(p, 2)
+        : printPages;
+  const attributes = pages
+    .flat()
+    .flatMap((r) => r.measures)
+    .find((m) => m.id === point.m.id)!;
+  const count = ms.indexOf(point.m) + 1;
+  const beat = +(1 + ratio(pos.start) * point.m.meter[1]).toFixed(2);
+  const active = [
+    "mode-" + (input.rest ? "rest" : "note"),
+    "duration-" + input.unit,
+    "dots-" + input.dots,
+    "voice-" + (voice + 1),
+    "meter-" + point.m.meter.join("/"),
+    "key-" + (attributes.key ?? "C"),
+    "clef-" + (attributes.clef ?? "treble"),
+    "bar-" + (point.m.bar ?? "single"),
+    ...(point.e.marks ?? []),
+    ...(point.e.kind === "note"
+      ? ["head-" + (point.e.head ?? "normal"), "stem-" + (point.e.stem ?? "auto")]
+      : []),
+    point.e.kind === "note" ? "accidental-" + point.e.accidental : "",
+  ];
+
+  function notify(text: string) {
+    setToast(text);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setToast(""), 3100);
+  }
+  function open(which: Panel | null) {
+    setIssue("");
+    setPanel(which);
+  }
+  function persist(project: Project, manual = false) {
+    try {
+      save(project);
+      setSaved(true);
+      if (manual) notify("Salvo neste navegador.");
+    } catch {
+      setSaved(false);
+      notify("Sem espaço local. Exporte uma cópia .solano.");
+    }
+  }
+  function stop() {
+    stopPlay.current?.();
+    stopPlay.current = null;
+    setPlaying(false);
+    setSounding("");
+  }
+  function togglePlay() {
+    if (playing) {
+      stop();
+      return;
+    }
+    try {
+      stopPlay.current = play(
+        p,
+        volume,
+        (id) => {
+          setSounding(id ?? "");
+          if (!id) setPlaying(false);
+        },
+        count - 1,
+      );
+      setPlaying(true);
+    } catch (e) {
+      notify(message(e));
+    }
+  }
+  function load(project: Project) {
+    stop();
+    past.current = [];
+    future.current = [];
+    clipboard.current = null;
+    setInput(defaults);
+    setState({ p: project, pos: cursorAt(project) });
+    open(null);
+    setZoom(100);
+    workspace.current?.scrollTo(0, 0);
+    setPage(1);
+    persist(project);
+  }
+  function change(fn: (project: Project) => Position | void) {
+    const copy = structuredClone(p);
+    const next = fn(copy) ?? pos;
+    copy.score.revision++;
+    validate(copy);
+    if (checkTies(copy) && !checkTies(p))
+      throw new Error("Remova a ligadura antes de alterar a nota ligada.");
+    stop();
+    past.current = [...past.current.slice(-79), state];
+    future.current = [];
+    setState({ p: copy, pos: next });
+    persist(copy);
+  }
+  function step(redo = false) {
+    const [from, to] = redo ? [future, past] : [past, future];
+    const next = from.current.pop();
+    if (!next) return;
+    stop();
+    to.current.push(state);
+    setState(next);
+    persist(next.p);
+  }
+  function select(position: Position) {
+    setState({ p, pos: position });
+  }
+  function fail(e: unknown) {
+    if (panel) setIssue(message(e));
+    else notify(message(e));
+  }
+  function choose(cmd: Command, dest = pos, dropMidi?: number) {
+    try {
+      const { kind, value } = cmd;
+      const { e, m } = locate(p, dest.voiceId, dest.start);
+      if (kind === "voice") {
+        const v = m.voices[Number(value) - 1];
+        if (!v) throw new Error("Esta voz não existe na partitura importada.");
+        select({ voiceId: v.id, start: dest.start, ids: [] });
+        return;
+      }
+      if (kind === "mode" || kind === "duration" || kind === "dots") {
+        const next = { ...input };
+        if (kind === "mode") next.rest = value === "rest";
+        if (kind === "duration") next.unit = Number(value);
+        if (kind === "dots") next.dots = input.dots === Number(value) ? 0 : Number(value);
+        setInput(next);
+        if (dropMidi !== undefined && (kind === "mode" || e.kind === "rest")) {
+          change((d) => put(d, dest, next, dropMidi));
+        } else if (kind !== "mode" && dest.ids.length) change((d) => edit(d, dest, cmd, offset, next));
+        return;
+      }
+      if (kind === "text" || value === "pickup" || value === "transpose") {
+        select(dest);
+        open(value as Panel);
+        return;
+      }
+      change((d) => edit(d, dest, cmd, offset, input));
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  const pick: StaffProps["onPick"] = (voiceId, start, midi, eventId, extend, dropId) => {
+    const dest = { voiceId, start, ids: [eventId] };
+    if (dropId) {
+      const cmd = byId.get(dropId);
+      if (cmd) choose(cmd, pos.ids.includes(eventId) && pos.ids.length > 1 ? pos : dest, midi);
+      return;
+    }
+    if (extend) {
+      const ids = pos.ids.includes(eventId)
+        ? pos.ids.filter((id) => id !== eventId)
+        : [...pos.ids, eventId];
+      select({ ...dest, ids });
+      return;
+    }
+    try {
+      const { e } = locate(p, voiceId, start);
+      if (e.kind === "rest") change((d) => put(d, dest, input, midi));
+      else if (input.rest && e.kind === "note") change((d) => put(d, dest, input, midi));
+      else select(dest);
+    } catch (e) {
+      notify(message(e));
+      select(dest);
+    }
+  };
+
+  function searchTools() {
+    showPalette(true);
+    setSearch((n) => n + 1);
+  }
+  function move(direction: number) {
+    const events = notesOf(p, voice),
+      index = events.findIndex((e) => e.id === point.e.id);
+    const next = events[index + direction];
+    if (next) select(selectedPosition(p, next.id));
+  }
+  useEffect(() => {
+    const beginPrint = () => flushSync(() => setPrinting(true));
+    const endPrint = () => setPrinting(false);
+    window.addEventListener("beforeprint", beginPrint);
+    window.addEventListener("afterprint", endPrint);
+    const size = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", size);
+    return () => {
+      window.removeEventListener("resize", size);
+      window.removeEventListener("beforeprint", beginPrint);
+      window.removeEventListener("afterprint", endPrint);
+    };
+  }, []);
+  useEffect(() => {
+    if (mobile) setSecond(false);
+  }, [mobile]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        panel ||
+        e.defaultPrevented ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      )
+        return;
+      const mod = e.ctrlKey || e.metaKey,
+        k = e.key.toLowerCase();
+      if (e.altKey) {
+        const index = Number(e.code.replace("Digit", "")) - 1;
+        if (!mod && categories[index]) {
+          e.preventDefault();
+          showPalette(true);
+          setSearch(0);
+          requestTab((prev) => ({ tab: categories[index]!, seq: prev.seq + 1 }));
+        }
+        return;
+      }
+      try {
+        if (mod && k === "k") searchTools();
+        else if (mod && k === "z") step(e.shiftKey);
+        else if (mod && k === "y") step(true);
+        else if (mod && k === "s") persist(p, true);
+        else if (mod && k === "c" && pos.ids.length) {
+          clipboard.current = { ids: pos.ids };
+          notify("Seleção copiada.");
+        } else if (mod && k === "v" && clipboard.current) {
+          change((d) => {
+            d.score = copyRegion(d.score, clipboard.current!.ids, {
+              voiceId: pos.voiceId,
+              start: pos.start,
+            });
+            return { ...pos, ids: [locate(d, pos.voiceId, pos.start).e.id] };
+          });
+        } else if (mod) return;
+        else if (k === "delete" || k === "backspace") choose(byId.get("action-erase")!);
+        else if (k === " " && !(e.target instanceof HTMLButtonElement)) togglePlay();
+        else if (k === "arrowleft" || k === "arrowright") move(k === "arrowleft" ? -1 : 1);
+        else if (k === "arrowup" || k === "arrowdown") {
+          change((d) => {
+            for (const ev of allEvents(d))
+              if (ev.kind === "note" && pos.ids.includes(ev.id)) {
+                const n = ev.midi + (k === "arrowup" ? 1 : -1) * (e.shiftKey ? 12 : 1);
+                if (n < 0 || n > 127) throw new Error("Altura fora da extensão MIDI.");
+                ev.midi = n;
+                delete ev.accidental;
+              }
+          });
+        } else if (/^[a-g]$/.test(k)) {
+          setPitch(entry[k]!);
+          open("pitch");
+        } else if (k === "escape") {
+          select({ ...pos, ids: [] });
+          setSecond(false);
+        } else if (k === "?") open("help");
+        else return;
+        e.preventDefault();
+      } catch (err) {
+        e.preventDefault();
+        fail(err);
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  });
+  useEffect(() => {
+    function conflict(ev: StorageEvent) {
+      if (ev.key !== prefix + p.score.id) return;
+      setState((prev) => ({
+        ...prev,
+        p: { ...prev.p, score: { ...prev.p.score, id: uid(), title: prev.p.score.title + " (cópia)" } },
+      }));
+      setSaved(false);
+      notify("Alteração em outra aba. Esta edição virou uma cópia. Salve para mantê-la.");
+      past.current = [];
+      future.current = [];
+    }
+    window.addEventListener("storage", conflict);
+    return () => window.removeEventListener("storage", conflict);
+  }, [p.score.id]);
+
+  async function importScore(file: File) {
+    try {
+      if (file.size > 8 * 1024 * 1024) throw new Error("Limite de 8 MiB por projeto.");
+      const result = await readProject(new Uint8Array(await file.arrayBuffer()));
+      if (result.status === "unsupported") throw new Error(result.message);
+      if (result.project.score.parts.length !== 1)
+        throw new Error("A edição de conjuntos ainda não está disponível. O original foi preservado.");
+      result.project.score.id = uid();
+      load(result.project);
+    } catch (error) {
+      fail(error);
+    }
+  }
+  async function deliver(kind: "mid" | "solano" | "pdf") {
+    try {
+      if (kind === "pdf") {
+        open(null);
+        window.setTimeout(() => window.print(), 100);
+        return;
+      }
+      const data = kind === "mid" ? midiBytes(p) : await writeProject(p);
+      download(p.score.title, kind, data);
+      open(null);
+    } catch (err) {
+      fail(err);
+    }
+  }
+  function submit(data: FormData) {
+    const get = (field: string) => String(data.get(field) ?? "").trim();
+    const value = get("value");
+    try {
+      if (panel === "create") {
+        load(createScore(get("title") || "Sem título", get("instrument"), Number(get("bars"))));
+        showPalette(true);
+        setSearch(0);
+        requestTab((prev) => ({ tab: "Notas", seq: prev.seq + 1 }));
+        return;
+      }
+      if (panel === "mixer") {
+        setVolume(Number(value) / 100);
+        stop();
+        open(null);
+        return;
+      }
+      change((d) => {
+        const { m, v, e } = locate(d, pos.voiceId, pos.start);
+        switch (panel) {
+          case "pitch":
+            if (pitch - offset < 0 || pitch - offset > 127)
+              throw new Error("Altura fora do intervalo MIDI.");
+            return put(d, pos, { ...input, rest: false }, pitch - offset);
+          case "addPitch":
+            if (e.kind !== "note") throw new Error("Escolha uma nota.");
+            if (pitch - offset < 0 || pitch - offset > 127 || pitch - offset === e.midi)
+              throw new Error("Escolha outra altura.");
+            e.extra = e.extra?.includes(pitch - offset)
+              ? e.extra.filter((x) => x !== pitch - offset)
+              : [...(e.extra ?? []), pitch - offset];
+            break;
+          case "rename":
+            d.score.title = value || "Sem título";
+            break;
+          case "tempo":
+            d.layouts.bpm = Number(value);
+            break;
+          case "rehearsal":
+            m.rehearsal = value;
+            break;
+          case "text":
+            e.text = value;
+            break;
+          case "chord":
+            if (e.kind !== "note") throw new Error("Escolha uma nota para a cifra.");
+            e.chord = value;
+            break;
+          case "lyric":
+            if (e.kind !== "note") throw new Error("Escolha uma nota para a letra.");
+            d.score = addLyrics(d.score, v.id, e.id, Number(get("verse")), value);
+            break;
+          case "pickup": {
+            const first = d.score.parts[0]!.measures[0]!;
+            const len: Fraction = [1, Number(value)];
+            if (first.pickup) d.score = setPickup(d.score, value ? len : null);
+            else {
+              d.score = addPickup(d.score, len);
+              d.layouts.breaks = [
+                d.score.parts[0]!.measures[0]!.id,
+                ...d.layouts.breaks.filter((id) => id !== first.id),
+              ];
+            }
+            return startAt(d);
+          }
+          case "transpose":
+            for (const event of allEvents(d)) {
+              if (event.kind !== "note") continue;
+              const shift = (midi: number) => {
+                const n = midi + Number(value);
+                if (n < 0 || n > 127) throw new Error("A transposição excede a extensão MIDI.");
+                return n;
+              };
+              event.midi = shift(event.midi);
+              delete event.accidental;
+              event.extra = event.extra?.map(shift);
+              if (event.chord) event.chord = transposeChord(event.chord, Number(value));
+            }
+            break;
+          case "instruments": {
+            const next =
+              get("instrument") === "custom"
+                ? {
+                    id: "custom",
+                    name: get("custom") || "Personalizado",
+                    writtenOffset: Number(get("offset")),
+                  }
+                : profile(get("instrument"));
+            d.instruments = [next];
+            d.score.parts[0]!.instrumentId = next.id;
+            d.layouts.view = get("view") === "concert" ? "concert" : "written";
+            break;
+          }
+        }
+        parseProject(d);
+      });
+      open(null);
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  function promptPitch() {
+    if (point.e.kind !== "note") {
+      notify("Escolha uma nota para formar um acorde.");
+      return;
+    }
+    setPitch(Math.min(127, point.e.midi + offset + 4));
+    open("addPitch");
+  }
+  const voiceLabel = "Voz " + (voice + 1);
+  const simpleText = panel === "text" || panel === "chord" || panel === "rename" || panel === "rehearsal";
+  const instrumentOptions = instruments.map(([id, name]) => (
+    <option key={id} value={id}>
+      {name}
+    </option>
+  ));
+  const sheetButtons = [
+    { label: "Instrumentos", icon: <Guitar />, run: () => open("instruments") },
+    { label: "Mixagem", icon: <SlidersVertical />, run: () => open("mixer") },
+    { label: "Página", icon: <FileText />, run: () => open("settings") },
+  ];
+  const controls = (
+    <>
+      <Tool name="Desfazer" click={() => step()} disabled={!past.current.length}>
+        <Undo2 />
+      </Tool>
+      <Tool name="Refazer" click={() => step(true)} disabled={!future.current.length}>
+        <Redo2 />
+      </Tool>
+      <span className="rule" />
+      <Tool
+        name="Voltar ao início"
+        click={() => {
+          stop();
+          select(startAt(p));
+          workspace.current?.scrollTo(0, 0);
+        }}
+      >
+        <SkipBack size={19} fill="currentColor" />
+      </Tool>
+      <Tool name={playing ? "Parar" : "Reproduzir"} click={togglePlay} cls="transport">
+        {playing ? <Pause fill="currentColor" size={19} /> : <Play fill="currentColor" size={19} />}
+      </Tool>
+      <Tool name="Andamento" click={() => open("tempo")} cls="bpm">
+        <Music2 size={18} />
+        {p.layouts.bpm ?? 96} bpm
+      </Tool>
+    </>
+  );
+  const onScroll = () => {
+    const area = workspace.current!;
+    const rects = [...area.querySelectorAll("article")];
+    const edge = area.getBoundingClientRect().top + area.clientHeight * 0.5;
+    setPage(Math.max(1, rects.filter((x) => x.getBoundingClientRect().top < edge).length));
+  };
+  return (
+    <div
+      className={"editor" + (palette ? " tray-open" : "")}
+      style={{ "--zoom": zoom / 100 } as CSSProperties}
+    >
+      <header className="topbar">
+        <div className="brand-zone">
+          <Tool name="Minhas partituras" click={() => open("library")} cls="brand">
+            <Logo />
+            <span>SolanoMusic</span>
+          </Tool>
+          <span className="rule" />
+          <Tool name="Renomear partitura" cls="filename" click={() => open("rename")}>
+            <span>{p.score.title}</span>
+            <ChevronDown size={16} />
+          </Tool>
+          <Tool
+            name={saved ? "Salvo neste navegador" : "Salvar agora"}
+            cls="save-state"
+            click={() => persist(p, true)}
+          >
+            {saved ? <MonitorCheck size={21} /> : <Save size={21} />}
+          </Tool>
+        </div>
+        <div className="toolbar">{controls}</div>
+        <div className="top-actions">
+          <Tool name="Nova partitura" cls="new" click={() => open("create")}>
+            <FilePlus2 size={21} />
+          </Tool>
+          <Tool name="Salvar" cls="outline save" click={() => persist(p, true)}>
+            <Save size={18} />
+            Salvar
+          </Tool>
+          <Tool name="Exportar" cls="primary export" click={() => open("export")}>
+            <Download size={18} /> Exportar <ChevronDown size={15} />
+          </Tool>
+        </div>
+      </header>
+      <main className="workspace" ref={workspace} onScroll={onScroll} aria-label="Partitura">
+        <div className="paper-area">
+          {pages.map((rows, index) => (
+            <article className="paper" key={index} aria-label={"Página " + (index + 1)}>
+              {index === 0 ? (
+                <div className="score-title">
+                  <button className="piece" onClick={() => open("rename")}>
+                    {p.score.title}
+                  </button>
+                  <button className="instrument" onClick={() => open("instruments")}>
+                    {inst.name}
+                    {p.layouts.view === "concert" ? " · som real" : ""}
+                  </button>
+                </div>
+              ) : (
+                <h2 className="later-title">{p.score.title}</h2>
+              )}
+              <div className="systems">
+                {rows.map((row) => (
+                  <section key={row.measures[0]!.id} className="system">
+                    {row.first && <span className="exercise-number">{row.group + 1}.</span>}
+                    <Staff
+                      measures={row.measures}
+                      printing={printing}
+                      selected={printing ? [] : sounding ? [sounding] : pos.ids}
+                      cursor={sounding || printing ? null : pos}
+                      voice={voice}
+                      offset={offset}
+                      onPick={pick}
+                    />
+                  </section>
+                ))}
+              </div>
+              <span className="folio">{index + 1}</span>
+            </article>
+          ))}
+        </div>
+      </main>
+      <nav className="rail" aria-label="Ferramentas do projeto">
+        <Tool
+          name="Escrita"
+          cls={"mobile-tray-toggle" + (palette ? " picked" : "")}
+          click={() => {
+            setSearch(0);
+            showPalette(!palette);
+          }}
+        >
+          <PenLine />
+          Escrita
+        </Tool>
+        {sheetButtons.map(({ label, icon, run }) => (
+          <Tool key={label} name={label} click={run}>
+            {icon}
+            {label}
+          </Tool>
+        ))}
+        <div className="extra-tools">
+          <Tool name="Abrir biblioteca" click={() => open("library")}>
+            <Library />
+            Biblioteca
+          </Tool>
+          <Tool name="Formar acorde" click={promptPitch}>
+            <KeyboardMusic />
+            Acorde
+          </Tool>
+          <Tool name="Buscar comando" click={searchTools}>
+            <Search />
+            Buscar <kbd>{/Mac|iP(ad|hone)/.test(navigator.platform) ? "⌘" : "Ctrl"} K</kbd>
+          </Tool>
+          <Tool name="Ajuda e atalhos" click={() => open("help")}>
+            <CircleHelp />
+            Atalhos
+          </Tool>
+        </div>
+      </nav>
+      {palette && (
+        <Palette
+          active={active}
+          onCommand={(cmd) => choose(cmd)}
+          onClose={() => {
+            setSearch(0);
+            showPalette(false);
+          }}
+          searchRequest={search}
+          tabRequest={requestedTab}
+        />
+      )}
+      {second && !mobile && (
+        <Palette
+          secondary
+          active={active}
+          onCommand={(cmd) => choose(cmd)}
+          onClose={() => setSecond(false)}
+          searchRequest={0}
+        />
+      )}
+      <Tool
+        cls="more-palette outline"
+        name={!palette ? "Mostrar escrita" : second ? "Fechar segunda paleta" : "Abrir segunda paleta"}
+        click={() => {
+          if (!palette) showPalette(true);
+          else setSecond(!second);
+        }}
+      >
+        {palette && second ? <X size={18} /> : <Plus size={18} />}
+        {!palette ? "Escrita" : second ? "Fechar paleta" : "Outra paleta"}
+      </Tool>
+      <footer className="statusbar">
+        <Tool name="Organizar página" cls="page-badge" click={() => open("settings")}>
+          Página {Math.min(page, pages.length)} de {pages.length}
+        </Tool>
+        <div className="position" aria-live="polite">
+          <span>Compasso {count}</span>
+          <span>Tempo {beat.toLocaleString("pt-BR")}</span>
+          <span>{voiceLabel}</span>
+          {pos.ids.length > 1 && <span>{pos.ids.length} itens</span>}
+        </div>
+        <div className="zoom">
+          <Tool name="Diminuir zoom" click={() => setZoom((z) => Math.max(60, z - 10))}>
+            <Minus size={18} />
+          </Tool>
+          <Tool name="Restaurar zoom" click={() => setZoom(100)}>
+            {zoom}%
+          </Tool>
+          <Tool name="Aumentar zoom" click={() => setZoom((z) => Math.min(200, z + 10))}>
+            <Plus size={18} />
+          </Tool>
+        </div>
+      </footer>
+      <input
+        ref={openFile}
+        type="file"
+        hidden
+        accept=".solano"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void importScore(file);
+          e.target.value = "";
+        }}
+      />
+      {toast && (
+        <div className="notice" role="status">
+          {toast}
+        </div>
+      )}
+      {panel && (
+        <Modal key={panel} title={titles[panel]} close={() => open(null)} submit={submit}>
+          {panel === "library" && (
+            <>
+              <div className="pair">
+                <Tool name="Nova partitura" cls="primary" click={() => open("create")}>
+                  <Plus />
+                  Nova partitura
+                </Tool>
+                <Tool name="Abrir .solano" cls="outline" click={() => openFile.current?.click()}>
+                  <FolderOpen />
+                  Abrir .solano
+                </Tool>
+              </div>
+              <p>Salvas neste navegador</p>
+              <div className="works">
+                {library().map((item) => (
+                  <Tool
+                    name={item.title}
+                    key={item.id}
+                    click={() => {
+                      try {
+                        load(loadScore(item.id));
+                      } catch (e) {
+                        fail(e);
+                      }
+                    }}
+                  >
+                    <FileMusic />
+                    {item.title} <small>{new Date(item.updated).toLocaleDateString("pt-BR")}</small>
+                  </Tool>
+                ))}
+                {library().length === 0 && (
+                  <p>Ainda não há arquivos salvos. Crie uma partitura ou abra um projeto.</p>
+                )}
+                <Tool
+                  name="Abrir exemplo"
+                  click={() => {
+                    const d = demo();
+                    d.score.id = uid();
+                    load(d);
+                  }}
+                >
+                  <BookOpen />
+                  Abrir exemplo de ritmo
+                </Tool>
+              </div>
+              <Tool name="Ver atalhos" click={() => open("help")}>
+                <Keyboard />
+                Atalhos e ajuda
+              </Tool>
+            </>
+          )}
+          {panel === "create" && (
+            <>
+              <label>
+                Título
+                <input name="title" autoFocus maxLength={100} placeholder="Minha partitura" />
+              </label>
+              <label>
+                Instrumento
+                <select name="instrument" defaultValue="flute">
+                  {instrumentOptions}
+                </select>
+              </label>
+              <label>
+                Compassos em 4/4
+                <input type="number" name="bars" defaultValue="8" min={1} max={128} required />
+              </label>
+              <p>Comece a 96 bpm. Você pode mudar o andamento depois.</p>
+            </>
+          )}
+          {panel === "instruments" && (
+            <>
+              <label>
+                Instrumento
+                <select name="instrument" defaultValue={inst.id}>
+                  {instrumentOptions}
+                  <option value="custom">Personalizado</option>
+                </select>
+              </label>
+              <details open={inst.id === "custom"}>
+                <summary>Configurar instrumento personalizado</summary>
+                <label>
+                  Nome
+                  <input
+                    name="custom"
+                    maxLength={80}
+                    defaultValue={inst.id === "custom" ? inst.name : ""}
+                  />
+                </label>
+                <label>
+                  Semitons acima do som real
+                  <input type="number" name="offset" min={-48} max={48} defaultValue={inst.writtenOffset} />
+                </label>
+              </details>
+              <label>
+                Altura na pauta
+                <select name="view" defaultValue={p.layouts.view}>
+                  <option value="written">Escrita</option>
+                  <option value="concert">Som real</option>
+                </select>
+              </label>
+              <p>Mudar a vista preserva a altura de reprodução.</p>
+            </>
+          )}
+          {panel === "mixer" && (
+            <>
+              <label>
+                {inst.name} · Volume
+                <input type="range" name="value" min="0" max="100" defaultValue={volume * 100} />
+              </label>
+              <p>Pré-escuta com timbre sintetizado simples.</p>
+            </>
+          )}
+          {panel === "settings" && (
+            <>
+              <p>
+                Folha A4 · {printPages.length} {printPages.length === 1 ? "página" : "páginas"}
+              </p>
+              {printPages.length > 1 && (
+                <p>O exercício {printPages[1]![0]!.group + 1} é o primeiro a ocupar a página seguinte.</p>
+              )}
+              <div className="row-controls">
+                <Tool name="Reduzir" click={() => setZoom((z) => Math.max(60, z - 10))}>
+                  <Minus />
+                </Tool>
+                <span>Zoom {zoom}%</span>
+                <Tool name="Ampliar" click={() => setZoom((z) => Math.min(200, z + 10))}>
+                  <Plus />
+                </Tool>
+              </div>
+              {sections(p).map((g, i, groups) => (
+                <div key={g[0]!.id} className="row-controls">
+                  <span>
+                    {i + 1}. Exercício · {g.length} comp.
+                  </span>
+                  <Tool name="Subir" disabled={!i} click={() => change((d) => reorder(d, i, i - 1))}>
+                    <ArrowUp size={19} />
+                  </Tool>
+                  <Tool
+                    name="Descer"
+                    disabled={i === groups.length - 1}
+                    click={() => change((d) => reorder(d, i, i + 1))}
+                  >
+                    <ArrowDown size={19} />
+                  </Tool>
+                  <Tool name="Duplicar exercício" click={() => change((d) => duplicate(d, i))}>
+                    <Copy size={19} />
+                  </Tool>
+                </div>
+              ))}
+              <Tool
+                name="Novo exercício"
+                cls="outline"
+                click={() =>
+                  change((d) => {
+                    const group = [blank(), blank()];
+                    d.score.parts[0]!.measures.push(...group);
+                    d.layouts.breaks.push(group[0]!.id);
+                    return { voiceId: group[0]!.voices[0]!.id, start: [0, 1], ids: [] };
+                  })
+                }
+              >
+                <Plus />
+                Novo exercício
+              </Tool>
+              <Tool name="Formar acorde" click={promptPitch}>
+                <KeyboardMusic />
+                Formar acorde na seleção
+              </Tool>
+              <Tool name="Minhas partituras" click={() => open("library")}>
+                <Library />
+                Minhas partituras
+              </Tool>
+            </>
+          )}
+          {panel === "export" && (
+            <div className="works">
+              <Tool name="Baixar .solano" click={() => void deliver("solano")}>
+                <Download />
+                Projeto editável (.solano)
+              </Tool>
+              <Tool name="Baixar MIDI" click={() => void deliver("mid")}>
+                <ListMusic />
+                Arquivo MIDI (.mid)
+              </Tool>
+              <Tool name="Imprimir PDF" click={() => void deliver("pdf")}>
+                <Printer />
+                Imprimir ou salvar em PDF
+              </Tool>
+              <p>
+                Para gerar o PDF, escolha “Salvar como PDF” na janela de impressão e desative os cabeçalhos
+                do navegador.
+              </p>
+            </div>
+          )}
+          {panel === "help" && (
+            <>
+              <p>
+                Toque numa pausa para inserir a duração ativa. Toque numa nota para selecioná-la. Arraste um
+                sinal até a pauta ou escolha uma aba e toque no símbolo.
+              </p>
+              <dl>
+                {[
+                  ["Ctrl / ⌘ K", "Buscar símbolo"],
+                  ["Alt + 1 a 8", "Abrir a aba pela posição"],
+                  ["Alt + clique", "Adicionar ou remover favorito"],
+                  ["A – G", "Prévia de nota"],
+                  ["← →", "Percorrer eventos"],
+                  ["↑ ↓", "Semitom · Shift para oitava"],
+                  ["Shift + clique", "Seleção múltipla"],
+                  ["Ctrl / ⌘ C, V", "Copiar e colar na pausa"],
+                  ["Delete", "Apagar ou ocultar pausa"],
+                  ["Ctrl / ⌘ Z", "Desfazer · Shift para refazer"],
+                  ["Espaço", "Reproduzir ou parar"],
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p>
+                {commands.length} comandos. Marque os mais usados com a estrela para reuni-los em Favoritos.
+              </p>
+            </>
+          )}
+          {panel === "tempo" && (
+            <label>
+              Batidas por minuto
+              <input
+                autoFocus
+                name="value"
+                required
+                type="number"
+                min={20}
+                max={320}
+                defaultValue={p.layouts.bpm ?? 96}
+              />
+            </label>
+          )}
+          {panel === "pickup" && (
+            <label>
+              Duração da anacruse
+              <select name="value" defaultValue="16">
+                {[2, 4, 8, 16, 32].map((n) => (
+                  <option key={n} value={n}>
+                    1/{n}
+                  </option>
+                ))}
+                {ms[0]!.pickup && <option value="">Completar o compasso</option>}
+              </select>
+            </label>
+          )}
+          {panel === "transpose" && (
+            <>
+              <label>
+                Semitons
+                <input name="value" required type="number" min={-24} max={24} defaultValue={2} />
+              </label>
+              <p>
+                Aplica-se às notas e cifras da partitura inteira. A armadura pode ser ajustada na aba Pauta.
+              </p>
+            </>
+          )}
+          {panel === "lyric" && (
+            <>
+              <label>
+                Estrofe
+                <input type="number" min={1} max={16} name="verse" defaultValue={1} required />
+              </label>
+              <label>
+                Letra
+                <textarea name="value" required placeholder="Separe as sílabas com hífen" />
+              </label>
+              <p>
+                Use _ para prolongar a sílaba. A distribuição começa na nota selecionada e pula as pausas.
+              </p>
+            </>
+          )}
+          {simpleText && (
+            <label>
+              {titles[panel]}
+              <input
+                name="value"
+                autoFocus
+                maxLength={80}
+                onFocus={(e) => e.target.select()}
+                defaultValue={
+                  panel === "rename"
+                    ? p.score.title
+                    : panel === "rehearsal"
+                      ? point.m.rehearsal
+                      : panel === "text"
+                        ? point.e.text
+                        : point.e.kind === "note"
+                          ? point.e.chord
+                          : ""
+                }
+              />
+            </label>
+          )}
+          {(panel === "pitch" || panel === "addPitch") && (
+            <div
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && e.target === e.currentTarget) {
+                  e.preventDefault();
+                  e.currentTarget.closest("form")?.requestSubmit();
+                } else if (["ArrowUp", "ArrowDown"].includes(e.key)) {
+                  e.preventDefault();
+                  setPitch((n) => Math.max(0, Math.min(127, n + (e.key === "ArrowUp" ? 12 : -12))));
+                }
+              }}
+              tabIndex={0}
+              autoFocus
+              className="pitch-preview"
+            >
+              <div className="row-controls">
+                <Tool name="Descer oitava" disabled={pitch < 12} click={() => setPitch(pitch - 12)}>
+                  <ArrowDown />
+                </Tool>
+                <strong>{displayPitch(pitch, noOffset, "concert")}</strong>
+                <Tool name="Subir oitava" disabled={pitch > 115} click={() => setPitch(pitch + 12)}>
+                  <ArrowUp />
+                </Tool>
+              </div>
+              <input
+                aria-label="Altura"
+                type="range"
+                min={0}
+                max={127}
+                value={pitch}
+                onChange={(e) => setPitch(+e.target.value)}
+              />
+              <p>Use ↑ e ↓ para mudar a oitava. Enter confirma e Esc cancela.</p>
+            </div>
+          )}
+          {issue && <p role="alert">{issue}</p>}
+          {!["export", "settings", "library", "help"].includes(panel) && (
+            <div className="modal-actions">
+              <button type="button" onClick={() => open(null)}>
+                Cancelar
+              </button>
+              <button className="primary" type="submit">
+                {panel === "create" ? "Criar partitura" : "Confirmar"}
+              </button>
+            </div>
+          )}
+        </Modal>
+      )}
+    </div>
+  );
+}

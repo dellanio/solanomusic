@@ -25,7 +25,7 @@ declare global {
 
 test("SM-07: comparar a leitura MusicXML do OSMD com os IDs de F02", async () => {
   const content = await referenceBundle();
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await chromium.launch(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: "chrome"});
   try {
     const page = await browser.newPage({ viewport: { width: 1600, height: 2300 } });
     await page.setContent('<!doctype html><meta charset="utf-8"><div id="output"></div>');

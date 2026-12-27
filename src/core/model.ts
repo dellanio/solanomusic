@@ -15,10 +15,20 @@ export const insertion = z.object({
   midi: natural.max(127),
 }).strict();
 
-const base = { id: identifier, start: position, duration };
+const base = {
+  id: identifier, start: position, duration,
+  text: z.string().max(256).optional(),
+  marks: z.array(identifier).max(64).optional(),
+  tuplet: identifier.optional(),
+};
 const musicalEvent = z.discriminatedUnion("kind", [
   z.object({
     ...base, kind: z.literal("note"), midi: natural.max(127),
+    head: z.enum(["X", "CX", "DI", "SQ", "TU", "TD", "CI"]).optional(),
+    stem: z.enum(["up","down"]).optional(),
+    extra: z.array(natural.max(127)).max(15).optional(),
+    accidental: z.enum(["#", "b", "n", "##", "bb"]).optional(),
+    lyrics: z.array(z.string().max(1024)).max(16).optional(),
     lyric: z.string().max(1024).optional(), chord: z.string().max(128).optional(),
   }).strict(),
   z.object({ ...base, kind: z.literal("rest"), hidden: z.boolean() }).strict(),
@@ -26,6 +36,11 @@ const musicalEvent = z.discriminatedUnion("kind", [
 
 const voice = z.object({ id: identifier, events: z.array(musicalEvent).min(1) }).strict();
 const measure = z.object({
+  pickup: duration.optional(),
+  clef: z.enum(["treble", "bass", "alto", "tenor", "percussion"]).optional(),
+  key: z.string().regex(/^[A-G][b#]?m?$/).optional(),
+  bar: z.enum(["single", "double", "end", "repeatStart", "repeatEnd", "repeatBoth"]).optional(),
+  rehearsal: z.string().max(80).optional(),
   id: identifier, meter: duration, voices: z.array(voice).min(1),
 }).strict();
 const part = z.object({
@@ -37,6 +52,7 @@ const scoreSchema = z.object({
 }).strict();
 
 export type Score = z.infer<typeof scoreSchema>;
+export type Measure = z.infer<typeof measure>;
 export type Voice = z.infer<typeof voice>;
 export type MusicEvent = z.infer<typeof musicalEvent>;
 
@@ -54,6 +70,9 @@ export function collectIds(score: Score) {
     unique(part.id);
     for (const measure of part.measures) {
       unique(measure.id);
+      if (measure.pickup && compare(measure.pickup, measure.meter) >= 0) {
+        throw new Error("Anacruse maior ou igual ao compasso.");
+      }
       for (const voice of measure.voices) {
         unique(voice.id);
         let cursor: Fraction = [0, 1];
@@ -65,7 +84,7 @@ export function collectIds(score: Score) {
           }
           cursor = sum([cursor, event.duration]);
         }
-        if (compare(cursor, measure.meter) !== 0) throw new Error("Duração divergente do compasso.");
+        if (compare(cursor, measure.pickup ?? measure.meter) !== 0) throw new Error("Duração divergente do compasso.");
       }
     }
   }

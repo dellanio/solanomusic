@@ -12,7 +12,7 @@ declare global {
 }
 
 test("SM-07: cabeças reais no SVG do VexFlow coincidem com a seleção", async () => {
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await chromium.launch(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: "chrome"});
   try {
     const page = await browser.newPage({ viewport: { width: 1600, height: 2000 } });
     await page.setContent('<!doctype html><meta charset="utf-8"><div id="output"></div>');

@@ -1,7 +1,7 @@
-name: Núcleo musical
+name: Editor e núcleo musical
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/fase-1-nucleo-musical]
   push:
     branches: [main]
 permissions:
@@ -21,6 +21,8 @@ jobs:
       - run: python3 tools/orca_setup.py
       - run: npm run typecheck
       - run: npm test
+      - run: npm run build
+      - run: npm run test:web
       - run: npm run test:layout
       - run: npm run test:reference
       - name: Conferir a árvore após os testes

@@ -1,0 +1,255 @@
+import type { Measure, MusicEvent, Voice } from "../core/model";
+import type { Project } from "../core/archive";
+import { compare, fraction, subtract, sum, type Fraction } from "../core/time";
+import { insert } from "../core/insert";
+import { validateScore } from "../core/model";
+
+export const uid = () => crypto.randomUUID();
+export const instruments = [
+  ["clarinet", "Clarinete em Si♭", 2],
+  ["flute", "Flauta", 0],
+  ["piano", "Piano", 0],
+  ["violin", "Violino", 0],
+  ["cello", "Violoncelo", 0],
+  ["alto", "Sax alto em Mi♭", 9],
+  ["tenor", "Sax tenor em Si♭", 14],
+  ["trumpet", "Trompete em Si♭", 2],
+  ["bass", "Contrabaixo", 12],
+  ["guitar", "Violão", 12],
+  ["voice", "Voz", 0],
+  ["kit", "Percussão", 0],
+] as const;
+export function profile(key: string) {
+  const [id, name, writtenOffset] = instruments.find((i) => i[0] === key) ?? instruments[0];
+  return { id, name, writtenOffset };
+}
+export const ratio = (f: Fraction) => f[0] / f[1];
+export const lengthOf = (m: Measure) => m.pickup ?? m.meter;
+const rest = (start: Fraction, duration: Fraction): MusicEvent => ({
+  kind: "rest",
+  id: uid(),
+  hidden: false,
+  start,
+  duration,
+});
+
+export function blank(meter: Fraction = [4, 4], count = 4): Measure {
+  return {
+    id: uid(),
+    meter,
+    voices: Array.from({ length: count }, () => ({
+      id: uid(),
+      events: [rest([0, 1], fraction(...meter))],
+    })),
+  };
+}
+export function createScore(title: string, instrument: string, count = 8): Project {
+  const p = profile(instrument);
+  const measures = Array.from({ length: count }, () => blank());
+  if (["bass", "cello", "kit"].includes(p.id)) measures[0]!.clef = p.id === "kit" ? "percussion" : "bass";
+  return {
+    score: { id: uid(), title, revision: 0, parts: [{ id: uid(), instrumentId: p.id, measures }] },
+    instruments: [p],
+    layouts: { view: "written", bpm: 96, breaks: [measures[0]!.id] },
+  };
+}
+
+// Exercícios de pulsação originais. Os inteiros expressam colcheias, o sinal indica pausas.
+export function demo() {
+  const p = createScore("Estudos de ritmo", "clarinet", 12);
+  p.score.id = "aula-ritmo";
+  const measures = p.score.parts[0]!.measures;
+  const patterns = [
+    [1, 1, 1, 1, 2, 2],
+    [-2, 1, 1, 2, 2],
+    [2, 2, -2, 2],
+    [2, 1, 1, 2, 2],
+    [2, 2, 2, 2],
+    [1, 1, 2, 1, 1, 2],
+    [2, -2, 2, 2],
+    [4, 2, 2],
+  ];
+  [
+    [0, 1, 0, 2],
+    [2, 0, 6, 5],
+    [5, 4, 3, 7],
+  ]
+    .flat()
+    .forEach((key, i) => {
+      const m = measures[i]!;
+      let t = 0;
+      m.voices[0]!.events = patterns[key]!.map((n) => {
+        const start = fraction(t, 8),
+          duration = fraction(Math.abs(n), 8);
+        t += Math.abs(n);
+        return n < 0 ? rest(start, duration) : { id: uid(), kind: "note", midi: 62, start, duration };
+      });
+      if (i % 4 === 3) m.bar = "end";
+    });
+  p.layouts.breaks = measures.filter((_, i) => i % 4 === 0).map((m) => m.id);
+  return p;
+}
+
+export function sections(p: Project) {
+  const list: Measure[][] = [];
+  for (const m of p.score.parts[0]!.measures) {
+    if (!list.length || p.layouts.breaks.includes(m.id)) list.push([]);
+    list.at(-1)!.push(m);
+  }
+  return list;
+}
+export type Row = { group: number; first: boolean; measures: Measure[] };
+export function paginate(p: Project, columns: number) {
+  const pages: Row[][] = [[]];
+  sections(p).forEach((group, index) => {
+    let clef: Measure["clef"] = "treble",
+      key = "C";
+    const rows = group.map((m) => {
+      clef = m.clef ?? clef;
+      key = m.key ?? key;
+      return { ...m, clef, key };
+    });
+    for (let i = 0; i < rows.length; i += columns) {
+      if (pages.at(-1)!.length === 4) pages.push([]);
+      pages.at(-1)!.push({ group: index, first: i === 0, measures: rows.slice(i, i + columns) });
+    }
+  });
+  return pages;
+}
+function setGroups(p: Project, groups: Measure[][]) {
+  p.score.parts[0]!.measures = groups.flat();
+  p.layouts.breaks = groups.map((g) => g[0]!.id);
+}
+export function reorder(p: Project, from: number, to: number) {
+  const groups = sections(p);
+  if (!groups[from] || !groups[to]) throw new Error("Posição inválida.");
+  groups.splice(to, 0, ...groups.splice(from, 1));
+  setGroups(p, groups);
+}
+export function duplicate(p: Project, index: number) {
+  const groups = sections(p),
+    copy = structuredClone(groups[index]!);
+  const tuplets = new Map<string, string>();
+  for (const m of copy) {
+    m.id = uid();
+    for (const v of m.voices) {
+      v.id = uid();
+      for (const e of v.events) {
+        e.id = uid();
+        if (e.tuplet) {
+          if (!tuplets.has(e.tuplet)) tuplets.set(e.tuplet, uid());
+          e.tuplet = tuplets.get(e.tuplet)!;
+        }
+      }
+    }
+  }
+  groups.splice(index + 1, 0, copy);
+  setGroups(p, groups);
+}
+export function locate(p: Project, voiceId: string, at: Fraction) {
+  for (const m of p.score.parts[0]!.measures) {
+    const v = m.voices.find((v) => v.id === voiceId);
+    if (v) {
+      const e = v.events.find(
+        (e) => compare(e.start, at) <= 0 && compare(sum([e.start, e.duration]), at) > 0,
+      );
+      return { m, v, e: e ?? v.events[0]! };
+    }
+  }
+  throw new Error("Selecione uma posição na pauta.");
+}
+
+function annotated(e: MusicEvent) {
+  return Boolean(e.text || e.marks?.length);
+}
+
+export function changeMeter(m: Measure, meter: Fraction) {
+  const limit = m.pickup ?? fraction(...meter);
+  const voices = m.voices.map((v) => {
+    const events = v.events.filter((e) => {
+      if (compare(sum([e.start, e.duration]), limit) <= 0) return true;
+      if (e.tuplet) throw new Error("A nova fórmula cortaria uma tercina.");
+      if (e.kind === "note")
+        throw new Error("Há notas após o fim do novo compasso. Ajuste a escrita antes de mudar a fórmula.");
+      if (compare(e.start, limit) < 0) return true;
+      if (annotated(e)) throw new Error("A nova fórmula apagaria uma pausa com anotações.");
+      return false;
+    });
+    const last = events.at(-1)!;
+    const end = sum([last.start, last.duration]);
+    if (compare(end, limit) < 0) events.push(rest(end, subtract(limit, end)));
+    if (compare(end, limit) > 0)
+      events[events.length - 1] = { ...last, duration: subtract(limit, last.start) };
+    return { ...v, events };
+  });
+  Object.assign(m, { meter, voices });
+}
+
+// A edição ocorre sempre numa cópia de trabalho. Só pausas livres podem ser ocupadas.
+export function writeAt(v: Voice, start: Fraction, duration: Fraction, midi: number | null) {
+  const existing = v.events.find((e) => compare(e.start, start) === 0);
+  const end = sum([start, duration]);
+  for (const e of v.events) {
+    if (compare(e.start, end) >= 0) break;
+    if (compare(sum([e.start, e.duration]), start) <= 0) continue;
+    if (e.tuplet) throw new Error("A duração escolhida cortaria uma tercina.");
+    if (e.kind === "rest" && compare(e.start, start) > 0 && annotated(e))
+      throw new Error("A duração escolhida ocuparia outra pausa com anotações.");
+  }
+  const id = uid();
+  const measure = { id: "measure", meter: sum(v.events.map((e) => e.duration)), voices: [v] };
+  const single = {
+    id: "score",
+    title: "",
+    revision: 0,
+    parts: [{ id: "part", instrumentId: "local", measures: [measure] }],
+  };
+  if (existing?.kind === "note") throw new Error("Essa posição já tem uma nota.");
+  const previousIds = new Set(v.events.map((e) => e.id));
+  const result = insert(single, { voiceId: v.id, id, start, duration, midi: midi ?? 60 });
+  v.events = result.parts[0]!.measures[0]!.voices[0]!.events.map((e) => {
+    if (e.id === id) {
+      const written: MusicEvent = midi === null ? { ...rest(start, duration), id } : e;
+      if (existing?.marks) written.marks = existing.marks;
+      if (existing?.text !== undefined) written.text = existing.text;
+      return written;
+    }
+    // O texto e os sinais pertencem ao início original, nunca à sobra da pausa.
+    if (e.kind === "rest" && (!previousIds.has(e.id) || e.id === existing?.id))
+      return { ...rest(e.start, e.duration), hidden: e.hidden };
+    return e;
+  });
+  return id;
+}
+
+export function resize(v: Voice, e: MusicEvent, duration: Fraction) {
+  if (e.tuplet) throw new Error("A duração pertence a uma tercina.");
+  if (compare(duration, e.duration) === 0) return;
+  const original = v.events;
+  v.events = v.events.map((x) => (x === e ? rest(e.start, e.duration) : x));
+  try {
+    const id = writeAt(v, e.start, duration, e.kind === "note" ? e.midi : null);
+    v.events = v.events.map((x) => (x.id === id ? { ...e, duration } : x));
+  } catch (err) {
+    v.events = original;
+    throw err;
+  }
+}
+
+const dynamics = new Set(["pppp", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "ffff", "sfz", "fp"]);
+export function allEvents(p: Project) {
+  return p.score.parts[0]!.measures.flatMap((m) => m.voices.flatMap((v) => v.events));
+}
+export function mark(p: Project, ids: string[], sign: string) {
+  const selected = allEvents(p).filter((e) => ids.includes(e.id));
+  if (!selected.length) throw new Error("Selecione uma nota ou pausa.");
+  const remove = selected.every((e) => e.marks?.includes(sign));
+  for (const e of selected) {
+    e.marks = (e.marks ?? []).filter((m) => m !== sign && !(dynamics.has(sign) && dynamics.has(m)));
+    if (!remove) e.marks.push(sign);
+  }
+}
+export function validate(p: Project) {
+  validateScore(p.score);
+  if (!p.score.parts[0]?.measures.length) throw new Error("É preciso manter um compasso.");
+}

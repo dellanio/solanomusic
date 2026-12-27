@@ -1,6 +1,6 @@
 # Fase 1 · O que já é verificável
 
-O núcleo executa sem navegador, login e banco. A interface de produção ainda aguarda aprovação visual. As tarefas abaixo correspondem ao [plano 2.0](../solanomusic-plano.md).
+O núcleo executa sem navegador, login e banco. A interface posterior está documentada na [fase 2](fase-2.md). As tarefas abaixo correspondem ao [plano 2.0](../solanomusic-plano.md).
 
 | Tarefa | Prova disponível | Limite |
 |---|---|---|

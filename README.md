@@ -2,15 +2,18 @@
 
 Projeto de um editor de partituras online em português brasileiro para professores, músicos e arranjadores. O primeiro fluxo de uso reúne quatro exercícios em uma folha A4. Para o ensaio, o músico poderá adaptar partes, conferir a transposição e preparar arquivos para impressão e estudo.
 
-## Desenvolvimento · Fase 1
+## Editor web · 0.2.0
 
-O núcleo em TypeScript já permite editar duas vozes, desfazer e refazer comandos, alternar entre escrita e som real e reabrir um arquivo experimental `.solano`. A primeira interface de produção ainda está em planejamento.
+![Editor com escrita à esquerda, sinais à direita e folha A4 ao centro](docs/qa/editor-desktop.png)
 
-- [Resultados e reprodução dos testes](docs/qa/fase-1.md)
-- [Proposta visual do editor](docs/editor.md)
+Abra o exemplo **Estudos de ritmo** e escolha **Outra paleta**. Experimente manter **Notas** à esquerda e **Sinais** à direita. Selecione uma nota e escolha uma articulação. Use **Ctrl + K** para procurar um símbolo pelo nome ou **Alt + 1 a 8** para ir direto a uma aba. No celular, **Escrita** abre e recolhe as ferramentas.
+
+Com Node.js 22.22.0 e npm, execute `npm ci --ignore-scripts` e `npm run dev`. Para obter um HTML portátil, use `npm run build` e abra `dist/index.html` no navegador. O editor salva as mudanças no armazenamento local do navegador. Antes de trocar de navegador, aparelho ou endereço, exporte uma cópia em **Projeto editável (.solano)**.
+
+- [Guia das duas paletas, das oito abas e dos atalhos](docs/editor.md)
+- [Validação do editor e limites da fase 2](docs/qa/fase-2.md)
+- [Prova do núcleo e comparação entre motores](docs/qa/fase-1.md)
 - [Protocolo de entrevistas](docs/research/segmentos.md)
-
-Para uma cópia de desenvolvimento com Node.js 22.22.0, use `npm ci --ignore-scripts` e `npm run check`. Em uma nova worktree configurada pelo Orca, as dependências são instaladas pelo setup. Nenhuma credencial é necessária.
 
 ## Documentação 2.0
 
@@ -20,13 +23,13 @@ Para uma cópia de desenvolvimento com Node.js 22.22.0, use `npm ci --ignore-scr
 | [Plano de implementação](docs/solanomusic-plano.md) | Seis etapas, 63 tarefas e 22 casos de aceitação. |
 | [Protótipo interativo em HTML](docs/solanomusic-interativo.html) | Paleta móvel, escrita e som real do clarinete, simulação de exportação e busca no relatório. |
 
-## Como experimentar
+## Como experimentar o protótipo da especificação
 
 [Baixe o HTML](https://raw.githubusercontent.com/dellanio/solanomusic/main/docs/solanomusic-interativo.html) e abra o arquivo em um navegador com JavaScript habilitado. A demonstração é independente e dispensa instalação. Use **Mover a paleta**, **Experimentar a pauta** ou **Simular exportação** no início do documento.
 
 ## Estado do projeto
 
-A versão 2.0 se refere à documentação. As demonstrações ilustram decisões de interface. O editor completo, a reprodução, a geração dos arquivos, a autenticação com Firebase e o acesso ao Google Drive ainda fazem parte do plano de desenvolvimento.
+A versão 2.0 se refere à documentação. O editor 0.2.0 já permite escrever uma parte com até quatro vozes, ouvir uma prévia sintetizada, gerar MIDI e imprimir ou salvar em PDF pelo navegador. Preparação de conjuntos, MP3, autenticação Google via Firebase e cópias no Drive permanecem no plano.
 
 A migração inicial prevê MusicXML. O suporte direto a arquivos do Encore e do Finale depende de testes de fidelidade por formato e versão.
 

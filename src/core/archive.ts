@@ -11,6 +11,7 @@ const profile = z.object({
   writtenOffset: z.number().int().min(-48).max(48),
 }).strict();
 const layout = z.object({
+  bpm: z.number().int().min(20).max(320).optional(),
   view: z.enum(["concert", "written"]), breaks: z.array(identifier),
 }).strict();
 const projectSchema = z.object({

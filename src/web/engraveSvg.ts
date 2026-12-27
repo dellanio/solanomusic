@@ -1,0 +1,544 @@
+import {
+  Accidental,
+  Articulation,
+  BarlineType,
+  Beam,
+  Curve,
+  Dot,
+  Formatter,
+  Fraction as VFDuration,
+  GraceNote,
+  GraceNoteGroup,
+  Modifier,
+  Ornament,
+  Renderer,
+  Stave,
+  StaveHairpin,
+  StaveLine,
+  StaveNote,
+  StaveTie,
+  Stroke,
+  Tremolo,
+  Tuplet,
+  Voice,
+  VoltaType,
+  type RenderContext,
+} from "vexflow/bravura";
+import type { Measure, MusicEvent } from "../core/model";
+import { compare, sum, type Fraction } from "../core/time";
+import { byId } from "./catalog";
+import { fifths, restDurations, safeClef, safeKey, spellPitch, writtenDuration } from "./engrave";
+
+export type Head = {
+  event: MusicEvent;
+  voiceId: string;
+  x: number;
+  y: number;
+  midi: number | undefined;
+  element: SVGElement;
+};
+export type Area = {
+  measure: Measure;
+  clef: string;
+  key: string;
+  left: number;
+  right: number;
+  start: number;
+  end: number;
+  bottom: number;
+  gap: number;
+  heads: Head[];
+};
+type Item = { note: StaveNote; event: MusicEvent; voiceId: string; labels: string[] };
+const barTypes = {
+  single: BarlineType.SINGLE,
+  double: BarlineType.DOUBLE,
+  end: BarlineType.END,
+  repeatStart: BarlineType.SINGLE,
+  repeatEnd: BarlineType.REPEAT_END,
+  repeatBoth: BarlineType.REPEAT_BOTH,
+};
+const articulations = new Map(
+  Object.entries({
+    accent: "a>",
+    staccato: "a.",
+    tenuto: "a-",
+    marcato: "a^",
+    staccatissimo: "av",
+    fermata: "a@",
+    upBow: "a|",
+    downBow: "am",
+    harmonic: "ah",
+    stopped: "a+",
+    snapPizz: "ao",
+  }),
+);
+const ornaments = new Map(
+  Object.entries({
+    trill: "tr",
+    mordent: "mordent",
+    invertedMordent: "mordentInverted",
+    turn: "turn",
+    invertedTurn: "turnInverted",
+    bend: "bend",
+  }),
+);
+const spans = new Set(["slur", "tie", "crescendo", "diminuendo", "glissando"]);
+const restKeys: Record<string, [string, string]> = {
+  treble: ["b/4", "d/5"],
+  bass: ["d/3", "f/3"],
+  alto: ["c/4", "e/4"],
+  tenor: ["a/3", "c/4"],
+  percussion: ["b/4", "d/5"],
+};
+
+function addMark(note: StaveNote, id: string) {
+  const art = articulations.get(id);
+  const ornament = ornaments.get(id);
+  if (art) note.addModifier(new Articulation(art).setPosition(Modifier.Position.ABOVE), 0);
+  else if (ornament) note.addModifier(new Ornament(ornament), 0);
+  else if (id === "tremolo") note.addModifier(new Tremolo(3), 0);
+  else if (id === "arpeggio") note.addModifier(new Stroke(Stroke.Type.ARPEGGIO_DIRECTIONLESS), 0);
+  else if (id === "appoggiatura" || id === "acciaccatura") {
+    const grace = new GraceNote({ keys: [note.keys[0]!], duration: "8", slash: id === "acciaccatura" });
+    note.addModifier(new GraceNoteGroup([grace], true), 0);
+  } else return false;
+  return true;
+}
+
+function makeItem(
+  event: MusicEvent,
+  voiceId: string,
+  clef: string,
+  key: string,
+  offset: number,
+  stemDirection: number,
+  state: Map<string, string>,
+  centered: boolean,
+): Item {
+  const duration = writtenDuration(event.duration, event.tuplet ? 3 : undefined);
+  const pitches =
+    event.kind === "note"
+      ? [event.midi, ...(event.extra ?? [])].map((midi, i) =>
+          spellPitch(midi + offset, key, i ? undefined : event.accidental),
+        )
+      : [];
+  const head = event.kind === "note" && event.head ? "/" + event.head : "";
+  if (event.kind === "note" && event.stem) stemDirection = event.stem === "up" ? 1 : -1;
+  const note = new StaveNote({
+    keys: pitches.length
+      ? pitches.map((p) => p.key + head)
+      : [restKeys[clef]![centered || duration.value === "1" ? 1 : 0]],
+    clef,
+    duration: centered ? "1" : duration.value,
+    type: pitches.length ? "n" : "r",
+    dots: centered ? 0 : duration.dots,
+    alignCenter: centered,
+    ...(event.tuplet ? {} : { durationOverride: new VFDuration(...event.duration) }),
+    ...(stemDirection ? { stemDirection } : { autoStem: true }),
+  });
+  pitches.forEach(({ key, sign }, index) => {
+    const position = key[0]! + key.slice(key.indexOf("/"));
+    const actual = key.slice(1, key.indexOf("/")) || "n";
+    const previous = state.get(position);
+    const forced = index === 0 && event.kind === "note" && event.accidental;
+    const symbol = !previous || forced ? sign : previous === actual ? "" : actual;
+    if (symbol) note.addModifier(new Accidental(symbol), index);
+    state.set(position, actual);
+  });
+  if (!centered) for (let i = 0; i < duration.dots; i++) Dot.buildAndAttach([note], { all: true });
+  const labels = (event.marks ?? []).filter(
+    (id) => id !== "volta1" && id !== "volta2" && !spans.has(id) && !addMark(note, id),
+  );
+  return { note, event, voiceId, labels };
+}
+
+function addSpans(context: RenderContext, line: Item[]) {
+  line.forEach((item, index) => {
+    const firstNote = item.note;
+    const lastNote = line[index + 1]?.note;
+    for (const id of item.event.marks ?? []) {
+      if (!spans.has(id)) continue;
+      if (id === "tie") {
+        const firstIndexes: number[] = [],
+          lastIndexes: number[] = [];
+        firstNote.keys.forEach((key, i) => {
+          const j = lastNote
+            ? lastNote.keys.findIndex(
+                (other) => other.split("/").slice(0, 2).join("/") === key.split("/").slice(0, 2).join("/"),
+              )
+            : i;
+          if (j !== -1) {
+            firstIndexes.push(i);
+            lastIndexes.push(j);
+          }
+        });
+        if (!firstIndexes.length) {
+          firstIndexes.push(0);
+          lastIndexes.push(0);
+        }
+        new StaveTie({ firstNote, lastNote: lastNote ?? null, firstIndexes, lastIndexes })
+          .setContext(context)
+          .draw();
+      } else if (id === "slur")
+        new Curve(firstNote, lastNote, { openingDirection: "up" }).setContext(context).draw();
+      else if (!lastNote) item.labels.push(id);
+      else if (id === "glissando") {
+        new StaveLine({ firstNote, lastNote, firstIndexes: [0], lastIndexes: [0] })
+          .setContext(context)
+          .draw();
+      } else {
+        const kind = id === "crescendo" ? StaveHairpin.type.CRESC : StaveHairpin.type.DECRESC;
+        new StaveHairpin({ firstNote, lastNote }, kind)
+          .setPosition(Modifier.Position.BELOW)
+          .setContext(context)
+          .draw();
+      }
+    }
+  });
+}
+
+function shape<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  node.setAttribute("stroke", "none");
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+  return node;
+}
+
+function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area) {
+  const { event, labels } = item;
+  const { bottom, gap } = area;
+  let above = Math.min(bottom - 4 * gap - 15, ...item.note.getYs().map((y) => y - 14));
+  let below = Math.max(bottom + 21, ...item.note.getYs().map((y) => y + 22));
+  if (!item.note.isRest() && item.note.hasStem()) {
+    const stem = item.note.getStemExtents();
+    above = Math.min(above, stem.topY - 12);
+    below = Math.max(below, stem.topY + 19);
+  }
+  const label = (value: string, low: boolean, music = false, strong = false) => {
+    if (!value) return;
+    const text = shape("text", {
+      x,
+      y: low ? below : above,
+      "text-anchor": "middle",
+      "font-family": music ? "Bravura" : "Inter, sans-serif",
+      "font-size": music ? 30 : 14,
+      "font-weight": strong ? 600 : 400,
+      fill: "#171b1a",
+      "pointer-events": "none",
+    });
+    text.textContent = value;
+    svg.append(text);
+    const length = text.getComputedTextLength();
+    const room = Math.max(36, Math.min(area.end - area.start, 2 * Math.min(x - area.left, area.right - x)));
+    if (length > room) {
+      text.setAttribute("textLength", String(room));
+      text.setAttribute("lengthAdjust", "spacingAndGlyphs");
+    }
+    if (low) below += music ? 24 : 17;
+    else above -= music ? 24 : 17;
+  };
+  if (event.kind === "note") {
+    if (event.chord) label(event.chord, false, false, true);
+    for (const verse of event.lyrics?.length ? event.lyrics : [event.lyric]) {
+      if (verse) label(verse, true);
+    }
+  }
+  if (event.text) label(event.text, false);
+  for (const id of labels) {
+    const command = byId.get(id);
+    if (!command) continue;
+    const glyph = command.glyph || command.label;
+    const music = /^[\uE000-\uF8FF]/.test(glyph);
+    const low = /^(p{1,4}|f{1,4}|mp|mf|sfz|fp|pedal|pedalUp|softPedal|treCorde|ottavaBassa)$/.test(id);
+    label(glyph, low, music);
+  }
+  return { top: above - 5, bottom: below + 5 };
+}
+
+function splitRest(event: MusicEvent): MusicEvent[] {
+  if (event.kind !== "rest" || event.tuplet) return [event];
+  let start = event.start;
+  return restDurations(start, event.duration).map((duration, i) => {
+    const rest = { ...event, start, duration };
+    if (i) {
+      delete rest.text;
+      delete rest.marks;
+    }
+    start = sum([start, duration]);
+    return rest;
+  });
+}
+
+function drawMeasure(
+  context: RenderContext,
+  stave: Stave,
+  area: Area,
+  active: number,
+  offset: number,
+  lines: Map<number, Item[]>,
+) {
+  const { measure, clef, key } = area;
+  const occupied = measure.voices.map(
+    (v) => v.events.length > 1 || v.events.some((e) => e.kind === "note" || e.marks?.length || e.text),
+  );
+  const anySound = occupied.some(Boolean);
+  const multiple = occupied.filter(Boolean).length > 1;
+  const voices: Voice[] = [];
+  const beams: Beam[] = [];
+  const tuplets: Tuplet[] = [];
+  const items: Item[] = [];
+  measure.voices.forEach((voice, index) => {
+    if (!occupied[index] && (anySound || index !== Math.min(active, measure.voices.length - 1))) return;
+    const state = new Map<string, string>();
+    const centered = voice.events.length === 1 && voice.events[0]?.kind === "rest" && !measure.pickup;
+    const events = centered ? voice.events : voice.events.flatMap(splitRest);
+    const notes = events.map((event) => {
+      const item = makeItem(
+        event,
+        voice.id,
+        clef,
+        key,
+        offset,
+        multiple ? (index % 2 ? -1 : 1) : 0,
+        state,
+        centered,
+      );
+      items.push(item);
+      const line = lines.get(index) ?? [];
+      line.push(item);
+      lines.set(index, line);
+      return item.note;
+    });
+    const groups = new Map<string, StaveNote[]>();
+    events.forEach((event, i) => {
+      if (!event.tuplet) return;
+      const group = groups.get(event.tuplet) ?? [];
+      group.push(notes[i]!);
+      groups.set(event.tuplet, group);
+    });
+    for (const group of groups.values()) {
+      if (group.length === 3) tuplets.push(new Tuplet(group, { numNotes: 3, notesOccupied: 2 }));
+    }
+    const meter = measure.meter.join("/");
+    const vfVoice = new Voice(meter).setMode(Voice.Mode.SOFT).addTickables(notes);
+    voices.push(vfVoice);
+    beams.push(
+      ...Beam.generateBeams(notes, {
+        groups: Beam.getDefaultBeamGroups(meter),
+        maintainStemDirections: multiple || events.some((e) => e.kind === "note" && !!e.stem),
+      }),
+    );
+  });
+  const formatter = new Formatter();
+  formatter.joinVoices(voices).formatToStave(voices, stave);
+  for (const voice of voices) voice.draw(context, stave);
+  for (const element of [...beams, ...tuplets]) element.setContext(context).draw();
+
+  for (const { note, event, voiceId } of items) {
+    if (event.kind === "rest" && event.hidden) {
+      const group = note.getSVGElement();
+      if (group) group.style.opacity = "0";
+    }
+    note.noteHeads.forEach((head, i) => {
+      const element = head.getSVGElement();
+      if (!(element instanceof SVGGraphicsElement)) return;
+      const box = element.getBBox();
+      area.heads.push({
+        event,
+        voiceId,
+        element,
+        x: box.x + box.width / 2,
+        midi: event.kind === "note" ? (i ? event.extra?.[i - 1] : event.midi) : undefined,
+        y: note.getYs()[i] ?? area.bottom - 2 * area.gap,
+      });
+    });
+  }
+  return items;
+}
+
+function measurePlan(measures: Measure[]) {
+  let clef = "treble";
+  let key = "C";
+  return measures.map((measure, index) => {
+    const previous = measures[index - 1];
+    const newClef = safeClef(measure.clef ?? clef);
+    const newKey = safeKey(measure.key ?? key);
+    const showClef = !previous || clef !== newClef;
+    const showKey = !previous || key !== newKey;
+    const showMeter = !previous || previous.meter.join("/") !== measure.meter.join("/");
+    const symbols = Math.abs(fifths(newKey)) + Math.abs(fifths(key));
+    const margin =
+      (showClef ? 38 : 0) +
+      (showMeter ? 27 : 0) +
+      (showKey && symbols ? 8 + 12 * symbols : 0) +
+      (measure.bar?.startsWith("repeat") ? 20 : 0);
+    const weight = Math.max(4, ...measure.voices.map((v) => v.events.length));
+    const prevKey = key;
+    clef = newClef;
+    key = newKey;
+    return { measure, clef, key, prevKey, showClef, showKey, showMeter, margin, weight };
+  });
+}
+
+export function drawRow(
+  host: HTMLDivElement,
+  measures: Measure[],
+  voice: number,
+  offset: number,
+  printing = false,
+) {
+  const plan = measurePlan(measures);
+  const totalWeight = plan.reduce((sum, m) => sum + m.weight, 0);
+  const margins = plan.reduce((sum, m) => sum + m.margin, 0);
+  // Keep the same musical grid at 60–200%. Only the SVG display size should scale.
+  const zoom = window.matchMedia("print").matches
+    ? 1
+    : Number(getComputedStyle(host).getPropertyValue("--zoom")) || 1;
+  // A área útil de 170 mm em A4 corresponde a 7 mm entre as linhas extremas da pauta.
+  const width = Math.max(
+    printing ? Math.round((170 * 40) / 7) : Math.round(host.clientWidth / zoom),
+    32 * totalWeight + margins + 6,
+    240,
+  );
+  const rowHeight = 136;
+  host.replaceChildren();
+  const renderer = new Renderer(host, Renderer.Backends.SVG);
+  renderer.resize(width, rowHeight);
+  // Renderer.resize also fixes the container size, which would prevent reflow on mobile.
+  host.style.width = "100%";
+  host.style.height = "auto";
+  const svg = host.querySelector("svg")!;
+  const context = renderer.getContext();
+  const areas: Area[] = [];
+  const lines = new Map<number, Item[]>();
+  const annotations: { area: Area; item: Item }[] = [];
+  let x = 3;
+  for (const part of plan) {
+    const { measure, clef, key, prevKey, showClef, showKey, showMeter, margin, weight } = part;
+    const w = margin + ((width - margins - 6) * weight) / totalWeight;
+    const stave = new Stave(x, 8, w, { clef, leftBar: x === 3 });
+    if (showClef) stave.addClef(clef);
+    if (showKey && (key !== "C" || prevKey !== "C")) stave.addKeySignature(key, prevKey);
+    if (showMeter) stave.addTimeSignature(measure.meter.join("/"));
+    if (measure.bar === "repeatStart") stave.setBegBarType(BarlineType.REPEAT_BEGIN);
+    stave.setEndBarType(barTypes[measure.bar ?? "single"]);
+    if (measure.rehearsal) stave.setSection(measure.rehearsal, 0);
+    const endings = measure.voices.flatMap((v) => v.events.flatMap((e) => e.marks ?? []));
+    const volta = ["volta1", "volta2"].filter((id) => endings.includes(id)).map((id) => id.slice(-1) + ".");
+    if (volta.length) stave.setVoltaType(VoltaType.BEGIN_END, volta.join(", "), 22);
+    stave.setContext(context).draw();
+    const area = {
+      measure,
+      clef,
+      key,
+      left: x,
+      right: x + w,
+      start: stave.getNoteStartX(),
+      end: stave.getNoteEndX(),
+      bottom: stave.getYForLine(4),
+      gap: stave.getSpacingBetweenLines(),
+      heads: [],
+    };
+    areas.push(area);
+    for (const item of drawMeasure(context, stave, area, voice, offset, lines))
+      annotations.push({ area, item });
+    x += w;
+  }
+
+  for (const line of lines.values()) addSpans(context, line);
+  // Bravura's font metrics include large invisible ascenders and descenders.
+  // Use the actual positions of heads, stems and labels for vertical spacing.
+  let top = 0;
+  let bottom = rowHeight;
+  for (const { area, item } of annotations) {
+    const head = area.heads.find((h) => h.event === item.event);
+    if (!head) continue;
+    const bounds = annotate(svg, item, head.x, area);
+    top = Math.min(top, bounds.top);
+    bottom = Math.max(bottom, bounds.bottom);
+  }
+  svg.setAttribute("viewBox", `0 ${top} ${width} ${bottom - top}`);
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(bottom - top));
+  svg.style.cssText = "display:block;width:100%;height:auto;overflow:visible";
+  const targets = shape("g", { class: "staff-measures" });
+  svg.prepend(targets);
+  for (const area of areas) {
+    const rect = shape("rect", {
+      "data-measure-id": area.measure.id,
+      x: area.start,
+      y: area.bottom - 50,
+      width: Math.max(1, area.end - area.start),
+      height: 60,
+      fill: "transparent",
+      "pointer-events": "all",
+    });
+    targets.append(rect);
+    for (const head of area.heads) {
+      svg.append(
+        shape("rect", {
+          "data-event-id": head.event.id,
+          x: head.x - 9,
+          y: head.y - 10,
+          width: 18,
+          height: 20,
+          fill: "transparent",
+          "pointer-events": "all",
+        }),
+      );
+    }
+  }
+  return { svg, areas };
+}
+
+export function highlight(
+  row: ReturnType<typeof drawRow>,
+  selected: string[],
+  cursor: { voiceId: string; start: Fraction } | null,
+) {
+  const { svg, areas } = row;
+  svg.querySelectorAll(".staff-selection").forEach((el) => el.remove());
+  const active = new Set(selected);
+  const layer = shape("g", { class: "staff-selection", "pointer-events": "none" });
+  svg.prepend(layer);
+  for (const area of areas) {
+    for (const head of area.heads) {
+      const marked = active.has(head.event.id);
+      head.element.style.fill = marked ? "#00695e" : "";
+      if (!marked) continue;
+      layer.append(
+        shape("rect", {
+          x: head.x - 11,
+          y: Math.min(area.bottom - 47, head.y - 10),
+          width: 22,
+          height: Math.max(area.bottom + 7, head.y + 10) - Math.min(area.bottom - 47, head.y - 10),
+          fill: "#d4f5e9",
+          rx: 4,
+        }),
+      );
+    }
+    const selectedVoice = area.measure.voices.find((v) => v.id === cursor?.voiceId);
+    if (cursor && selectedVoice) {
+      const onset = area.heads.find(
+        (h) =>
+          h.voiceId === selectedVoice.id &&
+          h.event.kind === "note" &&
+          compare(h.event.start, cursor.start) === 0,
+      );
+      const meter = area.measure.pickup ?? area.measure.meter;
+      const progress = (cursor.start[0] * meter[1]) / (cursor.start[1] * meter[0]);
+      const x = onset ? onset.x + 10 : area.start + (area.end - area.start) * progress;
+      layer.append(
+        shape("line", {
+          x1: x,
+          x2: x,
+          y1: area.bottom - 52,
+          y2: area.bottom + 12,
+          stroke: "#007564",
+          "stroke-width": 2,
+        }),
+      );
+    }
+  }
+}

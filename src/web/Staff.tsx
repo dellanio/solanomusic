@@ -1,0 +1,164 @@
+import { useLayoutEffect, useRef, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import type { Measure, Voice } from "../core/model";
+import { compare, sum, type Fraction } from "../core/time";
+import { beatAt, pitchAt } from "./engrave";
+import { drawRow, highlight } from "./engraveSvg";
+
+export type StaffProps = {
+  measures: Measure[];
+  printing?: boolean;
+  voice: number;
+  selected: string[];
+  offset: number;
+  cursor: { voiceId: string; start: Fraction } | null;
+  onPick: (
+    voiceId: string,
+    start: Fraction,
+    midi: number,
+    eventId: string,
+    extend: boolean,
+    dropId?: string,
+  ) => void;
+};
+
+type Row = ReturnType<typeof drawRow>;
+function eventAt(line: Voice, time: Fraction) {
+  return line.events.find(
+    (e) => compare(e.start, time) <= 0 && compare(time, sum([e.start, e.duration])) < 0,
+  );
+}
+function realPitch(y: number, area: Row["areas"][number], offset: number) {
+  const written = pitchAt(y, area.bottom, area.gap, area.clef, area.key);
+  return Math.max(0, Math.min(127, written - offset));
+}
+
+function location(row: Row, clientX: number, clientY: number, voice: number, offset: number) {
+  const transform = row.svg.getScreenCTM();
+  if (!transform) return;
+  const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(transform.inverse());
+  const area = row.areas.find((a) => a.left <= x && x <= a.right);
+  if (!area) return;
+  const { measure, start, end, heads } = area;
+  const line = measure.voices[voice] ?? measure.voices[0]!;
+  const distance = (head: { x: number; y: number }) => Math.hypot(x - head.x, y - head.y);
+  const nearest = heads
+    .filter((h) => h.voiceId === line.id && Math.abs(x - h.x) <= 10 && Math.abs(y - h.y) <= 13)
+    .sort((a, b) => distance(a) - distance(b))[0];
+  if (nearest?.event.kind === "note") {
+    return {
+      voiceId: line.id,
+      time: nearest.event.start,
+      midi: nearest.midi ?? nearest.event.midi,
+      id: nearest.event.id,
+    };
+  }
+
+  const meter = measure.pickup ?? measure.meter;
+  const [beats, unit] = meter;
+  const grid: Fraction = (end - start) / beats >= 46 && unit <= 4 ? [beats * 2, unit * 2] : meter;
+  const time = beatAt(x, start, end, grid);
+  const event = eventAt(line, time);
+  const midi = realPitch(y, area, offset);
+  if (
+    nearest &&
+    (nearest.event.tuplet ||
+      nearest.event.id !== event?.id ||
+      compare(nearest.event.duration, [1, grid[1]]) <= 0)
+  ) {
+    return { voiceId: line.id, time: nearest.event.start, midi, id: nearest.event.id };
+  }
+  if (!event) return;
+  return { voiceId: line.id, time: event.kind === "note" ? event.start : time, midi, id: event.id };
+}
+
+export function Staff(props: StaffProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const row = useRef<Row | null>(null);
+  const current = useRef(props);
+  useLayoutEffect(() => {
+    current.current = props;
+  });
+  // Selection and playback can change without engraving the same score again.
+  const notation = JSON.stringify([props.measures, props.voice, props.offset, props.printing]);
+  useLayoutEffect(() => {
+    const node = host.current!;
+    let active = true;
+    let width = 0;
+    const draw = () => {
+      if (!active || !node.clientWidth) return;
+      const { measures, voice, offset, selected, cursor } = current.current;
+      width = node.clientWidth;
+      try {
+        row.current = drawRow(node, measures, voice, offset, current.current.printing);
+        highlight(row.current, selected, cursor);
+      } catch (error) {
+        row.current = null;
+        node.textContent = "Não foi possível desenhar esta pauta. Desfaça a última alteração.";
+        console.error(error);
+      }
+    };
+    const refresh = () => {
+      if (document.fonts.status === "loaded") draw();
+      else void document.fonts.ready.then(draw);
+    };
+    refresh();
+    const observer = new ResizeObserver(() => {
+      if (width !== node.clientWidth) refresh();
+    });
+    observer.observe(node);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [notation]);
+
+  useLayoutEffect(() => {
+    if (row.current) highlight(row.current, props.selected, props.cursor);
+  }, [props.selected, props.cursor]);
+
+  function pick(e: MouseEvent<HTMLDivElement>, command?: string) {
+    if (!row.current) return;
+    const found = location(row.current, e.clientX, e.clientY, props.voice, props.offset);
+    if (!found) return;
+    const { voiceId, time, midi, id } = found;
+    props.onPick(voiceId, time, midi, id, e.shiftKey || e.ctrlKey || e.metaKey, command);
+  }
+
+  function drop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    const command = e.dataTransfer.getData("text/plain");
+    if (command) pick(e, command);
+  }
+
+  function enter(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "Enter" || !row.current || e.repeat) return;
+    const { cursor, voice, offset, onPick } = props;
+    const { areas } = row.current;
+    const area = areas.find((a) => a.measure.voices[voice]?.id === cursor?.voiceId) ?? areas[0];
+    if (!area) return;
+    const line = area.measure.voices[voice] ?? area.measure.voices[0]!;
+    const start: Fraction = cursor?.voiceId === line.id ? cursor.start : [0, 1];
+    const event = eventAt(line, start);
+    if (!event) return;
+    e.preventDefault();
+    const pitch = realPitch(area.bottom - 2 * area.gap, area, offset);
+    onPick(line.id, start, event.kind === "note" ? event.midi : pitch, event.id, e.shiftKey);
+  }
+
+  return (
+    <div
+      ref={host}
+      className="staff"
+      role="group"
+      tabIndex={0}
+      aria-label={`Pauta, voz ${props.voice + 1}`}
+      style={{ width: "100%", minWidth: 0, cursor: "crosshair", userSelect: "none" }}
+      onClick={(e) => pick(e)}
+      onKeyDown={enter}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("text/plain")) e.preventDefault();
+      }}
+      onDrop={drop}
+    />
+  );
+}

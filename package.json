@@ -1,16 +1,25 @@
 {
   "name": "solanomusic",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "dependencies": {
+    "@fontsource-variable/inter": "6.0.1",
+    "@fontsource/lora": "6.0.1",
     "fflate": "0.8.3",
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.1.5",
     "zod": "3.25.76"
   },
   "devDependencies": {
-    "typescript": "6.0.3",
-    "vitest": "4.1.10",
-    "vexflow": "5.12.0",
+    "@types/node": "22.20.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "playwright-core": "1.62.0",
-    "@types/node": "22.20.1"
+    "typescript": "6.0.3",
+    "vexflow": "5.12.0",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "4.1.10"
   },
   "engines": {
     "node": "^22.12.0 || >=24.0.0"
@@ -22,6 +31,10 @@
     "test": "vitest run --exclude '**/*.browser.test.ts'",
     "check": "npm run typecheck && npm test",
     "test:layout": "vitest run tests/layout/probe.browser.test.ts",
-    "test:reference": "vitest run tests/layout/reference.browser.test.ts"
+    "test:reference": "vitest run tests/layout/reference.browser.test.ts",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test:web": "vitest run tests/web/editor.browser.test.ts"
   }
 }
