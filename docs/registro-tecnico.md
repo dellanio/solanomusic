@@ -48,6 +48,8 @@ A verificação automática de segurança recusou `brainstorming` e `writing-ski
 
 ## Ponto de retomada
 
-A próxima entrega técnica começa na tarefa 02 do [plano](solanomusic-plano.md), em paralelo com as entrevistas da tarefa 01. A primeira demonstração deve permitir escrever no tempo 3, desfazer, alternar a vista e recuperar a obra. Os 22 casos M01–M11 e I01–I11 são critérios futuros de aceitação. O editor de produção, a autenticação, o Drive e as exportações reais continuam por implementar.
+A [fase 1](qa/fase-1.md) trouxe o núcleo musical e a prova de desenho das tarefas 02 a 07 do [plano](solanomusic-plano.md). Há testes para inserção no tempo 3, edição de pausas, histórico, alturas, reabertura e seleção no SVG. Os 22 casos de aceitação do produto continuam sendo a referência. Um teste unitário do núcleo não comprova o fluxo completo na interface.
+
+A tarefa 01 tem [roteiro de entrevistas](research/segmentos.md) e aguarda os 12 relatos. A próxima entrega de interface começa na tarefa 08 após confirmação da [prévia visual](editor.md). A biblioteca, a autenticação, o Drive, a reprodução e as exportações públicas seguem planejados.
 
 Consulte as [instruções de geração e conferência](../tools/documentacao/README.md) para editar o material de origem ou preparar o plano para execução.

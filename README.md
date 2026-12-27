@@ -2,6 +2,16 @@
 
 Projeto de um editor de partituras online em português brasileiro para professores, músicos e arranjadores. O primeiro fluxo de uso reúne quatro exercícios em uma folha A4. Para o ensaio, o músico poderá adaptar partes, conferir a transposição e preparar arquivos para impressão e estudo.
 
+## Desenvolvimento · Fase 1
+
+O núcleo em TypeScript já permite editar duas vozes, desfazer e refazer comandos, alternar entre escrita e som real e reabrir um arquivo experimental `.solano`. A primeira interface de produção ainda está em planejamento.
+
+- [Resultados e reprodução dos testes](docs/qa/fase-1.md)
+- [Proposta visual do editor](docs/editor.md)
+- [Protocolo de entrevistas](docs/research/segmentos.md)
+
+Para uma cópia de desenvolvimento com Node.js 22.22.0, use `npm ci --ignore-scripts` e `npm run check`. Em uma nova worktree configurada pelo Orca, as dependências são instaladas pelo setup. Nenhuma credencial é necessária.
+
 ## Documentação 2.0
 
 | Material | O que consultar |
@@ -29,14 +39,14 @@ A migração inicial prevê MusicXML. O suporte direto a arquivos do Encore e do
 
 Com a cópia principal atualizada, use a configuração do repositório em [orca.yaml](orca.yaml). Nas configurações do repositório no Orca, habilite a execução do setup e selecione **orca.yaml only** como origem dos comandos. Deixe em branco o campo de script local. Autorize o comando se o Orca solicitar. O agente aguarda a conclusão da preparação da nova worktree.
 
-O [script de configuração](tools/orca_setup.py) cria ou reutiliza uma `.venv` própria da worktree, instala as dependências de documentação e confirma as importações. Use Python 3.12 com suporte a `venv` e `pip`. Para rodar manualmente na raiz de uma worktree existente, use o comando disponível no computador.
+O [script de configuração](tools/orca_setup.py) prepara a documentação Python em `.venv` e instala o núcleo de acordo com `package-lock.json`. Use Python 3.12 com `venv` e `pip`, Node.js 22.22.0 e npm. O `npm ci` substitui as dependências da pasta `node_modules` da worktree. Para rodar manualmente na raiz de uma worktree existente, use o comando disponível no computador.
 
 | Sistema | Comando |
 | --- | --- |
 | macOS, Linux e WSL | `python3 tools/orca_setup.py` |
 | Windows com o inicializador Python | `py -3.12 tools/orca_setup.py` |
 
-Se `python3` não estiver disponível no Windows, selecione **Local only** no Orca e cole o comando de Windows no campo de script local. Não compartilhe a pasta `.venv` entre worktrees.
+Se `python3` não estiver disponível no Windows, selecione **Local only** no Orca e cole o comando de Windows no campo de script local. Mantenha `.venv` e `node_modules` separados em cada worktree.
 
 **Variáveis de ambiente** podem ficar em branco. Nesta etapa não há migrações de banco nem credenciais obrigatórias para Google, Firebase ou Drive. Em worktrees Git locais, o [arquivo de inclusão](.worktreeinclude) permite ao Orca copiar apenas o `.env.local` ignorado pelo Git, se ele existir na raiz da cópia principal. Reserve esse arquivo para configurações de desenvolvimento sem segredos. Use **Secrets** no Orca para valores sensíveis. Executar o script manualmente não copia arquivos de ambiente.
 

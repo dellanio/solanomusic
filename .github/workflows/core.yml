@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feat/fase-1-nucleo-musical]
+    branches: [main]
 permissions:
   contents: read
 jobs:
