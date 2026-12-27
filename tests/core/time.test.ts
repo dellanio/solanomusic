@@ -19,3 +19,8 @@ test("compara e soma sem perder precisão nos produtos intermediários", () => {
   expect(compare([n - 1, n], [n - 2, n - 1])).toBe(1);
   expect(() => sum([[n, 1], [1, 1]])).toThrow(RangeError);
 });
+
+test("só o resultado final da soma precisa caber em um número seguro", () => {
+  const n = Number.MAX_SAFE_INTEGER;
+  expect(sum([[1, n], [1, 2], [n - 1, n], [1, 2]])).toEqual([2, 1]);
+});

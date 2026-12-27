@@ -61,3 +61,19 @@ test("rejeita compassos incompletos, lacunas e IDs repetidos na leitura", () => 
   first.id = "r2";
   expect(() => parseScore(bad)).toThrow();
 });
+
+test("substitui pausas adjacentes após apagar e impede cruzar notas", () => {
+  const edited = insert(score, intent);
+  const cleared = erase(edited, "n1");
+  const half = { ...intent, id: "long", duration: [1, 2] } as const;
+  const next = insert(cleared, half);
+  expect(next.parts[0]!.measures[0]!.voices[1]!.events.map(e => e.kind)).toEqual(["rest", "note"]);
+  expect(() => insert(edited, { ...half, start: [1, 4] })).toThrow();
+});
+
+test("o ID interno de uma pausa não restringe o identificador de entrada", () => {
+  const full = insert(score, { ...intent, id: "a".repeat(128) });
+  expect(parseScore(full)).toEqual(full);
+  const other = insert(score, { ...intent, id: "n1:after", voiceId: "v1" });
+  expect(insert(other, intent).revision).toBe(2);
+});
