@@ -1,0 +1,58 @@
+{
+  "id": "study",
+  "title": "Exercício 1",
+  "revision": 0,
+  "parts": [
+    {
+      "id": "p1",
+      "instrumentId": "flute",
+      "measures": [
+        {
+          "id": "m1",
+          "meter": [
+            4,
+            4
+          ],
+          "voices": [
+            {
+              "id": "v1",
+              "events": [
+                {
+                  "id": "r1",
+                  "kind": "rest",
+                  "start": [
+                    0,
+                    1
+                  ],
+                  "duration": [
+                    1,
+                    1
+                  ],
+                  "hidden": false
+                }
+              ]
+            },
+            {
+              "id": "v2",
+              "events": [
+                {
+                  "id": "r2",
+                  "kind": "rest",
+                  "start": [
+                    0,
+                    1
+                  ],
+                  "duration": [
+                    1,
+                    1
+                  ],
+                  "hidden": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
