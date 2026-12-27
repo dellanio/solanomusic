@@ -7,7 +7,9 @@
   },
   "devDependencies": {
     "typescript": "6.0.3",
-    "vitest": "4.1.10"
+    "vitest": "4.1.10",
+    "vexflow": "5.12.0",
+    "playwright-core": "1.62.0"
   },
   "engines": {
     "node": "^22.12.0 || >=24.0.0"
@@ -16,7 +18,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "check": "npm run typecheck && npm test"
+    "test": "vitest run --exclude tests/layout/probe.browser.test.ts",
+    "check": "npm run typecheck && npm test",
+    "test:layout": "vitest run tests/layout/probe.browser.test.ts"
   }
 }
