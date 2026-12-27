@@ -41,3 +41,12 @@ test("recusa referências órfãs e propriedades privadas antes de gravar", asyn
   await expect(writeProject({ ...ensemble, layouts: { view: "written", breaks: ["fantasma"] } }))
     .rejects.toThrow();
 });
+
+test("a versão futura pode trazer arquivos de um formato ainda desconhecido", async () => {
+  const bytes = zipSync({
+    "manifest.json": strToU8('{"schemaVersion":42}'),
+    "parts.json": strToU8("[]"),
+  }, { level: 0 });
+  const result = await readProject(bytes);
+  expect(result.status).toBe("unsupported");
+});

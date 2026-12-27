@@ -1,6 +1,7 @@
 import { insert, type Intent } from "./insert";
 import { identifier, type Score } from "./model";
 
+type Edit = Intent | { action: "erase"; id: string } | { action: "hide"; id: string; hidden: boolean };
 type Entry = { operationId: string; before: Score; after: Score };
 export type EditHistory = {
   readonly present: Score;
@@ -13,11 +14,12 @@ export function begin(present: Score): EditHistory {
 }
 
 /** Pilhas locais de revisões imutáveis. O servidor terá sua própria sequência. */
-export function apply(state: EditHistory, operationId: string, note: Intent): EditHistory {
+export function apply(state: EditHistory, operationId: string, note: Edit): EditHistory {
   identifier.parse(operationId);
   if ([...state.past, ...state.future].some(step => step.operationId === operationId)) {
     throw new Error("Operação já registrada.");
   }
+  if ("action" in note) return state;
   const after = insert(state.present, note);
   const entry = { operationId, before: state.present, after };
   return { present: after, past: [...state.past, entry], future: [] };

@@ -26,3 +26,7 @@ test("sinaliza colisões, duplicatas e ausências em vez de adivinhar a nota", (
   expect(auditHeads(["n0"], [first, second])).toContain("n1");
   expect(auditHeads(["n0"], [{ ...first, width: 0 }])).toContain("n0");
 });
+
+test("não resolve coordenadas ausentes como uma seleção válida", () => {
+  expect(hitTest([first], Number.NaN, 7)).toBeUndefined();
+});
