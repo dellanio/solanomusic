@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { expect, test } from "vitest";
 import ensemble from "../fixtures/ensemble.json";
@@ -47,6 +48,24 @@ test("a versão futura pode trazer arquivos de um formato ainda desconhecido", a
     "manifest.json": strToU8('{"schemaVersion":42}'),
     "parts.json": strToU8("[]"),
   }, { level: 0 });
+  const result = await readProject(bytes);
+  expect(result.status).toBe("unsupported");
+});
+
+test("o diagnóstico preserva bytes mesmo quando um Buffer do Node é reutilizado", async () => {
+  const original = zipSync({ "manifest.json": strToU8('{"schemaVersion":42}') }, { level: 0 });
+  const input = Buffer.from(original);
+  const result = await readProject(input);
+  if (result.status !== "unsupported") throw new Error("Versão não detectada.");
+  input.fill(0);
+  expect([...result.bytes]).toEqual([...original]);
+});
+
+test("o manifesto futuro tem precedência sobre o método de compressão dos dados", async () => {
+  const bytes = zipSync({
+    "manifest.json": [strToU8('{"schemaVersion":42}'), { level: 0 }],
+    "score.json": [strToU8("dados futuros"), { level: 6 }],
+  });
   const result = await readProject(bytes);
   expect(result.status).toBe("unsupported");
 });
