@@ -1,5 +1,6 @@
 import { fraction, compare, type Fraction } from "../core/time";
 import { connect, invalidTies } from "../core/ties";
+import { setBeam } from "../core/groups";
 import { makeTriplet } from "../core/region";
 import type { Project } from "../core/archive";
 import { staffs, type Measure, type MusicEvent } from "../core/model";
@@ -137,6 +138,8 @@ export function edit(p: Project, pos: Position, cmd: Command, offset: number, in
         voice.events = voice.events.map((x) =>
           ids.includes(x.id) ? (x.kind === "note" ? asRest(x) : { ...x, hidden: !x.hidden }) : x,
         );
+  } else if (value === "beamJoin" || value === "beamBreak" || value === "beamAuto") {
+    setBeam(p, ids, value === "beamJoin" ? "join" : value === "beamBreak" ? "break" : "auto");
   } else if (value === "triplet") {
     p.score = makeTriplet(p.score, e.id);
     const first = locate(p, v.id, e.start).e;

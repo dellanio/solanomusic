@@ -111,6 +111,13 @@ add("Notas", "Editar", "action", [
   ["clearMarks", "Limpar sinais", "Limpar sinais", "apagar símbolos articulações"],
 ]);
 
+add("Notas", "Ritmo", "action", [
+  ["tuplet", "Quiáltera personalizada", "n:m", "ritmo quintina sextina septina grupo irregular"],
+  ["beamJoin", "Unir barras", "Unir", "agrupar colcheias haste"],
+  ["beamBreak", "Separar barras", "Separar", "quebrar agrupamento haste"],
+  ["beamAuto", "Barras automáticas", "Métrica", "restaurar agrupamento de barras"],
+]);
+
 add("Sinais", "Articulações", "mark", [
   ["accent", "Acento", "\uE4A0", "acentuar ataque"],
   ["staccato", "Staccato", "\uE4A2", "destacar destacado"],
@@ -206,6 +213,7 @@ add("Pauta", "Armadura de clave", "key", [
 ]);
 
 add("Forma", "Compassos", "action", [
+  ["region", "Editar região", "Região", "copiar colar voz pauta filtro remover tempo"],
   ["measures", "Estrutura dos compassos", "Estrutura", "renumerar dividir unir mover duplicar antes depois"],
   ["addMeasure", "Adicionar compasso", "+ Compasso", "inserir novo"],
   ["pickup", "Anacruse", "Anacruse", "anacruze compasso parcial incompleto levare"],

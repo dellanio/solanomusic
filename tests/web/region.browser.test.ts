@@ -1,0 +1,71 @@
+import { mkdir } from "node:fs/promises";
+import type { Page } from "playwright-core";
+import { expect, test } from "vitest";
+import { button, check, current, dialog, scene } from "./accessible";
+
+async function openRegion(page: Page) {
+  await page.keyboard.press("Control+s");
+  const before = await current(page);
+  await button(page, "Página").click();
+  await dialog(page, "Página e exercícios").getByRole("button", { name: "Região", exact: true }).click();
+  const panel = dialog(page, "Editar região");
+  await panel.waitFor();
+  const field = (name: string) => panel.getByLabel(name, { exact: true });
+  await field("Compasso inicial").fill("1");
+  await field("Início no compasso").fill("0/1");
+  await field("Compasso final").fill("1");
+  await field("Fim no compasso").fill("1/2");
+  return { before, panel, field };
+}
+
+test("copia quatro colcheias para outra voz com prévia, sem alterar a origem e com um único desfazer", () => scene(async page => {
+  const { before, panel, field } = await openRegion(page);
+  await field("Voz de destino").fill("2");
+  await field("Compasso de destino").fill("1");
+  await field("Entrada no destino").fill("1/4");
+  await button(page, "Ver prévia").click();
+  await button(page, "Aplicar à região").waitFor();
+  expect(await current(page)).toEqual(before);
+  await check(page, "regiao-copia");
+  await mkdir("build/qa", { recursive: true });
+  for (const width of [360, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width === 360 ? 800 : 960 });
+    await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const viewport=await panel.evaluate(d=>{
+      const title=d.querySelector(".modal-heading")!.getBoundingClientRect();
+      const preview=d.querySelector(".ms-preview")!.getBoundingClientRect();
+      const actions=d.querySelector(".modal-actions")!.getBoundingClientRect();
+      const dialog=d.getBoundingClientRect();
+      return {title:title.top>=dialog.top-1, preview:preview.top>=title.bottom-1,
+        lead:preview.top+60<=actions.top, actions:actions.bottom<=dialog.bottom+1};
+    });
+    expect.soft(viewport,"a prévia fica visível após mudar para "+width+" px").toEqual({
+      title:true,preview:true,lead:true,actions:true,
+    });
+    await page.screenshot({ path: "build/qa/regiao-" + width + ".png", scale: "css" });
+  }
+  await button(page, "Aplicar à região").click();
+  await panel.waitFor({ state: "hidden" });
+  const after = await current(page);
+  const voices = after.score.parts[0]!.measures[0]!.voices;
+  expect(after.score.revision).toBe(before.score.revision + 1);
+  expect(voices[0]).toEqual(before.score.parts[0]!.measures[0]!.voices[0]);
+  expect(voices[1]!.events.filter(e => e.kind === "note").map(e => e.start)).toEqual([[1, 4], [3, 8], [1, 2], [5, 8]]);
+  await button(page, "Desfazer").click();
+  expect((await current(page)).score.parts).toEqual(before.score.parts);
+}), 35000);
+
+test("a remoção exige confirmação. Alterar uma extremidade invalida a prévia no celular", () => scene(async page => {
+  const { panel, field, before } = await openRegion(page);
+  await panel.getByRole("combobox", { name: "Operação", exact: true }).selectOption({ label: "Remover tempo" });
+  await field("Deslocar até o compasso").fill("2");
+  await button(page, "Ver prévia").tap();
+  expect(await button(page, "Aplicar à região").isDisabled()).toBe(true);
+  await panel.getByRole("checkbox", { name: /Confirmo a alteração/ }).check();
+  expect(await button(page, "Aplicar à região").isEnabled()).toBe(true);
+  await field("Fim no compasso").fill("3/4");
+  expect(await button(page, "Aplicar à região").count()).toBe(0);
+  await panel.getByRole("button", { name: "Cancelar", exact: true }).tap();
+  expect(await current(page)).toEqual(before);
+}, true), 35000);

@@ -24,6 +24,8 @@ import {
   VoltaType,
   type RenderContext,
 } from "vexflow/bravura";
+import { barLabels, diagramOnStaff, versesOnStaff, type BarLabel } from "./scoreLabels";
+import { beamRuns } from "../core/beaming";
 import { transposeChord } from "../core/harmony";
 import { tabForHeads } from "./ensemble/tablature";
 import type { Instrument } from "../core/instruments/profile";
@@ -120,7 +122,9 @@ function makeItem(
   centered: boolean,
   instrument?: Instrument,
 ): Item {
-  const duration = writtenDuration(event.duration, event.tuplet ? 3 : undefined);
+  const duration = event.ratio
+    ? writtenDuration([1, event.ratio.unit])
+    : writtenDuration(event.duration, event.tuplet ? 3 : undefined);
   const pitches =
     event.kind === "note"
       ? [event.midi, ...(event.extra ?? [])].map((midi, i) =>
@@ -258,9 +262,7 @@ function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area, offset:
   };
   if (event.kind === "note") {
     if (event.chord) label(transposeChord(event.chord,offset), false, false, true);
-    for (const verse of event.lyrics?.length ? event.lyrics : [event.lyric]) {
-      if (verse) label(verse, true);
-    }
+    if (event.diagram) above = diagramOnStaff(svg, event.diagram, event.id, x, above, area.left, area.right);
   }
   if (event.text) label(event.text, false);
   for (const id of labels) {
@@ -330,25 +332,33 @@ function drawMeasure(
       lines.set(index, line);
       return item.note;
     });
-    const groups = new Map<string, StaveNote[]>();
+    const groups = new Map<string, { members: StaveNote[]; actual: number; normal: number }>();
     events.forEach((event, i) => {
       if (!event.tuplet) return;
-      const group = groups.get(event.tuplet) ?? [];
-      group.push(notes[i]!);
+      const group = groups.get(event.tuplet) ?? {
+        members: [], actual: event.ratio?.actual ?? 3, normal: event.ratio?.normal ?? 2,
+      };
+      group.members.push(notes[i]!);
       groups.set(event.tuplet, group);
     });
-    for (const group of groups.values()) {
-      if (group.length === 3) tuplets.push(new Tuplet(group, { numNotes: 3, notesOccupied: 2 }));
+    const runs = beamRuns(measure, events);
+    for (const run of runs) {
+      const members = run.map(i => notes[i]!);
+      // Uma duração importada pode não possuir grafia binária exata.
+      if (members.some(note => Number(note.getDuration()) < 8)) continue;
+      const forced = run.map(i => events[i]!).find(e => e.kind === "note" && e.stem);
+      if (forced?.kind === "note" && forced.stem)
+        for (const note of members) note.setStemDirection(forced.stem === "up" ? 1 : -1);
+      beams.push(new Beam(members, !multiple && !forced));
+    }
+    for (const { members, actual, normal } of groups.values()) {
+      if (members.length === actual) tuplets.push(new Tuplet(members, {
+        numNotes: actual, notesOccupied: normal, ratioed: normal !== 2,
+      }));
     }
     const meter = measure.meter.join("/");
     const vfVoice = new Voice(meter).setMode(Voice.Mode.SOFT).addTickables(notes);
     voices.push(vfVoice);
-    beams.push(
-      ...Beam.generateBeams(notes, {
-        groups: Beam.getDefaultBeamGroups(meter),
-        maintainStemDirections: multiple || events.some((e) => e.kind === "note" && !!e.stem),
-      }),
-    );
   });
   const formatter = new Formatter();
   formatter.joinVoices(voices).formatToStave(voices, stave);
@@ -363,7 +373,10 @@ function drawMeasure(
     note.noteHeads.forEach((head, i) => {
       const element = head.getSVGElement();
       if (!(element instanceof SVGGraphicsElement)) return;
-      const box = element.getBBox();
+      // O grupo do VexFlow inclui o acidente à esquerda. Seleção, cifra e
+      // TAB compartilham a posição do glifo musical, sem os modificadores.
+      const glyph = element.querySelector<SVGTextElement>(":scope > text");
+      const box = (glyph ?? element).getBBox();
       area.heads.push({
         event,
         voiceId,
@@ -450,6 +463,7 @@ export function drawRow(
   instrument?: Instrument,
   staffSize = 7,
   showTab = true,
+  headers?: BarLabel[],
 ) {
   const plan = measurePlan(measures).map((bar,i)=>({...bar,...metrics?.[i]}));
   const totalWeight = plan.reduce((sum, m) => sum + m.weight, 0);
@@ -526,6 +540,18 @@ export function drawRow(
     top = Math.min(top, bounds.top);
     bottom = Math.max(bottom, bounds.bottom);
   }
+  const anchors = [];
+  for (const area of areas) {
+    const seen = new Set<string>();
+    for (const head of area.heads) {
+      const event = head.event;
+      if (event.kind !== "note" || (!event.lyrics?.length && !event.lyric) || seen.has(event.id)) continue;
+      seen.add(event.id);
+      anchors.push({event, voice:area.measure.voices.findIndex(v=>v.id===head.voiceId), x:head.x});
+    }
+  }
+  if (anchors.length) bottom = versesOnStaff(svg, anchors, areas[0]!.start, width-3, bottom);
+  top = barLabels(svg, headers, areas.map(a=>a.left), top);
   if (showTab && instrument?.strings?.length) bottom = tablature(svg,areas,instrument,bottom + 6);
   svg.setAttribute("viewBox", `0 ${top} ${width} ${bottom - top}`);
   svg.setAttribute("width", String(width));

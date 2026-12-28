@@ -3,6 +3,7 @@ import type { Measure, Voice } from "../core/model";
 import { compare, sum, type Fraction } from "../core/time";
 import { beatAt, pitchAt } from "./engrave";
 import type { Instrument } from "../core/instruments/profile";
+import type { BarLabel } from "./scoreLabels";
 import { drawRow, highlight, type RowMetric } from "./engraveSvg";
 
 export type StaffProps = {
@@ -12,6 +13,7 @@ export type StaffProps = {
   metrics?: RowMetric[];
   instrument?: Instrument;
   showTab?: boolean;
+  headers?: BarLabel[] | undefined;
   staffSize?: number;
   voice: number;
   selected: string[];
@@ -85,7 +87,7 @@ export function Staff(props: StaffProps) {
     current.current = props;
   });
   // Selection and playback can change without engraving the same score again.
-  const notation = JSON.stringify([props.measures, props.voice, props.offset, props.printing, props.instrument, props.metrics, props.staffSize, props.showTab]);
+  const notation = JSON.stringify([props.measures, props.voice, props.offset, props.printing, props.instrument, props.metrics, props.staffSize, props.showTab, props.headers]);
   useLayoutEffect(() => {
     const node = host.current!;
     let active = true;
@@ -95,8 +97,8 @@ export function Staff(props: StaffProps) {
       const { measures, voice, offset, selected, cursor } = current.current;
       width = node.clientWidth;
       try {
-        const { printing, metrics, instrument, staffSize, showTab } = current.current;
-        row.current = drawRow(node, measures, voice, offset, printing, metrics, instrument, staffSize, showTab);
+        const { printing, metrics, instrument, staffSize, showTab, headers } = current.current;
+        row.current = drawRow(node, measures, voice, offset, printing, metrics, instrument, staffSize, showTab, headers);
         highlight(row.current, selected, cursor);
       } catch (error) {
         row.current = null;

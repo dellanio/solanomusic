@@ -66,3 +66,26 @@ test("SM-52 não inicia o navegador para um resultado cancelado ou parte alheia"
   await expect(render!(p,order(p),controller.signal)).rejects.toMatchObject({name:"AbortError"});
   await expect(render!(p,order(p,["ausente"]),new AbortController().signal)).rejects.toThrow(/parte/i);
 });
+
+test("SM-19 a prova vetorial permite elisão, pestana e mudança de referência",async()=>{
+  const p=createScore("Corda e voz","guitar",2);
+  const ms=p.score.parts[0]!.measures;
+  ms[0]!.startNumber=37;
+  ms[0]!.bpm=84;
+  for (const [i,m] of ms.entries()) {
+    const v=m.voices[0]!;
+    writeAt(v,[0,1],[1,4],64);
+    const note=v.events[0]!;
+    if (note.kind!=="note") throw new Error("Falta a nota de controle");
+    note.lyrics=i ? ["_","_"] : ["Vai‿o","Vem"];
+    if (!i) {
+      note.chord="Bm/F#";
+      note.diagram={strings:[64,59,55,50,45,40],capo:0,firstFret:1,
+        frets:[2,3,4,4,2,2],fingers:[1,2,4,3,1,1],barre:{from:1,to:6,fret:2,finger:1}};
+    }
+  }
+  const score=await render!(parseProject(p),order(p),new AbortController().signal);
+  expect((await PDFDocument.load(score.bytes)).getPageCount()).toBe(1);
+  await mkdir("build/qa",{recursive:true});
+  await writeFile("build/qa/corda-voz.pdf",score.bytes);
+},60000);

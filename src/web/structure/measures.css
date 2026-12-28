@@ -26,3 +26,18 @@
 .ms-structure .ms-confirm { display: flex; gap: 12px; align-items: center; min-height: 44px; }
 .ms-structure .ms-confirm input { width: 24px; height: 24px; min-height: 24px; flex: none; margin: 0; }
 .ms-structure .modal-actions { flex-wrap: wrap; gap: 8px; }
+
+dialog:has(.ms-structure) { scroll-padding-block: 88px 92px; }
+dialog:has(.ms-structure) .modal-heading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #fff;
+  margin: -6px -4px;
+  padding: 8px 4px;
+  border-bottom: 1px solid #dce9e5;
+}
+@media (max-height: 350px) {
+  dialog:has(.ms-structure) .modal-heading { position: static; }
+  dialog:has(.ms-structure) { scroll-padding-block-start: 12px; }
+}

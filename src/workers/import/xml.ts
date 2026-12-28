@@ -7,7 +7,7 @@ import { inspectArchive, type XmlFormat } from "./limits";
 import { barline, directions } from "./xml-directions";
 import { XmlError, all, child, integer, invalid, over, required, tree, value, type Node } from "./xml-nodes";
 import { annotations, chordTone, countNote, mark, readInstrument, readPitch, readTuning, type Context } from "./xml-notes";
-import { major, minor, readClef, warnings, type Warn } from "./xml-values";
+import { major, minor, normalTypes, readClef, warnings, type Warn } from "./xml-values";
 
 export type ImportedXml = { project: Project; format: XmlFormat; version: string; report: XmlReport };
 type Part = Project["score"]["parts"][number];
@@ -137,20 +137,65 @@ function complete(events: MusicEvent[], total: Fraction, id: () => string) {
   return { id: id(), events: filled };
 }
 
-type Lane = { events: MusicEvent[]; grace: number[]; slash: boolean; triplet: MusicEvent[] };
+type Ratio = NonNullable<MusicEvent["ratio"]>;
+type Group = { events: MusicEvent[]; ratio: Ratio; marked: boolean; explicit: boolean };
+type Lane = { events: MusicEvent[]; grace: number[]; slash: boolean; group?: Group; languages: (string | null)[] };
+
+/** Só consolidar grupos locais, completos e uniformes. Se a notação não couber
+ * no modelo, as frações originais ainda são a autoridade para os ataques. */
 function tuplet(node: Node, lane: Lane, event: MusicEvent, { warn, id }: Context) {
-  const ratio = child(node, "time-modification");
-  if (ratio && value(ratio, "actual-notes") === "3" && value(ratio, "normal-notes") === "2") {
-    lane.triplet.push(event);
-    if (lane.triplet.length === 3) {
-      const key = id();
-      for (const e of lane.triplet) e.tuplet = key;
-      lane.triplet.length = 0;
-    }
-  } else {
-    if (ratio || lane.triplet.length) warn("Quiáltera incompleta ou diferente de 3 para 2. Duração preservada.");
-    lane.triplet.length = 0;
+  const change = child(node, "time-modification");
+  function discard() {
+    delete lane.group;
+    warn("Quiáltera incompleta, mista ou sem equivalente. Durações preservadas.");
   }
+  if (!change) {
+    if (lane.group) discard();
+    return;
+  }
+  const notation = all(node, "notations").flatMap(group => all(group, "tuplet"));
+  const starts = notation.some(n => n.attrs.type === "start");
+  const stops = notation.some(n => n.attrs.type === "stop");
+  const actual = Number(value(change, "actual-notes"));
+  const normal = Number(value(change, "normal-notes"));
+  const written = value(change, "normal-type");
+  const figure = written ?? value(node, "type");
+  const [n, d] = event.duration;
+  const unit = figure ? 2 ** normalTypes.indexOf(figure) : (d * normal) / (n * actual);
+  if (notation.length > 1 || !Number.isInteger(actual) || actual < 2 || actual > 32 ||
+      !Number.isInteger(normal) || normal < 1 || normal > 32 || child(change, "normal-dot") ||
+      !Number.isInteger(unit) || unit < 1 || unit > 128 || !Number.isInteger(Math.log2(unit)) ||
+      compare(event.duration, [normal, unit * actual])) {
+    discard();
+    return;
+  }
+  const previous = lane.group?.ratio;
+  const last = lane.group?.events.at(-1);
+  if (previous && (starts || previous.actual !== actual || previous.normal !== normal || previous.unit !== unit ||
+      (last && compare(event.start, sum([last.start, last.duration]))))) {
+    discard();
+  }
+  const group: Group = lane.group ?? {
+    events: [], ratio: { actual, normal, unit }, marked: starts,
+    explicit: !!written || actual !== 3 || normal !== 2,
+  };
+  lane.group = group;
+  group.events.push(event);
+  if (stops && group.events.length !== actual) {
+    discard();
+    return;
+  }
+  if (group.events.length < actual) return;
+  if (group.marked && !stops) {
+    discard();
+    return;
+  }
+  const key = id();
+  for (const member of group.events) {
+    member.tuplet = key;
+    if (group.explicit) member.ratio = { ...group.ratio };
+  }
+  delete lane.group;
 }
 
 function convertBar(input: Node, index: number, state: State, context: Context) {
@@ -182,7 +227,7 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
       order.set(voice, order.size);
       source.voices++;
     }
-    return tracks[staff]![order.get(voice)!] ??= { events: [], grace: [], slash: false, triplet: [] };
+    return tracks[staff]![order.get(voice)!] ??= { events: [], grace: [], slash: false, languages: [] };
   }
 
   for (const node of input.children) {
@@ -272,13 +317,17 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
     }
     if (node.attrs["print-object"] === "no" && !rest) warn("Nota oculta na origem volta a ficar visível.");
     for (const tag of node.children) {
+      if (tag.name === "beam") {
+        warn("Confira o agrupamento das barras de união no destino.");
+        continue;
+      }
       if (!["pitch", "rest", "unpitched", "duration", "tie", "instrument", "voice", "type", "dot",
           "accidental", "time-modification", "stem", "notehead", "staff", "notations", "lyric"].includes(tag.name)) {
         warn("Confira o sinal — " + tag.name + ".");
       }
     }
     tuplet(node, lane, event, context);
-    annotations(node, event, context);
+    annotations(node, event, context, lane.languages);
     lane.events.push(event);
     signs.anchor(staff, voice, event);
     previous = { event, lane };
@@ -297,8 +346,10 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
     for (let i = 0; i < Math.max(1, target.voices.size); i++) {
       const lane = tracks[staff]![i];
       if (lane?.grace.length) warn("Notas de ornamento sem nota de apoio.");
-      if (lane?.triplet.length) warn("Tercina incompleta. Durações preservadas.");
-      bar.voices.push(complete(lane?.events ?? [], bar.pickup ?? state.meter, id));
+      if (lane?.group) warn("Quiáltera incompleta no fim do compasso. Durações preservadas.");
+      const voice: Measure["voices"][number] = complete(lane?.events ?? [], bar.pickup ?? state.meter, id);
+      if (lane?.languages.length) voice.lyricLanguages = lane.languages;
+      bar.voices.push(voice);
     }
     target.measures.push(bar);
   }

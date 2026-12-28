@@ -200,7 +200,7 @@ export function chordTone(node: Node, base: Note, context: Context) {
   }
 }
 
-function lyrics(node: Node, note: Note, { warn }: Context) {
+function lyrics(node: Node, note: Note, { warn }: Context, languages: (string | null)[]) {
   let number = 0;
   for (const lyric of all(node, "lyric")) {
     number++;
@@ -209,13 +209,33 @@ function lyrics(node: Node, note: Note, { warn }: Context) {
     if (verse > 16) invalid("Estrofes demais.");
     const extension = child(lyric, "extend");
     const parts = all(lyric, "text");
-    let token = parts.map(p => p.text).join("");
+    let token = "";
+    let elisions = 0;
+    for (const item of lyric.children) {
+      if (item.name === "elision") {
+        token += "‿";
+        elisions++;
+      }
+      if (item.name !== "text") continue;
+      token += item.text;
+      const lang = item.attrs["xml:lang"];
+      if (!lang) continue;
+      if (lang.length > 35 || !/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/.test(lang)) {
+        warn("Idioma da letra incompatível na estrofe " + verse + ".");
+        continue;
+      }
+      while (languages.length < verse) languages.push(null);
+      const prior = languages[verse - 1];
+      if (prior && prior.toLowerCase() !== lang.toLowerCase()) {
+        warn("Há mais de um idioma na estrofe " + verse + " desta voz. Foi mantido o primeiro.");
+      } else languages[verse - 1] = lang;
+    }
     if (extension && !token) token = "_";
-    if (parts.length > 1 || (extension && parts.length && extension.attrs.type !== "start")) {
+    if ((parts.length && parts.length !== elisions + 1) || (extension && parts.length && extension.attrs.type !== "start")) {
       warn("Confira as elisões e extensões da letra.");
     }
     if (!token) continue;
-    const type = value(lyric, "syllabic");
+    const type = all(lyric, "syllabic").at(-1)?.text.trim();
     if (type === "begin" || type === "middle") token += "-";
     note.lyrics ??= [];
     while (note.lyrics.length < verse) note.lyrics.push("");
@@ -225,10 +245,10 @@ function lyrics(node: Node, note: Note, { warn }: Context) {
   }
 }
 
-export function annotations(node: Node, e: MusicEvent, context: Context) {
+export function annotations(node: Node, e: MusicEvent, context: Context, languages: (string | null)[]) {
   const { warn } = context;
   if (e.kind === "note") {
-    lyrics(node, e, context);
+    lyrics(node, e, context, languages);
     rememberTie(node, e, context);
   }
   for (const group of all(node, "notations")) {

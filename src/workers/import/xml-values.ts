@@ -4,6 +4,7 @@ import { invalid, integer, value, type Node } from "./xml-nodes";
 export type Note = Extract<MusicEvent, { kind: "note" }>;
 export type Warn = (message: string) => void;
 
+export const normalTypes: readonly string[] = ["whole", "half", "quarter", "eighth", "16th", "32nd", "64th", "128th"];
 export const dynamics = new Set(["pppp", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "ffff", "sfz", "fp"]);
 export const heads = { X: "x", CX: "circle-x", DI: "diamond", SQ: "square", TU: "triangle", TD: "inverted triangle", CI: "circled" };
 export const accidentalNames = { "#": "sharp", b: "flat", n: "natural", "##": "double-sharp", bb: "flat-flat" };

@@ -28,6 +28,8 @@ O gerador escreve uma versão MusicXML 4.0 e uma versão MXL de cada controle. M
 | ornamentos | Uma nota de ornamento precede três colcheias em tercina. Trinado, mordente e grupeto atravessam a leitura. O ataque de Dó5 abre o segundo compasso em quatro semínimas exatas. |
 | versos | Duas vozes, sílaba separada por pausa, duas estrofes, melisma, duas ligaduras de expressão simultâneas e uma de duração. |
 | cordas | Violão, capotraste na segunda casa e acorde com posições 4/10, 1/0 e 2/8. A ordem de cada par é corda e casa relativa ao capotraste. |
+| diagrama | Cifra com seis cordas, seis indicações de dedo e uma pestana entre as cordas 6 e 1. Deve manter os três ataques do acorde. |
+| quintina | Grupo de cinco semicolcheias no tempo de quatro, incluindo uma pausa. A letra tem uma elisão e duas estrofes em idiomas distintos. |
 | bateria | Notas de caixa, aro, chimbal e bumbo em duas vozes. A apojatura tem chave do kit e cabeça própria. |
 | conjunto | Seis partes e sete pautas, incluindo as duas do piano. O clarinete em Si♭ escreve Ré4 e o sax alto em Mi♭ escreve Lá4 para soar Dó4 em ambos. |
 
@@ -68,3 +70,15 @@ Nos ensaios F04, os 203 compassos resultaram em três ataques nos pulsos 95520, 
 O controle `score-timewise` 3.1 em `tests/workers/xml/import.test.ts` declara dois sustenidos, Ré maior escrito, e [transposição cromática](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/transpose/) de −2. A armadura guardada na grade é Dó maior em som real. As notas escritas Ré4 e Mi4 soam Dó4 e Ré4, chaves MIDI 60 e 62. A leitura considera o intervalo mesmo quando a indicação `transpose` aparece depois de `key` no compasso.
 
 Ao exportar em 4.0, o controle volta a ter dois sustenidos e deslocamento de −2. A reabertura do XML e do MXL confere novamente a armadura e as duas vozes em som real. A vista de concerto não altera esse cálculo.
+
+## Quiálteras, letras e diagramas
+
+Na quintina cada evento ocupa 1/20 da semibreve, com entradas sucessivas nos pulsos 0, 24, 48, 72 e 96 a 120 pulsos por semínima. A posição 48 é uma pausa. O grupo termina no pulso 120 e o segundo compasso começa em 480. O controle combina `time-modification`, unidade escrita e sinais de início e fim de quiáltera. Grupos mistos, incompletos ou sem unidade compatível conservam as durações e recebem um aviso. A execução percentual e a união manual de hastes também geram avisos ao exportar.
+
+A letra usa `xml:lang` em cada trecho de texto. A elisão separa dois trechos da mesma sílaba cantada. Se o idioma da mesma estrofe mudar dentro de uma voz no compasso, a importação preserva o primeiro e registra o conflito.
+
+O diagrama usa a afinação e o capotraste da pauta. A [pestana](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/barre/) começa na corda grave e termina na aguda. Não há novos ataques derivados de casas ou nomes de cifra. Uma afinação independente ou uma pestana sem dedos identificáveis nas extremidades exige revisão. Nesses casos o aviso descreve o que foi omitido.
+
+## Nova conferência dos oito casos em dois formatos
+
+Na [primeira prova](https://github.com/dellanio/solanomusic/actions/runs/52242558805/job/161555165152) o diagrama não sobreviveu e a barra posterior à quintina começou no pulso 690. A [repetição com a correção](https://github.com/dellanio/solanomusic/actions/runs/52243158768/job/161557068675) conferiu oito exemplos em XML e MXL. Há 16 [registros de reabertura](medicoes/xml-52243158768/reabertura.json) e um [relatório de esquema, execução e comparação](medicoes/xml-52243158768/auditoria.json). A quintina voltou a deixar o próximo início em 480. A divergência de reprodução de TAB com capotraste e transposição de oitava no Verovio 6.5.0 continua documentada. O controle avalia os deslocamentos em separado e conserva os quatro pares esperado e observado.

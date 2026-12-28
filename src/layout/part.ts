@@ -90,8 +90,9 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
     const staves = visible.length ? visible : all;
     const h = staves.reduce((height,s)=>{
       const verses = Math.max(0,...s.measures.flatMap(m=>m.voices.flatMap(v=>v.events.map(e=>e.kind==="note"?e.lyrics?.length??0:0))));
+      const diagrams = s.measures.some(m=>m.voices.some(v=>v.events.some(e=>e.kind==="note" && e.diagram)));
       const tab = layout.showTab === false ? 0 : (s.instrument.strings?.length ?? 0)*2.2;
-      return height + (layout.staffSize ?? 7)*3.4 + (layout.staffGap ?? 2) + tab + Math.max(0,verses-1)*4;
+      return height + (layout.staffSize ?? 7)*3.4 + (layout.staffGap ?? 2) + tab + verses*3.5 + (diagrams?16:0);
     },0) + (layout.systemGap ?? 4);
     let page = result.at(-1)!;
     if (page.length && (pages.has(part.measures[start]!.id) || used+h>maxHeight || page.length === 4)) {

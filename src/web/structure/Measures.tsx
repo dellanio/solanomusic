@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { usePreviewFocus } from "./usePreviewFocus";
 import type { Project } from "../../core/archive";
 import { measureNumber, previewMeasures, type MeasureAction, type MeasurePreview } from "../../core/measures";
 import type { Measure } from "../../core/model";
@@ -90,12 +91,11 @@ function SignatureFields({ bar }: { bar: Measure }) {
 }
 
 function Preview({ plan }: { plan: MeasurePreview }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = usePreviewFocus(plan);
   const bars = plan.project.score.parts[0]!.measures;
   const active = bars[plan.index]!;
   let n = 0;
   const numbers = bars.map(m => n = m.startNumber ?? n + 1);
-  useEffect(() => { ref.current?.focus(); }, [plan]);
   return <div className="ms-preview" role="region" aria-label="Prévia da alteração" ref={ref} tabIndex={-1}>
     <strong>{plan.summary}</strong>
     <p>Compasso {numbers[plan.index]} · fórmula {active.meter.join("/")} · capacidade {(active.pickup ?? active.meter).join("/")}</p>

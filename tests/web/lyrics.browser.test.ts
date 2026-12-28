@@ -23,7 +23,7 @@ async function fresh(page:Page, instrument:string) {
   },parseProject(project));
   page.setDefaultTimeout(5000);
   await page.goto(pathToFileURL(resolve("dist/index.html")).href);
-  await page.locator(".staff svg").first().waitFor();
+  await page.locator(".staff svg [data-event-id]").first().waitFor({state:"attached"});
   expect((await current(page)).score.id).toBe(project.score.id);
   return project;
 }
@@ -43,6 +43,15 @@ async function current(page:Page) {
     const key = "solano:obra:"+localStorage.getItem("solano:atual");
     return JSON.parse(localStorage.getItem(key)!).project;
   }));
+}
+async function saved(page:Page,id:string,revision:number) {
+  await page.waitForFunction(({id,revision})=>{
+    if (localStorage.getItem("solano:atual")!==id) return false;
+    const raw=localStorage.getItem("solano:obra:"+id);
+    if (!raw) return false;
+    const score=JSON.parse(raw).project?.score;
+    return score?.id===id && score?.revision===revision;
+  },{id,revision});
 }
 async function screen(page:Page, name:string) {
   await mkdir("build/qa",{recursive:true});
@@ -72,6 +81,7 @@ test("SM-18 colagem, sobras e duas estrofes persistem na voz de origem a 360 pix
     expect(await box.innerText()).toContain("Vem‿o");
     await screen(page,"letra-360");
     await confirm(page);
+    await saved(page,source.score.id,1);
     await open(page,"Letra");
     await text.fill("Vai~o");
     await box.locator('[name="verse"]').fill("2");
@@ -79,8 +89,9 @@ test("SM-18 colagem, sobras e duas estrofes persistem na voz de origem a 360 pix
     await text.fill("Tut-to qui _");
     expect(await box.innerText()).toContain("também grava a estrofe 1");
     await confirm(page);
+    await saved(page,source.score.id,2);
     await page.reload();
-    await page.locator(".staff svg").first().waitFor();
+    await page.locator(".staff svg [data-verse-number]").first().waitFor({state:"attached"});
     const restored=await current(page);
     expect(restored.score.revision).toBe(2);
     const measures=restored.score.parts[0]!.measures;
@@ -88,6 +99,21 @@ test("SM-18 colagem, sobras e duas estrofes persistem na voz de origem a 360 pix
     const after=measures.flatMap(m=>m.voices[0]!.events).filter(e=>e.kind==="note");
     expect(after.map(n=>n.id)).toEqual(notes.map(n=>n.id));
     expect(after.map(n=>n.lyrics)).toEqual([["Vai‿o","Tut-"],["lu-","to"],["ar","qui"],["_","_"]]);
+    const svg=page.locator(".staff svg");
+    expect(await svg.locator("[data-verse-number]").allTextContents()).toEqual(expect.arrayContaining(["1.","2."]));
+    expect(await svg.locator("[data-melisma]").count()).toBeGreaterThanOrEqual(2);
+    expect(await svg.locator("text").allTextContents()).not.toContain("_");
+    // A partitura é conferida sem a bandeja, como após o gesto de recolher.
+    const close=page.getByRole("button",{name:"Fechar paleta",exact:true});
+    if(await close.first().isVisible()) await close.first().click();
+    await svg.first().scrollIntoViewIfNeeded();
+    const visible=await svg.first().evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      const space=el.closest(".workspace")!.getBoundingClientRect();
+      return rect.top>=space.top-1 && rect.bottom<=space.bottom+1;
+    });
+    expect(visible).toBe(true);
+    await page.screenshot({path:"build/qa/estrofes-360.png",animations:"disabled"});
     expect(errors).toEqual([]);
   } finally { await browser.close(); }
 },45000);
@@ -98,7 +124,7 @@ test("SM-19 a caixa avisa sobre texto livre e conserva a pestana depois de trans
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
   try {
-    await fresh(page,"guitar");
+    const source=await fresh(page,"guitar");
     await open(page,"Cifra");
     const box=page.locator("dialog");
     const field=(name:string)=>box.locator('[name="'+name+'"]');
@@ -120,9 +146,17 @@ test("SM-19 a caixa avisa sobre texto livre e conserva a pestana depois de trans
     await box.getByRole("img",{name:/pestana/i}).waitFor();
     await screen(page,"cifra-1440");
     await confirm(page);
+    const diagram=page.locator(".staff svg [data-chord-diagram]");
+    await saved(page,source.score.id,1);
+    await diagram.first().waitFor({state:"attached"});
+    expect(await diagram.count()).toBe(1);
+    expect(await diagram.getAttribute("aria-label")).toMatch(/pestana/i);
+    expect(await diagram.locator("circle").count()).toBeGreaterThanOrEqual(6);
+    await page.screenshot({path:"build/qa/diagrama-1440.png",animations:"disabled"});
     await open(page,"Transpor");
     await field("value").fill("2");
     await confirm(page);
+    await saved(page,source.score.id,2);
     const note=(await current(page)).score.parts[0]!.measures[0]!.voices[0]!.events[0]!;
     expect(note).toMatchObject({ chord:"C#m/G#", chordReview:{original:"Bm/F#",semitones:2,reason:"diagram"},
       diagram:{frets,fingers,barre:{from:1,to:6,fret:2,finger:1}} });
