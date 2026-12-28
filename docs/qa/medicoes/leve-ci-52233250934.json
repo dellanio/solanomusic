@@ -1,0 +1,27 @@
+{
+  "metrics": {
+    "starts": 10000,
+    "stops": 10000,
+    "cursors": 834,
+    "late": 0,
+    "duplicateStops": 0,
+    "minimumLeadMs": 64.04761904761905,
+    "maximumLateMs": 0,
+    "clockSeconds": 300.0277437641723,
+    "elapsedMs": 300472.49999999994,
+    "finished": true,
+    "error": ""
+  },
+  "baseline": {
+    "usedBytes": 4337292,
+    "totalBytes": 5038080,
+    "backingBytes": 25417
+  },
+  "peakBytes": 8490100,
+  "after": {
+    "usedBytes": 5150560,
+    "totalBytes": 6144000,
+    "backingBytes": 25825
+  },
+  "errors": []
+}
