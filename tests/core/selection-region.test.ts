@@ -45,6 +45,31 @@ function group(p: Project, count: 3 | 5) {
   }));
 }
 
+describe("M05 · numeração impressa e posição na grade", () => {
+  it("mostra as referências, inclusive zero, sem trocar índices de início, fim ou destino", () => {
+    const p = sample();
+    for (const staff of staffs(p.score)) {
+      staff.measures[1]!.startNumber = 0;
+      staff.measures[2]!.startNumber = 42;
+    }
+    fill(voice(p, 0, 1));
+    const region = area(p, at(1), at(1, 1));
+    const copy = previewRegion(p, region, { kind: "copy", target: target(p, 2, at(2)) });
+    expect(copy.summary).toContain("c. 0 (posição 2) em 0/1 até c. 0 (posição 2) em 1/1");
+    expect(copy.summary).toContain("→ c. 42 (posição 3)");
+    expect(voice(copy.project, 2, 2).events[0]).toMatchObject({ midi: 60 });
+    const remove = previewRegion(p, region, { kind: "remove", through: 2 });
+    expect(remove.summary).toContain("até o fim do c. 42 (posição 3)");
+  });
+
+  it("identifica a posição impressa no erro de fração sem mudar a seleção", () => {
+    const p = sample();
+    for (const staff of staffs(p.score)) staff.measures[0]!.startNumber = 8;
+    expect(() => previewRegion(p, area(p, at(0), at(0, 3, 2)), { kind: "erase" }))
+      .toThrow(/compasso 8 \(posição 1\)/i);
+  });
+});
+
 describe("M05 · recorte exato e cópia entre vozes", () => {
   it.each([3, 5] as const)("leva o segundo tempo com %i eventos e uma pausa para a quarta voz do piano", count => {
     const p = sample();

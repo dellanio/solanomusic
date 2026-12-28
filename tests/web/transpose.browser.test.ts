@@ -5,7 +5,7 @@ import { createScore, writeAt } from "../../src/web/music";
 import { openStored } from "./stored-project";
 import { button, check, current, dialog, scene } from "./accessible";
 
-async function prepare(page:Page,id:"clarinet"|"guitar", secondExercise=false) {
+async function prepare(page:Page,id:"clarinet"|"guitar", {secondExercise=false,numbered=false}={}) {
   const project=createScore("Conferência de tom",[id,"flute","kit"],3);
   for (const [i,part] of project.score.parts.entries()) {
     for (const m of part.measures) {
@@ -15,6 +15,7 @@ async function prepare(page:Page,id:"clarinet"|"guitar", secondExercise=false) {
         id==="guitar" ? {tab:{string:6,fret:0}} : {});
     }
   }
+  if (numbered) for (const part of project.score.parts) part.measures[1]!.startNumber=42;
   if (secondExercise) {
     const bars=project.score.parts[0]!.measures;
     bars[0]!.key="Gm";
@@ -78,7 +79,7 @@ test("SM-05 · a prévia por tom mostra a direção e a cifra, limita a parte e 
 },true),35000);
 
 test("SM-05 · transpor o exercício seguinte usa a sua armadura inicial mesmo após um tom menor",()=>scene(async page=>{
-  const {before,panel,field,preview}=await prepare(page,"clarinet",true);
+  const {before,panel,field,preview}=await prepare(page,"clarinet",{secondExercise:true});
   await field("scope").selectOption("part");
   await field("start").fill("2");
   await field("end").fill("2");
@@ -98,6 +99,19 @@ test("SM-05 · transpor o exercício seguinte usa a sua armadura inicial mesmo a
   expect(bars[1]!.voices[0]!.events[0]).toMatchObject({ midi:61, accidental:"b", chord:"Db/Ab" });
   await page.keyboard.press("Control+z");
   expect(await saved(page,before.score.id,before.score.revision)).toEqual(before);
+},true),35000);
+
+test("SM-05 · a prévia e o diagnóstico de TAB distinguem número impresso e posição",()=>scene(async page=>{
+  const {before,panel,field,preview}=await prepare(page,"guitar",{numbered:true});
+  expect(await preview.innerText()).toContain("Compassos 1 a 43 (posição 3)");
+  await field("start").fill("2");
+  await field("end").fill("2");
+  await field("value").fill("-1");
+  const text=await preview.innerText();
+  expect(text).toContain("Compasso 42 (posição 2)");
+  expect(text).toMatch(/Sem posição em .*, compasso 42 \(posição 2\), MIDI 39/);
+  expect(await panel.evaluate(d=>d.scrollWidth<=d.clientWidth+1)).toBe(true);
+  expect(await current(page)).toEqual(before);
 },true),35000);
 
 test("SM-05 · o alerta de TAB exige uma decisão atual e respeita armaduras e cifras desmarcadas",()=>scene(async page=>{
