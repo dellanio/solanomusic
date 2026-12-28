@@ -1,9 +1,9 @@
 import type { App } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldPath, getFirestore } from "firebase-admin/firestore";
 import type { JobOptions } from "./jobs/start";
 import { createApi } from "./http";
-import { Scores, type Documents } from "./scores";
+import { Scores, userPath, type Documents } from "./scores";
 
 export function firebaseApi(app: App, origins: string[], options: JobOptions = {}) {
   const db = getFirestore(app);
@@ -51,5 +51,30 @@ export function firebaseApi(app: App, origins: string[], options: JobOptions = {
       );
     },
   };
-  return createApi(new Scores(documents, options.now), origins, (token) => auth.verifyIdToken(token, true), options);
+  const queueOptions: JobOptions = {
+    async scanQueues(cursor, limit, now) {
+      // Projetar apenas o próximo instante de trabalho e o caminho.
+      // A paginação inclui filas sem marcador criadas pela versão anterior.
+      let query = db.collectionGroup("jobQueues").orderBy(FieldPath.documentId())
+        .select("nextAt").limit(limit);
+      if (cursor) query = query.startAfter(db.doc(cursor));
+      const page = await query.get();
+      const owners: string[] = [];
+      for (const doc of page.docs) {
+        const nextAt = doc.get("nextAt");
+        if (typeof nextAt === "number" && nextAt > now) continue;
+        const match = /^solanoUsers\/u_([A-Za-z0-9_-]+)\/jobQueues\/exports$/.exec(doc.ref.path);
+        if (!match) continue;
+        const uid = Buffer.from(match[1]!, "base64url").toString("utf8");
+        if (uid && userPath(uid) + "/jobQueues/exports" === doc.ref.path) owners.push(uid);
+      }
+      return { owners, ...(page.size === limit ? { cursor: page.docs.at(-1)!.ref.path } : {}) };
+    },
+    watchQueue(uid, changed, lost) {
+      return db.doc(userPath(uid) + "/jobQueues/exports").onSnapshot(doc => changed(doc.data()), lost);
+    },
+    ...options,
+  };
+  return createApi(new Scores(documents, options.now), origins,
+    (token) => auth.verifyIdToken(token, true), queueOptions);
 }
