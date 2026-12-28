@@ -219,11 +219,26 @@ function barSpans(changes: Change[], ppq: number, end: number, warn: Warn): BarS
   });
   while (start < end) {
     if (bars.length >= 4096) rejectMidi("mais de 4096 compassos.", 413);
+    let seenTempo = false;
+    let seenMeter = false;
+    let tempoConflict = false;
+    let meterConflict = false;
     while (next < sorted.length && sorted[next]!.at === start) {
       const change = sorted[next++]!;
-      meter = change.meter ?? meter;
-      bpm = change.bpm ?? bpm;
+      if (change.meter) {
+        if (seenMeter && (meter[0] !== change.meter[0] || meter[1] !== change.meter[1])) meterConflict = true;
+        meter = change.meter;
+        seenMeter = true;
+      }
+      if (change.bpm !== undefined) {
+        if (seenTempo && bpm !== change.bpm) tempoConflict = true;
+        bpm = change.bpm;
+        seenTempo = true;
+      }
     }
+    const location = "c. " + (bars.length + 1) + " — ";
+    if (tempoConflict) warn(location + "Andamentos conflitantes na mesma posição. Mantido o último valor, " + bpm + " bpm.");
+    if (meterConflict) warn(location + "Fórmulas conflitantes na mesma posição. Mantida a última, " + meter.join("/") + ".");
     const natural = start + meter[0] * units / meter[1];
     const limit = Math.min(natural, sorted[next]?.at ?? end, end);
     if (limit < natural && limit < end) warn("Mudança dentro do compasso. Confira os compassos parciais.");
@@ -349,16 +364,28 @@ export function readMidi(bytes: Uint8Array, grid: MidiGrid = 16): MidiPreview {
   if (!grids.includes(grid)) rejectMidi("grade de quantização inválida.");
   const warnings = new Set<string>();
   const losses = new Set<string>();
-  const warn = (message: string) => { warnings.add(message); };
+  const warn = (message: string) => {
+    if (warnings.size < 128) warnings.add(message);
+    else warnings.add("Há mais avisos. Confira as demais posições no MIDI original.");
+  };
   const { format, ppq, tracks, notes, changes, end } = parseSmf(bytes, warn, message => losses.add(message));
   const alternatives = compareGrids(notes, ppq);
   let last = Math.round(end * grid / (4 * ppq)) * units / grid;
+  let sourceRelease = 0;
+  let gridRelease = 0;
   const adjusted = notes.map(line => line.map(note => {
     const position = snap(note, ppq, grid);
+    sourceRelease = Math.max(sourceRelease, note.end);
+    gridRelease = Math.max(gridRelease, position.end);
     last = Math.max(last, position.end);
     const extra: number[] = [];
     return { ...note, ...position, extra };
   }));
+  // Uma pausa depois da última liberação pode mudar mesmo quando todas
+  // as notas estão na grade. Comparar os dois intervalos sem arredondar.
+  if ((end - sourceRelease) * units !== (last - gridRelease) * 4 * ppq) {
+    warn("A quantização mudou a pausa final. Confira a duração após a última nota.");
+  }
   const bars = barSpans(changes, ppq, last, warn);
   const source = emptyCounts();
   const parts: Project["score"]["parts"] = [];

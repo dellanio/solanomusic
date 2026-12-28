@@ -21,6 +21,10 @@ type State = { meter: Fraction; groups?: number[]; nextNumber: number; divisions
 
 // Normalizar as duas organizações sem duplicar a árvore de notas.
 function parts(root: Node) {
+  const timewise = root.name === "score-timewise";
+  if (child(root, timewise ? "part" : "measure") || child(root, "note")) {
+    invalid("Partes, compassos ou notas fora da organização declarada em " + root.name + ".");
+  }
   const list = new Map<string, SourcePart>();
   for (const meta of all(required(root, "part-list"), "score-part")) {
     if (!meta.attrs.id || list.has(meta.attrs.id)) invalid("Identificação de parte ausente ou repetida.");
@@ -28,10 +32,11 @@ function parts(root: Node) {
     list.set(meta.attrs.id, { meta, measures: [] });
   }
   const get = (node: Node) => list.get(node.attrs.id ?? "") ?? invalid("Parte sem cadastro.");
-  if (root.name === "score-timewise") {
+  if (timewise) {
     let index = 0;
     for (const measure of all(root, "measure")) {
       const items = all(measure, "part");
+      if (items.length !== measure.children.length) invalid("Elemento fora da parte no compasso " + (index + 1) + ".");
       if (items.length !== list.size) invalid("Parte ausente em compasso timewise.");
       for (const node of items) {
         const part = get(node);
@@ -45,6 +50,7 @@ function parts(root: Node) {
       const part = get(node);
       if (part.measures.length) invalid("Parte repetida.");
       part.measures = all(node, "measure");
+      if (part.measures.length !== node.children.length) invalid("Elemento fora de um compasso na parte " + node.attrs.id + ".");
       if (!part.measures.length) invalid("Parte sem compassos.");
     }
   }
@@ -271,12 +277,18 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
       continue;
     }
     if (node.name !== "note") {
+      if (node.name === "part" || node.name === "measure") invalid("Parte ou compasso aninhado na sequência de notas.");
       if (node.name !== "print") warn("Elemento sem equivalente — " + node.name + ".");
       continue;
     }
 
     if (node.children.filter(c => ["pitch", "rest", "unpitched"].includes(c.name)).length !== 1) {
       invalid("Nota sem tipo de altura único.");
+    }
+    // Ler apenas a primeira ocorrência deslocaria a nota de voz ou
+    // escolheria uma razão de quiáltera sem saber qual era a pretendida.
+    for (const key of ["voice", "staff", "time-modification", "grace", "chord"]) {
+      if (all(node, key).length > 1) invalid("Indicação repetida na mesma nota — " + key + ".");
     }
     if (["attack", "release", "dynamics", "end-dynamics", "pizzicato", "time-only"].some(k => node.attrs[k] !== undefined)) {
       warn("Ajustes individuais de ataque, duração ou dinâmica não são portáveis.");
