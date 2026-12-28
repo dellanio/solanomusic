@@ -89,3 +89,15 @@ test("recusa tamanho expandido impossível ou dados adulterados sem remover a re
     expect(shelf.getItem(key)).toBe(broken);
   }
 });
+
+test("ao editar o exemplo após falha na abertura, a revisão indisponível fica intacta", () => {
+  const key = prefix + "aula-ritmo";
+  const original = '{"project":';
+  shelf.setItem(key, original);
+  shelf.setItem(active, "aula-ritmo");
+  const example = initial();
+  example.score.revision++;
+  save(example);
+  expect(shelf.getItem(key)).toBe(original);
+  expect(loadScore(example.score.id)).toEqual(example);
+});
