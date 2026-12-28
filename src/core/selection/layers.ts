@@ -13,7 +13,7 @@ export type Changes = {
 
 const dynamics = new Set(["pppp", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "ffff", "sfz", "fp",
   "cresc", "dim", "crescendo", "diminuendo"]);
-const structural = new Set(["segno", "coda", "fine", "dc", "ds", "toCoda"]);
+const structural = new Set(["segno", "coda", "fine", "dc", "ds", "toCoda", "volta1", "volta2"]);
 const layerOf = (m: string): Layer => isLink(m) || m === "appoggiatura" || m === "acciaccatura"
   ? "notes" : dynamics.has(m) ? "dynamics" : "articulations";
 const fields = {

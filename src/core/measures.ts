@@ -119,7 +119,13 @@ function signature(bar: Measure, options: Signature, local: boolean): Measure {
   }
   if (options.key === null) delete next.key;
   else if (options.key !== undefined) next.key = options.key;
-  if (options.bpm === null) delete next.bpm;
+  if (bar.tempoTo !== undefined && ((options.bpm !== undefined && options.bpm !== bar.bpm) || compare(span(next), span(bar)))) {
+    throw new Error("Reveja a variação de andamento antes de mudar a duração ou o pulso inicial da coluna.");
+  }
+  if (options.bpm === null) {
+    delete next.bpm;
+    delete next.tempoUnit;
+  }
   else if (options.bpm !== undefined) {
     if (!Number.isInteger(options.bpm) || options.bpm < 20 || options.bpm > 320) {
       throw new Error("Escolha um andamento de 20 a 320 bpm.");
@@ -213,6 +219,7 @@ function cutVoice(voice: Voice, at: Fraction, outgoing: Map<string, string>): [V
 }
 
 function split(bar: Measure, at: Fraction, outgoing: Map<string, string>, pickup = false): [Measure, Measure] {
+  if (bar.tempoTo !== undefined) throw new Error("Retire a variação de andamento antes de dividir o compasso.");
   const capacity = span(bar);
   if (!fraction(...at)[0] || compare(at, capacity) >= 0) {
     throw new Error("A divisão deve ficar entre o início e o fim do compasso.");
@@ -261,6 +268,9 @@ function joinVoice(a: Voice | undefined, b: Voice | undefined, first: Fraction, 
 
 function join(a: Measure, b: Measure): Measure {
   if (a.pickup || b.pickup) throw new Error("Complete a anacruse antes de unir os compassos.");
+  if (a.tempoTo !== undefined || b.tempoTo !== undefined) {
+    throw new Error("A união deslocaria o destino de uma variação de andamento.");
+  }
   if (b.bpm !== undefined) throw new Error("Há uma mudança de andamento na segunda coluna.");
   if (b.rehearsal) throw new Error("Há uma marca de ensaio na segunda coluna.");
   if (b.startNumber !== undefined) throw new Error("Retire a referência de numeração antes de unir.");
@@ -480,10 +490,14 @@ export function previewMeasures(
       const [first, original] = staff.measures;
       if (original?.groups) first!.groups = original.groups.slice();
       if (original?.bpm) first!.bpm = original.bpm;
+      if (original?.tempoUnit) first!.tempoUnit = original.tempoUnit;
       return staff.measures;
     });
     score = { ...inserted, parts };
   } else if (action.kind === "pickup" && action.mode === "convert") {
+    if (source.some(m => m.tempoTo !== undefined)) {
+      throw new Error("A conversão em anacruse deslocaria o destino da variação de andamento.");
+    }
     score = setPickup(p.score, action.length);
   } else {
     score = { ...p.score, parts: mapStaffs(p.score, apply) };
