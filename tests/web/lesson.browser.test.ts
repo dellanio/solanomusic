@@ -34,7 +34,10 @@ test("SM-35 · interrompe a transferência do editor, recusa sessão injetada e 
         return;
       }
       if (index === 2) return route.abort();
-      const body = index === 3 ? html.replace('id="root">', 'id="root"><p>Conteúdo de uma sessão</p>') : html;
+      // Um HTTP 200 pode acabar depois da licença, com o módulo principal
+      // completo. O analisador HTML fecha os elementos faltantes sozinho.
+      const body = index === 3 ? html.replace('id="root">', 'id="root"><p>Conteúdo de uma sessão</p>') :
+        index === 4 ? html.slice(0, html.lastIndexOf('<template id="leitor-licencas"')) : html;
       return route.fulfill({ body, contentType: "text/html" });
     });
     const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -54,6 +57,9 @@ test("SM-35 · interrompe a transferência do editor, recusa sessão injetada e 
     expect(downloads).toEqual([]);
     await prepare.click();
     await page.locator(".lib-body [role=alert]").filter({ hasText: /versão publicada/i }).first().waitFor();
+    expect(downloads).toEqual([]);
+    await prepare.click();
+    await page.locator(".lib-body [role=alert]").filter({ hasText: /incomplet/i }).first().waitFor();
     expect(downloads).toEqual([]);
     expect(await page.locator(".lib-body .success-message").count()).toBe(0);
     const result = page.waitForEvent("download", { timeout: 30000 });
