@@ -1,5 +1,6 @@
 import type { Measure, Score } from "../model";
 import { compare, type Fraction } from "../time";
+import { quarter, quarterRate } from "./tempo";
 
 type Part = Score["parts"][number] & { staves?: { measures: Measure[] }[] | undefined };
 type Bar = {
@@ -7,6 +8,8 @@ type Bar = {
   duration: Fraction;
   bpm: number;
   tempo: number | undefined;
+  unit: Fraction;
+  tempoTo: number | undefined;
   signs: Set<string>;
   groups: number[] | undefined;
 };
@@ -15,12 +18,19 @@ export function staffMeasures(part: Part): Measure[][] {
   return [part.measures, ...(part.staves ?? []).map(staff => staff.measures)];
 }
 
+export class RouteIssue extends Error {
+  constructor(readonly index: number, readonly reason: string) {
+    super("Compasso " + (index + 1) + " — " + reason);
+  }
+}
+
 function invalid(i: number, reason: string): never {
-  throw new Error("Compasso " + (i + 1) + " — " + reason);
+  throw new RouteIssue(i, reason);
 }
 
 // Mesmo uma pauta silenciada participa da forma e do relógio da obra.
-function writtenBars(score: Score, bpm: number): Bar[] {
+function writtenBars(score: Score, initial: number, unit: Fraction = quarter): Bar[] {
+  let bpm = quarterRate(initial, unit);
   const staves = score.parts.flatMap(staffMeasures);
   const first = staves[0];
   if (!first?.length) throw new Error("Insira um compasso para ouvir.");
@@ -34,6 +44,7 @@ function writtenBars(score: Score, bpm: number): Bar[] {
     const duration = reference.pickup ?? meter;
     const signs = new Set<string>();
     let tempo: number | undefined;
+    let tempoTo: number | undefined;
     let groups: number[] | undefined;
     for (const staff of staves) {
       const m: Measure & { groups?: number[] | undefined } = staff[i]!;
@@ -51,8 +62,19 @@ function writtenBars(score: Score, bpm: number): Bar[] {
         groups = values;
       }
       if (m.bpm !== undefined) {
-        if (tempo !== undefined && tempo !== m.bpm) invalid(i, "andamentos conflitantes entre pautas.");
-        tempo = m.bpm;
+        const next = m.tempoUnit ?? quarter;
+        let rate: number;
+        try { rate = quarterRate(m.bpm, next); }
+        catch { return invalid(i, "andamento ou unidade inválida."); }
+        if (tempo !== undefined && (tempo !== rate || compare(unit, next))) {
+          invalid(i, "andamentos conflitantes entre pautas.");
+        }
+        unit = next;
+        tempo = rate;
+      } else if (m.tempoUnit) invalid(i, "a unidade de andamento precisa de um valor inicial.");
+      if (m.tempoTo !== undefined) {
+        if (tempoTo !== undefined && tempoTo !== m.tempoTo) invalid(i, "andamentos finais conflitantes entre pautas.");
+        tempoTo = m.tempoTo;
       }
       if (m.bar) signs.add(m.bar);
       for (const voice of m.voices) {
@@ -61,9 +83,10 @@ function writtenBars(score: Score, bpm: number): Bar[] {
         }
       }
     }
-    bpm = tempo ?? bpm;
-    if (!Number.isInteger(bpm) || bpm < 20 || bpm > 320) invalid(i, "andamento fora de 20 a 320 bpm.");
-    return { meter, duration, bpm, tempo, signs, groups };
+    const start = tempo ?? bpm;
+    try { bpm = tempoTo === undefined ? start : quarterRate(tempoTo, unit); }
+    catch { return invalid(i, "andamento final inválido."); }
+    return { meter, duration, bpm: start, tempo, unit, tempoTo, signs, groups };
   });
 }
 
@@ -74,6 +97,7 @@ function repeats(bars: Bar[]) {
   const skipAt = new Map<number, number>();
   let implicit = 0;
   for (const [i, { signs }] of bars.entries()) {
+    if (signs.has("volta1") && signs.has("volta2")) invalid(i, "as duas casas começam no mesmo compasso.");
     if (signs.has("repeatStart")) open.push({ begin: i });
     if (signs.has("volta2") && !skipAt.has(i - 1)) invalid(i, "segunda casa sem primeira casa.");
     if (signs.has("volta1")) {
@@ -116,7 +140,11 @@ function ordered(bars: Bar[], limit: number): number[] {
     } else if (jump === 0) invalid(jump, "D.C. sem trecho anterior.");
   }
   const codas = positions("coda");
-  for (const at of positions("toCoda")) {
+  const transfers = positions("toCoda");
+  if (transfers.length > 1) invalid(transfers[1]!, "mais de um salto para a Coda.");
+  for (const at of transfers) {
+    if (bars[at]!.signs.has("fine")) invalid(at, "Fine e salto para a Coda no mesmo ponto.");
+    if (jump !== undefined && (at < back || at > jump)) invalid(at, "salto para a Coda fora do trecho de retorno.");
     if (codas.length !== 1 || codas[0]! <= at) invalid(at, "indique uma única Coda após o salto.");
   }
 
@@ -160,9 +188,9 @@ export function expandRoute(score: Score, limit = 16384): number[] {
 }
 
 export function performanceBars(
-  score: Score, bpm: number, start: number, linear: boolean, endMeasure?: number,
+  score: Score, bpm: number, start: number, linear: boolean, endMeasure?: number, initialUnit: Fraction = quarter,
 ) {
-  const bars = writtenBars(score, bpm);
+  const bars = writtenBars(score, bpm, initialUnit);
   if (!Number.isInteger(start) || start < 0 || start >= bars.length) {
     throw new RangeError("Escolha um compasso válido para começar.");
   }
@@ -183,18 +211,48 @@ export function performanceBars(
     }
   }
   let previous = -1;
-  const played = new Map<number, number>();
+  const played = new Map<number, { bpm: number; unit: Fraction }>();
+  let unit = initialUnit;
   return selected.map(index => {
     const bar = bars[index]!;
-    if (previous < 0 || index <= previous) bpm = played.get(index) ?? bar.bpm;
-    else bpm = bar.tempo ?? bpm;
-    played.set(index, bpm);
+    if (previous < 0 || index <= previous) {
+      const prior = played.get(index);
+      bpm = prior?.bpm ?? bar.bpm;
+      unit = prior?.unit ?? bar.unit;
+    } else if (bar.tempo !== undefined) {
+      bpm = bar.tempo;
+      unit = bar.unit;
+    }
+    const initial = { bpm, unit };
+    played.set(index, initial);
     previous = index;
-    return { index, ...bar, bpm };
+    const stop = bar.tempoTo === undefined ? undefined : quarterRate(bar.tempoTo, unit);
+    if (stop !== undefined) bpm = stop;
+    return { index, ...bar, ...initial, tempoTo: stop };
   });
 }
 
 export type EndingSpan = { number: 1 | 2; edge: "single" | "start" | "middle" | "end" };
-export function endingSpans(_score: Score): Map<number, EndingSpan> {
-  return new Map();
+/** A gravação precisa continuar utilizável enquanto o músico completa
+ * um sinal. Uma forma ambígua não recebe extensões gráficas presumidas. */
+export function endingSpans(score: Score): Map<number, EndingSpan> {
+  const spans = new Map<number, EndingSpan>();
+  let bars: Bar[];
+  let endings: Map<number, number>;
+  try {
+    bars = writtenBars(score, 96);
+    endings = repeats(bars).endings;
+  } catch (error) {
+    if (!(error instanceof RouteIssue)) throw error;
+    return spans;
+  }
+  for (const [i, bar] of bars.entries()) {
+    const end = endings.get(i);
+    if (end !== undefined) {
+      for (let j = i; j <= end; j++) {
+        spans.set(j, { number: 1, edge: i === end ? "single" : j === i ? "start" : j === end ? "end" : "middle" });
+      }
+    } else if (bar.signs.has("volta2")) spans.set(i, { number: 2, edge: "single" });
+  }
+  return spans;
 }

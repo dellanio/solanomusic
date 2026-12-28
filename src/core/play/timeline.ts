@@ -4,6 +4,7 @@ import { collectAttacks } from "../ties";
 import { sum, type Fraction } from "../time";
 import { resolveMix, soundProfile, type MixPart } from "./mix";
 import { performanceBars, staffMeasures } from "./route";
+import { appendTempo } from "./tempo";
 
 export const ppq = 960;
 const levels = new Map(
@@ -163,24 +164,27 @@ export function timing(
   linear = false,
   endMeasure?: number,
 ) {
-  const route = performanceBars(p.score, p.layouts.bpm ?? 96, start, linear, endMeasure);
+  const route = performanceBars(p.score, p.layouts.bpm ?? 96, start, linear, endMeasure, p.layouts.tempoUnit);
+  const ramps = route.filter(bar => bar.tempoTo !== undefined).length;
+  const budget = Math.floor(65536 / Math.max(1, ramps));
   const meters: { at: number; meter: Fraction; clocks: number }[] = [];
   const tempos: { at: number; bpm: number }[] = [];
   const runs: Run[] = [];
   let offset: Fraction = [0, 1];
-  const bars = route.map(({ index, meter, duration, bpm, groups }) => {
+  const bars = route.map(({ index, meter, duration, bpm, groups, tempoTo }) => {
     const at = tick(offset);
     const prev = meters.at(-1);
     const clocks = metronomeClocks(meter, groups);
     if (!prev || prev.meter[0] !== meter[0] || prev.meter[1] !== meter[1] || prev.clocks !== clocks)
       meters.push({ at, meter, clocks });
-    if (tempos.at(-1)?.bpm !== bpm) tempos.push({ at, bpm });
     const run = runs.at(-1);
     if (run && index === run.last + 1) run.last = index;
     else runs.push({ first: index, last: index, offset });
     const position = offset;
     offset = sum([offset, duration]);
-    return { index, meter, duration, bpm, groups, position, at, end: tick(offset) };
+    const end = tick(offset);
+    appendTempo(tempos, at, end, bpm, tempoTo, budget);
+    return { index, meter, duration, bpm, groups, position, at, end };
   });
   return { meters, tempos, ticks: tick(offset), runs, bars };
 }
