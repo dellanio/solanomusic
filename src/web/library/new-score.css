@@ -32,3 +32,15 @@ dialog:has(.new-score) { max-width: min(552px, 94vw); }
 @media(max-width:380px) {
   .new-score .form-grid { grid-template-columns:minmax(0,1fr); }
 }
+@media(min-height:351px) {
+  dialog:has(.new-score,.exercise-list) { scroll-padding-block-start:86px; }
+  dialog:has(.new-score,.exercise-list) .modal-heading {
+    position:sticky;
+    top:0;
+    z-index:3;
+    background:white;
+    margin:-6px -4px;
+    padding:8px 4px;
+    border-bottom:1px solid #dce9e5;
+  }
+}
