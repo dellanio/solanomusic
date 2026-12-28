@@ -89,6 +89,14 @@ it("um grupo misto conserva os tempos e não recebe uma razão uniforme falsa", 
 
 it("reconhece a quintina ao duplicar e protege a divisão interna do grupo", () => {
   const p = fiveInFour();
+  // O controle deriva de duas vozes com ligaduras de expressão até a
+  // barra seguinte. Duplicar ali mudaria o destino dos dois gestos.
+  expect(() => previewMeasures(p, 0, { kind: "duplicate" })).toThrow(/ligadura/i);
+  for (const v of p.score.parts[0]!.measures[0]!.voices) {
+    const last = v.events.at(-1)!;
+    expect(last.marks).toContain("slur");
+    delete last.marks;
+  }
   const duplicate = previewMeasures(p, 0, { kind: "duplicate" });
   const bars = duplicate.project.score.parts[0]!.measures;
   expect(bars[1]!.voices[0]!.events[0]!.tuplet).not.toBe(bars[0]!.voices[0]!.events[0]!.tuplet);
