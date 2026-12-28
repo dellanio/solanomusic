@@ -99,6 +99,13 @@ function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor;
 const kinds: Record<Difference["kind"], string> = {
   anchors: "Âncoras", durations: "Durações", pitches: "Alturas reais em MIDI",
   directions: "Apoios das indicações", measureLengths: "Durações de compasso",
+  links: "Cifras, letra, TAB, dinâmicas e ligaduras",
+};
+
+const signs: Record<NonNullable<Difference["field"]>, string> = {
+  chords: fields.chords, lyrics: fields.lyrics, tabs: fields.tabs, dynamics: fields.dynamics,
+  ties: "Ligaduras de duração", tieStops: "Fins de ligadura de duração",
+  slurs: "Ligaduras de expressão", slurStops: "Fins de ligadura de expressão",
 };
 
 function Checks({ part, number, jump }: { part: PartReview; number: number; jump: Jump }) {
@@ -115,11 +122,12 @@ function Checks({ part, number, jump }: { part: PartReview; number: number; jump
     {part.issues.map((issue, i, list) => {
       const { staff, measure, voice } = issue;
       const first = list.findIndex(item => item.staff === staff && item.measure === measure) === i;
+      const otherStaff = list.some(item => item.staff !== staff && item.measure === measure);
       return <div key={i} className="import-difference">
-        <strong>{kinds[issue.kind]} · compasso {measure}</strong>
+        <strong>{issue.field ? signs[issue.field] : kinds[issue.kind]} · compasso {measure}</strong>
         <p>Pauta {staff}{voice && " · voz " + voice} · origem {issue.source} · cópia {issue.result}</p>
         {first && <button type="button" className="outline" onClick={() => jump(number - 1, issue)}>
-          Revisar compasso {measure} da parte {number}
+          Revisar compasso {measure} da parte {number}{otherStaff && ", pauta " + staff}
         </button>}
       </div>;
     })}

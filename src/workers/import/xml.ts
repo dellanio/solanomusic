@@ -3,7 +3,7 @@ import type { Measure, MusicEvent } from "../../core/model";
 import { keyFor } from "../../layout/part";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
 import { countProject, diff, emptyCounts, type Counts, type XmlReport } from "./diff";
-import { partReview, reviewMeasure, type PartReview } from "./xml-review";
+import { partReview, reviewLink, reviewMeasure, type PartReview } from "./xml-review";
 import { inspectArchive, type XmlFormat } from "./limits";
 import { barline, directions } from "./xml-directions";
 import { XmlError, all, child, integer, invalid, over, required, tree, value, type Node } from "./xml-nodes";
@@ -266,7 +266,7 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
     }
     const displayed = staffIndex(value(node, "staff"), state);
     if (node.name === "direction" || node.name === "harmony" || node.name === "sound") {
-      signs.read(node, displayed, bars[displayed]!, cursor, state.divisions);
+      proof.observe(displayed, () => signs.read(node, displayed, bars[displayed]!, cursor, state.divisions));
       continue;
     }
     if (node.name !== "note") {
@@ -277,7 +277,6 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
     if (node.children.filter(c => ["pitch", "rest", "unpitched"].includes(c.name)).length !== 1) {
       invalid("Nota sem tipo de altura único.");
     }
-    countNote(node, source);
     if (["attack", "release", "dynamics", "end-dynamics", "pizzicato", "time-only"].some(k => node.attrs[k] !== undefined)) {
       warn("Ajustes individuais de ataque, duração ou dinâmica não são portáveis.");
     }
@@ -306,6 +305,7 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
       if (previous.printed !== displayed) warn("Acorde dividido entre pautas. Alturas reunidas na pauta da nota principal.");
       staff = previous.staff;
     }
+    proof.observe(staff, () => countNote(node, source));
     const lane = track(staff, voice);
     const ordinal = state.staves[staff]!.voices.get(voice)!;
     if (grace) {
@@ -393,7 +393,9 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
   proof.finish(bars, extent);
 }
 
-function checkLinks(staff: Staff, { slurs, ties, stops }: Pick<Context, "slurs" | "ties" | "stops">, warn: (index: number, message: string) => void) {
+type Links = Pick<Context, "slurs" | "ties" | "stops">;
+function checkLinks(staff: Staff, { slurs, ties, stops }: Links, warn: (index: number, message: string) => void,
+    review: PartReview, staffNumber: number) {
   for (const [index, bar] of staff.measures.entries()) {
     for (const [v, voice] of bar.voices.entries()) {
       for (const [j, event] of voice.events.entries()) {
@@ -404,13 +406,18 @@ function checkLinks(staff: Staff, { slurs, ties, stops }: Pick<Context, "slurs" 
           if (event.kind === "note" && next?.kind === "note" && slurs.get(next.id)?.stop === endpoints.start) {
             mark(event, "slur");
           } else warn(index, "Ligadura de expressão sem destino imediato. Confira a frase.");
+          reviewLink(review, index, staffNumber, "slurs", 1, event.marks?.includes("slur") ? 1 : 0, v);
         }
-        if (endpoints?.stop && (!previous || slurs.get(previous.id)?.start !== endpoints.stop)) {
-          warn(index, "Fim de ligadura sem início na nota anterior.");
+        if (endpoints?.stop) {
+          const paired = previous && slurs.get(previous.id)?.start === endpoints.stop;
+          if (!paired) warn(index, "Fim de ligadura sem início na nota anterior.");
+          reviewLink(review, index, staffNumber, "slurStops", 1, paired ? 1 : 0, v);
         }
         const ends = stops.get(event.id);
-        if (ends && [...ends].some(midi => !previous || !ties.get(previous.id)?.has(midi))) {
-          warn(index, "Fim de ligadura de duração sem início na nota anterior.");
+        if (ends) {
+          const paired = [...ends].filter(midi => previous && ties.get(previous.id)?.has(midi)).length;
+          if (paired !== ends.size) warn(index, "Fim de ligadura de duração sem início na nota anterior.");
+          reviewLink(review, index, staffNumber, "tieStops", ends.size, paired, v);
         }
         const tied = ties.get(event.id);
         if (!tied || event.kind !== "note") continue;
@@ -424,6 +431,7 @@ function checkLinks(staff: Staff, { slurs, ties, stops }: Pick<Context, "slurs" 
         } else if (!next || common.some(midi => !stops.get(next.id)?.has(midi))) {
           warn(index, "Ligadura de duração sem fim na nota seguinte. O ataque foi mantido.");
         } else mark(event, "tie");
+        reviewLink(review, index, staffNumber, "ties", tied.size, event.marks?.includes("tie") ? common.length : 0, v);
       }
     }
   }
@@ -486,7 +494,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
     const count = integer((attrs && value(attrs, "staves")) ?? "1", 1, 4, "pautas");
     const staves: Staff[] = Array.from({ length: count }, () => ({ measures: [], voices: new Map() }));
     const state: State = { meter: [4, 4], nextNumber: 1, divisions: 1, staves };
-    const links: Pick<Context, "slurs" | "ties" | "stops"> = { slurs: new Map(), ties: new Map(), stops: new Map() };
+    const links: Links = { slurs: new Map(), ties: new Map(), stops: new Map() };
     if (count === 2) profile.grand = true;
     const part: Part = { id: id(), instrumentId: profile.id, measures: staves[0]!.measures };
     if (count > 1) part.staves = staves.slice(1).map(staff => ({ id: id(), measures: staff.measures }));
@@ -534,7 +542,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
       if (!partIndex) overrides.push(settings);
       if (sourceParts.length > 1) overrides.push({ partId: part.id, ...settings });
     }
-    for (const staff of staves) checkLinks(staff, links, alert);
+    for (const [s, staff] of staves.entries()) checkLinks(staff, links, alert, review, s);
     review.result = countProject({ ...project, instruments: [profile], score: { ...project.score, parts: [part] } });
     for (const key of Object.keys(source) as (keyof Counts)[]) {
       if (key !== "measures") source[key] += review.source[key];

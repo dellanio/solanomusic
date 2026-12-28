@@ -1,6 +1,6 @@
 import type { Measure, MusicEvent } from "../../core/model";
 import { compare, fraction, type Fraction } from "../../core/time";
-import { emptyCounts, type Counts } from "./diff";
+import { countSigns, emptyCounts, type Counts } from "./diff";
 import { child, type Node } from "./xml-nodes";
 import type { Context } from "./xml-notes";
 import { pitch } from "./xml-values";
@@ -11,12 +11,15 @@ const labels = {
   pitches: "Altura em som real",
   directions: "Âncora de indicação",
   measureLengths: "Duração do compasso",
+  links: "Vínculos de sinais",
 };
 
+const perStaff = ["chords", "lyrics", "dynamics", "tabs"] as const;
+type LinkField = typeof perStaff[number] | "ties" | "tieStops" | "slurs" | "slurStops";
 type Check = keyof typeof labels;
 type Counter = { checked: number; changed: number };
 export type Difference = {
-  kind: Check; measure: number; staff: number; voice?: number;
+  kind: Check; field?: LinkField; measure: number; staff: number; voice?: number;
   source: string; result: string;
 };
 export type PartReview = {
@@ -33,7 +36,7 @@ export function partReview(name: string, measures: number): PartReview {
   return {
     name, source: { ...emptyCounts(), measures, parts: 1 }, result: emptyCounts(),
     checks: { anchors: counter(), durations: counter(), pitches: counter(),
-      directions: counter(), measureLengths: counter() },
+      directions: counter(), measureLengths: counter(), links: counter() },
     issues: [], omitted: 0,
   };
 }
@@ -46,11 +49,49 @@ type Row = {
 const zero: Fraction = [0, 1];
 const position = (f: Fraction | undefined) => f ? fraction(...f).join("/") : "—";
 
+function remember(part: PartReview, difference: Difference) {
+  if (part.issues.length >= 16) {
+    part.omitted++;
+    return false;
+  }
+  part.issues.push(difference);
+  return true;
+}
+
+/** As ligaduras podem terminar em outra barra. Conferir seus extremos
+ * quando as vozes da parte estão completas, sempre no local da origem. */
+export function reviewLink(part: PartReview, index: number, staff: number, field: LinkField,
+    before: number, after: number, voice?: number) {
+  if (!before && !after) return;
+  const counter = part.checks.links;
+  counter.checked++;
+  if (before === after) return;
+  counter.changed++;
+  remember(part, { kind: "links", field, measure: index + 1, staff: staff + 1,
+    ...(voice !== undefined ? { voice: voice + 1 } : {}), source: String(before), result: String(after) });
+}
+
 /** A ficha transitória guarda apenas um compasso. Cada voz é comparada em
  * ordem musical. Uma pausa gerada para preencher espaço não é nota de origem.
  * O número de amostras visíveis é limitado, os totais continuam completos. */
 export function reviewMeasure(part: PartReview, index: number, context: Context) {
   const rows = new Map<string, Row>();
+  const signs = new Map<number, Counts>();
+
+  // Uma indicação com deslocamento pode aparecer antes ou depois das notas.
+  // Somar sua ocorrência na pauta de origem quando o leitor a encontra,
+  // antes de resolver o apoio, reunir acordes ou descartar duplicações.
+  function observe(staff: number, read: () => void) {
+    const { chords, lyrics, dynamics, tabs } = context.source;
+    read();
+    const current = signs.get(staff) ?? emptyCounts();
+    current.chords += context.source.chords - chords;
+    current.lyrics += context.source.lyrics - lyrics;
+    current.dynamics += context.source.dynamics - dynamics;
+    current.tabs += context.source.tabs - tabs;
+    signs.set(staff, current);
+  }
+
   function row(staff: number, voice: number, kind: Row["kind"]) {
     const key = staff + "/" + voice + "/" + kind;
     let value = rows.get(key);
@@ -66,10 +107,10 @@ export function reviewMeasure(part: PartReview, index: number, context: Context)
     counter.checked++;
     if (source === result) return;
     counter.changed++;
-    if (part.issues.length >= 16) { part.omitted++; return; }
-    part.issues.push({ kind, measure: index + 1, staff: staff + 1,
-      ...(voice !== undefined ? { voice: voice + 1 } : {}), source, result });
-    context.warn(labels[kind] + " — origem " + source + ", cópia " + result + ".");
+    if (remember(part, { kind, measure: index + 1, staff: staff + 1,
+      ...(voice !== undefined ? { voice: voice + 1 } : {}), source, result })) {
+      context.warn(labels[kind] + " — origem " + source + ", cópia " + result + ".");
+    }
   }
 
   function direction(staff: number, expected: Fraction, event: MusicEvent | undefined) {
@@ -95,8 +136,11 @@ export function reviewMeasure(part: PartReview, index: number, context: Context)
 
   function finish(bars: Measure[], extent: Fraction) {
     check("measureLengths", position(extent), position(bars[0]!.pickup ?? bars[0]!.meter), 0);
-    for (const [staff, bar] of bars.entries()) for (const [voice, line] of bar.voices.entries()) {
-      for (const event of line.events) {
+    for (const [staff, bar] of bars.entries()) {
+      const before = signs.get(staff) ?? emptyCounts();
+      const after = emptyCounts();
+      for (const [voice, line] of bar.voices.entries()) for (const event of line.events) {
+        countSigns(event, after);
         const { start, duration } = event;
         if (event.kind === "rest") {
           if (!event.hidden) row(staff, voice, "rest").after.push({ start, duration });
@@ -105,6 +149,7 @@ export function reviewMeasure(part: PartReview, index: number, context: Context)
         for (const midi of event.grace ?? []) row(staff, voice, "grace").after.push({ start, duration: zero, midi });
         for (const midi of [event.midi, ...(event.extra ?? [])]) row(staff, voice, "note").after.push({ start, duration, midi });
       }
+      for (const field of perStaff) reviewLink(part, index, staff, field, before[field], after[field]);
     }
     for (const { before, after, staff, voice, kind } of rows.values()) {
       before.sort((a, b) => compare(a.start, b.start));
@@ -116,5 +161,5 @@ export function reviewMeasure(part: PartReview, index: number, context: Context)
       }
     }
   }
-  return { direction, capture, finish };
+  return { direction, capture, finish, observe };
 }

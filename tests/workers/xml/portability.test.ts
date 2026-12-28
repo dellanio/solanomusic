@@ -36,7 +36,7 @@ test("SM-46 · alerta sobre ligadura por passagem e ressonância sem equivalente
   const first = half('<tie type="start" time-only="1"/>');
   const second = half(stop + '<notations><tied type="let-ring"/></notations>');
   const { report } = readXml(score(measure(attributes + first + second)));
-  expect(report.warnings.join(" ")).toMatch(/c\. 1.*ligadura.*passagem/i);
+  expect(report.warnings.join(" ")).toMatch(/c\. 1.*ligadura.*passage(?:m|ns)\b/i);
   expect(report.warnings.join(" ")).toMatch(/c\. 1.*ressonância/i);
 });
 

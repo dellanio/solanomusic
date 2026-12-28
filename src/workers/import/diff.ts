@@ -1,4 +1,5 @@
 import type { Project } from "../../core/archive";
+import type { MusicEvent } from "../../core/model";
 import { dynamics } from "./xml-values";
 
 export type Counts = {
@@ -10,6 +11,16 @@ export type XmlReport = { source: Counts; result: Counts; losses: string[]; warn
 export function emptyCounts(): Counts {
   return { parts: 0, measures: 0, voices: 0, notes: 0, rests: 0, chords: 0,
     lyrics: 0, dynamics: 0, ties: 0, tabs: 0, percussion: 0, grace: 0 };
+}
+
+/** Mesmo critério para a grade completa e para cada pauta de um compasso. */
+export function countSigns(e: MusicEvent, result: Counts) {
+  result.dynamics += e.marks?.filter(mark => dynamics.has(mark)).length ?? 0;
+  if (e.kind !== "note") return;
+  if (e.chord) result.chords++;
+  if (e.tab) result.tabs++;
+  result.tabs += e.extraTabs?.filter(Boolean).length ?? 0;
+  result.lyrics += e.lyrics?.filter(Boolean).length ?? (e.lyric ? 1 : 0);
 }
 
 export function countProject(project: Project): Counts {
@@ -26,7 +37,7 @@ export function countProject(project: Project): Counts {
         voices = Math.max(voices, bar.voices.length);
         for (const [v, voice] of bar.voices.entries()) {
           for (const [j, e] of voice.events.entries()) {
-            result.dynamics += e.marks?.filter(mark => dynamics.has(mark)).length ?? 0;
+            countSigns(e, result);
             if (e.kind === "rest") {
               if (!e.hidden) result.rests++;
               continue;
@@ -35,9 +46,6 @@ export function countProject(project: Project): Counts {
             result.notes += count;
             if (profile.percussion) result.percussion += count;
             result.grace += e.grace?.length ?? 0;
-            if (e.chord) result.chords++;
-            if (e.tab) result.tabs++;
-            result.tabs += e.extraTabs?.filter(Boolean).length ?? 0;
             if (e.marks?.includes("tie")) {
               const next = voice.events[j + 1] ?? staff.measures[index + 1]?.voices[v]?.events[0];
               if (next?.kind === "note") {
@@ -45,7 +53,6 @@ export function countProject(project: Project): Counts {
                 result.ties += [e.midi, ...(e.extra ?? [])].filter(midi => target.includes(midi)).length;
               }
             }
-            result.lyrics += e.lyrics?.filter(Boolean).length ?? (e.lyric ? 1 : 0);
           }
         }
       }
