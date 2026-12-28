@@ -161,8 +161,10 @@ test("SM-57 isolar o clarinete e devolver o foco ao fechar a mixagem", () => sce
 test("SM-57 escolher MIDI pelo teclado, mudar a quantização e revisar antes de abrir", () => scene(async page => {
   await enter(page, button(page, "Minhas partituras"));
   const library = dialog(page, "Minhas partituras");
-  await tab(page, library.getByRole("button", { name: /Importar MusicXML/ }));
-  const [choose] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("Enter")]);
+  // A interceptação do seletor é assíncrona no Chromium. Registrá-la antes
+  // de percorrer os controles garante que Enter seja o único acionamento.
+  const pending = page.waitForEvent("filechooser", { timeout: 15000 });
+  const [choose] = await Promise.all([pending, enter(page, library.getByRole("button", { name: /Importar MusicXML/ }))]);
   const data = Buffer.from([77,84,104,100,0,0,0,6,0,0,0,1,0,96,77,84,114,107,0,0,0,12,
     0,0x90,60,77,32,0x80,60,0,0,0xff,47,0]);
   await choose.setFiles({ name: "nota.mid", mimeType: "audio/midi", buffer: data });
