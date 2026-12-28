@@ -53,7 +53,7 @@ export function Keyboard({input,onMessage,position}: Props) {
       </button>
     </div>
     {status && <p role="status">{status}</p>}
-    <p>Som real · 1/{input.unit}{input.dots>0?" com "+input.dots+" ponto(s)":""}. Cada tecla insere uma nota e avança o cursor.</p>
+    <p>Som real · {input.unit===0.5?"Breve (2/1)":"1/"+input.unit}{input.dots>0?" com "+input.dots+" ponto(s)":""}. Cada tecla insere uma nota e avança o cursor.</p>
     <div className="row-controls">
       <button type="button" className="outline" disabled={octave<=-1} onClick={()=>setOctave(o=>o-1)}>− Oitava</button>
       <strong aria-live="polite"><span className="sr-only">Oitava </span>{octave}</strong>
