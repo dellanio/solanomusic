@@ -199,6 +199,16 @@ test.runIf(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMUL
       expect((await chunk.get()).exists).toBe(false);
       expect((await root.collection("operations").get()).empty).toBe(true);
       expect((await call(b, path)).body).toMatchObject({ revision: 1, project });
+
+      expect((await call(a, path + "/revisions", { project, base: 0, operationId: "nova" })).status).toBe(200);
+      expect((await chunk.get()).exists).toBe(true);
+      const close = await call(a, "/account/close", { confirm: "ENCERRAR" });
+      expect(close.status).toBe(200);
+      expect((await root.get()).exists).toBe(false);
+      expect((await chunk.get()).exists).toBe(false);
+      expect((await call(a, path)).status).toBe(401);
+      await expect(getAuth(app).getUser(a.localId)).rejects.toMatchObject({ code: "auth/user-not-found" });
+      expect((await call(b, path)).body).toMatchObject({ revision: 1, project });
     } finally {
       const closed = once(api, "close");
       api.close();

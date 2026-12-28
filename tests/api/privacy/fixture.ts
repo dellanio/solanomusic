@@ -13,11 +13,22 @@ export const path = "/scores/pauta";
 
 export async function setup(options: JobOptions = {}) {
   const rows = new Map<string, unknown>();
-  const clock = { now: Date.now(), fail: "" };
+  const clock = { now: Date.now(), fail: "", authAge: 0, failIdentity: false };
+  const removed = new Set<string>();
   const read = async (key: string) => structuredClone(rows.get(key));
   let tail = Promise.resolve();
-  const db: Documents & { eraseCollection(path: string): Promise<void> } = {
+  const db: Documents & {
+    eraseCollection(path: string): Promise<void>;
+    identity: { active(uid: string): Promise<boolean>; remove(uid: string): Promise<void> };
+  } = {
     read,
+    identity: {
+      async active(uid) { return !removed.has(uid); },
+      async remove(uid) {
+        if (clock.failIdentity) throw new Error("Falha de controle " + uid);
+        removed.add(uid);
+      },
+    },
     async list(path) {
       return [...rows].filter(([key]) => key.slice(0, key.lastIndexOf("/")) === path)
         .map(([, value]) => structuredClone(value));
@@ -46,9 +57,14 @@ export async function setup(options: JobOptions = {}) {
     },
   };
   const origin = "http://localhost:5173";
-  const api = createApi(new Scores(db), [origin], async uid => ({
-    uid, auth_time: Math.floor(clock.now / 1000), firebase: { sign_in_provider: "google.com" },
-  }), { ...options, now: () => clock.now });
+  const scores = new Scores(db);
+  const api = createApi(scores, [origin], async uid => {
+    if (removed.has(uid)) throw { code: "auth/user-not-found" };
+    return {
+      uid, email: uid + "@example.test", auth_time: Math.floor((clock.now - clock.authAge) / 1000),
+      firebase: { sign_in_provider: "google.com" }, ignored: "credencial-de-controle",
+    };
+  }, { ...options, now: () => clock.now });
   api.listen(0, "127.0.0.1");
   await once(api, "listening");
   onTestFinished(async () => {
@@ -76,5 +92,5 @@ export async function setup(options: JobOptions = {}) {
     call(path + "/revisions", { project, base, operationId: "r" + (base + 1) }, uid);
   const move = (base = 1, operationId = "mover", uid = owner) =>
     call(path + "/trash", { base, operationId }, uid);
-  return { baseUrl, project, rows, clock, call, save, move };
+  return { baseUrl, project, rows, clock, call, save, move, removed, scores };
 }

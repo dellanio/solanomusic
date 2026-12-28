@@ -239,6 +239,17 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await tab("Limpar cópias confirmadas").click();
     await tab("Confirmar limpeza neste aparelho").click();
     await panel.getByText(/Limpeza concluída/).waitFor();
+    const exportData = tab("Baixar meus dados");
+    expect(await exportData.count()).toBe(1);
+    const [archive] = await Promise.all([page.waitForEvent("download"), exportData.click()]);
+    expect(archive.suggestedFilename()).toMatch(/\.zip$/);
+    expect(await archive.failure()).toBeNull();
+    await tab("Encerrar minha conta").click();
+    const close = tab("Confirmar e entrar novamente");
+    expect(await close.isDisabled()).toBe(true);
+    await panel.getByLabel(/Digite ENCERRAR/).fill("ENCERRAR");
+    expect(await close.isEnabled()).toBe(true);
+    await tab("Cancelar encerramento").click();
     await tab("Sair da conta").click();
     await tab("Confirmar saída").click();
     await panel.waitFor({ state: "hidden" });
