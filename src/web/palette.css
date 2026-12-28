@@ -22,6 +22,7 @@
   line-height: 1.25;
   user-select: none;
 }
+.sm-palette[hidden] { display:none; }
 .sm-palette,
 .sm-palette * {
   box-sizing: border-box;
@@ -112,6 +113,8 @@
   position: absolute;
   right: 8px;
   top: 46px;
+  max-height:calc(100dvh - 165px);
+  overflow:auto;
   display: grid;
   padding: 4px;
   border-radius: 12px;
@@ -431,10 +434,14 @@
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -4px 20px #12353612;
   }
-  .sm-palette .pa-grip,
-  .sm-palette .pa-pin,
-  .sm-palette .pa-position {
-    display: none;
+  .sm-palette .pa-grip { display:none; }
+  .sm-palette .pa-position { max-width:calc(100% - 16px); }
+  .editor.tray-open.short-tray { --tray-height: clamp(185px, 32dvh, 290px); }
+  .short-tray .sm-palette .pa-detail { display:none; }
+  .short-tray .sm-palette .pa-tabs {
+    grid-template-columns:repeat(8,minmax(68px,1fr));
+    overflow:auto;
+    padding-block:3px;
   }
   .sm-palette .pa-header {
     min-height: 44px;

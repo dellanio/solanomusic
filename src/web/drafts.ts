@@ -270,6 +270,7 @@ export class DraftStore {
   private eraseModels() {
     try {
       globalThis.localStorage?.removeItem("solano:formacoes:conta:" + this.uid);
+      globalThis.localStorage?.removeItem("solano:espaco:conta:" + this.uid);
       return true;
     } catch {
       return false;

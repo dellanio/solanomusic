@@ -33,9 +33,11 @@ import {
 } from "./catalog";
 import { commandScope, visibleKey, type KeyConfig } from "./input/shortcuts";
 import { startSymbol } from "./input/symbolDrag";
+import type { Placement, Point, Workspace } from "./input/workspace";
 import "./palette.css";
 
 type PaletteProps = {
+  desk: Workspace;
   active: string[];
   keys: KeyConfig;
   recent: readonly string[];
@@ -43,12 +45,10 @@ type PaletteProps = {
   onCommand: (item: Command) => void;
   onClose: () => void;
   searchRequest: number;
-  tabRequest?: { tab: string; seq: number };
+  tabRequest?: { tab: string; seq: number; focus?: boolean; term?: string };
   secondary?: boolean;
 };
 
-type Point = { x: number; y: number };
-type Placement = Point | "left" | "right";
 type Bounds = { width: number; height: number; panelWidth: number; panelHeight: number };
 
 const edge = 24;
@@ -82,22 +82,16 @@ function writePreference(key: string, value: unknown) {
   }
 }
 
-function readPlacement(key: string, fallback: Placement): Placement {
-  const p = readPreference(key);
-  if (p === "left" || p === "right") return p;
-  return Number.isFinite(p?.x) && Number.isFinite(p?.y) ? { x: p.x, y: p.y } : fallback;
-}
-
 function readFavorites(): string[] {
   const value = readPreference(favoritesKey);
   return Array.isArray(value) ? value.filter((id) => byId.has(id)) : [];
 }
 
-function usePlacement(secondary: boolean) {
+function usePlacement(secondary: boolean, desk: Workspace) {
   const home: "left" | "right" = secondary ? "right" : "left";
-  const pref = "solanomusic.palette." + home;
+  const saved = secondary ? desk.secondary : desk.primary;
   const panel = useRef<HTMLElement>(null);
-  const [placement, setPlacement] = useState<Placement>(() => readPlacement(pref, home));
+  const [placement, setPlacement] = useState<Placement>(saved);
   const [pending, setPending] = useState<Point>();
   const drag = useRef<{ offset: Point; pointerId: number } | null>(null);
 
@@ -110,10 +104,23 @@ function usePlacement(secondary: boolean) {
     };
   }
   function commit(next: Placement) {
+    if (typeof next!=="string") {
+      const selection = document.querySelector(".workspace .staff-selection line")?.getBoundingClientRect();
+      const b=bounds();
+      if (selection && next.x<selection.right+12 && next.x+b.panelWidth>selection.left-12 &&
+        next.y<selection.bottom+8 && next.y+b.panelHeight>selection.top-8) {
+        const left=selection.left-b.panelWidth-16;
+        const right=selection.right+16;
+        if(left>=8 || right+b.panelWidth<b.width-8) {
+          const x=left>=8 && (right+b.panelWidth>=b.width-8 || Math.abs(left-next.x)<Math.abs(right-next.x)) ? left : right;
+          next={...next,x};
+        }
+      }
+    }
     setPlacement(next);
     setPending(undefined);
     drag.current = null;
-    writePreference(pref, next);
+    desk.position(secondary, next);
   }
   function cancel() {
     setPending(undefined);
@@ -124,6 +131,10 @@ function usePlacement(secondary: boolean) {
     commit(placePalette({ x: box.left, y: box.top }, bounds(), false));
   }
 
+  useLayoutEffect(() => {
+    cancel();
+    setPlacement(typeof saved === "string" || desk.mobile ? saved : placePalette(saved,bounds(),false));
+  },[saved,desk.mobile]);
   useLayoutEffect(() => {
     function reclamp() {
       if (window.matchMedia(phone).matches) return;
@@ -331,6 +342,7 @@ const groups = new Map(
 );
 
 export function Palette({
+  desk,
   active,
   keys,
   recent,
@@ -342,7 +354,7 @@ export function Palette({
   tabRequest,
 }: PaletteProps) {
   const id = useId();
-  const pos = usePlacement(secondary);
+  const pos = usePlacement(secondary,desk);
   const [tab, setTab] = useState<Category>(secondary ? "Sinais" : "Notas");
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
@@ -382,10 +394,25 @@ export function Palette({
     if (searching) input.current?.focus();
     scroll.current?.scrollTo(0, 0);
   }, [searching, query]);
-  useEffect(() => {
-    const next = categories.find((name) => name === tabRequest?.tab);
-    if (next) changeTab(next);
-  }, [tabRequest?.seq, tabRequest?.tab]);
+  useLayoutEffect(() => {
+    const next=categories.find(name=>name===tabRequest?.tab);
+    if (!next) return;
+    if (tabRequest?.term!==undefined) {
+      setTab(next);
+      setPositionMenu(false);
+      setQuery(tabRequest.term);
+      setSearching(true);
+      input.current?.focus();
+    } else {
+      changeTab(next);
+      if(tabRequest?.focus) {
+        tabs.current?.querySelectorAll("button")[categories.indexOf(next)]?.focus({preventScroll:true});
+        if(!tabs.current) requestAnimationFrame(()=>{
+          tabs.current?.querySelectorAll("button")[categories.indexOf(next)]?.focus({preventScroll:true});
+        });
+      }
+    }
+  },[tabRequest?.seq,tabRequest?.tab,tabRequest?.term,tabRequest?.focus]);
   useEffect(() => {
     const sync = (event: Event) => setFavorites((event as CustomEvent<string[]>).detail);
     window.addEventListener(changeFavorites, sync);
@@ -519,6 +546,8 @@ export function Palette({
     <aside
       ref={pos.panel}
       data-palette={secondary ? "secondary" : "primary"}
+      data-tab={tab}
+      hidden={secondary && desk.mobile}
       aria-label={secondary ? "Paleta adicional" : "Paleta de escrita"}
       className="sm-palette"
       data-side={typeof pos.placement === "string" ? pos.placement : "free"}
@@ -580,7 +609,13 @@ export function Palette({
       </div>
       {positionMenu && (
         <div className="pa-position" role="group" aria-label="Posição">
-          {(["left", "right", "free", "reset"] as const).map((side) => (
+          {desk.mobile ? (
+            <button type="button" onClick={()=>{
+              desk.toggleTray();
+              setPositionMenu(false);
+              pinButton.current?.focus();
+            }}>{desk.shortTray?"Mais espaço para os símbolos":"Mais espaço para a pauta"}</button>
+          ) : (["left", "right", "free", "reset"] as const).map((side) => (
             <button
               key={side}
               type="button"
@@ -611,6 +646,11 @@ export function Palette({
               )}
             </button>
           ))}
+          <button type="button" onClick={()=>{
+            desk.reset();
+            setPositionMenu(false);
+            pinButton.current?.focus();
+          }}><RotateCcw size={16}/>Restaurar espaço de trabalho</button>
         </div>
       )}
       {searching ? (

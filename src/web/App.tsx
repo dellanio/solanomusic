@@ -41,6 +41,7 @@ import { LyricFields, applyLyrics } from "./lyrics/LyricFields";
 import { addPickup, setPickup } from "../core/pickup";
 import { categories, commands, byId, type Command } from "./catalog";
 import { Palette } from "./Palette";
+import { useWorkspace } from "./input/workspace";
 import type { StaffProps } from "./Staff";
 import { staffs, partFor } from "../core/model";
 import { Players, updatePlayers } from "./ensemble/Players";
@@ -267,7 +268,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [palette, showPalette] = useState(true),
     [second, setSecond] = useState(false);
   const [search, setSearch] = useState(0);
-  const [requestedTab, requestTab] = useState({ tab: "", seq: 0 });
+  const [requestedTab, requestTab] = useState<{tab:string;seq:number;focus?:boolean;term?:string}>({ tab: "", seq: 0 });
   const [printing, setPrinting] = useState(false);
   const [width, setWidth] = useState(window.innerWidth);
   const [zoom, setZoom] = useState(100);
@@ -282,7 +283,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const workspace = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(1);
   const clipboard = useRef<{ ids: string[] } | null>(null);
-  const mobile = width <= 920;
+  const desk=useWorkspace(width,account);
+  const mobile = desk.mobile;
   const [single, setSingle] = useState(false);
   const staff = staffOf(p,pos.voiceId);
   const part = partFor(p.score,staff.id);
@@ -616,7 +618,17 @@ export function App({ account, interrupted }: { account: Account | null; interru
     const endPrint = () => setPrinting(false);
     window.addEventListener("beforeprint", beginPrint);
     window.addEventListener("afterprint", endPrint);
-    const size = () => setWidth(window.innerWidth);
+    const size = () => {
+      const active=document.activeElement;
+      const other=active?.closest<HTMLElement>('[data-palette="secondary"]');
+      if (innerWidth<=920 && other && !other.hidden) {
+        const tab=other.dataset.tab ?? "Notas";
+        const term=other.querySelector<HTMLInputElement>('input[type="search"]')?.value;
+        showPalette(true);
+        requestTab(old=>({tab,seq:old.seq+1,focus:true,...(term!==undefined?{term}:{})}));
+      }
+      setWidth(window.innerWidth);
+    };
     window.addEventListener("resize", size);
     return () => {
       window.removeEventListener("resize", size);
@@ -624,9 +636,19 @@ export function App({ account, interrupted }: { account: Account | null; interru
       window.removeEventListener("afterprint", endPrint);
     };
   }, []);
-  useEffect(() => {
-    if (mobile) setSecond(false);
-  }, [mobile]);
+  useLayoutEffect(() => {
+    if(printing) return;
+    const id=requestAnimationFrame(()=>{
+      if (!workspace.current) return;
+      const selected=workspace.current.querySelector(".staff-selection line");
+      if(!selected) return;
+      const area=workspace.current.getBoundingClientRect();
+      const cursor=selected.getBoundingClientRect();
+      if(cursor.top<area.top || cursor.bottom>area.bottom)
+        selected.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+    });
+    return ()=>cancelAnimationFrame(id);
+  },[mobile,desk.shortTray,printing,width]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -935,7 +957,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   };
   return (
     <div
-      className={"editor" + (palette ? " tray-open" : "")}
+      className={"editor" + (palette ? " tray-open" : "") + (desk.shortTray ? " short-tray" : "")}
       style={{ "--zoom": zoom / 100 } as CSSProperties}
     >
       <header className="topbar">
@@ -1065,6 +1087,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       </nav>
       {palette && (
         <Palette
+          desk={desk}
           active={active}
           keys={keyConfig}
           recent={recent}
@@ -1078,8 +1101,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
           tabRequest={requestedTab}
         />
       )}
-      {second && !mobile && (
+      {second && (
         <Palette
+          desk={desk}
           secondary
           active={active}
           keys={keyConfig}
