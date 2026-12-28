@@ -164,6 +164,58 @@ jobs:
             build/qa/light.json
             build/qa/scale.json
           retention-days: 14
+  audio-service:
+    name: Prova do serviço de áudio e da planilha de custos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar a prova
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Fq '[medir-servico]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Preparar leitores independentes
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          npm ci --ignore-scripts --engine-strict --no-audit --no-fund
+          if ! command -v ffprobe >/dev/null || ! command -v libreoffice >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg libreoffice-calc
+          fi
+          ffprobe -version
+          libreoffice --version
+      - name: Exportar 30 vezes sem rede e conferir consumo por minuto
+        if: steps.mode.outputs.measure == 'true'
+        run: bash tools/qa/audio-service.sh
+      - name: Conservar medições do controle sintético
+        if: always() && steps.mode.outputs.measure == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for path in Path("build/qa/audio-service").glob("service.json"):
+              data = base64.b64encode(path.read_bytes()).decode()
+              for i in range(0, len(data), 3000):
+                  print("SM_COLETA", path.name, i, data[i:i+3000])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: prova-audio-servico
+          path: build/qa/audio-service/
+          retention-days: 14
+          if-no-files-found: ignore
+
   response:
     strategy:
       fail-fast: false
