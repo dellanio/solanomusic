@@ -8,6 +8,7 @@ from http.client import IncompleteRead
 from importlib.metadata import version
 from io import BytesIO
 import json
+import math
 from pathlib import Path
 import subprocess
 from time import sleep
@@ -55,6 +56,7 @@ EXPECTED["diagrama"] = EXPECTED["cordas"]
 EXPECTED["forma"] = [[[(1, 0, 12, key)] for key in range(60, 69)]]
 EXPECTED["andamento"] = [[[(1, 0, 12, key)] for key in range(60, 63)]]
 ROUTE = [60, 61, 62, 60, 63, 64, 65, 66, 64, 65, 68]
+GRADUAL_SECONDS = 5 + 6 * math.log(1.5)
 EXPECTED["quintina"] = [[[
     *((1, Fraction(3 * n, 5), Fraction(3, 5), None if n == 2 else 64) for n in range(5)),
     *EXPECTED["versos"][0][0][1:],
@@ -240,12 +242,11 @@ def check_native_midi(name):
     if name == "forma":
         require(keys == ROUTE, "Ordem do MIDI do editor")
     else:
-        import math
         require(keys == [60, 61, 62], "Ataques durante a variação")
         tempo = [e.tempo for e in midi.tracks[0] if e.type == "set_tempo"]
         require(len(tempo) > 8 and tempo[0] == 500000 and tempo[-1] == 750000, "Extremos do andamento gradual")
         require(tempo == sorted(tempo), "Ritardando invertido")
-        require(abs(midi.length - (5 + 6 * math.log(1.5))) < 0.001, "Duração integrada do MIDI")
+        require(abs(midi.length - GRADUAL_SECONDS) < 0.001, "Duração integrada do MIDI")
     return {"keys": keys, "seconds": midi.length, "ppq": midi.ticks_per_beat}
 
 
@@ -307,6 +308,18 @@ def reader_differences(name, data):
         compare("grace", data["grace"], 1)
     if name == "forma":
         compare("route", [event[1] for event in data["attacks"]], ROUTE)
+        compare("pulses", [event[0] for event in data["attacks"]], [4 * data["ppq"] * i for i in range(len(ROUTE))])
+    if name == "andamento":
+        ppq = data["ppq"]
+        tempos = data["tempos"]
+        require(tempos and tempos[0] == [0, 500000] and tempos[-1][1] == 750000, "Extremos do metrônomo no leitor")
+        compare("pulses", [event[0] for event in data["attacks"]], [0, 4 * ppq, 8 * ppq])
+        # Integrar as 12 semínimas completas, sem depender do instante de
+        # desligamento da última nota que cada instrumento pode abreviar.
+        limits = [tick for tick, _ in tempos[1:]] + [12 * ppq]
+        seconds = sum((end - start) * us for end, (start, us) in zip(limits, tempos)) / ppq / 1e6
+        if abs(seconds - GRADUAL_SECONDS) >= 0.001:
+            compare("seconds", seconds, GRADUAL_SECONDS)
     if name not in ("ornamentos", "forma"):
         # O segundo ataque de Sol em versos é uma continuação de ligadura.
         expected = {"marcos": [53, 55, 57], "versos": [48, 50, 60, 62, 64, 65, 67, 69], "cordas": [62, 66, 69],
@@ -400,8 +413,11 @@ def audit():
             print("SM_XML LEITOR", name, json.dumps(data, ensure_ascii=False), flush=True)
             for item in record["readerDifferences"]:
                 print("SM_XML REVISAR", name, json.dumps(item, ensure_ascii=False), flush=True)
-                require(name in ("cordas", "diagrama") and item["field"] == "midi"
-                        and item["observed"] == [48, 52, 55], "Diferença inesperada no Verovio")
+                tab = (name in ("cordas", "diagrama") and item["field"] == "midi"
+                       and item["observed"] == [48, 52, 55])
+                step = (name == "andamento" and item["field"] == "seconds" and item["observed"] == 8
+                        and data["tempos"] == [[0, 500000], [4 * data["ppq"], 750000]])
+                require(tab or step, "Diferença inesperada no Verovio")
         check("reader", reader)
 
     def compare_tab():

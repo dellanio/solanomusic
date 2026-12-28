@@ -31,6 +31,8 @@ O gerador escreve uma versão MusicXML 4.0 e uma versão MXL de cada controle. M
 | diagrama | Cifra com seis cordas, seis indicações de dedo e uma pestana entre as cordas 6 e 1. Deve manter os três ataques do acorde. |
 | quintina | Grupo de cinco semicolcheias no tempo de quatro, incluindo uma pausa. A letra tem uma elisão e duas estrofes em idiomas distintos. |
 | bateria | Notas de caixa, aro, chimbal e bumbo em duas vozes. A apojatura tem chave do kit e cabeça própria. |
+| forma | Ritornelo com duas casas, retorno ao Segno e salto para a Coda. O roteiro dos nove compassos deve produzir onze ataques. |
+| andamento | Três compassos em 4/4. A semínima pontuada a 80 equivale à mínima a 60. O segundo compasso desacelera até a mínima a 40. |
 | conjunto | Seis partes e sete pautas, incluindo as duas do piano. O clarinete em Si♭ escreve Ré4 e o sax alto em Mi♭ escreve Lá4 para soar Dó4 em ambos. |
 
 O XSD valida a estrutura da partitura e o manifesto interno do MXL. A prova também verifica o tipo MIME, o primeiro item do arquivo compactado e a igualdade entre o documento raiz do MXL e o MusicXML correspondente. O [Verovio](https://book.verovio.org/toolkit-reference/toolkit-methods.html) abre cada arquivo diretamente, desenha a primeira página e gera MEI e MIDI em memória. A prova compara compassos, pautas, vozes e sinais. O Mido lê os ataques em pulsos e as chaves MIDI que o leitor produziu.
@@ -82,3 +84,13 @@ O diagrama usa a afinação e o capotraste da pauta. A [pestana](https://www.w3.
 ## Nova conferência dos oito casos em dois formatos
 
 Na [primeira prova](https://github.com/dellanio/solanomusic/actions/runs/52242558805/job/161555165152) o diagrama não sobreviveu e a barra posterior à quintina começou no pulso 690. A [repetição com a correção](https://github.com/dellanio/solanomusic/actions/runs/52243158768/job/161557068675) conferiu oito exemplos em XML e MXL. Há 16 [registros de reabertura](medicoes/xml-52243158768/reabertura.json) e um [relatório de esquema, execução e comparação](medicoes/xml-52243158768/auditoria.json). A quintina voltou a deixar o próximo início em 480. A divergência de reprodução de TAB com capotraste e transposição de oitava no Verovio 6.5.0 continua documentada. O controle avalia os deslocamentos em separado e conserva os quatro pares esperado e observado.
+
+## Ordem das casas e andamento gradual
+
+No controle M10, a chave MIDI de cada ataque identifica o compasso. A ordem esperada é 1, 2, 3, 1, 4, 5, 6, 7, 5, 6, 9. A primeira casa inclui os compassos 2 e 3. A segunda abrange o compasso 4. O D.S. do compasso 7 retorna ao Segno do 5. Ao fim do 6, na segunda passagem, o salto leva ao 9.
+
+Na [primeira leitura](https://github.com/dellanio/solanomusic/actions/runs/52250267355/job/161579679624), o Segno e a Coda tinham a mesma referência. O [leitor do Verovio 6.5.0](https://github.com/rism-digital/verovio/blob/version-6.5.0/src/iomusxmlinput.cpp#L1323-L1334) reúne ambos os destinos no mesmo índice. O salto para a Coda voltou ao Segno e houve quinze ataques. Com referências distintas, a [nova leitura](https://github.com/dellanio/solanomusic/actions/runs/52251047293/job/161582164128) produziu os onze ataques esperados, de 480 em 480 pulsos, em XML e MXL.
+
+O [metrônomo escrito](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/metronome/) mantém a figura, o ponto e a quantidade de batidas. O atributo [tempo de sound](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/sound/) sempre usa semínimas por minuto. Para a mudança gradual há um sinal de texto no início e um metrônomo ao fim da barra. Os identificadores de direção `SMgradual-P1-2-start` e `SMgradual-P1-2-end` permitem reconhecer esse par no segundo compasso da primeira parte. A reabertura só recupera a curva se a unidade e as posições forem compatíveis.
+
+A referência de duração dos três compassos é `2 + 6 × ln(1,5) + 3`, aproximadamente 7,433 segundos. O MIDI do editor precisa ficar a menos de um milissegundo desse valor. A execução com Verovio 6.5.0 levou 8 segundos. O leitor trocou de 120 para 80 semínimas por minuto de uma só vez no início do compasso 2. A auditoria registra a diferença e aceita esse caso específico apenas com a troca no pulso previsto. Outros desvios de andamento, de ataque ou de destino de salto exigem nova verificação.
