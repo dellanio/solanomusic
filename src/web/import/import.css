@@ -212,3 +212,27 @@ dialog:has(.import-panel) form {
     padding-inline: 5px;
   }
 }
+
+.import-comparison select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+.import-checks {
+  margin: 12px 0;
+  font-size: 15px;
+}
+.import-checks ul {
+  padding-left: 1.25rem;
+  margin: 6px 0;
+}
+.import-difference {
+  padding: 10px 0;
+  border-top: 1px solid var(--edge);
+}
+.import-difference button {
+  white-space: normal;
+  min-height: 44px;
+  max-width: 100%;
+}

@@ -21,12 +21,12 @@ function harmony(node: Node, warn: Warn) {
   return symbol(root, "root") + quality + (bass ? "/" + symbol(bass, "bass") : "");
 }
 
-type Pending = { apply: (event: MusicEvent) => void; key: string; next?: MusicEvent };
+type Pending = { apply: (event: MusicEvent) => void; key: string; staff: number; start: Fraction; next?: MusicEvent };
 const key = (staff: number, voice: string | undefined, start: Fraction) =>
   [staff, start[0], start[1], voice ?? ""].join("/");
 
 /** Ancorar pela posição musical, inclusive depois de um recuo ou de um offset. */
-export function directions(context: Context) {
+export function directions(context: Context, review: (staff: number, at: Fraction, event: MusicEvent | undefined) => void) {
   const { warn, source } = context;
   const speed = tempos(warn);
   const pending: Pending[] = [];
@@ -47,7 +47,7 @@ export function directions(context: Context) {
     const start = offset < 0 ? subtract(cursor, delta) : sum([cursor, delta]);
     const target = key(staff, value(node, "voice"), start);
     function attach(apply: Pending["apply"]) {
-      const item = { key: target, apply };
+      const item = { key: target, apply, staff, start };
       pending.push(item);
       if (!waiting.has(target)) waiting.set(target, []);
       waiting.get(target)!.push(item);
@@ -102,6 +102,7 @@ export function directions(context: Context) {
     speed.finish(extent);
     for (const item of pending) {
       const event = item.next ?? anchors.get(item.key);
+      review(item.staff, item.start, event);
       if (event) item.apply(event);
       else warn("Indicação sem âncora no tempo e na voz de origem.");
     }

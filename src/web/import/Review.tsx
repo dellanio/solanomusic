@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import { staffs } from "../../core/model";
 import { displayPitch } from "../../core/pitch";
 import type { Counts } from "../../workers/import/diff";
+import type { Difference, PartReview } from "../../workers/import/xml-review";
 import type { MidiGrid, MidiPreview } from "../../workers/import/midi";
 import { instrumentFor } from "../music";
 import { Staff } from "../Staff";
@@ -42,11 +43,14 @@ function MidiOptions({ midi, change }: { midi: MidiPreview; change: (grid: MidiG
   </div>;
 }
 
-function Sample({ preview }: { preview: Preview }) {
+type Cursor = { index: number; bar: number };
+type Jump = (part: number, issue: Difference) => void;
+function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor; onMove: (next: Cursor) => void }) {
   const { project } = preview;
   const all = staffs(project.score);
-  const [index, setIndex] = useState(0);
-  const [bar, setBar] = useState(0);
+  const { index, bar } = cursor;
+  const setIndex = (index: number) => onMove({ index, bar });
+  const setBar = (bar: number) => onMove({ index, bar });
   const line = all[index] ?? all[0]!;
   const profile = instrumentFor(project, line.id);
   const measure = line.measures[bar]!;
@@ -92,11 +96,54 @@ function Sample({ preview }: { preview: Preview }) {
   </figure>;
 }
 
-function Comparison({ preview }: { preview: Preview }) {
-  const { source, result } = preview.report;
+const kinds: Record<Difference["kind"], string> = {
+  anchors: "Âncoras", durations: "Durações", pitches: "Alturas reais em MIDI",
+  directions: "Apoios das indicações", measureLengths: "Durações de compasso",
+};
+
+function Checks({ part, number, jump }: { part: PartReview; number: number; jump: Jump }) {
+  return <div className="import-checks" aria-live="polite">
+    <h4>Conferência musical</h4>
+    <p>Inícios e durações em frações de semibreve. O traço indica um valor ausente.</p>
+    <ul>
+      {(Object.keys(kinds) as Difference["kind"][]).map(key => {
+        const { checked, changed } = part.checks[key];
+        return <li key={key}>{kinds[key]} · {amount(checked, "verificação", "verificações")},{" "}
+          {amount(changed, "diferença", "diferenças")}</li>;
+      })}
+    </ul>
+    {part.issues.map((issue, i, list) => {
+      const { staff, measure, voice } = issue;
+      const first = list.findIndex(item => item.staff === staff && item.measure === measure) === i;
+      return <div key={i} className="import-difference">
+        <strong>{kinds[issue.kind]} · compasso {measure}</strong>
+        <p>Pauta {staff}{voice && " · voz " + voice} · origem {issue.source} · cópia {issue.result}</p>
+        {first && <button type="button" className="outline" onClick={() => jump(number - 1, issue)}>
+          Revisar compasso {measure} da parte {number}
+        </button>}
+      </div>;
+    })}
+    {!!part.omitted && <p>Mais {amount(part.omitted, "diferença incluída", "diferenças incluídas")} nos totais.</p>}
+  </div>;
+}
+
+function Comparison({ preview, jump }: { preview: Preview; jump: Jump }) {
+  const [selected, setSelected] = useState(0);
+  const parts = preview.format === "midi" ? [] : preview.report.parts;
+  const part = parts[selected - 1];
+  const { source, result } = part ?? preview.report;
   const midi = preview.format === "midi";
   return <details className="import-comparison">
     <summary>Comparar contagens</summary>
+    {!!parts.length && <>
+      <label htmlFor="compare-part">Parte da comparação</label>
+      <select id="compare-part" value={selected} onChange={event => setSelected(+event.target.value)}>
+        <option value={0}>Todas as partes</option>
+        {parts.map(({ name }, i) => <option value={i + 1} key={i}>{i + 1} · {name}</option>)}
+      </select>
+      {part ? <Checks part={part} number={selected} jump={jump} /> :
+        <p>Escolha uma parte para conferir alturas, posições e durações.</p>}
+    </>}
     <table aria-label="Comparação da importação">
       <thead><tr><th scope="col">Elemento</th><th scope="col">Origem</th><th scope="col">Cópia</th></tr></thead>
       <tbody>
@@ -118,6 +165,17 @@ export function Review({ preview, change }: {
   change: (grid: MidiGrid) => void;
 }) {
   const { result, losses, warnings } = preview.report;
+  const [cursor, setCursor] = useState<Cursor>({ index: 0, bar: 0 });
+  const sample = useRef<HTMLDivElement>(null);
+  function jump(part: number, issue: Difference) {
+    const preceding = preview.project.score.parts.slice(0, part);
+    const first = preceding.reduce((n, item) => n + 1 + (item.staves?.length ?? 0), 0);
+    setCursor({ index: first + issue.staff - 1, bar: issue.measure - 1 });
+    requestAnimationFrame(() => {
+      sample.current?.focus({ preventScroll: true });
+      sample.current?.scrollIntoView({ block: "nearest" });
+    });
+  }
   const format = preview.format === "midi" ?
     "MIDI tipo " + preview.version + " · " + preview.ppq + " pulsos por semínima" :
     "MusicXML " + preview.version + (preview.format === "mxl" ? " · MXL" : "");
@@ -128,7 +186,9 @@ export function Review({ preview, change }: {
       <p>{amount(result.parts, "parte", "partes")} · {amount(result.measures, "compasso", "compassos")} · {amount(result.notes, "nota", "notas")}</p>
     </header>
     {preview.format === "midi" && <MidiOptions midi={preview} change={change} />}
-    <Sample preview={preview} />
+    <div ref={sample} tabIndex={-1} role="group" aria-label="Trecho da partitura">
+      <Sample preview={preview} cursor={cursor} onMove={setCursor} />
+    </div>
     {losses.length > 0 && (
       <div className="import-loss">
         <strong><TriangleAlert size={18} aria-hidden="true" /> Perdas na conversão</strong>
@@ -144,6 +204,6 @@ export function Review({ preview, change }: {
       </details>}
     </div>}
     {!warnings.length && !losses.length && <p>Nenhuma diferença nas verificações realizadas.</p>}
-    <Comparison preview={preview} />
+    <Comparison preview={preview} jump={jump} />
   </section>;
 }

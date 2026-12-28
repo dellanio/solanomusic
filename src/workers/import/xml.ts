@@ -3,13 +3,16 @@ import type { Measure, MusicEvent } from "../../core/model";
 import { keyFor } from "../../layout/part";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
 import { countProject, diff, emptyCounts, type Counts, type XmlReport } from "./diff";
+import { partReview, reviewMeasure, type PartReview } from "./xml-review";
 import { inspectArchive, type XmlFormat } from "./limits";
 import { barline, directions } from "./xml-directions";
 import { XmlError, all, child, integer, invalid, over, required, tree, value, type Node } from "./xml-nodes";
 import { annotations, chordTone, countNote, mark, readInstrument, readPitch, readTuning, type Context } from "./xml-notes";
 import { major, minor, normalTypes, readClef, warnings, type Warn } from "./xml-values";
 
-export type ImportedXml = { project: Project; format: XmlFormat; version: string; report: XmlReport };
+export type ImportedXml = {
+  project: Project; format: XmlFormat; version: string; report: XmlReport & { parts: PartReview[] };
+};
 type Part = Project["score"]["parts"][number];
 type SourcePart = { meta: Node; measures: Node[] };
 type Staff = { measures: Measure[]; voices: Map<string, number> };
@@ -198,7 +201,7 @@ function tuplet(node: Node, lane: Lane, event: MusicEvent, { warn, id }: Context
   delete lane.group;
 }
 
-function convertBar(input: Node, index: number, state: State, context: Context) {
+function convertBar(input: Node, index: number, state: State, context: Context, review: PartReview) {
   const { id, source, warn } = context;
   const bars: Measure[] = state.staves.map(() => ({ id: id(), meter: state.meter, voices: [] }));
   const printed = input.attrs.number;
@@ -211,7 +214,8 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
   if (input.attrs.text && input.attrs.text !== printed) warn("Confira o texto exibido na numeração do compasso.");
   state.nextNumber++;
   const tracks: Lane[][] = bars.map(() => []);
-  const signs = directions(context);
+  const proof = reviewMeasure(review, index, context);
+  const signs = directions(context, proof.direction);
   const endings = new Set<string>();
   let cursor: Fraction = [0, 1];
   let extent: Fraction = cursor;
@@ -279,6 +283,7 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
     }
     const voice = value(node, "voice") || "1";
     const lane = track(staff, voice);
+    const ordinal = state.staves[staff]!.voices.get(voice)!;
     const rest = child(node, "rest");
     const grace = child(node, "grace");
     const chord = child(node, "chord");
@@ -296,6 +301,7 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
         warn("Confira os sinais e acordes das notas de ornamento.");
       }
       if (lane.grace.length === 16) invalid("Mais de 16 notas de ornamento consecutivas.");
+      proof.capture(node, staff, ordinal, cursor, [0, 1]);
       lane.grace.push(readPitch(node, context).midi);
       lane.slash ||= grace.attrs.slash === "yes";
       previous = undefined;
@@ -306,9 +312,11 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
     if (chord) {
       if (rest || !previous || previous.lane !== lane || previous.event.kind !== "note" ||
           compare(length, previous.event.duration)) invalid("Acorde sem nota anterior de igual duração.");
+      proof.capture(node, staff, ordinal, previous.event.start, length);
       chordTone(node, previous.event, context);
       continue;
     }
+    proof.capture(node, staff, ordinal, cursor, length);
     const common = { id: id(), start: cursor, duration: length };
     const event: MusicEvent = rest ?
       { ...common, kind: "rest", hidden: node.attrs["print-object"] === "no" } :
@@ -360,6 +368,7 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
     if (!staff) for (const ending of endings) mark(bar.voices[0]!.events[0]!, ending);
     target.measures.push(bar);
   }
+  proof.finish(bars, extent);
 }
 
 function checkLinks(staff: Staff, { slurs, ties }: Pick<Context, "slurs" | "ties">, warn: (index: number, message: string) => void) {
@@ -418,7 +427,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
   if (version !== "4.0" && version !== "3.1") invalid("Versão MusicXML incompatível. Exporte em 4.0 ou 3.1.");
   const sourceParts = parts(root);
   const source = emptyCounts();
-  source.parts = sourceParts.length;
+  const reviews: PartReview[] = [];
   source.measures = sourceParts[0]!.measures.length;
   const messages = warnings();
   const work = child(root, "work");
@@ -439,6 +448,8 @@ function convert(root: Node, reference?: Partial<Counts>) {
   for (const [partIndex, { meta, measures }] of sourceParts.entries()) {
     const instrument = readInstrument(meta, id());
     const { profile } = instrument;
+    const review = partReview(profile.name, measures.length);
+    reviews.push(review);
     project.instruments.push(profile);
     const attrs = child(measures[0]!, "attributes");
     const count = integer((attrs && value(attrs, "staves")) ?? "1", 1, 4, "pautas");
@@ -459,7 +470,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
     for (const [index, input] of measures.entries()) {
       const warn: Warn = message => alert(index, message);
       try {
-        convertBar(input, index, state, { ...instrument, id, warn, source, ...links });
+        convertBar(input, index, state, { ...instrument, id, warn, source: review.source, ...links }, review);
       } catch (error) {
         const message = error instanceof XmlError ? error.message : "Tempo musical inválido.";
         throw new XmlError(error instanceof XmlError ? error.status : 422, location(index) + message);
@@ -493,11 +504,15 @@ function convert(root: Node, reference?: Partial<Counts>) {
       if (sourceParts.length > 1) overrides.push({ partId: part.id, ...settings });
     }
     for (const staff of staves) checkLinks(staff, links, alert);
+    review.result = countProject({ ...project, instruments: [profile], score: { ...project.score, parts: [part] } });
+    for (const key of Object.keys(source) as (keyof Counts)[]) {
+      if (key !== "measures") source[key] += review.source[key];
+    }
   }
   const validated = parseProject(project);
   const report = diff(source, countProject(validated), reference);
   report.warnings.push(...messages.list());
-  return { project: validated, version, report };
+  return { project: validated, version, report: { ...report, parts: reviews } };
 }
 
 export function readXml(bytes: Uint8Array, reference?: Partial<Counts>): ImportedXml {
