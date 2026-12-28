@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { parseProject } from "../../src/core/archive";
+import { staffs } from "../../src/core/model";
+import { example } from "../../tests/core/play/sample";
 import { midiBytes } from "../../src/core/play/midi";
 import { reference } from "../../tests/workers/audio/sample";
 
@@ -40,3 +42,14 @@ mkdirSync("build/qa", { recursive: true });
 writeFileSync("build/qa/ensaio.mid", written);
 writeFileSync("build/qa/ensaio-concerto.mid", concert);
 console.log("I08 · Duas vistas, seis partes e " + written.length + " bytes idênticos.");
+
+// SM-20 · o segundo ritornelo começa com anacruse de uma semínima.
+const lesson = example(4);
+lesson.p.layouts.breaks = [lesson.measures[0]!.id, lesson.measures[2]!.id];
+lesson.measures[1]!.bar = lesson.measures[3]!.bar = "repeatEnd";
+for (const staff of staffs(lesson.p.score)) {
+  const pickup = staff.measures[2]!;
+  pickup.pickup = [1, 4];
+  pickup.voices[0]!.events[0]!.duration = [1, 4];
+}
+writeFileSync("build/qa/exercicios.mid", midiBytes(parseProject(lesson.p)));
