@@ -57,7 +57,7 @@ describe("catálogo das paletas", () => {
     }
     expect(byId.get("tie")?.label).not.toBe(byId.get("slur")?.label);
     expect(commands.filter((item) => item.kind === "duration").map((item) => Number(item.value))).toEqual([
-      1, 2, 4, 8, 16, 32, 64, 128,
+      1, 2, 4, 8, 16, 32, 64, 128, 0.5,
     ]);
   });
 });

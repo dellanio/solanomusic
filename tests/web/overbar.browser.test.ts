@@ -10,7 +10,7 @@ test("SM-16 escolher compasso e tempo no celular, cancelar, confirmar e desfazer
   const location=dialog(page,"Posição na partitura");
   await location.getByLabel("Compasso", {exact:true}).fill("1");
   await location.getByLabel("Tempo", {exact:true}).fill("4");
-  await location.getByLabel("Voz", {exact:true}).selectOption("8");
+  await location.getByRole("combobox", {name:"Voz",exact:true}).selectOption("8");
   await button(page,"Confirmar").tap();
   const original=await current(page);
   expect(original.score.parts[0]!.measures[0]!.voices.length).toBe(8);
