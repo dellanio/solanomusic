@@ -86,6 +86,7 @@ test("SM-36 · rever a pausa da troca, invalidar a confirmação e restaurar a r
   await page.getByRole("combobox",{name:"Vista da partitura"}).selectOption(p.score.parts[1]!.id);
   expect(await messages.count()).toBe(1);
   expect(await messages.first().innerText()).toMatch(/trocar para.*clarinete/i);
+  await page.locator(".staff").first().focus();
   await page.keyboard.press("Control+z");
   expect(await revision(page,p.score.id,1)).toEqual(before);
   await page.keyboard.press("Control+y");
