@@ -84,6 +84,21 @@ test("o trecho e a mistura atual seguem a parte escolhida, sem cabeçalhos ou pr
   });
 });
 
+test("a fila recebe somente os cliques pedidos para o MP3", async () => {
+  const { request, deliver } = client();
+  const options = { format: "mp3" as const, allowSubstitutes: true,
+    mp3Clicks: { countIn: true, metronome: true }, guide: true, speed: 25 };
+  request.mockResolvedValueOnce(status({ format: "mp3", mime: "audio/mpeg", name: "A r18.mp3" }))
+    .mockResolvedValueOnce(file("audio/mpeg", "A r18.mp3", "ID3"));
+  await deliver(freezeExport(project, options, 18));
+  expect(JSON.parse(request.mock.calls[0]![1].body).options).toEqual({
+    allowSubstitutes: true, mp3Clicks: { countIn: true, metronome: true },
+  });
+  request.mockResolvedValueOnce(status()).mockResolvedValueOnce(file());
+  await deliver(freezeExport(project, { ...options, format: "midi" }, 18));
+  expect(JSON.parse(request.mock.calls[2]![1].body).options).toEqual({});
+});
+
 test("a saída completa não transmite a mistura temporária", async () => {
   const { request, deliver } = client();
   const f = freezeExport(project, { format: "midi", scope: "full", mix: { [partId]: { mute: true } } }, 18);
