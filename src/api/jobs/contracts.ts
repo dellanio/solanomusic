@@ -38,6 +38,8 @@ export interface JobOptions {
   maxPending?: number;
   maxBytes?: number;
   now?: () => number;
+  scanQueues?(cursor: string | undefined, limit: number, now: number): Promise<{ owners: string[]; cursor?: string }>;
+  watchQueue?(uid: string, changed: (data: unknown) => void, lost: () => void): () => void;
 }
 
 export const media: Record<Format, [string, string]> = {

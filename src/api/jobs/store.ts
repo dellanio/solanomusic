@@ -230,7 +230,7 @@ export class JobStore {
     if (claim && "jobId" in claim) return claim;
   }
 
-  take(uid: string, timeout: number) {
+  take(uid: string, timeout: number): Promise<Job | { blockedUntil: number } | undefined> {
     return this.edit(uid, ({ jobs, draining }, _tx, now) => {
       if (draining) return { blockedUntil: draining.until };
       let active = jobs.find(item => item.status === "processing");
@@ -252,7 +252,10 @@ export class JobStore {
   }
 
   async owns(uid: string, work: Job) {
-    const raw = await this.db.read(queuePath(uid));
+    return this.matches(await this.db.read(queuePath(uid)), work);
+  }
+
+  matches(raw: unknown, work: Job) {
     if (!raw) return false;
     return state.parse(raw).jobs.some(job => job.jobId === work.jobId &&
       job.status === "processing" && job.attempt === work.attempt && job.deadline > this.now());
