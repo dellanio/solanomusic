@@ -167,8 +167,13 @@ function technical(node: Node, e: MusicEvent, { profile, warn }: Context) {
     const fret = integer(fretValue, 0, 48, "casa");
     const open = profile.strings?.[string - 1];
     const capo = profile.capo ?? 0;
-    if (open === undefined || open + capo + fret !== e.midi || capo + fret > 48) {
-      warn("Posição de TAB sem afinação compatível. Som preservado.");
+    const position = "Na TAB, a corda " + string + " na casa " + fret;
+    if (open === undefined) {
+      warn(position + " não tem afinação definida. Som preservado.");
+    } else if (open + capo + fret !== e.midi) {
+      warn(position + " indica MIDI " + (open + capo + fret) + ". Mantida a altura real MIDI " + e.midi + " sem digitação.");
+    } else if (capo + fret > 48) {
+      warn(position + " excede o limite de 48 casas com o capotraste. Som preservado.");
     } else {
       profile.frets = Math.max(profile.frets ?? 24, capo + fret);
       e.tab = { string, fret };

@@ -101,11 +101,13 @@ export function directions(context: Context, review: (staff: number, at: Fractio
             else warn("Dinâmica sem equivalente — " + dynamic.name + ".");
           }
         } else if (sign.name === "words") {
-          if (commands.some(command => command.label === sign.text.trim()) || speed.begin(node, bar, start, sign.text.trim())) continue;
-          attach(event => {
+          const words = sign.text.trim();
+          if (commands.some(command => command.label === words)) continue;
+          const keep = () => attach(event => {
             if (event.text) warn("Várias indicações de texto na mesma nota.");
             else event.text = sign.text;
           });
+          if (!speed.begin(node, bar, start, words, keep)) keep();
         } else if (sign.name === "segno" || sign.name === "coda") {
           attach(event => mark(event, sign.name));
         } else if (sign.name === "rehearsal") {

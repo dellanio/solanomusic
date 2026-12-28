@@ -8,7 +8,7 @@ import { inspectArchive, type XmlFormat } from "./limits";
 import { barline, directions } from "./xml-directions";
 import { XmlError, all, child, integer, invalid, over, required, tree, value, type Node } from "./xml-nodes";
 import { annotations, chordTone, countNote, mark, readInstrument, readPitch, readTuning, type Context } from "./xml-notes";
-import { major, minor, normalTypes, readClef, warnings, type Warn } from "./xml-values";
+import { major, minor, normalTypes, readClef, tabPlayback, warnings, type Warn } from "./xml-values";
 
 export type ImportedXml = {
   project: Project; format: XmlFormat; version: string; report: XmlReport & { parts: PartReview[] };
@@ -509,7 +509,9 @@ function convert(root: Node, reference?: Partial<Counts>) {
     for (const [index, input] of measures.entries()) {
       const warn: Warn = message => alert(index, message);
       try {
+        const firstTab = !review.source.tabs;
         convertBar(input, index, state, { ...instrument, id, warn, source: review.source, ...links }, review);
+        if (firstTab && review.source.tabs && profile.strings) tabPlayback(profile, warn);
       } catch (error) {
         const message = error instanceof XmlError ? error.message : "Tempo musical inválido.";
         throw new XmlError(error instanceof XmlError ? error.status : 422, location(index) + message);
