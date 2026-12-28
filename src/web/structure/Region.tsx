@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { usePreviewFocus } from "./usePreviewFocus";
 import type { Project } from "../../core/archive";
 import { partFor, staffs } from "../../core/model";
 import { previewRegion, type Layer, type RegionAction, type RegionPreview, type RegionSelection } from "../../core/selection/region";
@@ -49,8 +50,7 @@ const noteNames = ["Dó", "Dó♯", "Ré", "Ré♯", "Mi", "Fá", "Fá♯", "Sol
 const pitch = (midi: number) => noteNames[((midi % 12) + 12) % 12]! + (Math.floor(midi / 12) - 1);
 
 function Preview({ result }: { result: RegionPreview }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { ref.current?.focus(); }, [result]);
+  const ref = usePreviewFocus(result);
   const first = result.sounds[0];
   return <div className="ms-preview" tabIndex={-1} ref={ref} role="region" aria-label="Prévia da região">
     <strong>{result.summary}</strong>

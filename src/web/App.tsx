@@ -149,7 +149,10 @@ function Modal({
         const box=field.getBoundingClientRect();
         const actions=event.currentTarget.querySelector<HTMLElement>(".modal-actions");
         if (!actions) return;
-        if (box.bottom+8 > actions.getBoundingClientRect().top)
+        const heading=event.currentTarget.querySelector<HTMLElement>(".modal-heading");
+        const obscured=heading && !heading.contains(field) && getComputedStyle(heading).position==="sticky" &&
+          box.top < heading.getBoundingClientRect().bottom+4;
+        if (obscured || box.bottom+8 > actions.getBoundingClientRect().top)
           field.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
       }}
       onCancel={(event) => {
