@@ -14,7 +14,7 @@ function inspect(mode: "lmms" | "rosegarden" | "compare", input: string | Buffer
 }
 
 test("I08 · LMMS lê notas na posição do padrão, bpm automatizado e fórmulas a 48 PPQ", () => {
-  const mmp = `<multimedia-project type="song">
+  const mmp = `<lmms-project type="song">
     <head timesig_numerator="4" timesig_denominator="4"><bpm id="17" value="120"/></head>
     <song><trackcontainer>
       <track type="0" name="Flauta"><instrumenttrack/>
@@ -25,7 +25,7 @@ test("I08 · LMMS lê notas na posição do padrão, bpm automatizado e fórmula
         <automationpattern><time pos="0" value="7"/><object id="22"/></automationpattern>
       </track>
     </trackcontainer></song>
-  </multimedia-project>`;
+  </lmms-project>`;
   expect(inspect("lmms", mmp)).toMatchObject({
     names: ["Flauta"], notes: [[4800, 5280, 72, "Flauta", null]],
     tempos: [[0, 500000], [3840, 666667]], meters: [[0, 4, 4]],
@@ -73,7 +73,7 @@ test("I08 · separa perda de encerramento e andamento de canal não observável"
 });
 
 test("I08 · projeto vazio, duração nula e arquivo truncado impedem a prova", () => {
-  expect(() => inspect("lmms", "<multimedia-project><head/><song/></multimedia-project>")).toThrow();
+  expect(() => inspect("lmms", "<lmms-project><head/><song/></lmms-project>")).toThrow();
   expect(() => inspect("rosegarden", gzipSync("<rosegarden-data/>").subarray(0, 9))).toThrow();
   const rg = `<rosegarden-data><composition><track id="1" label="Som"/></composition>
     <segment start="0" track="1"><event type="note" duration="0">

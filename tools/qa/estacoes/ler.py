@@ -30,7 +30,7 @@ def tempo(bpm):
 
 
 def lmms(data):
-    root = document(data, "multimedia-project")
+    root = document(data, "lmms-project")
     head = root.find("head")
     if head is None or root.find("song") is None:
         raise ValueError("Projeto LMMS incompleto")
