@@ -28,7 +28,7 @@ test("SM-52 · o glifo ausente leva ao tempo e à parte da folha original, sem g
   await page.screenshot({path:"build/qa/prova-alerta-360.png",scale:"css"});
   await issue.tap();
   expect(await page.getByLabel("Vista da partitura").inputValue()).toBe(clarinet.id);
-  expect(await button(page,"Ir para compasso e tempo").innerText()).toMatch(/Compasso 5.*Tempo 2/i);
+  expect(await button(page,"Ir para compasso e tempo").innerText()).toMatch(/Compasso 5\s+Tempo 2/i);
   expect(await current(page)).toEqual(p);
   await button(page,"Voltar à prova").tap();
   await issue.waitFor();

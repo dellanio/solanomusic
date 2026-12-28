@@ -14,6 +14,8 @@ import { instrumentFor } from "../music";
 import { ScoreSheet } from "../ScoreSheet";
 import { downloadFile } from "./deliver";
 import type { Delivery, Destination } from "./useDelivery";
+import type { ProofIssue, ProofView } from "./checkProof";
+import { ProofWarnings,useProofWarnings } from "./ProofWarnings";
 import "./export.css";
 
 type Props={
@@ -28,6 +30,8 @@ type Props={
   drive:()=>void;
   print:()=>void;
   layout:()=>void;
+  revisit:ProofView|null;
+  reveal:(issue:ProofIssue,view:ProofView)=>void;
 };
 
 const sizes=new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1});
@@ -59,13 +63,13 @@ function Receipt({delivery}:{delivery:Delivery}) {
   </section>;
 }
 
-export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,account,confirmed,delivery,close,drive,print,layout}:Props) {
-  const [exercise,setExercise]=useState(-1);
+export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,account,confirmed,delivery,close,drive,print,layout,reveal,revisit}:Props) {
+  const [exercise,setExercise]=useState(()=>revisit?.block?exercises(full).findIndex(e=>e.block.id===revisit.block):-1);
   const blocks=useMemo(()=>exercises(full),[full]);
   const p=useMemo(()=>exercise<0?full:isolateExercise(full,exercise),[full,exercise]);
-  const [part,setPart]=useState(initial??"");
+  const [part,setPart]=useState(()=>revisit && (!revisit.part||full.score.parts.some(t=>t.id===revisit.part))?revisit.part:initial??"");
   const partId=part||undefined;
-  const [showProof,setShowProof]=useState(false);
+  const [showProof,setShowProof]=useState(Boolean(revisit));
   const [scope,setScope]=useState<"full"|"current">("full");
   const [destination,setDestination]=useState<Destination>("download");
   const [remote,setRemote]=useState(()=>Boolean(confirmed && navigator.onLine));
@@ -80,6 +84,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
   const active=p.score.parts.find(item=>item.id===part)??p.score.parts[0]!;
   const setting=layoutFor(p,partId);
   const pages=useMemo(()=>proofPlan(p,partId),[p,partId]);
+  const report=useProofWarnings({project:p,pages,individual:Boolean(partId)||p.score.parts.length===1,visible:showProof});
   const chosen=useMemo(()=>resolveMix(p,mix,scope,part?[part]:[]),[p,mix,scope,part]);
   const [estimate,warnings]=useMemo(()=>{
     try {
@@ -118,7 +123,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
     const Icon=all?Archive:icons[format];
     const name=toDrive?"Salvar "+label+" no Drive":"Baixar "+label;
     return <button type="button" className="output-file" aria-label={name} title={name}
-      disabled={busy || (format==="mp3" && (!allow || !chosen.length)) || toDrive && !account?.drive}
+      disabled={busy || (format==="pdf" && !all && report.blocked) || (format==="mp3" && (!allow || !chosen.length)) || toDrive && !account?.drive}
       onClick={()=>startExport(format,all)}>
       <Icon size={20} aria-hidden="true"/>
       <span><b>{label}</b><small>{description}</small></span>
@@ -172,7 +177,10 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
       </div>
       <p>{setting.paper??"A4"} · {setting.landscape?"paisagem":"retrato"} · {setting.margin??15} mm · {p.layouts.view==="written"?"altura escrita":"som real"}
         {partId && " · tom "+(pages[0]?.[0]?.staves[0]?.measures[0]?.key??"C")}</p>
-      {showProof && <div className="export-preview" role="region" tabIndex={0} aria-label="Prova de impressão">
+      {showProof && <ProofWarnings key={JSON.stringify([exercise,part])} issues={report.issues}
+        full={full} offset={blocks[exercise]?.first??0} failed={report.failed}
+        reveal={issue=>reveal(issue,{part,block:blocks[exercise]?.block.id})}/>}
+      {showProof && <div ref={report.ref} className="export-preview" role="region" tabIndex={0} aria-label="Prova de impressão">
         <div inert className="proof-scale">
           <ScoreSheet project={p} pages={pages} partId={partId} active={active} printing={true}
             voice={0} cursor={null} selected={[]} onPick={noop} onStaff={noop} onTitle={noop} onInstrument={noop}/>

@@ -4,6 +4,8 @@ import {
   type PDFFont,
 } from "pdf-lib";
 
+import { musicSymbols as special } from "../../layout/glyphs";
+
 export type Typeface = "body" | "title" | "subtitle" | "music";
 export type Printable = {
   type:"text"; x:number; y:number; font:Typeface; size:number; value:string; knockout?:boolean; white?:boolean;
@@ -16,10 +18,6 @@ export type Resources = Record<Typeface, Uint8Array>;
 
 const ink=rgb(0.065,0.07,0.07);
 const white=rgb(1,1,1);
-const special = new Map([
-  [0x266d,0xe260],[0x266e,0xe261],[0x266f,0xe262],[0x2669,0xe1d5],[0x266a,0xe1d7],
-  [0x1d12a,0xe263],[0x1d12b,0xe264],
-]);
 function missing(point:number, index:number):never {
   const hex=point.toString(16).padStart(4,"0").toUpperCase();
   throw new Error("Falta o glifo U+"+hex+" na página "+(index+1)+". Substitua o caractere antes de gerar o PDF.");

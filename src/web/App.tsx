@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { useDelivery } from "./export/useDelivery";
 import { ExportPanel } from "./export/ExportPanel";
+import type { ProofIssue, ProofView } from "./export/checkProof";
 import { ImportPanel } from "./import/ImportPanel";
 import { parseProject, type Project } from "../core/archive";
 import { compare, sum, type Fraction } from "../core/time";
@@ -291,6 +292,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const desk=useWorkspace(width,account);
   const mobile = desk.mobile;
   const [single, setSingle] = useState(false);
+  const [revisit,setRevisit]=useState<ProofView|null>(null);
   const staff = staffOf(p,pos.voiceId);
   const part = partFor(p.score,staff.id);
   const ms = staff.measures;
@@ -351,6 +353,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const { stop, togglePlay, sounding } = player;
   const delivery=useDelivery(account,notify);
   function open(which: Panel | null) {
+    if(panel==="export" && !which) setRevisit(null);
     setIssue("");
     if (which !== "import") setSource(null);
     if (which!=="span") setSpan(null);
@@ -398,6 +401,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     future.current = [];
     clipboard.current = null;
     setSingle(false);
+    setRevisit(null);
     setReadView(null);
     setRehearsal(defaultRehearsal);
     setInput(defaults);
@@ -517,6 +521,24 @@ export function App({ account, interrupted }: { account: Account | null; interru
       setSpan(null);
       if(!fromMidi)open(null);
     } catch(error){fail(error);}
+  }
+  function revealProof(item:ProofIssue,view:ProofView) {
+    const line=staffs(p.score).find(s=>s.id===item.staffId);
+    const target=line?.measures.find(m=>m.id===item.measureId);
+    if(!target?.voices.some(v=>v.id===item.voiceId)) {
+      notify("O compasso mudou. Reabra a prova.");
+      return;
+    }
+    setSingle(Boolean(view.part));
+    select({voiceId:item.voiceId,start:item.start,ids:[]});
+    open(item.title && !view.block?"rename":null);
+    setRevisit(view);
+    if(item.title && !view.block) return;
+    requestAnimationFrame(()=>{
+      document.querySelector<HTMLElement>(".statusbar .position")?.focus({preventScroll:true});
+      workspace.current?.querySelector<SVGGElement>('[data-measure-id="'+CSS.escape(target.id)+'"]')
+        ?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+    });
   }
   function jump(staffId:string,index:number,voice:number,start:Fraction) {
     const active=staffs(p.score).find(s=>s.id===staffId);
@@ -995,8 +1017,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
             <Save size={18} />
             Salvar
           </Tool>
-          <Tool name="Exportar" cls="primary export" click={() => open("export")}>
-            <Download size={18} /> {delivery.status?.busy?"Gerando…":"Exportar"} <ChevronDown size={15} />
+          <Tool name={revisit?"Voltar à prova":"Exportar"} cls="primary export" click={() => open("export")}>
+            <Download size={18} /> {delivery.status?.busy?"Gerando…":revisit?"Voltar à prova":"Exportar"} <ChevronDown size={15} />
           </Tool>
           <Tool
             name="Conta e sincronização"
@@ -1333,10 +1355,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
               </Tool>
             </div>
           )}
-          {panel === "export" && <ExportPanel
+          {panel === "export" && <ExportPanel reveal={revealProof} revisit={revisit}
             p={display} nativeProject={p} partId={partId} account={account} delivery={delivery} mix={rehearsal.mix}
             confirmed={account?.sync.confirmedRevision(p.score.id)}
-            close={()=>open(null)} drive={()=>shelf("Drive")} layout={()=>open("settings")}
+            close={()=>{setRevisit(null);open(null);}} drive={()=>shelf("Drive")} layout={()=>open("settings")}
             print={()=>{open(null);window.setTimeout(()=>window.print(),100);}}/>}
           {panel === "help" && (
             <>
