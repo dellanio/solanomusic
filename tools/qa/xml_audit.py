@@ -1,0 +1,310 @@
+"""Auditoria local de cinco controles sintéticos. --prepare baixa somente os XSD."""
+import argparse
+import base64
+from collections import Counter
+import hashlib
+from importlib.metadata import version
+from io import BytesIO
+import json
+from pathlib import Path
+import subprocess
+from urllib.request import urlopen
+from zipfile import ZipFile, ZIP_STORED
+
+from lxml import etree
+import mido
+import verovio
+
+XSD = Path("build/xml-xsd")
+OUT = Path("build/qa/xml")
+REVISION = "799e2defb2ece0ae7bafe08dcbcac25b2c631d53"  # w3c-cg/musicxml v4.0
+BLOBS = {
+    "musicxml": "2f2d116e94095cf069a1b3daf3691297b83106d1",
+    "container": "f006381673086634366fbfddeb914af0849d929f",
+    "xml": "eeb9db56093d2382951cbcd1b61c2ccd9d674c92",
+    "xlink": "7b5e5e831189fcc5952c69aad52bc353125eb7bd",
+}
+
+# Ordem do documento, por parte e compasso. Cada tupla delimita voz, início,
+# duração em terços de semínima e som MIDI real. Pausa = None, ornamento = 0 de duração.
+EXPECTED = {
+    "ornamentos": [[
+        [(1, 0, 0, 67), (1, 0, 1, 62), (1, 1, 1, 64), (1, 2, 1, 65), (1, 3, 6, 67), (1, 9, 3, 69)],
+        [(1, 0, 12, 72)],
+    ]],
+    "versos": [[
+        [(1, 0, 3, 60), (1, 3, 3, None), (1, 6, 3, 62), (1, 9, 3, 64), (2, 0, 12, 48)],
+        [(1, 0, 3, 65), (1, 3, 3, 67), (1, 6, 3, 67), (1, 9, 3, 69), (2, 0, 12, 50)],
+    ]],
+    "cordas": [[[(1, 0, 12, 62), (1, 0, 12, 66), (1, 0, 12, 69)]]],
+    "bateria": [[[
+        (1, 0, 0, 42), (1, 0, 3, 38), (1, 3, 3, 37), (1, 6, 3, 42), (1, 9, 3, 46), (2, 0, 12, 36),
+    ]]],
+    "conjunto": [
+        [[(1, 0, 12, 60)]], [[(1, 0, 12, 60)]], [[(1, 0, 12, 72)]],
+        [[(1, 0, 12, 48), (5, 0, 12, 36)]], [[(1, 0, 12, 60)]], [[(1, 0, 12, 38)]],
+    ],
+}
+
+
+def require(valid, message):
+    if not valid:
+        raise ValueError(message)
+
+
+def schema_bytes(name, prepare=False):
+    path = XSD / (name + ".xsd")
+    if prepare:
+        url = f"https://raw.githubusercontent.com/w3c-cg/musicxml/{REVISION}/schema/{name}.xsd"
+        with urlopen(url, timeout=30) as remote:
+            data = remote.read(512 * 1024)
+    else:
+        data = path.read_bytes()
+    # Conferir o identificador de blob publicado pelo repositório do W3C.
+    blob = b"blob " + str(len(data)).encode("ascii") + b"\0" + data
+    require(hashlib.sha1(blob, usedforsecurity=False).hexdigest() == BLOBS[name], f"XSD divergente: {name}")
+    if prepare:
+        XSD.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    return data
+
+
+class LocalOnly(etree.Resolver):
+    def resolve(self, url, public_id, context):
+        for name in ("xml", "xlink"):
+            if url == f"http://www.musicxml.org/xsd/{name}.xsd":
+                return self.resolve_string(schema_bytes(name), context)
+        raise ValueError("Importação de recurso externo fora da lista de XSD.")
+
+
+def parse(data):
+    parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False)
+    parser.resolvers.add(LocalOnly())
+    return etree.fromstring(data, parser)
+
+
+def check_package(packed, plain, schema):
+    with ZipFile(BytesIO(packed)) as archive:
+        files = archive.infolist()
+        require(len(files) == 3 and sum(f.file_size for f in files) <= 256 * 1024, "Tamanho do MXL de controle")
+        first = files[0]
+        require(first.filename == "mimetype" and first.compress_type == ZIP_STORED and not first.extra, "Entrada mimetype")
+        require(archive.read(first) == b"application/vnd.recordare.musicxml", "Tipo MXL")
+        container = parse(archive.read("META-INF/container.xml"))
+        schema.assertValid(container)
+        root = container.find("./rootfiles/rootfile")
+        require(root.get("media-type") == "application/vnd.recordare.musicxml+xml", "Tipo de raiz do MXL")
+        require(root.get("full-path") == "score.musicxml" and archive.read(root.get("full-path")) == plain,
+                "Documento raiz do MXL diferente do XML")
+
+
+def pitch(node, prefix=""):
+    octave = int(node.findtext(prefix + "octave"))
+    step = node.findtext(prefix + "step")
+    alter = int(node.findtext(prefix + "alter", "0"))
+    return 12 * (octave + 1) + "C D EF G A B".index(step) + alter
+
+
+def timeline(doc):
+    kit = {s.get("id"): int(s.findtext("midi-unpitched")) - 1
+           for s in doc.xpath("part-list/score-part/midi-instrument[midi-unpitched]")}
+    parts = []
+    for part in doc.findall("part"):
+        bars = []
+        divisions, offset = 1, 0
+        for bar in part.findall("measure"):
+            cursor, onset, events = 0, 0, []
+            for element in bar:
+                if element.tag == "attributes":
+                    divisions = int(element.findtext("divisions", str(divisions)))
+                    transpose = element.find("transpose")
+                    if transpose is not None:
+                        offset = int(transpose.findtext("chromatic")) + 12 * int(transpose.findtext("octave-change", "0"))
+                if element.tag not in {"backup", "forward", "note"}:
+                    continue
+                length, remainder = divmod(int(element.findtext("duration", "0")) * 3, divisions)
+                require(not remainder, "Resolução inesperada")
+                if element.tag in {"backup", "forward"}:
+                    cursor += -length if element.tag == "backup" else length
+                    continue
+                voice = int(element.findtext("voice"))
+                staff = int(element.findtext("staff"))
+                require(staff == (2 if voice == 5 else 1), "Voz em pauta incorreta")
+                if element.find("chord") is None:
+                    onset = cursor
+                    cursor += length
+                sound = None
+                if element.find("pitch") is not None:
+                    sound = pitch(element.find("pitch")) + offset
+                elif element.find("unpitched") is not None:
+                    sound = kit[element.find("instrument").get("id")]
+                events.append((voice, onset, length, sound))
+            bars.append(events)
+        parts.append(bars)
+    return parts
+
+
+def notation(name, doc):
+    q = doc.xpath
+    if name == "ornamentos":
+        require(q("//grace/@slash") == ["yes"] and len(q("//time-modification[actual-notes=3 and normal-notes=2]")) == 3,
+                "Apojatura e tercina")
+        require(q("//tuplet/@type") == ["start", "stop"], "Extremos da tercina")
+        require([e.tag for e in q("//ornaments/*")] == ["trill-mark", "mordent", "turn"], "Sinais de ornamento")
+    if name == "versos":
+        require(q("//lyric[@number='1']/text/text()") == ["Ne", "ve", "Luz"], "Estrofe 1")
+        require(q("//lyric[@number='2']/text/text()") == ["Sol", "a", "zul"], "Estrofe 2")
+        require(q("//lyric/syllabic/text()") == ["begin", "single", "end", "begin", "end", "single"], "Divisão silábica")
+        require(q("//extend/@type") == ["start", "continue", "stop"], "Melisma")
+        require(len(set(q("//slur[@type='start']/@number"))) == 2 and len(q("//slur[@type='stop']")) == 2,
+                "Ligaduras de expressão entre compassos")
+        require(q("//tie/@type") == q("//tied/@type") == ["start", "stop"], "Ligadura de duração")
+    if name == "cordas":
+        strings = {int(n.get("line")): pitch(n, "tuning-") for n in q("//staff-tuning")}
+        require(strings == dict(enumerate((40, 45, 50, 55, 59, 64), 1)) and q("//capo/text()") == ["2"], "Afinação")
+        fingering = [(int(n.findtext("string")), int(n.findtext("fret"))) for n in q("//technical")]
+        require(fingering == [(4, 10), (1, 0), (2, 8)], "TAB do acorde")
+    if name == "bateria":
+        require(len(q("//unpitched")) == 6 and not q("//pitch"), "Percussão afinada por engano")
+        require(q("//note/notehead/text()") == ["x", "x", "x", "circle-x"], "Cabeças da bateria")
+        require(set(q("//midi-channel/text()")) == {"10"}, "Canal da bateria")
+    if name == "conjunto":
+        require(q("//part[4]/measure/attributes/staves/text()") == ["2"], "Piano em duas pautas")
+        require(q("//part[4]/measure/attributes/clef/sign/text()") == ["G", "F"], "Claves do piano")
+        require(q("//part/measure/note/pitch/step/text()") == ["D", "A", "C", "C", "C", "C"], "Alturas escritas")
+        require(q("//part[5]//lyric/text/text()") == ["Lá"] and q("//part[4]//root-step/text()") == ["C"], "Voz e cifra")
+
+
+def inspect_reader(source):
+    # loadFile entrega também o contêiner MXL diretamente ao leitor.
+    reader = verovio.toolkit()
+    require(reader.loadFile(str(source)), "Verovio não abriu " + source.name)
+    pages = reader.getPageCount()
+    require(pages and "<svg" in reader.renderToSVG(1), "Página ausente no Verovio")
+    mei = parse(reader.getMEI().encode("utf-8"))
+    nodes = mei.xpath("//*[local-name()='music']//*")
+    counts = Counter(etree.QName(e).localname for e in nodes if isinstance(e.tag, str))
+    played = mido.MidiFile(file=BytesIO(base64.b64decode(reader.renderToMIDI())))
+    attacks = []
+    for track in played.tracks:
+        tick = 0
+        for event in track:
+            tick += event.time
+            if event.type == "note_on" and event.velocity:
+                attacks.append([tick, event.note, event.channel + 1])
+    return {
+        "pages": pages,
+        "mei": {k: counts[k] for k in (
+            "measure", "staff", "layer", "note", "rest", "slur", "tie", "syl", "tuplet", "trill", "turn", "mordent",
+        )},
+        "grace": len(mei.xpath("//*[local-name()='note'][@grace]")),
+        "lyrics": [e.text for e in mei.xpath("//*[local-name()='syl']") if e.text],
+        "tablature": [[e.get("tab.course"), e.get("tab.fret")] for e in mei.xpath("//*[@tab.fret]")],
+        "ppq": played.ticks_per_beat,
+        "attacks": sorted(attacks),
+    }
+
+
+def reader_differences(name, data):
+    # Não confundir perda na leitura do destino com arquivo estruturalmente inválido.
+    warnings = []
+    def compare(label, actual, expected):
+        if actual != expected:
+            warnings.append({"field": label, "expected": expected, "observed": actual})
+
+    mei = data["mei"]
+    if name == "ornamentos":
+        for key in ("tuplet", "trill", "mordent", "turn"):
+            compare(key, mei[key], 1)
+        compare("grace", data["grace"], 1)
+    if name == "versos":
+        compare("slur", mei["slur"], 2)
+        compare("tie", mei["tie"], 1)
+        compare("lyrics", sorted(data["lyrics"]), sorted(["Ne", "ve", "Luz", "Sol", "a", "zul"]))
+    if name == "cordas":
+        compare("tab.course/tab.fret", sorted(data["tablature"]), [["1", "0"], ["2", "8"], ["4", "10"]])
+    if name == "bateria":
+        compare("grace", data["grace"], 1)
+    if name != "ornamentos":
+        # O segundo ataque de Sol em versos é uma continuação de ligadura.
+        expected = {"versos": [48, 50, 60, 62, 64, 65, 67, 69], "cordas": [62, 66, 69],
+                    "bateria": [36, 37, 38, 42, 42, 46], "conjunto": [36, 38, 48, 60, 60, 60, 72]}
+        compare("midi", sorted(event[1] for event in data["attacks"]), expected[name])
+    return warnings
+
+
+def audit():
+    schemas = {key: etree.XMLSchema(parse(schema_bytes(key))) for key in ("musicxml", "container")}
+    reloaded = json.loads((OUT / "reabertura.json").read_text(encoding="utf-8"))
+    result = {
+        "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        "versions": {package: version(package) for package in ("lxml", "mido", "verovio")},
+        "schemaRevision": REVISION,
+        "schemaSha256": {key: hashlib.sha256(schema_bytes(key)).hexdigest() for key in BLOBS},
+        "controls": {},
+    }
+    failures = []
+    for name, expected in EXPECTED.items():
+        record = {"failures": []}
+        result["controls"][name] = record
+        xml, mxl = (OUT / (name + "." + ext) for ext in ("musicxml", "mxl"))
+        plain, packed = xml.read_bytes(), mxl.read_bytes()
+        record["sha256"] = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in (xml, mxl)}
+        def check(label, action):
+            try:
+                action()
+            except Exception as exc:
+                failure = f"{name} / {label}: {exc}"
+                record["failures"].append(failure)
+                failures.append(failure)
+                print("SM_XML ERRO", failure, flush=True)
+            else:
+                record[label] = True
+
+        doc = parse(plain)
+        check("scoreXsd", lambda: schemas["musicxml"].assertValid(doc))
+        check("mxl", lambda: check_package(packed, plain, schemas["container"]))
+        check("timeline", lambda: require(timeline(doc) == expected, "Altura, voz, início ou duração"))
+        check("notation", lambda: notation(name, doc))
+        samples = [r for r in reloaded if r["filename"] in (xml.name, mxl.name)]
+        check("roundTrip", lambda: require(len(samples) == 2 and all(
+            not r["report"]["losses"] and r["report"]["result"] == r["expected"] for r in samples
+        ), "Perdas na reabertura"))
+        if not (record.get("scoreXsd") and record.get("mxl")):
+            continue
+
+        def reader():
+            data = inspect_reader(xml)
+            record["verovio"] = data
+            require(inspect_reader(mxl) == data, "Leituras distintas de XML e MXL")
+            mei = data["mei"]
+            require(mei["measure"] == len(expected[0]), "Quantidade de compassos no destino")
+            require(mei["note"] == sum(e[3] is not None for part in expected for bar in part for e in bar),
+                    "Quantidade de notas no destino")
+            require(mei["staff"] == (7 if name == "conjunto" else len(expected[0])), "Quantidade de pautas no destino")
+            if name == "ornamentos":
+                require(any(tick == 4 * data["ppq"] and midi == 72 for tick, midi, _ in data["attacks"]),
+                        "I09: início do segundo compasso")
+            if name == "versos":
+                require(mei["layer"] == 4, "Vozes no destino")
+            record["readerDifferences"] = reader_differences(name, data)
+            print("SM_XML LEITOR", name, json.dumps(data, ensure_ascii=False), flush=True)
+            for item in record["readerDifferences"]:
+                print("SM_XML REVISAR", name, json.dumps(item, ensure_ascii=False), flush=True)
+        check("reader", reader)
+
+    path = OUT / "auditoria.json"
+    path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print("SM_XML", path, result["versions"], len(failures), "falhas")
+    if failures:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--prepare", action="store_true", help="Baixar e verificar somente o esquema MusicXML 4.0.")
+    if args.parse_args().prepare:
+        for key in BLOBS:
+            print("SM_XML XSD", key, hashlib.sha256(schema_bytes(key, True)).hexdigest())
+    else:
+        audit()

@@ -250,3 +250,50 @@ jobs:
           path: build/qa/
           if-no-files-found: ignore
           retention-days: 14
+  interchange:
+    name: Conferir MusicXML e MXL em leitores independentes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar a prova
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Eq '\[(validar-xml|validar-p0)\]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Conferir MusicXML e MXL em leitores independentes
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit --engine-strict
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: lxml==6.2.1 verovio==6.5.0 mido==1.3.3
+          .venv/bin/python tools/qa/xml_audit.py --prepare
+          npx tsx tools/qa/xml.ts
+          .venv/bin/python tools/qa/xml_audit.py
+      - name: Conservar medições do controle sintético
+        if: always() && steps.mode.outputs.measure == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for path in Path("build/qa").glob("xml/*.json"):
+              data=base64.b64encode(path.read_bytes()).decode()
+              for i in range(0,len(data),3000):
+                  print("SM_COLETA",path.name,i,data[i:i+3000])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: prova-interchange
+          retention-days: 14
+          path: build/qa/
+          if-no-files-found: ignore
