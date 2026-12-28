@@ -68,6 +68,7 @@ import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
 import { Keyboard as MidiKeyboard } from "./input/Keyboard";
 import { stepInput } from "./input/midi";
+import { Polyphony } from "./ensemble/Polyphony";
 import { Exercises } from "./sheet/Exercises";
 import { instrumentFor, staffOf } from "./music";
 import { initial, library, save, prefix } from "./storage";
@@ -93,6 +94,7 @@ const titles = {
   hit: "Mapa de percussão",
   measures: "Estrutura dos compassos",
   region: "Editar região",
+  polyphony: "Filtrar e fundir vozes",
   position: "Posição na partitura",
   span: "Conferir duração",
   tuplet: "Quiáltera personalizada",
@@ -704,7 +706,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       if (panel==="settings" || panel==="import" || panel==="export") return;
-      if (panel==="midi" || panel==="measures" || panel==="span" || panel==="region") return;
+      if (panel==="midi" || panel==="measures" || panel==="span" || panel==="region" || panel==="polyphony") return;
       if (panel === "mixer") {
         setRehearsal(readRehearsal(p,data));
         setVolume(Number(value) / 100);
@@ -1094,6 +1096,18 @@ export function App({ account, interrupted }: { account: Account | null; interru
             onJump={index=>{open(null);jump(staff.id,index,voice,[0,1]);}}/>}
           {panel==="tuplet" && <TupletFields bar={printedNumber} voice={voice+1}/>}
           {panel==="position" && <PositionFields bars={ms} index={count-1} voice={voice} at={pos.start} instrument={inst.name}/>}
+          {panel==="polyphony" && <Polyphony p={p} staffId={staff.id} index={count-1} voice={voice}
+            start={pos.start} onSelect={pos=>{select(pos);open(null);}} onCancel={()=>open(null)}
+            onApply={({project,voiceId,start,ids})=>{
+              try {
+                change(d=>{
+                  d.score=structuredClone(project.score);
+                  d.score.revision=p.score.revision;
+                  return {voiceId,start,ids};
+                });
+                open(null);
+              } catch(err) { fail(err); }
+            }}/>}
           {panel==="region" && <Region p={p} staffId={staff.id} index={count-1} voice={voice}
             start={pos.start} onCancel={()=>open(null)} onApply={({project,voiceId,start,ids})=>{
               try {
@@ -1138,6 +1152,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
                 <Plus size={17}/> Compassos
               </Tool>
               <Tool name="Região" cls="outline" click={()=>open("region")}>Região</Tool>
+              <Tool name="Filtrar e fundir vozes" cls="outline" click={()=>open("polyphony")}>
+                Filtrar e fundir vozes
+              </Tool>
               <LayoutSettings p={p} partId={partId}
                 onApply={form=>{try{change(d=>updateLayout(d,partId,form));open(null);}catch(err){fail(err);}}}
                 onReset={()=>{try{change(d=>applyOverride(d,partId,null));open(null);}catch(err){fail(err);}}}/>
@@ -1265,7 +1282,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             </div>
           )}
           {issue && <p role="alert">{issue}</p>}
-          {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region"].includes(panel) && (
+          {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region", "polyphony"].includes(panel) && (
             <div className="modal-actions">
               <button type="button" onClick={() => open(null)}>
                 Cancelar
