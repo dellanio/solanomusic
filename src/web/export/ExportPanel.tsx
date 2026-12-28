@@ -46,8 +46,10 @@ function Receipt({delivery}:{delivery:Delivery}) {
     </details>}
     <div className="pair">
       {file && <button type="button" className="outline" onClick={()=>downloadFile(file)}>Baixar a mesma revisão</button>}
-      {retry && <button type="button" className="primary" onClick={delivery.again}>
+      {retry && <button type="button" className="primary" onClick={()=>delivery.again()}>
         {file?"Conectar e enviar ao Drive":"Repetir esta revisão"}</button>}
+      {retry && !file && task.remote && <button type="button" className="outline"
+        onClick={()=>delivery.again(true)}>Gerar neste aparelho</button>}
       {!item.sending && <button type="button" onClick={delivery.cancel}>{item.busy?"Cancelar exportação":"Dispensar"}</button>}
     </div>
   </section>;
@@ -59,6 +61,7 @@ export function ExportPanel({p,partId:initial,mix,account,confirmed,delivery,clo
   const [showProof,setShowProof]=useState(false);
   const [scope,setScope]=useState<"full"|"current">("full");
   const [destination,setDestination]=useState<Destination>("download");
+  const [remote,setRemote]=useState(()=>Boolean(confirmed && navigator.onLine));
   const [allow,setAllow]=useState(false);
   const [linear,setLinear]=useState(false);
   const [clip,setClip]=useState(false);
@@ -98,7 +101,7 @@ export function ExportPanel({p,partId:initial,mix,account,confirmed,delivery,clo
       };
       const frozen=freezeExport(p,options,revision);
       close();
-      void delivery.run({frozen,destination});
+      void delivery.run({frozen,destination,remote:Boolean(confirmed && account && remote)});
     } catch(e) {
       setError(e instanceof Error && e.name!=="ZodError"?e.message:"Confira as opções da exportação.");
     }
@@ -129,6 +132,10 @@ export function ExportPanel({p,partId:initial,mix,account,confirmed,delivery,clo
     {toDrive && (account?.drive ? <p>{account.email} · Meu Drive
       {!account.drive.connected && " · Conecte o Drive para enviar a cópia pronta."}</p> :
       <button type="button" className="outline" onClick={drive}>Configurar Google Drive</button>)}
+    {confirmed && account && <label className="flag">
+      <input type="checkbox" checked={remote} onChange={e=>setRemote(e.target.checked)}/>
+      Processar na conta · revisão {confirmed}
+    </label>}
     <Receipt delivery={delivery}/>
     {error && <p role="alert">{error}</p>}
     <label>Grade ou parte

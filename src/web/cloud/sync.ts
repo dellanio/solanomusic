@@ -28,6 +28,11 @@ export class Sync {
     private api: Pick<CloudApi, "append" | "read">,
   ) {}
   snapshot = () => this.state;
+  confirmedRevision(scoreId: string): number | undefined {
+    const { base, pending, sending, conflict, localError } = this.state;
+    return !this.disposed && this.active === scoreId && base > 0 &&
+      !pending && !sending && !conflict && !localError ? base : undefined;
+  }
   subscribe = (cb: () => void) => {
     this.listeners.add(cb);
     return () => {

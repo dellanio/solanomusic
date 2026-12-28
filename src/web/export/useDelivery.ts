@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import type { Artifact, Frozen } from "../../workers/export/frozen";
 import type { Account } from "../cloud/session";
 import { downloadFile, produce } from "./deliver";
+import { exportFromAccount } from "../cloud/exports";
 
 export type Destination = "download" | "drive";
-type Task = { frozen:Frozen; destination:Destination };
+type Task = { frozen:Frozen; destination:Destination; remote:boolean };
 type Status = {
   task:Task;
   stage:string;
@@ -59,7 +60,10 @@ export function useDelivery(account:Account|null, notice:(text:string)=>void) {
     try {
       await new Promise<void>(resolve=>window.setTimeout(resolve,0));
       signal.throwIfAborted();
-      const file=await produce(task.frozen,signal,update);
+      if (task.remote && !account) throw new Error("Entre na conta ou gere o arquivo neste aparelho.");
+      const file=task.remote && account
+        ? await exportFromAccount(account.api,task.frozen,signal,update)
+        : await produce(task.frozen,signal,update);
       signal.throwIfAborted();
       if (task.destination==="drive") {
         if (account?.drive?.connected) return await send(task,file,signal);
@@ -77,10 +81,16 @@ export function useDelivery(account:Account|null, notice:(text:string)=>void) {
       notice(reason);
     }
   }
-  function again() {
+  function again(local = false) {
     if (!status || status.busy || !controller.current) return;
     if (status.file) void send(status.task,status.file,controller.current.signal);
-    else void run(status.task);
+    else {
+      const {task}=status;
+      // Um pedido sem resultado pode ter sido cancelado no servidor.
+      // Um novo processamento conserva a música congelada e ganha outro identificador.
+      void run({...task, remote:task.remote && !local,
+        frozen:{...task.frozen,requestId:crypto.randomUUID()}});
+    }
   }
   return {status,cancel,run,again};
 }
