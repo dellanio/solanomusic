@@ -1,16 +1,14 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { CloudApi } from "../../src/web/cloud/client";
 import { createScore } from "../../src/web/music";
-import { freezeExport, type Artifact, type Frozen } from "../../src/workers/export/frozen";
+import { freezeExport } from "../../src/workers/export/frozen";
+import { exportFromAccount as run } from "../../src/web/cloud/exports";
 
-type Run = (api: CloudApi, frozen: Frozen, signal: AbortSignal, stage: (s: string) => void) => Promise<Artifact>;
-const modules = import.meta.glob<{ exportFromAccount: Run }>("../../src/web/cloud/*.ts", { eager: true });
-const run = modules["../../src/web/cloud/exports.ts"]?.exportFromAccount;
-beforeEach(() => expect(run, "SM-51 precisa de exportFromAccount no cliente autenticado").toBeTypeOf("function"));
 afterEach(() => vi.unstubAllGlobals());
 
 const origin = "https://api.example";
 const jobId = crypto.randomUUID();
+const expiresAt = Date.now() + 60_000;
 const path = "/jobs/" + jobId;
 const project = createScore("Título local reservado", ["flute", "violin"], 3);
 const ids = project.score.parts.map(part => part.id);
@@ -22,7 +20,7 @@ const download = path + "/download";
 function status(fields: object = {}, http = 202) {
   return Response.json({
     jobId, scoreId: project.score.id, revisionId: 18, format: "midi", parts: [], status: "ready",
-    expiresAt: Date.now() + 60_000, warnings: [], stage: "Pronto", download, mime, name, ...fields,
+    expiresAt, warnings: [], stage: "Pronto", download, mime, name, ...fields,
   }, { status: http });
 }
 
@@ -43,7 +41,7 @@ function client() {
   const api = new CloudApi(origin, token);
   const cancel = new AbortController();
   const stages: string[] = [];
-  const deliver = (f = frozen) => run!(api, f, cancel.signal, stage => stages.push(stage));
+  const deliver = (f = frozen) => run(api, f, cancel.signal, stage => stages.push(stage));
   return { api, request, token, cancel, stages, deliver };
 }
 

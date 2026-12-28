@@ -8,7 +8,8 @@ import { configuration } from "../../src/api/http";
 import { firebaseApi } from "../../src/api/firebase";
 import { readProject } from "../../src/core/archive";
 import { CloudApi } from "../../src/web/cloud/client";
-import { freezeExport, type Frozen, type Artifact } from "../../src/workers/export/frozen";
+import { exportFromAccount } from "../../src/web/cloud/exports";
+import { freezeExport } from "../../src/workers/export/frozen";
 import { createScore } from "../../src/web/music";
 
 async function account() {
@@ -125,12 +126,8 @@ test.runIf(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMUL
         const current = await fetch(base + title, { headers: auth(a) });
         expect((await current.json()).revision).toBe(3);
         // O cliente exporta a segunda revisão da conta, mesmo com a r3 vigente e a r0 no editor.
-        type Run = (api: CloudApi, f: Frozen, signal: AbortSignal, stage: (s: string) => void) => Promise<Artifact>;
-        const modules = import.meta.glob<{ exportFromAccount: Run }>("../../src/web/cloud/*.ts", { eager: true });
-        const exportFromAccount = modules["../../src/web/cloud/exports.ts"]?.exportFromAccount;
-        expect(exportFromAccount).toBeTypeOf("function");
         const frozen = freezeExport(next, { format: "solano" }, 2);
-        const exportAs = (user: typeof a) => exportFromAccount!(
+        const exportAs = (user: typeof a) => exportFromAccount(
           new CloudApi(base, async () => user.idToken), frozen, new AbortController().signal, () => {},
         );
         const exported = await exportAs(a);

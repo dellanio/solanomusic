@@ -55,12 +55,63 @@ export class ApiFailure extends Error {
           409: "Há uma revisão mais recente. Compare as duas versões.",
           413: "O projeto excede o limite da biblioteca. Exporte uma cópia .solano.",
           400: "Não foi possível validar esta revisão.",
+          422: "Confira o formato e as opções da exportação.",
+          429: "A fila da conta está cheia. Tente novamente mais tarde.",
+          502: "O servidor entregou uma resposta incompatível.",
         } as Record<number, string>
       )[status] ?? "Sem resposta da biblioteca. Tente sincronizar novamente.",
     );
   }
 }
 const path = (id: string) => "/scores/" + encodeURIComponent(identifier.parse(id));
+const jobPath = (id: string) => "/jobs/" + z.string().uuid().parse(id);
+
+// O limite vale também se o servidor omitir o tamanho ou entregar em blocos.
+async function limitedBytes(response: Response, limit: number) {
+  const header = response.headers.get("Content-Length");
+  const size = header === null ? undefined : Number(header);
+  if (!response.body || (size !== undefined && (!Number.isSafeInteger(size) || size < 1 || size > limit))) {
+    await response.body?.cancel();
+    throw new ApiFailure(502);
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > (size ?? limit)) {
+        await reader.cancel();
+        throw new ApiFailure(502);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (!total || (size !== undefined && size !== total)) throw new ApiFailure(502);
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+function jobReceipt(expected: number) {
+  return async (response: Response): Promise<unknown> => {
+    if (response.status !== expected || !/^application\/json(?:\s*;|$)/i.test(response.headers.get("Content-Type") ?? "")) {
+      await response.body?.cancel();
+      throw new ApiFailure(502);
+    }
+    const bytes = await limitedBytes(response, 32 * 1024);
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  };
+}
+
 export class CloudApi {
   private controller = new AbortController();
   constructor(
@@ -70,20 +121,29 @@ export class CloudApi {
   dispose() {
     this.controller.abort();
   }
-  private async request(endpoint: string, payload?: object) {
-    const signal = this.controller.signal;
+  private async exchange<T>(
+    endpoint: string, method: "GET" | "POST" | "DELETE", payload: object | undefined,
+    read: (response: Response) => Promise<T>, interrupt?: AbortSignal,
+  ): Promise<T> {
+    const session = this.controller.signal;
     const body = payload ? JSON.stringify(payload) : null;
+    const check = () => {
+      if (session.aborted) throw new ApiFailure(401);
+      interrupt?.throwIfAborted();
+    };
     for (const renew of [false, true]) {
-      if (signal.aborted) throw new ApiFailure(401);
+      check();
       const jwt = await this.token(renew);
-      if (!jwt || signal.aborted) throw new ApiFailure(401);
+      check();
+      if (!jwt) throw new ApiFailure(401);
       const timeout = new AbortController();
-      const timer = setTimeout(() => timeout.abort(), 25000);
       const cancel = () => timeout.abort();
-      signal.addEventListener("abort", cancel, { once: true });
+      const timer = setTimeout(cancel, 25_000);
+      session.addEventListener("abort", cancel, { once: true });
+      interrupt?.addEventListener("abort", cancel, { once: true });
       try {
-        const r = await fetch(this.url + endpoint, {
-          method: body ? "POST" : "GET",
+        const response = await fetch(this.url + endpoint, {
+          method,
           headers: {
             Authorization: "Bearer " + jwt,
             ...(body ? { "Content-Type": "application/json" } : {}),
@@ -94,19 +154,47 @@ export class CloudApi {
           redirect: "error",
           signal: timeout.signal,
         });
-        if (r.status === 401 && !renew) continue;
-        if (!r.ok) throw new ApiFailure(r.status);
-        const data: unknown = await r.json();
-        if (signal.aborted) throw new ApiFailure(401);
+        check();
+        if (!response.ok) {
+          await response.body?.cancel();
+          if (response.status === 401 && !renew) continue;
+          throw new ApiFailure(response.status);
+        }
+        const data = await read(response);
+        check();
         return data;
       } catch (err) {
+        check();
         throw err instanceof ApiFailure ? err : new ApiFailure(0);
       } finally {
         clearTimeout(timer);
-        signal.removeEventListener("abort", cancel);
+        session.removeEventListener("abort", cancel);
+        interrupt?.removeEventListener("abort", cancel);
       }
     }
     throw new ApiFailure(401);
+  }
+  private request(endpoint: string, payload?: object) {
+    return this.exchange<unknown>(endpoint, payload ? "POST" : "GET", payload, response => response.json());
+  }
+  submitExport(request: object) {
+    return this.exchange("/exports", "POST", request, jobReceipt(202));
+  }
+  exportStatus(jobId: string, signal: AbortSignal) {
+    return this.exchange(jobPath(jobId), "GET", undefined, jobReceipt(200), signal);
+  }
+  cancelExport(jobId: string) {
+    return this.exchange(jobPath(jobId), "DELETE", undefined, jobReceipt(200));
+  }
+  downloadExport(jobId: string, name: string, mime: string, signal: AbortSignal) {
+    return this.exchange(jobPath(jobId) + "/download", "GET", undefined, async response => {
+      if (response.status !== 200 || response.headers.get("Content-Type") !== mime ||
+          response.headers.get("Content-Disposition") !== 'attachment; filename="' + name + '"') {
+        await response.body?.cancel();
+        throw new ApiFailure(502);
+      }
+      return limitedBytes(response, 8 * 1024 * 1024);
+    }, signal);
   }
   async list() {
     return z.object({ scores: z.array(item) }).parse(await this.request("/scores")).scores;
