@@ -1,6 +1,8 @@
 import { mkdir } from "node:fs/promises";
 import type { Page } from "playwright-core";
 import { expect, test } from "vitest";
+import { createScore, writeAt } from "../../src/web/music";
+import { openStored } from "./stored-project";
 import { button, check, current, dialog, scene } from "./accessible";
 
 async function openRegion(page: Page) {
@@ -55,6 +57,72 @@ test("copia quatro colcheias para outra voz com prévia, sem alterar a origem e 
   await button(page, "Desfazer").click();
   expect((await current(page)).score.parts).toEqual(before.score.parts);
 }), 35000);
+
+test("a cópia segue posições e identifica na prévia os compassos renumerados", () => scene(async page => {
+  const p = createScore("Renumerar a grade", ["flute"], 3);
+  writeAt(p.score.parts[0]!.measures[1]!.voices[0]!, [0,1], [1,2], 67);
+  await openStored(page,p);
+  await page.locator(".staff svg").first().waitFor();
+  await button(page, "Página").click();
+  await dialog(page, "Página e exercícios").getByRole("button", { name: "Compassos", exact: true }).click();
+  const measures = dialog(page, "Estrutura dos compassos");
+  await measures.getByLabel("Operação", { exact: true }).selectOption("renumber");
+  await measures.getByLabel("Posição na grade").fill("2");
+  await measures.getByLabel("Novo número de referência").fill("42");
+  await button(page, "Ver prévia").click();
+  expect(await measures.locator(".ms-preview").innerText()).toContain("Compasso 42");
+  await button(page, "Aplicar alteração").click();
+  await measures.waitFor({state:"hidden"});
+  const { before, panel, field } = await openRegion(page);
+  const bars = before.score.parts[0]!.measures;
+  expect(bars.map(m=>m.id)).toEqual(p.score.parts[0]!.measures.map(m=>m.id));
+  expect(bars.map(m=>m.startNumber)).toEqual([undefined,42,undefined]);
+  await field("Compasso inicial").fill("2");
+  await field("Compasso final").fill("2");
+  await field("Compasso de destino").fill("3");
+  await field("Entrada no destino").fill("0/1");
+  await button(page, "Ver prévia").click();
+  const text = await panel.locator(".ms-preview").innerText();
+  expect(text).toContain("c. 42 (posição 2)");
+  expect(text).toContain("→ c. 43 (posição 3)");
+  expect(await panel.evaluate(d=>d.scrollWidth<=d.clientWidth+1)).toBe(true);
+  expect(await current(page)).toEqual(before);
+  await button(page, "Aplicar à região").click();
+  await panel.waitFor({state:"hidden"});
+  const after = await current(page);
+  expect(after.score.revision).toBe(before.score.revision + 1);
+  expect(after.score.parts[0]!.measures[2]!.voices[0]!.events[0]).toMatchObject({ midi:67 });
+  await button(page, "Desfazer").click();
+  expect((await current(page)).score.parts).toEqual(before.score.parts);
+}, true), 35000);
+
+test("filtros em 360 px copiam notas e dinâmica de um Segno sem duplicar o destino do salto", () => scene(async page => {
+  const p = createScore("Cópia", ["clarinet", "flute"], 2);
+  const source = p.score.parts[0]!.measures[0]!.voices[0]!;
+  writeAt(source, [0,1], [1,2], 60);
+  Object.assign(source.events[0]!, { chord:"C", lyrics:["A"], marks:["segno","f","accent"] });
+  p.score.parts[0]!.measures[1]!.voices[0]!.events[0]!.marks = ["ds"];
+  await openStored(page,p);
+  await page.locator(".staff svg").first().waitFor();
+  const { before, panel, field } = await openRegion(page);
+  await field("Pauta de destino").selectOption(p.score.parts[1]!.id);
+  await field("Alturas ao colar").selectOption("written");
+  await panel.getByText("Filtros da cópia", { exact: true }).click();
+  for (const name of ["Texto e letra","Cifras e diagramas","Articulações"]) await field(name).uncheck();
+  await button(page, "Ver prévia").click();
+  expect(await panel.innerText()).toMatch(/som real Ré4/);
+  expect(await panel.innerText()).toMatch(/salto|repetição/i);
+  await button(page, "Aplicar à região").click();
+  await panel.waitFor({ state:"hidden" });
+  const after = await current(page);
+  const note = after.score.parts[1]!.measures[1]!.voices[0]!.events[0]!;
+  expect(note).toMatchObject({ kind:"note", midi:62, marks:["f"] });
+  expect(note).not.toHaveProperty("chord");
+  expect(note).not.toHaveProperty("lyrics");
+  expect(after.score.parts[0]).toEqual(before.score.parts[0]);
+  await button(page, "Desfazer").click();
+  expect((await current(page)).score.parts).toEqual(before.score.parts);
+}, true), 35000);
 
 test("a remoção exige confirmação. Alterar uma extremidade invalida a prévia no celular", () => scene(async page => {
   const { panel, field, before } = await openRegion(page);

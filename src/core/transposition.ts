@@ -1,9 +1,11 @@
 import { type Project, parseProject } from "./archive";
+import { exercises } from "./exercises";
 import { type ChordSpelling, transposeChord, transposeHarmony } from "./harmony";
 import { checkRange, type Instrument } from "./instruments/profile";
 import { chordTabs } from "./instruments/tab";
+import { measureLabel } from "./measures";
 import type { MusicEvent, Part, Staff } from "./model";
-import { toWritten } from "./pitch";
+import { toWritten, unpitched } from "./pitch";
 
 export type Direction = "up" | "down" | "nearest";
 type Scope = {
@@ -107,18 +109,24 @@ function tracks(p: Project, partId?: string) {
   for (const part of parts) {
     const instrument = profiles.get(part.instrumentId);
     if (!instrument) throw new Error("Perfil da parte indisponível.");
-    // Na primeira versão, a bateria era identificada somente pelo ID.
-    if (instrument.percussion ?? (instrument.id === "kit" && instrument.version === undefined)) continue;
+    if (unpitched(instrument)) continue;
     pitched.push({ part, instrument });
   }
   if (!pitched.length) throw new Error("A seleção só contém percussão sem altura definida.");
   return { pitched, skipped: parts.length - pitched.length };
 }
 
-function activeKey(staff: Staff, index: number) {
+// Os IDs das divisões da folha pertencem à primeira pauta. Todas as demais
+// pautas, inclusive as de uma parte isolada, usam os mesmos índices de coluna.
+function keyStarts(p: Project) {
+  return new Set(exercises(p).map(block => block.first));
+}
+
+function activeKey(staff: Staff, index: number, starts: Set<number>) {
   for (let i = index; i >= 0; i--) {
     const key = staff.measures[i]?.key;
     if (key) return key;
+    if (starts.has(i)) break;
   }
   return "C";
 }
@@ -128,23 +136,24 @@ export function transposeReference(p: Project, partId?: string, start = 0) {
   const part = tracks(p, partId).pitched[0]!.part;
   if (!Number.isInteger(start) || start < 0 || start >= part.measures.length)
     throw new Error("Confira o compasso inicial.");
-  return activeKey(part, start);
+  return activeKey(part, start, keyStarts(p));
 }
 
 function checkBoundary(staff: Staff, index: number) {
   if (index <= 0 || index >= staff.measures.length) return;
   const linked = staff.measures[index - 1]!.voices.some(voice => voice.events.at(-1)?.marks?.includes("tie"));
-  if (linked) throw new Error("Inclua os dois lados da ligadura entre os compassos " + index + " e " + (index + 1) + ".");
+  if (linked) throw new Error("Inclua os dois lados da ligadura entre os compassos " +
+    measureLabel(staff.measures, index - 1) + " e " + measureLabel(staff.measures, index) + ".");
 }
 
-function moveNote(original: Note, profile: Instrument, measure: number, keyBefore: string, keyAfter: string,
+function moveNote(original: Note, profile: Instrument, staff: Staff, measure: number, keyBefore: string, keyAfter: string,
   options: Transposition, summary: TranspositionPreview): Note {
   const delta = summary.semitones;
   const spelling = options.spelling ?? "auto";
   function move(pitch: number) {
     const result = pitch + delta;
     if (result < 0 || result > 127)
-      throw new Error(profile.name + ", compasso " + measure + ". A transposição excede a extensão MIDI.");
+      throw new Error(profile.name + ", compasso " + measureLabel(staff.measures, measure - 1) + ". A transposição excede a extensão MIDI.");
     summary.pitches++;
     const range = checkRange(profile, result);
     if (range !== "inside") {
@@ -211,7 +220,8 @@ function processScore(p: Project, options: Transposition, apply: boolean): Trans
     throw new Error("Confira os compassos inicial e final do trecho.");
   const spelling = options.spelling ?? "auto";
   if (!["auto", "sharp", "flat"].includes(spelling)) throw new Error("Escolha a grafia das notas.");
-  const sourceKey = activeKey(staff, start);
+  const starts = keyStarts(p);
+  const sourceKey = activeKey(staff, start, starts);
   const semitones = interval(sourceKey, options);
   function nextKey(key: string) {
     if (options.keys === false) return key;
@@ -227,12 +237,13 @@ function processScore(p: Project, options: Transposition, apply: boolean): Trans
     for (const line of [part, ...(part.staves ?? [])]) {
       checkBoundary(line, start);
       checkBoundary(line, end + 1);
-      let before = activeKey(line, start);
+      let before = activeKey(line, start, starts);
       let after = nextKey(before);
       for (let i = start; i <= end; i++) {
         const bar = line.measures[i]!;
-        if (i === start || bar.key) {
-          before = bar.key ?? before;
+        const first = starts.has(i);
+        if (i === start || first || bar.key) {
+          before = bar.key ?? (first ? "C" : before);
           after = nextKey(before);
           if (after !== before) {
             summary.keys++;
@@ -242,14 +253,14 @@ function processScore(p: Project, options: Transposition, apply: boolean): Trans
         for (const voice of bar.voices) {
           for (const [j, event] of voice.events.entries()) {
             if (event.kind !== "note") continue;
-            const note = moveNote(event, instrument, i + 1, before, after, options, summary);
+            const note = moveNote(event, instrument, line, i + 1, before, after, options, summary);
             if (apply) voice.events[j] = note;
           }
         }
       }
       // Um trecho pode encerrar no meio da vigência de uma armadura.
       const next = line.measures[end + 1];
-      if (apply && after !== before && next && !next.key) next.key = before;
+      if (apply && after !== before && next && !next.key && !starts.has(end + 1)) next.key = before;
     }
   }
   if (!summary.notes && !summary.keys) throw new Error("O trecho não contém notas ou armaduras a transpor.");

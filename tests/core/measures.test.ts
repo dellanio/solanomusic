@@ -162,6 +162,31 @@ describe("SM-13 estrutura da grade", () => {
     expect(collectAttacks(last(bar(joined, 1)).events).map(a => a.duration)).toEqual([[1, 1], [1, 1]]);
   });
 
+  it("une sem perder o nome da voz que aparece só na segunda coluna", () => {
+    const p = sample();
+    const a = last(bar(p, 1));
+    const b = last(bar(p, 2));
+    b.name = "Baixo";
+    b.lyricLanguages = ["pt-BR"];
+    const before = structuredClone(p);
+    const joined = preview(p, 1, { kind: "join" }).project;
+    grid(joined, 3);
+    expect(last(bar(joined, 1))).toMatchObject({ id: a.id, name: "Baixo", lyricLanguages: ["pt-BR"] });
+    expect(p).toEqual(before);
+  });
+
+  it("interrompe a união se a quarta voz tem nomes distintos e aceita nomes iguais", () => {
+    const p = sample();
+    last(bar(p, 1)).name = "Solista";
+    last(bar(p, 2)).name = "Coro";
+    const before = structuredClone(p);
+    expect(() => preview(p, 1, { kind: "join" })).toThrow(/nome.*voz|voz.*nome/i);
+    expect(p).toEqual(before);
+    last(bar(p, 2)).name = "Solista";
+    const joined = preview(p, 1, { kind: "join" }).project;
+    expect(last(bar(joined, 1)).name).toBe("Solista");
+  });
+
   it("recusa junção que apagaria quebra, mudança de andamento ou marca de ensaio", () => {
     const p = sample();
     p.layouts.breaks.push(primary(p)[2]!.id);

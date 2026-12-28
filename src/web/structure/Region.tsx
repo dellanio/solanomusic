@@ -54,7 +54,7 @@ function Preview({ result }: { result: RegionPreview }) {
   const first = result.sounds[0];
   return <div className="ms-preview" tabIndex={-1} ref={ref} role="region" aria-label="Prévia da região">
     <strong>{result.summary}</strong>
-    <p>Duração {result.duration.join("/")} de semibreve · {result.affected} eventos no trecho alterado.</p>
+    <p>Duração {result.duration.join("/")} de semibreve · {result.affected} {result.affected === 1 ? "evento" : "eventos"} no trecho alterado.</p>
     {result.replaced > 0 && <p>{result.replaced} notas ou acordes existentes serão retirados.</p>}
     {first && <>
       <p>Primeira nota no destino · escrita {pitch(first.written)} · som real {pitch(first.to)}</p>
@@ -113,6 +113,8 @@ export function Region({ p, index, staffId, voice, start, onApply, onCancel }: P
         <label>Voz inicial<input type="number" min={1} name="voice" defaultValue={voice + 1} /></label>
         <label>Quantidade de vozes<input type="number" min={1} name="voiceCount" defaultValue="1" /></label>
       </div>
+      {bars.some(m => m.startNumber !== undefined) && <p>Informe as posições na grade a partir de 1.
+        A prévia também mostra a numeração impressa.</p>}
       <p>Use frações de semibreve. Em 4/4, o segundo tempo vai de 1/4 até 1/2. O fim marca o primeiro instante fora da seleção.</p>
       <div className="ms-pair">
         <label>Compasso inicial<input type="number" min={1} max={bars.length} name="from" defaultValue={index + 1} /></label>

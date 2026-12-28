@@ -2,6 +2,7 @@ import { checkPositions } from "./indications";
 import { maxProjectBytes, parseProject, type Project } from "./archive";
 import { mapStaffs, staffs, type Measure, type MusicEvent, type Score, type Staff, type Voice } from "./model";
 import { joinPlayerSpans, splitPlayerSpans } from "./instruments/player-data";
+import { checkJoinedSigns, splitSigns } from "./measure-signs";
 import { addPickup, setPickup } from "./pickup";
 import { playbackRoute } from "./play/route";
 import { exercises } from "./exercises";
@@ -44,6 +45,13 @@ export function measureNumber(bars: readonly Measure[], index: number): number {
     if (reference !== undefined) return reference + index - i;
   }
   return index + 1;
+}
+
+/** A grade aceita posições desde 1, mesmo com reinícios de numeração na folha. */
+export function measureLabel(bars: readonly Measure[], index: number) {
+  const printed = measureNumber(bars, index);
+  const position = index + 1;
+  return printed === position ? String(printed) : printed + " (posição " + position + ")";
 }
 
 function blank(source: Measure): Measure {
@@ -218,6 +226,7 @@ function cutVoice(voice: Voice, at: Fraction, outgoing: Map<string, string>): [V
       }
     }
   }
+  splitSigns(before, after);
   const pair: [Voice, Voice] = [{ ...voice, events: before }, { ...voice, id: id(), events: after }];
   for (const v of pair) checkTuplets(v);
   return pair;
@@ -258,6 +267,10 @@ function joinVoice(a: Voice | undefined, b: Voice | undefined, first: Fraction, 
     for (const e of b.events) events.push({ ...e, start: sum([first, e.start]) });
   } else events.push(rest(first, second, true));
   const result: Voice = { ...(a ?? b!), events };
+  if (a?.name && b?.name && a.name !== b.name) {
+    throw new Error("A mesma voz tem nomes distintos nos dois compassos. Confira os nomes antes de unir.");
+  }
+  if (b?.name) result.name = b.name;
   if (a?.lyricLanguages && b?.lyricLanguages) {
     const languages = a.lyricLanguages.slice();
     for (const [i, language] of b.lyricLanguages.entries()) {
@@ -273,6 +286,7 @@ function joinVoice(a: Voice | undefined, b: Voice | undefined, first: Fraction, 
 }
 
 function join(a: Measure, b: Measure): Measure {
+  checkJoinedSigns(a, b);
   if (a.pickup || b.pickup) throw new Error("Complete a anacruse antes de unir os compassos.");
   if (a.tempoTo !== undefined || b.tempoTo !== undefined) {
     throw new Error("A união deslocaria o destino de uma variação de andamento.");
@@ -315,7 +329,7 @@ function links(score: Score, validate: boolean) {
           if (!linked(event)) continue;
           const next = voice.events[i + 1] ?? line.measures[index + 1]?.voices[v]?.events[0];
           if (validate && (!next || invalidTies([event, next]).includes(event.id))) {
-            throw new Error("Compasso " + (index + 1) + " — a alteração deixaria uma ligadura sem destino.");
+            throw new Error("Compasso " + measureLabel(line.measures, index) + " — a alteração deixaria uma ligadura sem destino.");
           }
           if (next) result.set(event.id, next.id);
         }

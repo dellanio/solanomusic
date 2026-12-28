@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Project } from "../../core/archive";
+import { measureLabel } from "../../core/measures";
+import type { Measure } from "../../core/model";
 import {
   previewTransposition, targetKeys, transposeMusic, transposeReference,
   type Transposition, type TranspositionPreview,
@@ -77,17 +79,17 @@ function Sample({ sample }: { sample: NonNullable<TranspositionPreview["sample"]
   </>;
 }
 
-function where(point: { instrument: string; measure: number; pitch: number }) {
-  return point.instrument + ", compasso " + point.measure + ", MIDI " + point.pitch + ".";
+function where(bars: Measure[], point: { instrument: string; measure: number; pitch: number }) {
+  return point.instrument + ", compasso " + measureLabel(bars, point.measure - 1) + ", MIDI " + point.pitch + ".";
 }
 
-function Summary({ result, fields }: { result: TranspositionPreview; fields: Fields }) {
+function Summary({ result, fields, bars }: { result: TranspositionPreview; fields: Fields; bars: Measure[] }) {
   const { semitones, sample, sampleChord, sourceKey, resultKey, parts, start, end } = result;
   const interval = (semitones > 0 ? "+" : "−") + Math.abs(semitones) +
     (Math.abs(semitones) === 1 ? " semitom" : " semitons");
   return <>
     <div><strong>Prévia · {interval}</strong></div>
-    <div>{start === end ? "Compasso " + (start + 1) : "Compassos " + (start + 1) + " a " + (end + 1)}
+    <div>{start === end ? "Compasso " + measureLabel(bars, start) : "Compassos " + measureLabel(bars, start) + " a " + measureLabel(bars, end)}
       {" · "}{parts} {parts === 1 ? "parte" : "partes"} · {result.notes} {result.notes === 1 ? "evento" : "eventos"} de nota</div>
     <div>{fields.keys ? keyName(sourceKey) + " → " + keyName(resultKey) : "Armaduras mantidas"}</div>
     {sample && <Sample sample={sample}/>}
@@ -98,9 +100,9 @@ function Summary({ result, fields }: { result: TranspositionPreview; fields: Fie
       O texto livre e as posições dos diagramas permanecem iguais.</div>}
     {result.firstRange && <div>Fora da extensão sugerida · {result.warning + result.outside}.
       {result.outside > 0 && " Além da extensão absoluta · " + result.outside + "."}
-      {" "}{where(result.firstRange)}</div>}
+      {" "}{where(bars, result.firstRange)}</div>}
     {result.tabs > 0 && <div>TAB · {result.tabs - result.missingTabs} de {result.tabs} posições disponíveis.
-      {result.firstMissing && " Sem posição em " + where(result.firstMissing)}</div>}
+      {result.firstMissing && " Sem posição em " + where(bars, result.firstMissing)}</div>}
   </>;
 }
 
@@ -113,7 +115,8 @@ type Props = { p: Project; partId: string; index: number };
 
 export function Transpose({ p, partId, index }: Props) {
   const [draft, setDraft] = useState(() => initial(p));
-  const count = p.score.parts[0]!.measures.length;
+  const bars = p.score.parts[0]!.measures;
+  const count = bars.length;
   function change(values: Partial<Fields>) {
     setDraft(previous => ({ ...previous, allowUnfingered:false, ...values }));
   }
@@ -143,7 +146,7 @@ export function Transpose({ p, partId, index }: Props) {
     <section data-transpose-preview="" aria-label="Prévia da transposição" aria-live="polite" aria-atomic="true"
       style={{ minWidth:0, background:"#edf6f4", color:"#123c36", borderRadius:12, padding:12,
         lineHeight:1.45, fontSize:15, overflowWrap:"anywhere" }}>
-      {preview.result ? <Summary result={preview.result} fields={draft}/> : <strong>{preview.error}</strong>}
+      {preview.result ? <Summary result={preview.result} fields={draft} bars={bars}/> : <strong>{preview.error}</strong>}
     </section>
     {!byKey && <div style={pair}>
       <label>Semitons
@@ -199,7 +202,7 @@ export function Transpose({ p, partId, index }: Props) {
       </label>
     </div>
     {count > 1 && <button type="button" onClick={()=>change({ start:String(index+1), end:String(index+1) })}>
-      Só o compasso atual ({index+1})
+      Só o compasso atual · {measureLabel(bars, index)}
     </button>}
     <label style={{minWidth:0}}>Grafia
       <select name="spelling" value={draft.spelling} style={fieldStyle} onChange={e=>change({ spelling:e.target.value })}>

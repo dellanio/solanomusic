@@ -1,6 +1,8 @@
 import { checkPositions } from "../indications";
 import { parseProject, type Project } from "../archive";
 import { partFor, staffs, type Measure, type Staff, type Voice } from "../model";
+import { measureLabel } from "../measures";
+import { unpitched } from "../pitch";
 import { invalidTies } from "../ties";
 import { compare, subtract, type Fraction } from "../time";
 import {
@@ -58,14 +60,14 @@ function erase(duration: Fraction): Entry {
   return { event: rest(duration), offset: zero, languages: undefined };
 }
 
-function description(area: RegionSelection, action: RegionAction, first: number, dest: number) {
+function description(bars: readonly Measure[], area: RegionSelection, action: RegionAction, first: number, dest: number) {
   const labels = { copy: "Cópia", accent: "Acento", erase: "Apagar com pausas", remove: "Remover tempo" };
-  const point = (p: Place) => "c. " + (p.index + 1) + " em " + p.at.join("/");
+  const point = (p: Place) => "c. " + measureLabel(bars, p.index) + " em " + p.at.join("/");
   const range = (index: number, count = 1) => count === 1 ? String(index + 1) : (index + 1) + " a " + (index + count);
   const lanes = (n: number, voice: number) => "pauta " + range(n, area.staffCount) + " · voz " + range(voice, area.voiceCount);
   const source = labels[action.kind] + " · " + point(area.from) + " até " + point(area.to) + " · " + lanes(first, area.voice);
   if (action.kind === "copy") return source + " → " + point(action.target) + " · " + lanes(dest, action.target.voice);
-  if (action.kind === "remove") return source + ". Deslocar até o fim do c. " + (action.through + 1) + " e completar com pausas.";
+  if (action.kind === "remove") return source + ". Deslocar até o fim do c. " + measureLabel(bars, action.through) + " e completar com pausas.";
   return source;
 }
 
@@ -110,7 +112,7 @@ export function previewRegion(p: Project, area: RegionSelection, action: RegionA
     const input = all[first + row]!;
     const output = all[dest + row]!;
     const from = profile(p, input), to = profile(p, output);
-    const delta = copy?.pitch === "written" && !from.percussion ? from.writtenOffset - to.writtenOffset : 0;
+    const delta = copy?.pitch === "written" && !unpitched(from) ? from.writtenOffset - to.writtenOffset : 0;
     const bars = output.measures.slice();
     changed.set(output, bars);
     for (let v = 0; v < voices; v++) {
@@ -166,7 +168,6 @@ export function previewRegion(p: Project, area: RegionSelection, action: RegionA
       let items: Entry[];
       if (copy) {
         overwritten(destWindow, stats);
-        guardJumps(source.entries);
         items = duplicate(source.entries, from, to, wanted, delta, stats);
         overlay(destWindow.entries, items, layers.filter(k => !wanted.has(k)), stats);
       } else {
@@ -200,7 +201,7 @@ export function previewRegion(p: Project, area: RegionSelection, action: RegionA
   project.layouts=checkPositions(project.score,project.layouts,true);
   parseProject(project);
   return {
-    project, ...cursor, ids: [...stats.ids], duration, summary: description(area, action, first, dest),
+    project, ...cursor, ids: [...stats.ids], duration, summary: description(all[0]!.measures, area, action, first, dest),
     requiresConfirmation: stats.confirm, affected: stats.ids.size, replaced: stats.replaced,
     warnings: [...stats.warnings], sounds: stats.sounds,
   };

@@ -57,11 +57,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 03
 
 - **Aceite** — Exibir Dó4 real no clarinete em Si bemol. Mostrar Ré4 escrito. Alternar duas vezes conserva MIDI 60 e a revisão. M08.
-- **Testes** — M08 em regressoes-transpositor-solo.browser e rhythm.browser
-- **Resultado** — Clarinete sozinho ou na grade alterna som real e altura escrita sem mudar os bytes da obra nem o MIDI 60. Conservadas as 5.544 combinações de transposição da prova anterior.
-- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
-- **Pendências** — Amostras de controle. Revisar grafias enarmônicas menos frequentes com músicos.
-- **Próxima ação** — Repetir M08 com arquivo de trabalho autorizado.
+- **Testes** — M08, M10, transposição, região e operações de compasso no núcleo e Chromium. 73 casos dirigidos do núcleo e 24 no navegador.
+- **Resultado** — Clarinete sozinho ou na grade alterna som real e altura escrita sem mudar os bytes da obra nem o MIDI 60. Conservadas as 5.544 combinações de transposição da prova anterior. A nova tonalidade respeita a origem de cada exercício e a grafia da cifra sobre baixo.
+- **Evidências, commit e PR** — [Registro](regioes.md) · [CI 52301571745](https://github.com/dellanio/solanomusic/actions/runs/52301571745) · commit [c600f8f2](https://github.com/dellanio/solanomusic/commit/c600f8f2b607ab39d1f467888d8eca2ae7207d0c) · [PR #28](https://github.com/dellanio/solanomusic/pull/28)
+- **Pendências** — Casos de controle em navegador. Falta conferir a leitura com músicos, inclusive exercícios com grafias enarmônicas menos frequentes.
+- **Próxima ação** — Repetir com material autorizado e conferir leitura e desfazer em aula.
 
 ## 06 · Reabrir o projeto
 
@@ -145,11 +145,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 04 09
 
 - **Aceite** — Marcar quatro notas por clique e por símbolo arrastado. As mesmas quatro recebem acentos. Soltar fora não altera nada. Um desfazer remove os quatro.
-- **Testes** — recent.browser, preview-placement.browser e range.browser
-- **Resultado** — Acento no trecho por clique ou arraste gera a mesma revisão, com um único desfazer. Soltar fora, cancelar ou arrastar de fora preserva as notas.
-- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
-- **Pendências** — Nenhum arraste em aparelho físico nesta execução.
-- **Próxima ação** — Revisar posicionamento e cancelamento do gesto por toque com usuário.
+- **Testes** — M08, M10, transposição, região e operações de compasso no núcleo e Chromium. 73 casos dirigidos do núcleo e 24 no navegador.
+- **Resultado** — Acento no trecho por clique ou arraste gera a mesma revisão, com um único desfazer. Soltar fora, cancelar ou arrastar de fora preserva as notas. Colagem seletiva sem deslocar saltos, programas ou golpes de bateria. A prévia diferencia a posição e o número impresso.
+- **Evidências, commit e PR** — [Registro](regioes.md) · [CI 52301571745](https://github.com/dellanio/solanomusic/actions/runs/52301571745) · commit [c600f8f2](https://github.com/dellanio/solanomusic/commit/c600f8f2b607ab39d1f467888d8eca2ae7207d0c) · [PR #28](https://github.com/dellanio/solanomusic/pull/28)
+- **Pendências** — Casos de controle em navegador. Falta conferir a leitura com músicos, inclusive exercícios com grafias enarmônicas menos frequentes.
+- **Próxima ação** — Repetir com material autorizado e conferir leitura e desfazer em aula.
 
 ## 14 · Buscar um comando
 
@@ -442,9 +442,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 16 17
 
 - **Aceite** — Testar duas casas, Coda válida e Coda ausente. Sequência igual à referência. Destino ausente interrompe com localização e impede laço infinito. M10.
-- **Testes** — tests/core/play/route-tempo, exercises, exercise-order, tests/web/route-tempo.browser e M10 no Chromium com conferência do arquivo
-- **Resultado** — Casas extensas, destinos de salto, Coda ausente, pulsação pontuada, variação gradual e reinício por exercício. MIDI, áudio e reprodução seguem a ordem comum. M10 passou na bateria de 11 percursos e 6 provas de arquivo.
-- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
+- **Testes** — M08, M10, transposição, região e operações de compasso no núcleo e Chromium. 73 casos dirigidos do núcleo e 24 no navegador.
+- **Resultado** — Casas extensas, destinos de salto, Coda ausente, pulsação pontuada, variação gradual e reinício por exercício. MIDI, áudio e reprodução seguem a ordem comum. M10 passou na bateria de 11 percursos e 6 provas de arquivo. Dividir e unir preservou os ataques, nomes, ligaduras e o ponto de saída de Fine ou D.S. Saltos internos impedem união destrutiva.
+- **Evidências, commit e PR** — [Registro](regioes.md) · [CI 52301571745](https://github.com/dellanio/solanomusic/actions/runs/52301571745) · commit [c600f8f2](https://github.com/dellanio/solanomusic/commit/c600f8f2b607ab39d1f467888d8eca2ae7207d0c) · [PR #28](https://github.com/dellanio/solanomusic/pull/28)
 - **Pendências** — Outro leitor pode tocar uma rampa como degrau. Ver relatório de MusicXML.
 - **Próxima ação** — Comparar fraseado em ensaio e estações de áudio.
 

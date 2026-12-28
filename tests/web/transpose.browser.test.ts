@@ -2,9 +2,10 @@ import { mkdir } from "node:fs/promises";
 import type { Page } from "playwright-core";
 import { expect, test } from "vitest";
 import { createScore, writeAt } from "../../src/web/music";
+import { openStored } from "./stored-project";
 import { button, check, current, dialog, scene } from "./accessible";
 
-async function prepare(page:Page,id:"clarinet"|"guitar") {
+async function prepare(page:Page,id:"clarinet"|"guitar", {secondExercise=false,numbered=false}={}) {
   const project=createScore("Conferência de tom",[id,"flute","kit"],3);
   for (const [i,part] of project.score.parts.entries()) {
     for (const m of part.measures) {
@@ -14,13 +15,13 @@ async function prepare(page:Page,id:"clarinet"|"guitar") {
         id==="guitar" ? {tab:{string:6,fret:0}} : {});
     }
   }
-  await page.addInitScript(p=>{
-    const key="solano:obra:"+p.score.id;
-    if (localStorage.getItem(key)) return;
-    localStorage.setItem(key,JSON.stringify({project:p,updated:Date.now()}));
-    localStorage.setItem("solano:atual",p.score.id);
-  },project);
-  await page.reload();
+  if (numbered) for (const part of project.score.parts) part.measures[1]!.startNumber=42;
+  if (secondExercise) {
+    const bars=project.score.parts[0]!.measures;
+    bars[0]!.key="Gm";
+    project.layouts.breaks.push(bars[1]!.id);
+  }
+  await openStored(page,project);
   const note=project.score.parts[0]!.measures[0]!.voices[0]!.events[0]!;
   await page.locator('.staff svg [data-event-id="'+note.id+'"]').first().waitFor({state:"attached"});
   const before=await current(page);
@@ -75,6 +76,42 @@ test("SM-05 · a prévia por tom mostra a direção e a cifra, limita a parte e 
   expect(ms[1]!.voices[0]!.events[0]).toMatchObject({midi:58,chord:"Bb/F",lyrics:["Vem‿o"]});
   await page.keyboard.press("Control+z");
   expect(await saved(page,before.score.id,before.score.revision)).toEqual(before);
+},true),35000);
+
+test("SM-05 · transpor o exercício seguinte usa a sua armadura inicial mesmo após um tom menor",()=>scene(async page=>{
+  const {before,panel,field,preview}=await prepare(page,"clarinet",{secondExercise:true});
+  await field("scope").selectOption("part");
+  await field("start").fill("2");
+  await field("end").fill("2");
+  await field("mode").selectOption("key");
+  expect(await panel.innerText()).toMatch(/Referência em som real · Dó maior/);
+  await field("target").selectOption("Db");
+  await field("direction").selectOption("up");
+  await field("spelling").selectOption("flat");
+  expect(await preview.innerText()).toMatch(/\+1 semitom/);
+  expect(await preview.innerText()).toContain("C/G → Db/Ab");
+  expect(await current(page)).toEqual(before);
+  await button(page,"Confirmar").click();
+  await panel.waitFor({state:"hidden"});
+  const after=await saved(page,before.score.id,before.score.revision+1);
+  const bars=after.score.parts[0]!.measures;
+  expect(bars.map(m=>m.key)).toEqual(["Gm","Db","C"]);
+  expect(bars[1]!.voices[0]!.events[0]).toMatchObject({ midi:61, accidental:"b", chord:"Db/Ab" });
+  await page.keyboard.press("Control+z");
+  expect(await saved(page,before.score.id,before.score.revision)).toEqual(before);
+},true),35000);
+
+test("SM-05 · a prévia e o diagnóstico de TAB distinguem número impresso e posição",()=>scene(async page=>{
+  const {before,panel,field,preview}=await prepare(page,"guitar",{numbered:true});
+  expect(await preview.innerText()).toContain("Compassos 1 a 43 (posição 3)");
+  await field("start").fill("2");
+  await field("end").fill("2");
+  await field("value").fill("-1");
+  const text=await preview.innerText();
+  expect(text).toContain("Compasso 42 (posição 2)");
+  expect(text).toMatch(/Sem posição em .*, compasso 42 \(posição 2\), MIDI 39/);
+  expect(await panel.evaluate(d=>d.scrollWidth<=d.clientWidth+1)).toBe(true);
+  expect(await current(page)).toEqual(before);
 },true),35000);
 
 test("SM-05 · o alerta de TAB exige uma decisão atual e respeita armaduras e cifras desmarcadas",()=>scene(async page=>{

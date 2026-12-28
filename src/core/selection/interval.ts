@@ -1,4 +1,5 @@
 import type { Measure, MusicEvent, Staff, Voice } from "../model";
+import { measureLabel } from "../measures";
 import { compare, fraction, subtract, sum, type Fraction } from "../time";
 import type { Place } from "./region";
 
@@ -20,7 +21,7 @@ function point(staff: Staff, p: Place) {
   const bar = staff.measures[p.index];
   if (!bar || !Number.isInteger(p.index)) throw new Error("Compasso fora da grade.");
   const offset = fraction(...p.at);
-  if (compare(offset, length(bar)) > 0) throw new Error("A fração ultrapassa o compasso " + (p.index + 1) + ".");
+  if (compare(offset, length(bar)) > 0) throw new Error("A fração ultrapassa o compasso " + measureLabel(staff.measures, p.index) + ".");
   return offset;
 }
 
@@ -67,7 +68,7 @@ export function readWindow(
   for (const span of spans) {
     const { index, start, end, offset } = span;
     const voice = staff.measures[index]!.voices[voiceIndex];
-    if (!voice) throw new Error("Não há voz " + (voiceIndex + 1) + " no compasso " + (index + 1) + ".");
+    if (!voice) throw new Error("Não há voz " + (voiceIndex + 1) + " no compasso " + measureLabel(staff.measures, index) + ".");
     const before: MusicEvent[] = [], after: MusicEvent[] = [];
     const groups = new Map<string, Entry[]>();
     for (const e of voice.events) {
