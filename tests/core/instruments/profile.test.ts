@@ -1,47 +1,41 @@
 import { expect, test } from "vitest";
 import { readProject, writeProject } from "../../../src/core/archive";
-import { profile as currentProfile } from "../../../src/web/music";
+import { catalog, candidates, instrumentSchema, profile, searchProfiles, soundFallback, validateProfile } from "../../../src/core/instruments/profile";
 import ensemble from "../../fixtures/ensemble.json";
 import list from "../../../tools/documentacao/catalogo.json";
-
-const modules = import.meta.glob<Record<string, any>>("../../../src/core/instruments/*.ts", { eager: true });
-const api = modules["../../../src/core/instruments/profile.ts"];
-const profile = api?.profile ?? currentProfile;
 
 const instrument = {
   id: "personalizado", name: "Instrumento da turma", writtenOffset: 7,
   clef: "bass", lines: 5, low: 36, high: 84, sound: "none",
-};
+} as const;
 
 test("SM-36 conserva um perfil pessoal sem amostra junto dos instrumentos antigos de F02", async () => {
   const project = { ...ensemble, instruments: [...ensemble.instruments, instrument] };
   const reopened = readProject(await writeProject(project));
   await expect(reopened).resolves.toEqual({ status: "ok", project });
-  expect(api?.soundFallback(instrument)).toMatch(/sem áudio|somente notação/i);
-  expect(api?.soundFallback(profile("clarinet"))).toMatch(/s[ií]ntese|sint[eé]tic/i);
+  expect(soundFallback(instrument)).toMatch(/sem áudio|somente notação/i);
+  expect(soundFallback(profile("clarinet"))).toMatch(/s[ií]ntese|sint[eé]tic/i);
 });
 
 test("os 66 P0 reabrem com dados de escrita, extensão, família e substituto", async () => {
   const expected = list.filter(group => group.prioridade === "P0")
     .flatMap(group => group.candidatos.map(name => ({ family: group.familia, name })));
-  const catalog = api?.catalog ?? [];
   expect(catalog).toHaveLength(66);
   for (const item of expected) {
     const p = profile(item.name);
     expect(p).toMatchObject({ ...item, version: 1, clef: expect.any(String), lines: expect.any(Number),
       abbr: expect.any(String), low: expect.any(Number), high: expect.any(Number), sound: "synth" });
     expect(profile(p.id)).toEqual(p);
-    expect(p.low).toBeLessThanOrEqual(p.high);
-    expect(api?.validateProfile(p)).toEqual(p);
+    expect(p.low).toBeLessThanOrEqual(p.high!);
+    expect(validateProfile(p)).toEqual(p);
   }
   const project = { ...ensemble, instruments: [...catalog, ensemble.instruments[4]] };
   expect(await readProject(await writeProject(project))).toEqual({ status: "ok", project });
 });
 
 test("o índice distingue os 128 P1 dos P0 e não reutiliza IDs", () => {
-  const candidates = api?.candidates ?? [];
   expect(candidates).toHaveLength(194);
-  expect(new Set(candidates.map((p: { id: string }) => p.id)).size).toBe(194);
+  expect(new Set(candidates.map(p => p.id)).size).toBe(194);
   for (const group of list) {
     for (const name of group.candidatos) {
       expect(candidates).toContainEqual(expect.objectContaining({
@@ -49,7 +43,7 @@ test("o índice distingue os 128 P1 dos P0 e não reutiliza IDs", () => {
       }));
     }
   }
-  expect(() => api?.profile("Teremim")).toThrow();
+  expect(() => profile("Teremim")).toThrow();
 });
 
 test.each([
@@ -61,19 +55,19 @@ test.each([
 
 test("a busca reconhece acentos ausentes, sinônimos e nomes anteriores", () => {
   for (const query of ["sax alto", "saxofone alto", "ALTO SAX", "Sax alto em Mi♭"]) {
-    expect(api?.searchProfiles(query)).toContainEqual(expect.objectContaining({ id: "alto" }));
+    expect(searchProfiles(query)).toContainEqual(expect.objectContaining({ id: "alto" }));
   }
   expect(profile("trompa em fa")).toMatchObject({ writtenOffset: 7 });
-  expect(api?.searchProfiles("inexistente")).toEqual([]);
+  expect(searchProfiles("inexistente")).toEqual([]);
 });
 
 test("editar uma cópia não muda a afinação nem os golpes do catálogo", () => {
   const guitar = profile("guitar"), kit = profile("kit");
   expect(guitar.strings).toHaveLength(6);
-  guitar.strings[5] = 38;
-  kit.kit[0].name = "Variante";
-  expect(profile("guitar").strings[5]).toBe(40);
-  expect(profile("kit").kit[0].name).not.toBe("Variante");
+  guitar.strings![5] = 38;
+  kit.kit![0]!.name = "Variante";
+  expect(profile("guitar").strings![5]).toBe(40);
+  expect(profile("kit").kit![0]!.name).not.toBe("Variante");
 });
 
 test("recusa perfis incoerentes e dados alheios ao contrato", () => {
@@ -83,6 +77,6 @@ test("recusa perfis incoerentes e dados alheios ao contrato", () => {
     { strings: [] }, { strings: [40, -1], frets: 20 }, { frets: 12 }, { capo: 2 },
     { strings: [40], frets: 12, capo: 13 }, { strings: [40], frets: 12, percussion: true },
   ]) {
-    expect(api?.instrumentSchema.safeParse({ ...instrument, ...invalid }).success).toBe(false);
+    expect(instrumentSchema.safeParse({ ...instrument, ...invalid }).success).toBe(false);
   }
 });
