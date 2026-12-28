@@ -4,6 +4,8 @@ import { staffs, type MusicEvent, type Voice } from "../../src/core/model";
 import { previewRegion, type Place, type RegionSelection } from "../../src/core/selection/region";
 import { collectAttacks } from "../../src/core/ties";
 import { fraction, sum, type Fraction } from "../../src/core/time";
+import ensemble from "../fixtures/ensemble.json";
+import { expandRoute } from "../../src/core/play/route";
 import { createScore } from "../../src/web/music";
 
 const line = (p: Project, n: number) => staffs(p.score)[n]!;
@@ -196,6 +198,50 @@ describe("Camadas, altura real e escrita", () => {
     expect(() => previewRegion(p, area(p), { kind: "copy", target: target(p) })).toThrow(/TAB|corda|afinaç/i);
     p.instruments[1] = { id: "guitar", name: "Mapa", writtenOffset: 0, percussion: true };
     expect(() => previewRegion(p, area(p), { kind: "copy", target: target(p) })).toThrow(/percussão|golpe/i);
+  });
+});
+
+describe("Filtros e estrutura da obra", () => {
+  it("copia as notas de uma casa de repetição sem duplicar a casa no destino", () => {
+    const p = sample();
+    line(p, 0).measures[1]!.bar = "repeatEnd";
+    const old = fill(voice(p, 0, 1))[0]!;
+    Object.assign(old, { chord: "C7", marks: ["volta1", "accent", "mf"] });
+    voice(p, 0, 2).events[0]!.marks = ["volta2"];
+    const before = structuredClone(p);
+    const plan = previewRegion(p, area(p, at(1), at(1, 1)), {
+      kind: "copy", target: target(p), layers: ["notes", "dynamics"],
+    });
+    expect(voice(plan.project, 1).events[0]).toMatchObject({ midi: 60, marks: ["mf"] });
+    expect(voice(plan.project, 1).events[0]).not.toHaveProperty("chord");
+    expect(voice(plan.project, 0, 1)).toEqual(voice(p, 0, 1));
+    expect(expandRoute(plan.project.score)).toEqual(expandRoute(p.score));
+    expect(plan.warnings.join(" ")).toMatch(/salto|casa|repetição/i);
+    expect(p).toEqual(before);
+  });
+
+  it("colar articulações preserva o programa MIDI e a repetição da voz de destino", () => {
+    const p = sample();
+    voice(p).events[0]!.marks = ["program:71", "accent", "mf"];
+    const next = fill(voice(p, 1))[0]!;
+    next.marks = ["program:73", "tenuto", "p", "repeatEnd"];
+    const plan = previewRegion(p, area(p), { kind: "copy", target: target(p), layers: ["articulations"] });
+    expect(voice(plan.project, 1).events[0]!.marks?.slice().sort()).toEqual(["accent", "p", "program:73", "repeatEnd"]);
+    expect(expandRoute(plan.project.score)).toEqual(expandRoute(p.score));
+    expect(() => previewRegion(p, area(p), { kind: "copy", target: target(p) })).toThrow(/salto|casa|repetição/i);
+  });
+
+  it.each(["sound", "written"] as const)("a bateria legada não se torna altura definida ao colar em %s", pitch => {
+    const p = parseProject(ensemble);
+    const kit = line(p, 5);
+    const drum = { ...area(p), staffId: kit.id };
+    const before = structuredClone(p);
+    expect(() => previewRegion(p, drum, { kind: "copy", target: target(p), pitch })).toThrow(/golpe|percussão/i);
+    expect(() => previewRegion(p, area(p), { kind: "copy", target: target(p, 5), pitch })).toThrow(/golpe|percussão/i);
+    expect(p).toEqual(before);
+    voice(p, 5).events[0]!.text = "Conjunto";
+    const labels = previewRegion(p, drum, { kind: "copy", target: target(p), pitch, layers: ["text"] });
+    expect(voice(labels.project, 1).events[0]).toMatchObject({ text: "Conjunto", midi: 60 });
   });
 });
 
