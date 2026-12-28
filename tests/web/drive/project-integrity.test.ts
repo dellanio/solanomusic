@@ -1,0 +1,120 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { readProject, writeProject } from "../../../src/core/archive";
+import { DriveChangedError, DriveClient } from "../../../src/web/drive";
+import { createScore } from "../../../src/web/music";
+
+type Metadata = {
+  id: string; appProperties: { checksum: string; requestId: string };
+  size: string; version: string; sha256Checksum?: string;
+};
+async function digest(bytes: Uint8Array) {
+  const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)));
+  return Array.from(sum, b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// O serviço só existe em memória. A resposta ao primeiro envio se perde após
+// a gravação. A cópia pode mudar antes da autorização da segunda tentativa.
+async function interrupted() {
+  const source = createScore("Edição A", "voice", 1);
+  const changed = structuredClone(source);
+  changed.score.title = "Edição B";
+  const original = await writeProject(source);
+  const external = await writeProject(changed);
+  expect(original.length).toBe(external.length);
+  const control = {
+    hidden: false, reads: 0, writes: 0, upload: new Uint8Array(),
+    media: new Uint8Array(original), metadata: null as Metadata | null,
+  };
+  const identity = "pessoa@example.test";
+  const client = () => new DriveClient("controle", "id-local", identity);
+  vi.stubGlobal("google", { accounts: { oauth2: {
+    initTokenClient: (options: { scope: string; callback(value: object): void }) => ({
+      requestAccessToken() {
+        options.callback({ scope: options.scope, access_token: "controle", expires_in: 600 });
+      },
+    }),
+  } } });
+  let pending: Metadata;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const r = new Request(url, init);
+    const { pathname, searchParams } = new URL(url);
+    if (pathname.endsWith("/about")) return Response.json({ user: { emailAddress: identity } });
+    if (pathname.endsWith("/generateIds")) return Response.json({ ids: ["copia-1"] });
+    if (r.method === "POST") {
+      if (control.metadata) return new Response(null, { status: 409 });
+      pending = await r.json() as Metadata;
+      return new Response(null, { headers: {
+        Location: "https://www.googleapis.com/upload/drive/v3/files?upload_id=local",
+      } });
+    }
+    if (r.method === "PUT") {
+      control.writes++;
+      control.upload = new Uint8Array(await r.arrayBuffer());
+      control.metadata = { ...pending, version: "1", size: String(control.upload.length) };
+      return new Response(null, { status: 401 });
+    }
+    if (pathname.endsWith("/files"))
+      return Response.json({ files: control.hidden || !control.metadata ? [] : [control.metadata] });
+    if (searchParams.get("alt") === "media") {
+      control.reads++;
+      return new Response(control.media);
+    }
+    return Response.json(control.metadata);
+  });
+  const drive = client();
+  await drive.connect();
+  await expect(drive.save(source, 4, "pedido")).rejects.toThrow(/expirou/);
+  expect(control.upload).toEqual(new Uint8Array(original));
+  await drive.connect();
+  const retry = () => drive.save(source, 4, "pedido");
+  return { drive, client, source, changed, external, original, control, retry };
+}
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+test.each([true, false])("I04 substituição de mesmo tamanho sem resumo do provedor, busca oculta %s", async hidden => {
+  const { drive, source, changed, external, original, control, retry } = await interrupted();
+  control.hidden = hidden;
+  control.media = new Uint8Array(external);
+  control.metadata!.version = "2";
+  await expect(retry()).rejects.toBeInstanceOf(DriveChangedError);
+  expect(control.reads).toBe(1);
+  expect(control.writes).toBe(1);
+  expect(await drive.open("copia-1")).toEqual(changed);
+  expect(await readProject(original)).toEqual({ status: "ok", project: source });
+  expect(await readProject(control.upload)).toEqual({ status: "ok", project: source });
+  expect(control.media).toEqual(new Uint8Array(external));
+});
+
+test("I04 conferir o pedido com o arquivo local mesmo se os dois resumos remotos coincidirem", async () => {
+  const { client, source, external, control } = await interrupted();
+  control.media = new Uint8Array(external);
+  control.metadata!.sha256Checksum = await digest(external);
+  control.metadata!.appProperties.checksum = await digest(external);
+  const second = client();
+  await second.connect();
+  await expect(second.save(source, 4, "pedido")).rejects.toBeInstanceOf(DriveChangedError);
+  expect(control.writes).toBe(1);
+  expect(control.reads).toBe(0);
+});
+
+test("I04 uma reserva conhecida não pode confirmar um segundo identificador", async () => {
+  const { control, retry } = await interrupted();
+  control.metadata!.id = "copia-2";
+  await expect(retry()).rejects.toBeInstanceOf(DriveChangedError);
+  expect(control.writes).toBe(1);
+});
+
+test("I04 confirmar por leitura limitada quando o serviço não fornece resumo", async () => {
+  const { control, retry } = await interrupted();
+  await expect(retry()).resolves.toMatchObject({ id: "copia-1", revision: 4 });
+  expect(control.reads).toBe(1);
+  expect(control.writes).toBe(1);
+});
+
+test("I04 o mesmo pedido não aceita outro conteúdo da mesma revisão", async () => {
+  const { drive, changed, control, retry } = await interrupted();
+  await expect(drive.save(changed, 4, "pedido")).rejects.toBeInstanceOf(DriveChangedError);
+  await expect(retry()).resolves.toMatchObject({ id: "copia-1", revision: 4 });
+  expect(control.writes).toBe(1);
+});

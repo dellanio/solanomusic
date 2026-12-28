@@ -140,6 +140,46 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect((await account.read(id)).project).toEqual(saved);
   }, 90000);
 
+  test("I04 a tentativa de enviar o MIDI conserva os bytes da revisão e uma única tarefa", async () => {
+    const page = await (await newDevice()).open();
+    await login(page, randomUUID());
+    await importCopy(page, await writeProject(study()));
+    await revision(page, 1);
+    let jobs = 0;
+    page.on("request", r => {
+      if (r.url() === local.api + "/exports" && r.method() === "POST") jobs++;
+    });
+    await button(page, "Exportar").click();
+    await action(page, "Google Drive").click();
+    await action(page, "Salvar MIDI no Drive").click();
+    await button(page, "Exportar").click();
+    const panel = dialog(page);
+    const retry = action(page, "Conectar e enviar ao Drive");
+    await panel.getByText(/Pronto para enviar · r1/).waitFor();
+    await retry.click();
+    await panel.getByText(/Autorização do Drive cancelada/).waitFor();
+    await retry.click();
+    await panel.getByText(/autorização do Drive expirou/i).waitFor();
+    const [file] = await Promise.all([page.waitForEvent("download"), action(page, "Baixar a mesma revisão").click()]);
+    expect(file.suggestedFilename()).toMatch(/grade.*r1\.mid$/);
+    const bytes = await readFile(await file.path());
+    expect(bytes.toString("ascii", 0, 4)).toBe("MThd");
+
+    await action(page, "Fechar").click();
+    await rename(page, "Estudo posterior à exportação");
+    await revision(page, 2);
+    await button(page, "Exportar").click();
+    await retry.click();
+    await panel.getByText("Salvo no Drive · r1", { exact: true }).waitFor();
+    const audit = await page.evaluate(() => window.driveTest);
+    expect(audit.gestures).toEqual([true, true, true]);
+    expect(audit.files).toBe(1);
+    expect(audit.content).toEqual(Array.from(bytes));
+    expect(audit.actions.filter(a => a.startsWith("envio "))).toHaveLength(1);
+    expect(audit.actions.at(-1)).toBe(audit.actions[0]);
+    expect(jobs).toBe(1);
+  }, 75000);
+
   test("I02 reabre a última edição no aparelho ainda sem rede e envia uma vez ao reconectar", async () => {
     const owner = randomUUID();
     const device = await newDevice();
