@@ -3,6 +3,10 @@ import type { AddressInfo } from "node:net";
 import { afterEach, expect, test, vi } from "vitest";
 import { unzipSync, zipSync } from "fflate";
 import { readXml } from "../../../src/workers/import/xml";
+import { parseRequest, prepareFile } from "../../../src/api/jobs/contracts";
+import { freezeExport, renderArtifact } from "../../../src/workers/export/artifact";
+import { midiBytes } from "../../../src/core/play/midi";
+import { concert } from "../../workers/export/midi-fixture";
 import { createScore, demo } from "../../../src/web/music";
 import { readProject, type Project } from "../../../src/core/archive";
 import type { JobOptions } from "../../../src/api/jobs/start";
@@ -320,6 +324,58 @@ test("um trecho MP3 mantém a revisão inteira para calcular o andamento de entr
   await waitFor(path, "ready");
   expect(received).toEqual({ count: 6, revisionId: 1, options });
 });
+
+test("SM-53 · só o consentimento MIDI pode autorizar um lote e pedidos antigos continuam válidos", () => {
+  const plain = { scoreId:"grade", revisionId:1, operationId:"arquivos", format:"midi", options:{}, parts:[] };
+  const request = { ...plain, options: { midiGroups:true } };
+  expect(parseRequest(plain)).toEqual(plain);
+  expect(parseRequest(request)).toEqual(request);
+  expect(parseRequest({ ...plain, options: { midiGroups:false } })).toEqual(plain);
+  for (const format of ["pdf", "musicxml", "mxl", "mp3", "solano"])
+    expect(() => parseRequest({ ...request, format })).toThrow();
+  for (const midiGroups of [null, 1, "true", {}])
+    expect(() => parseRequest({ ...plain, options: { midiGroups } })).toThrow();
+  const bytes = zipSync({ "01.mid": midiBytes(concert(), { endMeasure: 0 }) });
+  expect(() => prepareFile(parseRequest(plain), "x", { bytes })).toThrow();
+  expect(prepareFile(parseRequest(request), "x", { bytes, mime:"application/zip" }).bundle).toBe(true);
+  expect(() => prepareFile(parseRequest(request), "x", { bytes, mime:"audio/midi" })).toThrow();
+});
+
+test.each(["mínimo","worker"])("SM-53 · o serviço %s entrega a r1 mesmo após editar a grade", async mode => {
+  const db = database();
+  const { submit, post, call, waitFor } = await start(db, mode==="worker" ? { renderers:serverRenderers } : {});
+  const scores = new Scores(db);
+  const p = concert();
+  p.score.revision = 1;
+  const scoreId = p.score.id;
+  await scores.save(owner, scoreId, { base:0, operationId:"grade-1", project:p });
+  const newer = structuredClone(p);
+  newer.score.revision = 2;
+  newer.score.title = "Outra versão";
+  newer.score.parts.at(-1)!.measures[1]!.bpm = 190;
+  await scores.save(owner, scoreId, { base:1, operationId:"grade-2", project:newer });
+  const base = { format:"midi" as const, midiGroups:true };
+  const original = await renderArtifact(freezeExport(p, base, 1));
+  const order = { scoreId, revisionId:1, operationId:"midi-1", format:"midi", options:{ midiGroups:true } };
+  const legacy = await post({ ...order, operationId:"antigo", options:{} });
+  expect(legacy.status).toBe(422);
+  const path = await submit(order);
+  await waitFor(path, "ready");
+  const receipt = await (await call(path)).json();
+  expect(receipt).toMatchObject({ mime:"application/zip", name:"Teste vozes grade r1.zip", revisionId:1 });
+  expect(receipt.warnings.join(" ")).toMatch(/2 arquivos.*canal 10/i);
+  const response = await call(path + "/download");
+  expect(response.headers.get("content-type")).toBe("application/zip");
+  expect(response.headers.get("content-disposition")).toContain(receipt.name);
+  expect(new Uint8Array(await response.arrayBuffer())).toEqual(original.bytes);
+  expect(await submit(order)).toBe(path);
+  const parts = p.score.parts.slice(0, 4).map(part=>part.id);
+  const selection = await submit({ ...order, parts, operationId:"selecao" });
+  await waitFor(selection, "ready");
+  const bundle = await call(selection + "/download");
+  const entries = unzipSync(new Uint8Array(await bundle.arrayBuffer()));
+  expect(Object.values(entries)).toEqual([parts.slice(0,3), parts.slice(3)].map(ids=>midiBytes(p, { parts:ids })));
+}, 20000);
 
 test("SM-51 processadores de projeto e MIDI preservam a revisão e o escopo", async () => {
   const { save, submit, call, waitFor } = await start(database(), { renderers: serverRenderers });
