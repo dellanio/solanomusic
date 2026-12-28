@@ -6,7 +6,7 @@ import { createScore,writeAt } from "../../src/web/music";
 import { button,check,current,dialog,enter,focus,scene,tab } from "./accessible";
 import { openStored } from "./stored-project";
 
-async function score(page:Page,width:number) {
+async function score(page:Page,width:number,responseName="Resposta") {
   await page.setViewportSize({width,height:width===360?800:960});
   const p=createScore("Pulso e vozes",["flute","clarinet"],3);
   // Seis segundos entre o início da reprodução e o ataque da segunda voz.
@@ -17,7 +17,7 @@ async function score(page:Page,width:number) {
   bar.voices[1]!.name="Eco";
   writeAt(bar.voices[1]!,[1,2],[1,4],64);
   const response=p.score.parts[1]!.measures[2]!.voices[1]!;
-  response.name="Resposta";
+  response.name=responseName;
   writeAt(response,[0,1],[1,4],60);
   await openStored(page,p);
   await page.locator(".staff svg").first().waitFor();
@@ -193,3 +193,49 @@ test("SM-57 · Enter na pauta de uma parte isolada lê o golpe de outra parte se
   expect(await view.inputValue()).toBe(p.score.parts[0]!.id);
   expect(await current(page)).toEqual(p);
 }),45000);
+
+test("SM-57 · o nome longo da voz cabe na faixa e permanece inteiro na descrição acessível",()=>scene(async page=>{
+  const voice="Resposta ao chamado do instrumento de sopro";
+  const p=await score(page,360,voice);
+  await position(page);
+  const before=await page.locator(".staff-selection line").first().getAttribute("x1");
+  await button(page,"Reproduzir").tap();
+  await page.waitForFunction(x=>document.querySelector(".staff-selection line")?.getAttribute("x1")!==x,before);
+  await button(page,"Pausar").tap();
+  await button(page,"Continuar").waitFor();
+  for(let i=0;i<2;i++) await button(page,"Avançar evento").tap();
+  const location=button(page,"Ir para compasso e tempo");
+  const session=await page.context().newCDPSession(page);
+  for (const [width,height] of [[360,800],[512,384],[1440,960]] as const) {
+    await page.setViewportSize({width,height});
+    await capture(page,"voz-pausada",width);
+    const measured=await location.evaluate(el=>{
+      const bounds=el.closest("footer")!.getBoundingClientRect();
+      const fields=Array.from(el.querySelectorAll<HTMLElement>(":scope > span"));
+      const voice=fields[2]!;
+      const prefix=document.createRange();
+      prefix.setStart(voice.firstChild!,0);
+      prefix.setEnd(voice.firstChild!,"Voz 2".length);
+      const number=prefix.getBoundingClientRect(),box=voice.getBoundingClientRect();
+      return {
+        inside:fields.every(label=>{
+          const r=label.getBoundingClientRect();
+          return r.left>=bounds.left-1 && r.right<=bounds.right+1 && r.top>=bounds.top-1 && r.bottom<=bounds.bottom+1;
+        }),
+        number:number.left>=box.left-1 && number.right<=box.right+1,
+        place:fields.slice(0,2).every(label=>label.scrollWidth<=label.clientWidth+1),
+      };
+    });
+    expect.soft(measured,"Posição e número da voz visíveis em "+width).toEqual({inside:true,number:true,place:true});
+    const {nodes}=await session.send("Accessibility.getFullAXTree");
+    const accessible=nodes.find(n=>n.role?.value==="button" && n.name?.value==="Ir para compasso e tempo");
+    expect(accessible?.description?.value).toContain("Voz 2 · "+voice);
+    expect(await location.getAttribute("title")).toContain(voice);
+  }
+  await session.detach();
+  await button(page,"Eventos e propriedades").tap();
+  expect(await page.getByRole("region",{name:"Evento em foco"}).innerText()).toContain(voice);
+  await page.keyboard.press("Escape");
+  await button(page,"Parar").tap();
+  expect(await current(page)).toEqual(p);
+},true),45000);
