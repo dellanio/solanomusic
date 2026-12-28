@@ -36,6 +36,10 @@
 
 .part-order .ordered-players button span { display:none; }
 @media (max-width:480px) {
+  .part-order .helper { line-height:1.35; }
+  .part-order .part-targets { margin:4px 0; }
+  .part-order-review { padding:8px 12px; margin:6px 0; }
+  .part-order-review ol { margin-top:4px; }
   .part-order .ordered-players { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
   .part-order .ordered-players label { grid-column:1/-1; }
   .part-order .ordered-players button { display:flex; align-items:center; justify-content:center; gap:6px; }

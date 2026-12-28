@@ -58,8 +58,8 @@ export function PartOrder({p,id,onMove,onSelect}:Props) {
     </div>
     <details ref={details} onToggle={e=>{if (!e.currentTarget.open) reset(false);}}>
       <summary>Ordenar partes</summary>
-      <p className="helper" id="move-instructions">Arraste a alça para uma posição ou use ↑ e ↓.
-        Confira a ordem, use Enter para aplicar ou Esc para cancelar. Também pode tocar na posição de destino.</p>
+      <p className="helper" id="move-instructions">Arraste ou toque na posição.
+        Na alça, use ↑ e ↓, Enter para aplicar e Esc para cancelar.</p>
       <button type="button" ref={handle} draggable className="outline part-handle" aria-label="Mover parte ativa"
         aria-describedby="move-instructions" onKeyDown={e=>{
           if (e.key==="ArrowUp" || e.key==="ArrowDown") {
