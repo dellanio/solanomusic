@@ -20,6 +20,7 @@ type OutputPart = {
   profile: Instrument;
   partId: string;
   devices: Map<string, Device>;
+  crossing: number;
 };
 type VoiceContext = {
   part: OutputPart;
@@ -323,7 +324,16 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
   const { before, notation } = signs(e, previous, next, context);
   const duration = ticks(e.duration, divisions);
   const appearance = wrap("voice", voice) + figure(e, warn);
-  const where = wrap("staff", staff);
+  const crossing = e.kind === "note" && e.crossStaff;
+  const where = wrap("staff", crossing ? 3 - staff : staff);
+  // staff indica a pauta impressa. A voz, a harmonia e as direções
+  // continuam vinculadas à pauta lógica. O id evita inferir a mão de
+  // origem quando o trecho inteiro usa a outra pauta.
+  function note(body: string) {
+    if (!crossing) return wrap("note", body);
+    const id = "SMcross-" + part.partId + "-S" + staff + "-V" + voice + "-N" + ++part.crossing;
+    return '<note id="' + id + '">' + body + "</note>";
+  }
   if (e.beam) warn("Agrupamento manual das barras de união não é portátil. Confira a pulsação no destino.");
   const ratio = e.tuplet ? wrap("time-modification", wrap("actual-notes", e.ratio?.actual ?? 3) +
     wrap("normal-notes", e.ratio?.normal ?? 2) +
@@ -339,7 +349,7 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
   for (const midi of e.grace ?? []) {
     const slash = has(e, "acciaccatura") ? "yes" : "no";
     const grace = part.profile.percussion ? unpitched(midi, undefined, context) : pitched(midi, context);
-    output += wrap("note", '<grace slash="' + slash + '"/>' + grace.xml +
+    output += note('<grace slash="' + slash + '"/>' + grace.xml +
       ("device" in grace ? grace.device : "") + wrap("voice", voice) + "<type>eighth</type>" +
       ("head" in grace ? grace.head : "") + where);
   }
@@ -355,7 +365,7 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
       warn("TAB incompleta. Alguns leitores podem omitir notas sem indicação de corda e casa.");
     }
     const extras = ties("tied") + (index ? "" : notation) + technical(tab);
-    output += wrap("note", (index ? "<chord/>" : "") + sound.xml + duration + ties("tie") +
+    output += note((index ? "<chord/>" : "") + sound.xml + duration + ties("tie") +
       ("device" in sound ? sound.device : "") + appearance + ("sign" in sound ? sound.sign : "") +
       ratio + stem + head + where + (extras ? wrap("notations", extras) : "") + (index ? "" : verses(e, previous, next, context)));
   }
@@ -492,7 +502,7 @@ export function writeXml(input: Project, target: XmlFormat = "musicxml"): Export
   let headers = "";
   for (const [index, part] of project.score.parts.entries()) {
     const output: OutputPart = {
-      partId: "P" + (index + 1), profile: profiles.get(part.instrumentId)!, devices: new Map(),
+      partId: "P" + (index + 1), profile: profiles.get(part.instrumentId)!, devices: new Map(), crossing: 0,
     };
     body += writePart(project, index, output, messages.add, spans);
     headers += describe(output);

@@ -5,6 +5,7 @@ import { timing } from "../../src/core/play/timeline";
 import { countProject } from "../../src/workers/import/diff";
 import { readXml } from "../../src/workers/import/xml";
 import { writeXml } from "../../src/workers/export/xml";
+import { example } from "../../tests/core/play/sample";
 import { controls } from "../../tests/workers/xml/controls";
 import { diagram, fiveInFour } from "../../tests/workers/xml/advanced-controls";
 
@@ -30,6 +31,19 @@ function forma() {
   return p;
 }
 
+function cruzamento() {
+  const { p, measures, part } = example(2);
+  p.score.title = "Duas mãos, uma ligadura";
+  Object.assign(measures[0]!.voices[0]!.events[0]!, { midi: 72, marks: ["tie"] });
+  Object.assign(measures[1]!.voices[0]!.events[0]!, { midi: 72, crossStaff: true });
+  for (const [i, bar] of part.staves![0]!.measures.entries()) {
+    bar.voices = [{ id: "grave-" + i, events: [
+      { kind: "note", id: "baixo-" + i, midi: 48 + i * 2, start: [0, 1], duration: [1, 1] },
+    ] }];
+  }
+  return p;
+}
+
 function andamento() {
   const p = sequence(3);
   p.score.title = "Unidade e variação gradual";
@@ -42,7 +56,7 @@ function andamento() {
 const directory = "build/qa/xml";
 mkdirSync(directory, { recursive: true });
 const checks = [];
-for (const [name, create] of Object.entries({ ...controls, diagrama: diagram, quintina: fiveInFour, forma, andamento })) {
+for (const [name, create] of Object.entries({ ...controls, diagrama: diagram, quintina: fiveInFour, forma, andamento, cruzamento })) {
   const project = create();
   const expected = countProject(project);
   for (const format of ["musicxml", "mxl"] as const) {
@@ -53,6 +67,11 @@ for (const [name, create] of Object.entries({ ...controls, diagrama: diagram, qu
     assert.deepEqual(writeXml(concert, format).bytes, bytes, "Divergência de vistas em " + filename);
     writeFileSync(directory + "/" + filename, bytes);
     const { report, project: reopened } = readXml(bytes, expected);
+    if (name === "cruzamento") {
+      const event = reopened.score.parts[0]!.measures[1]!.voices[0]!.events[0]!;
+      assert(event.kind === "note" && event.crossStaff === true, "Mão de origem alterada em " + filename);
+      assert.deepEqual(midiBytes(reopened), midiBytes(project), "Ligadura entre pautas alterada em " + filename);
+    }
     if (name === "forma" || name === "andamento") {
       assert.deepEqual(timing(reopened).tempos, timing(project).tempos);
       assert.deepEqual(timing(reopened).bars.map(b => b.index), timing(project).bars.map(b => b.index));

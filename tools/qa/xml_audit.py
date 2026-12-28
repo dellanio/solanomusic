@@ -53,6 +53,9 @@ EXPECTED = {
 
 
 EXPECTED["diagrama"] = EXPECTED["cordas"]
+EXPECTED["cruzamento"] = [[
+    [(1, 0, 12, 72), (5, 0, 12, 48)], [(1, 0, 12, 72), (5, 0, 12, 50)],
+]]
 EXPECTED["forma"] = [[[(1, 0, 12, key)] for key in range(60, 69)]]
 EXPECTED["andamento"] = [[[(1, 0, 12, key)] for key in range(60, 63)]]
 ROUTE = [60, 61, 62, 60, 63, 64, 65, 66, 64, 65, 68]
@@ -160,7 +163,9 @@ def timeline(doc):
                     continue
                 voice = int(element.findtext("voice"))
                 staff = int(element.findtext("staff"))
-                require(staff == (2 if voice == 5 else 1), "Voz em pauta incorreta")
+                home = 2 if voice == 5 else 1
+                crossed = element.get("id", "").startswith("SMcross-")
+                require(staff == (3 - home if crossed else home), "Voz em pauta incorreta")
                 if element.find("chord") is None:
                     onset = cursor
                     cursor += length
@@ -227,6 +232,10 @@ def notation(name, doc):
         require(len(q("//unpitched")) == 6 and not q("//pitch"), "Percussão afinada por engano")
         require(q("//note/notehead/text()") == ["x", "x", "x", "circle-x"], "Cabeças da bateria")
         require(set(q("//midi-channel/text()")) == {"10"}, "Canal da bateria")
+    if name == "cruzamento":
+        require(q("//note/staff/text()") == ["1", "2", "2", "2"], "Transferência de pauta")
+        require(q("//note/voice/text()") == ["1", "5", "1", "5"], "Voz de origem da nota transferida")
+        require(q("//note/tie/@type") == q("//tied/@type") == ["start", "stop"], "Ligadura entre pautas")
     if name == "conjunto":
         require(q("//part[1]/measure/attributes/key/fifths/text()") == ["2"], "Armadura escrita do clarinete")
         require(q("//part[2]/measure/attributes/key/fifths/text()") == ["3"], "Armadura escrita do sax alto")
@@ -340,6 +349,11 @@ def reader_differences(name, data):
         seconds = sum((end - start) * us for end, (start, us) in zip(limits, tempos)) / ppq / 1e6
         if abs(seconds - GRADUAL_SECONDS) >= 0.001:
             compare("seconds", seconds, GRADUAL_SECONDS)
+    if name == "cruzamento":
+        compare("pulses", starts, [0, 0, 4 * ppq])
+        compare("tie", mei["tie"], 1)
+        require(any(key == 72 and start == 0 and stop > 4 * ppq for start, stop, key, _ in data["spans"]),
+                "Duração da ligadura entre pautas")
     if name not in ("ornamentos", "forma"):
         # O segundo ataque de Sol em versos é uma continuação de ligadura.
         expected = {"marcos": [53, 55, 57], "versos": [48, 50, 60, 62, 64, 65, 67, 69], "cordas": [62, 66, 69],
@@ -347,6 +361,7 @@ def reader_differences(name, data):
         expected["diagrama"] = expected["cordas"]
         expected["quintina"] = [48, 50, 62, 64, 64, 64, 64, 64, 65, 67, 69]
         expected["andamento"] = [60, 61, 62]
+        expected["cruzamento"] = [48, 50, 72]
         compare("midi", sorted(event[1] for event in data["attacks"]), expected[name])
     return warnings
 
@@ -429,7 +444,8 @@ def audit():
             require(mei["measure"] == len(expected[0]), "Quantidade de compassos no destino")
             require(mei["note"] == sum(e[3] is not None for part in expected for bar in part for e in bar),
                     "Quantidade de notas no destino")
-            require(mei["staff"] == (7 if name == "conjunto" else len(expected[0])), "Quantidade de pautas no destino")
+            staff_count = {"conjunto": 7, "cruzamento": 4}.get(name, len(expected[0]))
+            require(mei["staff"] == staff_count, "Quantidade de pautas no destino")
             if name == "marcos":
                 landmarks = [(tick, midi) for tick, midi, _ in data["attacks"]]
                 require(landmarks == [(4 * data["ppq"] * i, key) for i, key in [(199, 53), (200, 55), (202, 57)]],

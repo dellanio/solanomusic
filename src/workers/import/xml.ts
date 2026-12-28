@@ -219,7 +219,7 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
   const endings = new Set<string>();
   let cursor: Fraction = [0, 1];
   let extent: Fraction = cursor;
-  let previous: { event: MusicEvent; lane: Lane } | undefined;
+  let previous: { event: MusicEvent; lane: Lane; voice: string; staff: number; printed: number } | undefined;
   function advance(length: Fraction) {
     cursor = sum([cursor, length]);
     if (compare(cursor, state.meter) > 0) invalid("Evento ultrapassa a barra de compasso.");
@@ -264,9 +264,9 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
       }
       continue;
     }
-    const staff = staffIndex(value(node, "staff"), state);
+    const displayed = staffIndex(value(node, "staff"), state);
     if (node.name === "direction" || node.name === "harmony" || node.name === "sound") {
-      signs.read(node, staff, bars[staff]!, cursor, state.divisions);
+      signs.read(node, displayed, bars[displayed]!, cursor, state.divisions);
       continue;
     }
     if (node.name !== "note") {
@@ -281,12 +281,33 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
     if (["attack", "release", "dynamics", "end-dynamics", "pizzicato", "time-only"].some(k => node.attrs[k] !== undefined)) {
       warn("Ajustes individuais de ataque, duração ou dinâmica não são portáveis.");
     }
-    const voice = value(node, "voice") || "1";
-    const lane = track(staff, voice);
-    const ordinal = state.staves[staff]!.voices.get(voice)!;
+    const explicit = value(node, "voice");
+    const voice = explicit || "1";
     const rest = child(node, "rest");
     const grace = child(node, "grace");
     const chord = child(node, "chord");
+    let staff = displayed;
+    const marker = node.attrs.id;
+    if (marker?.startsWith("SMcross-")) {
+      const owner = marker.match(/^SMcross-P[1-9]\d*-S([12])-V([1-8])-N[1-9]\d*$/);
+      const original = Number(owner?.[1]) - 1;
+      if (owner && !rest && bars.length === 2 && original !== displayed &&
+          owner[2] === explicit && Math.floor((Number(explicit) - 1) / 4) === original) {
+        staff = original;
+      } else warn("Troca de pauta com referência incompatível. Confira a mão de origem.");
+    } else if (explicit && previous?.voice === explicit && previous.event.kind === "note" &&
+        !rest && !grace && !chord && bars.length === 2 && previous.staff !== displayed) {
+      // Sem marcador, só seguir uma voz contínua. Um backup ou forward
+      // interrompe a sequência e permite reutilizar o número na outra pauta.
+      staff = previous.staff;
+      warn("A mesma voz percorre duas pautas. Confira a mão de origem.");
+    }
+    if (chord && previous?.voice === voice) {
+      if (previous.printed !== displayed) warn("Acorde dividido entre pautas. Alturas reunidas na pauta da nota principal.");
+      staff = previous.staff;
+    }
+    const lane = track(staff, voice);
+    const ordinal = state.staves[staff]!.voices.get(voice)!;
     if (grace) {
       if (rest || child(node, "duration")) invalid("Ornamento com duração ou pausa.");
       if (["steal-time-previous", "steal-time-following", "make-time"].some(key => grace.attrs[key] !== undefined)) {
@@ -321,6 +342,7 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
     const event: MusicEvent = rest ?
       { ...common, kind: "rest", hidden: node.attrs["print-object"] === "no" } :
       { ...common, kind: "note", ...readPitch(node, context) };
+    if (event.kind === "note" && displayed !== staff) event.crossStaff = true;
     if (lane.grace.length) {
       if (event.kind === "note") {
         event.grace = lane.grace;
@@ -344,7 +366,7 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
     annotations(node, event, context, lane.languages);
     lane.events.push(event);
     signs.anchor(staff, voice, event);
-    previous = { event, lane };
+    previous = { event, lane, voice, staff, printed: displayed };
     advance(length);
   }
 
