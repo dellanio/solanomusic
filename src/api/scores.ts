@@ -97,6 +97,17 @@ export async function visible(reader: Pick<Documents, "read">, uid: string, id: 
   return current;
 }
 
+// Autorizar entregas sem reabrir o arquivo inteiro a cada consulta.
+// Aplicar a mesma janela de retenção de load e nomeação.
+export async function authorizeRevision(reader: Pick<Documents, "read">, uid: string,
+  id: string, revision: number, now: number) {
+  const current = await visible(reader, uid, id);
+  const raw = await reader.read(pathOf(uid, id) + "/revisions/" + revision);
+  if (!raw) missing();
+  const meta = version.parse(raw);
+  if (meta.revision !== revision || !retained(meta, current.revision, now)) missing();
+}
+
 const newest = (a: { revision: number }, b: { revision: number }) => b.revision - a.revision;
 
 export class Scores {
