@@ -89,3 +89,12 @@ test("SM-19 a prova vetorial permite elisão, pestana e mudança de referência"
   await mkdir("build/qa",{recursive:true});
   await writeFile("build/qa/corda-voz.pdf",score.bytes);
 },60000);
+
+test("SM-40 a impressão inclui a cabeça da unidade pontuada e a curva indicada", async () => {
+  const p = createScore("Andamento de ensaio", "flute", 2);
+  Object.assign(p.score.parts[0]!.measures[0]!, {bpm:80,tempoUnit:[3,8],tempoTo:60});
+  const doc = await render!(parseProject(p), order(p), new AbortController().signal);
+  expect((await PDFDocument.load(doc.bytes)).getPageCount()).toBe(1);
+  await mkdir("build/qa", {recursive:true});
+  await writeFile("build/qa/andamento.pdf",doc.bytes);
+}, 60000);

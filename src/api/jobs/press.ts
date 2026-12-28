@@ -50,9 +50,17 @@ export async function printRevision(project:Project,request:ExportRequest,signal
     await page.goto(origin);
     await page.waitForFunction(()=>typeof window.solanoPrint==="function",null,{timeout:12000});
     signal.throwIfAborted();
-    const result=await page.evaluate(command=>window.solanoPrint(command),{frozen,ids});
+    // A pilha remota pode apontar para a raiz da origem isolada. Transmitir só a
+    // mensagem impede que o leitor de mapas tente abrir essa pasta como fonte.
+    const result=await page.evaluate(async command=>{
+      try { return {ok:true, file:await window.solanoPrint(command)} as const; }
+      catch (error) {
+        return {ok:false, message:error instanceof Error ? error.message : "Falha ao compor o PDF."} as const;
+      }
+    },{frozen,ids});
     signal.throwIfAborted();
-    const {content,...info}=result;
+    if (!result.ok) throw new Error(result.message);
+    const {content,...info}=result.file;
     return {...info,bytes:Buffer.from(content,"base64")};
   } finally {
     signal.removeEventListener("abort",cancel);
