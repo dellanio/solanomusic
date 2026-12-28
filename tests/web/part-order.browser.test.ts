@@ -83,6 +83,17 @@ test("SM-36 · setas, Esc e botões de subir e descer permitem revisar a mesma o
   expect(await preview.innerText()).toEqual(text);
   expect(await current(page)).toEqual(p);
   expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  const space=await panel.getByRole("combobox",{name:"Parte ativa"}).evaluate(async node=>{
+    await document.fonts.ready;
+    const select=node as HTMLSelectElement;
+    const style=getComputedStyle(select);
+    const pen=document.createElement("canvas").getContext("2d")!;
+    pen.font=style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
+    const text=pen.measureText(select.selectedOptions[0]!.text).width;
+    // Reservar a seta nativa do Chromium mesmo quando o padding é menor.
+    return select.clientWidth-parseFloat(style.paddingLeft)-Math.max(24,parseFloat(style.paddingRight))-text;
+  });
+  expect(space,"Nome completo da parte ativa em 360 px").toBeGreaterThanOrEqual(0);
   await check(page,"ordem-360");
   await preview.scrollIntoViewIfNeeded();
   await mkdir("build/qa",{recursive:true});
