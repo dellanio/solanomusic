@@ -1,11 +1,11 @@
 import { expect, test } from "vitest";
 import { parseProject } from "../../../src/core/archive";
-import { readMidi, type MidiGrid, type MidiPreview } from "../../../src/workers/import/midi";
+import { writeXml } from "../../../src/workers/export/xml";
+import { drums, ensemble, guitar, landmarks, ornaments, verses } from "../xml/controls";
+import { readMidi } from "../../../src/workers/import/midi";
 import { readXml } from "../../../src/workers/import/xml";
 import { attributes, bundle, measure, ornament, score } from "../xml/samples";
 import { hands } from "./review-midi";
-
-const read: (data: Uint8Array, grid: MidiGrid, splitAt?: number) => MidiPreview = readMidi;
 
 test.each([ornament, bundle(ornament)])("SM-46/47 · a comparação localiza a tercina e o compasso seguinte", bytes => {
   const { report } = readXml(bytes);
@@ -41,7 +41,7 @@ test("SM-47 · as diferenças por compasso sobrevivem ao limite de exemplos deta
 test.each([0, 1] as const)("SM-48 · MIDI %i divide o piano mantendo a tercina, o baixo ligado e o canal 10", type => {
   const bytes = hands(type);
   const original = bytes.slice();
-  const input = read(bytes, 12, 60);
+  const input = readMidi(bytes, 12, 60);
   const { project, tracks } = input;
   expect(project.score.parts).toHaveLength(2);
   const [piano, drum] = project.score.parts;
@@ -59,11 +59,11 @@ test.each([0, 1] as const)("SM-48 · MIDI %i divide o piano mantendo a tercina, 
   expect(project).toEqual(parseProject(project));
   expect(bytes).toEqual(original);
   expect(readMidi(bytes, 12).project.score.parts[0]!.staves).toBeUndefined();
-  expect(read(bytes, 12, 72).project.score.parts[0]!.staves).toBeUndefined();
+  expect(readMidi(bytes, 12, 72).project.score.parts[0]!.staves).toBeUndefined();
 });
 
 test("SM-48 · distingue ataque movido, duração ajustada e continuação ligada sem novo ataque", () => {
-  const { report } = read(hands(0), 12, 60);
+  const { report } = readMidi(hands(0), 12, 60);
   expect(report).toMatchObject({
     attacks: { source: 7, result: 7 },
     parts: [
@@ -85,9 +85,41 @@ test("SM-48 · distingue ataque movido, duração ajustada e continuação ligad
       { source: { percussion: 2 }, result: { percussion: 2 }, issues: [], attacks: { source: 2, result: 2 } },
     ],
   });
-  expect(read(hands(1, 384), 12, 60).report).toMatchObject({ parts: [{ issues: [] }, { issues: [] }] });
+  expect(readMidi(hands(1, 384), 12, 60).report).toMatchObject({ parts: [{ issues: [] }, { issues: [] }] });
 });
 
 test.each([0, -1, 128, 59.5, NaN])("SM-48 · rejeita o corte inválido %s antes da cópia", splitAt => {
-  expect(() => read(hands(1), 12, splitAt)).toThrow(expect.objectContaining({ status: 422 }));
+  expect(() => readMidi(hands(1), 12, splitAt)).toThrow(expect.objectContaining({ status: 422 }));
+});
+
+test.each(["musicxml", "mxl"] as const)("SM-49 · conferir cada parte e barra após exportar %s", format => {
+  for (const fixture of [ornaments, verses, guitar, drums, ensemble, landmarks]) {
+    const project = fixture();
+    const { report } = readXml(writeXml(project, format).bytes);
+    expect(report.parts).toHaveLength(project.score.parts.length);
+    for (const [i, part] of report.parts.entries()) {
+      expect(part.measures).toHaveLength(project.score.parts[i]!.measures.length);
+      for (const bar of part.measures) {
+        expect(bar.result).toEqual(bar.source);
+        expect(bar.differences).toBe(0);
+      }
+    }
+  }
+});
+
+test.each([0, 1] as const)("SM-48 · o SMF %i conserva sete ataques nas cinco grades e nos cortes de altura", type => {
+  for (const grid of [8, 12, 16, 24, 32] as const) {
+    for (const tick of [377, 383, 384, 385]) for (const cut of [undefined, 48, 49, 60, 61, 76]) {
+      const { report, project } = readMidi(hands(type, tick), grid, cut);
+      expect(report.attacks).toEqual({ source: 7, result: 7 });
+      expect(!!project.score.parts[0]!.staves).toBe(cut === 49 || cut === 60);
+      expect(project.score.parts[1]!.staves).toBeUndefined();
+      for (const part of report.parts) {
+        expect(part.checks.pitches.changed).toBe(0);
+        for (const key of ["source", "result"] as const) {
+          expect(part.measures.reduce((n, item) => n + item.attacks![key], 0)).toBe(part.attacks![key]);
+        }
+      }
+    }
+  }
 });
