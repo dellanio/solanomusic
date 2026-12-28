@@ -231,3 +231,46 @@ test("SM-57 · fechar a paleta adicional devolve o foco ao botão que a abriu",(
   await panel.waitFor({state:"hidden"});
   await focus(opener,"Volta da paleta adicional");
 }),35000);
+
+test("SM-57 · a pauta mantém texto, contexto tonal e leitura de eventos sem anunciar códigos da fonte",()=>scene(async page=>{
+  const p=createScore("Leitura de símbolos","clarinet",2);
+  const line=p.score.parts[0]!.measures[0]!.voices[0]!;
+  writeAt(line,[0,1],[1,4],60);
+  Object.assign(line.events[0]!,{marks:["accent","mf"],lyrics:["Sol","Mar"],text:"Com leveza",chord:"C/G"});
+  await openStored(page,p);
+  const staff=page.locator(".staff").first();
+  const svg=staff.locator("svg").first();
+  await svg.waitFor();
+  const privateCode=/[\uE000-\uF8FF]/;
+  expect(await svg.textContent(),"O desenho deve conservar os glifos musicais").toMatch(privateCode);
+  const snapshot=await staff.ariaSnapshot();
+  expect.soft(snapshot).not.toMatch(privateCode);
+  for (const label of ["Pauta, voz 1","Clarinete","Clave de Sol","Ré maior","4/4","Eventos e propriedades"])
+    expect.soft(snapshot).toContain(label);
+
+  // A árvore do Chromium permite conferir que o texto comum sobrevive ao
+  // nome do SVG. A pronúncia pelo leitor de tela requer avaliação humana.
+  const session=await page.context().newCDPSession(page);
+  const {nodes}=await session.send("Accessibility.getFullAXTree");
+  await session.detach();
+  const text=nodes.filter(n=>!n.ignored && n.role?.value==="StaticText").map(n=>n.name?.value);
+  expect.soft(text.join(" ")).not.toMatch(privateCode);
+  for(const content of ["D/A","Com leveza","Sol","Mar"]) expect(text).toContain(content);
+  await tab(page,staff);
+  await page.keyboard.press("Enter");
+  const panel=dialog(page,"Eventos e propriedades");
+  const info=panel.getByRole("region",{name:"Evento em foco"});
+  const reading=await info.innerText();
+  for (const detail of ["Ré4","Dó4","Semínima","Acento","Sol","Mar","D/A","Com leveza"])
+    expect(reading).toContain(detail);
+  await enter(page,button(page,"Próximo evento"));
+  expect(await info.innerText()).toContain("Pausa");
+  await page.keyboard.press("Escape");
+  await panel.waitFor({state:"hidden"});
+  await at(page,1);
+  await enter(page,button(page,"Altura escrita"));
+  await settle(page);
+  expect.soft(await staff.ariaSnapshot()).toContain("Dó maior");
+  expect.soft(await staff.ariaSnapshot()).not.toMatch(privateCode);
+  expect(await current(page)).toEqual(p);
+}),40000);
