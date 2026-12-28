@@ -99,3 +99,18 @@ test("SM-52 · avisa quando a sílaba só cabe com forte condensação e conserv
   await mkdir("build/qa",{recursive:true});
   await writeFile("build/qa/condensacao.pdf",await readFile(await file.path()));
 }),30000);
+test("SM-52 · gerar direto também detecta o título cortado dentro dos limites do papel",()=>scene(async page=>{
+  const p=createScore("Leitura em grupo","flute",1);
+  await openStored(page,p);
+  // Regra de prova que oculta parte de um título curto sem sair do papel.
+  await page.addStyleTag({content:".paper.proof .piece{white-space:nowrap;overflow:hidden;max-width:52px}"});
+  const downloads:string[]=[];
+  page.on("download",file=>downloads.push(file.suggestedFilename()));
+  await button(page,"Exportar").first().click();
+  await button(page,"Baixar PDF").click();
+  await button(page,"Exportar").first().click();
+  const receipt=dialog(page,"Exportar").getByRole("region",{name:"Última exportação"});
+  await receipt.getByText(/Falha ao gerar|Pronto ·/).waitFor();
+  expect(await receipt.innerText()).toMatch(/texto cortado/i);
+  expect(downloads).toEqual([]);
+}),30000);

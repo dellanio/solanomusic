@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect, test } from "vitest";
 import { createScore, writeAt } from "../../src/web/music";
 import { button, check, current, dialog, scene } from "./accessible";
+import { staffs } from "../../src/core/model";
 import { openStored } from "./stored-project";
 
 test("SM-52 · o glifo ausente leva ao tempo e à parte da folha original, sem gravar no projeto",()=>scene(async page=>{
@@ -83,3 +84,17 @@ test("SM-52 · o texto invisível de um layout não bloqueia seu PDF",()=>scene(
   const [file]=await Promise.all([page.waitForEvent("download"),button(page,"Baixar PDF").click()]);
   expect(await file.failure()).toBeNull();
 }),45000);
+test("SM-52 · menos de uma semínima entre as duas mãos merece revisão de virada",()=>scene(async page=>{
+  const p=createScore("Pausa curta","piano",2);
+  const piano=p.score.parts[0]!;
+  const left=staffs(p.score)[1]!;
+  writeAt(piano.measures[0]!.voices[0]!,[11,16],[1,4],66);
+  writeAt(left.measures[1]!.voices[0]!,[1,8],[1,4],48);
+  p.layouts.overrides=[{pageBreaks:[piano.measures[1]!.id]}];
+  await openStored(page,p);
+  await button(page,"Exportar").first().click();
+  await button(page,"Ver prova").click();
+  const panel=dialog(page,"Exportar");
+  await panel.getByRole("button",{name:/virada com pouco descanso/i}).waitFor();
+  expect(await current(page)).toEqual(p);
+}),30000);
