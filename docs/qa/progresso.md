@@ -552,11 +552,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 06 07 36
 
 - **Aceite** — Editar nota na parte e depois mover uma quebra de página. A nota muda na grade. A quebra fica só na parte. Restaurar layout preserva a correção. M06.
-- **Testes** — tests/layout/part, tests/web/cross-staff.browser, ensemble.browser e tools/qa/pdf.py
-- **Resultado** — Edição compartilhada com a grade, quebras próprias, restauração de layout e cabeça de nota do piano selecionável na mão de destino sem duplicar o som.
-- **Evidências, commit e PR** — [Registro](pauta-cruzada.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [bc6a1c2a](https://github.com/dellanio/solanomusic/commit/bc6a1c2aaa7adea33071bbb54cd21f9725275a27) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
-- **Pendências** — Faltam conferência editorial densa e impressão de mesa.
-- **Próxima ação** — Repetir M06 e I06 com ajustes de página independentes.
+- **Testes** — 31 controles direcionados, testes de layout, grade de estudo e alertas no navegador, prova de PDF no Poppler.
+- **Resultado** — Leitura contínua sem alterar o arquivo, grade de estudo por instrumento, pausas longas com duas mãos e quebras, alinhamento e exceções para posição, direção e visibilidade. A grade de estudo imprimiu piano e clarinete sem excluir a flauta da edição.
+- **Evidências, commit e PR** — [Registro](diagramacao.md) · [CI 52301077319](https://github.com/dellanio/solanomusic/actions/runs/52301077319) · commit [c9ff1c94](https://github.com/dellanio/solanomusic/commit/c9ff1c94fcb67d27d36e96ea3f5711a18aaeacb9) · [PR #23](https://github.com/dellanio/solanomusic/pull/23)
+- **Pendências** — As posições cobrem as indicações individuais suportadas. Formas de múltiplas notas exigem revisão visual.
+- **Próxima ação** — Combinar com a prova de grade e partes I06 e revisar em papel.
 
 ## 51 · Fixar a revisão da fila
 
@@ -574,11 +574,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 21 50 51
 
 - **Aceite** — Abrir grade, folha e parte transposta em dois leitores. Contagem e quebras iguais à prova. Sem ferramentas impressas, fontes ausentes ou sobreposição de letra. I06.
-- **Testes** — tests/web/press.browser, exercise-sheet.browser, tests/workers/pdf e tools/qa/pdf.py
-- **Resultado** — Leituras independentes por Poppler e MuPDF, conferência de tinta e de dimensão da pauta. Prova isolada e folha completa têm os títulos e contagens corretos.
-- **Evidências, commit e PR** — [Registro](aula.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [7740f763](https://github.com/dellanio/solanomusic/commit/7740f763886f0acbd7d105320505dca36e831b7d) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
-- **Pendências** — Amostras controladas, sem inspeção de repertório real ou papel.
-- **Próxima ação** — Ampliar a verificação de colisões, cortes e viradas de folha.
+- **Testes** — 31 controles direcionados, testes de layout, grade de estudo e alertas no navegador, prova de PDF no Poppler.
+- **Resultado** — O salto de U+1F9ED abriu o tempo 2 do compasso 5 do clarinete. Texto cortado é bloqueado também no download direto. A sobreposição automática de 6 px foi eliminada. O aviso de colisão manual manteve o número impresso. O PDF conserva a escala da sílaba.
+- **Evidências, commit e PR** — [Registro](diagramacao.md) · [CI 52301077319](https://github.com/dellanio/solanomusic/actions/runs/52301077319) · commit [c9ff1c94](https://github.com/dellanio/solanomusic/commit/c9ff1c94fcb67d27d36e96ea3f5711a18aaeacb9) · [PR #23](https://github.com/dellanio/solanomusic/pull/23)
+- **Pendências** — As verificações geométricas não abrangem todos os arcos, cruzamentos e efeitos do repertório profissional. Faltam interpretação e papel físicos.
+- **Próxima ação** — Conferir as páginas de I06, as viradas e a legibilidade no papel.
 
 ## 53 · Gerar MIDI
 
