@@ -117,13 +117,18 @@ function describe({ profile, partId, devices }: OutputPart) {
 }
 
 function settings(profile: Instrument, warn: Warn) {
-  const strings = profile.strings?.map((midi, index, all) => {
+  // A primeira corda fica no topo, mas MusicXML numera as linhas de baixo
+  // para cima. Manter a pauta tradicional e declarar linhas extras ocultas.
+  const visible = profile.lines ?? 5;
+  const total = Math.max(visible, profile.strings?.length ?? 0);
+  let lines = profile.lines !== undefined || profile.strings ? wrap("staff-lines", total) : "";
+  for (let n = visible + 1; n <= total; n++) lines += '<line-detail line="' + n + '" print-object="no"/>';
+  const strings = profile.strings?.map((midi, index) => {
     const open = spelling(midi, false, "tuning-");
     if (!open) invalid("Afinação fora da extensão escrita em MusicXML.");
-    return '<staff-tuning line="' + (all.length - index) + '">' + open + "</staff-tuning>";
+    return '<staff-tuning line="' + (total - index) + '">' + open + "</staff-tuning>";
   }).join("") ?? "";
-  const details = (profile.lines ? wrap("staff-lines", profile.lines) : "") + strings +
-    (profile.capo ? wrap("capo", profile.capo) : "");
+  const details = lines + strings + (profile.capo ? wrap("capo", profile.capo) : "");
   let result = details ? wrap("staff-details", details) : "";
   const offset = -profile.writtenOffset;
   if (offset || profile.writtenDiatonic !== undefined) {
@@ -133,6 +138,12 @@ function settings(profile: Instrument, warn: Warn) {
     result += wrap("transpose", dia + wrap("chromatic", offset % 12) + (octave ? wrap("octave-change", octave) : ""));
   }
   if (profile.sound === "none") warn("O editor de destino pode atribuir um timbre à pauta sem som.");
+  if (profile.strings && (profile.capo || offset)) {
+    const effects = [];
+    if (offset) effects.push("a transposição pode ser aplicada de novo");
+    if (profile.capo) effects.push("o capotraste pode ser ignorado");
+    warn("Confira o som da TAB no Verovio 6.5.0, pois " + effects.join(" e ") + ".");
+  }
   if (profile.frets && profile.frets !== 24) warn("Confira o limite de casas da TAB no editor de destino.");
   if (profile.pairs?.some(pair => pair !== null)) warn("Confira as ordens duplas do instrumento no destino.");
   return result;
@@ -283,7 +294,11 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
     const ties = (tag: string) => (stop ? type(tag, "stop") : "") + (start ? type(tag, "start") : "");
     const stem = e.stem ? wrap("stem", e.stem) : "";
     const head = e.head ? wrap("notehead", heads[e.head]) : "";
-    const extras = ties("tied") + (index ? "" : notation) + technical(index ? e.extraTabs?.[index - 1] : e.tab);
+    const tab = index ? e.extraTabs?.[index - 1] : e.tab;
+    if (part.profile.strings && !tab) {
+      warn("TAB incompleta. Alguns leitores podem omitir notas sem indicação de corda e casa.");
+    }
+    const extras = ties("tied") + (index ? "" : notation) + technical(tab);
     output += wrap("note", (index ? "<chord/>" : "") + sound.xml + duration + ties("tie") +
       ("device" in sound ? sound.device : "") + appearance + ("sign" in sound ? sound.sign : "") +
       ratio + stem + head + where + (extras ? wrap("notations", extras) : "") + (index ? "" : verses(e, previous, next, context)));

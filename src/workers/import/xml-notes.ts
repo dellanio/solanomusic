@@ -44,14 +44,30 @@ export function readInstrument(meta: Node, id: string) {
 export function readTuning(node: Node, context: Context) {
   const { profile } = context;
   const lines = value(node, "staff-lines");
-  if (lines !== undefined) profile.lines = integer(lines, 1, 24, "linhas");
+  const total = lines === undefined ? undefined : integer(lines, 1, 24, "linhas");
+  if (total !== undefined) profile.lines = total;
   const tuning = all(node, "staff-tuning");
   if (!tuning.length) return;
+  if (tuning.length > 24) invalid("Mais de 24 cordas na TAB.");
+  // Aceitar também a convenção anterior de numerar a partir da linha 1,
+  // mesmo quando há mais linhas de pauta do que cordas.
+  const positions = tuning.map(entry => integer(entry.attrs.line, 1, 24, "linha da TAB"));
+  const top = Math.max(...positions);
+  if (top !== tuning.length && top !== total) invalid("Afinação incompleta na TAB.");
   const strings = Array<number>(tuning.length);
-  for (const entry of tuning) {
-    const index = tuning.length - integer(entry.attrs.line, 1, Math.min(24, tuning.length), "linha da TAB");
+  for (const [i, entry] of tuning.entries()) {
+    const index = top - positions[i]!;
+    if (index >= tuning.length) invalid("Afinação incompleta na TAB.");
     if (strings[index] !== undefined) invalid("Afinação duplicada.");
     strings[index] = sound(pitch(entry, "tuning-"));
+  }
+  if (total !== undefined) {
+    const hidden = new Set(all(node, "line-detail").filter(line => line.attrs["print-object"] === "no")
+      .map(line => integer(line.attrs.line, 1, total, "linha oculta")));
+    let visible = total;
+    while (visible > 1 && hidden.has(visible)) visible--;
+    if (hidden.size !== total - visible) context.warn("Confira as linhas ocultas no interior da pauta de TAB.");
+    profile.lines = visible;
   }
   if (profile.strings && profile.strings.join() !== strings.join()) invalid("Mudança de afinação incompatível.");
   profile.strings = strings;
