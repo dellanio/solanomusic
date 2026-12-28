@@ -162,7 +162,9 @@ export class Sync {
     this.patch({ sending: true, error: "" });
     try {
       while (!this.disposed && !this.state.localError && key === this.copyId) {
-        const draft = await this.store.current(key);
+        // Sem rede ainda é seguro reunir as edições feitas no aparelho.
+        if (globalThis.navigator?.onLine === false) throw new ApiFailure(0);
+        const draft = await this.store.beginSend(key);
         if (!draft?.operation || this.disposed || this.state.localError) return;
         const op = draft.operation;
         const receipt = await this.api.append(op);
