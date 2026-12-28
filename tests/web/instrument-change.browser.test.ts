@@ -33,6 +33,7 @@ async function revision(page:Page,id:string,r:number) {
 }
 
 test("SM-36 · conferir som e escrita, mudar a escolha e gravar em um passo reversível",()=>scene(async page=>{
+  await page.setViewportSize({width:1440,height:1000});
   const {p,panel,choice,preview,consent}=await setup(page,"clarinet");
   expect(await choice.inputValue()).toBe("concert");
   expect(await preview.innerText()).toMatch(/escrita.*Ré4.*Dó4/i);
@@ -47,6 +48,9 @@ test("SM-36 · conferir som e escrita, mudar a escolha e gravar em um passo reve
   await choice.selectOption("written");
   expect(await consent.isChecked()).toBe(false);
   await consent.check();
+  await preview.scrollIntoViewIfNeeded();
+  await mkdir("build/qa",{recursive:true});
+  await page.screenshot({path:"build/qa/troca-instrumento-1440.png",scale:"css",animations:"disabled"});
   await button(page,"Confirmar").click();
   await panel.waitFor({state:"hidden"});
   const changed=await revision(page,p.score.id,1);

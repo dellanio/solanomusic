@@ -48,6 +48,9 @@ test("SM-36 · soltar fora da lista não altera a música e confirmar a nova ord
   await preview.waitFor();
   expect(await preview.innerText()).toMatch(/Clarinete[\s\S]*Piano[\s\S]*Flauta/);
   expect(await current(page)).toEqual(p);
+  await apply.scrollIntoViewIfNeeded();
+  await mkdir("build/qa",{recursive:true});
+  await page.screenshot({path:"build/qa/ordem-1440.png",scale:"css",animations:"disabled"});
   await apply.click();
   const after=await revision(page,p.score.id,1);
   expect(after.score.parts).toEqual([p.score.parts[1],p.score.parts[2],p.score.parts[0]]);
