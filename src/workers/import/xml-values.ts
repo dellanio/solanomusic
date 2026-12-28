@@ -6,7 +6,7 @@ export type Warn = (message: string) => void;
 
 export const gradualPlayback = "Variação gradual com início e fim explícitos. O Verovio 6.5.0 pode mudar o andamento de uma vez. Ouça a curva no MIDI do SolanoMusic.";
 
-export function tabPlayback({ writtenOffset, capo }: { writtenOffset: number; capo?: number }, warn: Warn) {
+export function tabPlayback({ writtenOffset, capo }: { writtenOffset: number; capo?: number | undefined }, warn: Warn) {
   const effects: string[] = [];
   if (writtenOffset) effects.push("a transposição pode ser aplicada de novo");
   if (capo) effects.push("o capotraste pode ser ignorado");
