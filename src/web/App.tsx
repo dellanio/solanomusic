@@ -35,10 +35,9 @@ import { ImportPanel } from "./import/ImportPanel";
 import { parseProject, type Project } from "../core/archive";
 import { type Fraction } from "../core/time";
 import { displayPitch } from "../core/pitch";
-import { transposeChord } from "../core/harmony";
+import { pasteRegion, transposeProject, writePosition } from "./revision";
 import { addLyrics } from "../core/lyrics";
 import { addPickup, setPickup } from "../core/pickup";
-import { copyRegion } from "../core/region";
 import { categories, commands, byId, type Command } from "./catalog";
 import { Palette } from "./Palette";
 import type { StaffProps } from "./Staff";
@@ -68,7 +67,7 @@ import {
   uid,
   validate,
 } from "./music";
-import { defaults, edit, notesOf, checkTies, put, selectedPosition, startAt, type Position } from "./edit";
+import { defaults, edit, notesOf, checkTies, selectedPosition, startAt, type Position } from "./edit";
 import { Transport, usePlayer } from "./audio/Transport";
 
 const titles = {
@@ -369,6 +368,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
     else validate(copy);
     if (checkTies(copy) && !checkTies(p))
       throw new Error("Remova a ligadura antes de alterar a nota ligada.");
+    remember({p:copy,pos:next});
+  }
+  function remember({p:copy,pos:next}:Snapshot) {
     stop();
     past.current = [...past.current.slice(-79), state];
     future.current = [];
@@ -414,7 +416,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         if (kind === "dots") next.dots = input.dots === Number(value) ? 0 : Number(value);
         setInput(next);
         if (dropMidi !== undefined && (kind === "mode" || e.kind === "rest")) {
-          change((d) => put(d, dest, next, dropMidi));
+          remember(writePosition(p, dest, next, dropMidi));
         } else if (kind !== "mode" && dest.ids.length) change((d) => edit(d, dest, cmd, offset, next));
         return;
       }
@@ -443,8 +445,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     }
     try {
       const { e } = locate(p, voiceId, start);
-      if (e.kind === "rest") change((d) => put(d, dest, input, midi));
-      else if (input.rest && e.kind === "note") change((d) => put(d, dest, input, midi));
+      if (e.kind === "rest" || input.rest) remember(writePosition(p, dest, input, midi));
       else select(dest);
     } catch (e) {
       notify(message(e));
@@ -516,13 +517,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
           clipboard.current = { ids: pos.ids };
           notify("Seleção copiada.");
         } else if (mod && k === "v" && clipboard.current) {
-          change((d) => {
-            d.score = copyRegion(d.score, clipboard.current!.ids, {
-              voiceId: pos.voiceId,
-              start: pos.start,
-            });
-            return { ...pos, ids: [locate(d, pos.voiceId, pos.start).e.id] };
-          });
+          const revised = pasteRegion(p, clipboard.current.ids, pos);
+          const event = locate(revised, pos.voiceId, pos.start).e;
+          remember({ p:revised, pos:{...pos, ids:[event.id]} });
         } else if (mod) return;
         else if (k === "delete" || k === "backspace") choose(byId.get("action-erase")!);
         else if (k === " " && !(e.target instanceof HTMLButtonElement)) togglePlay();
@@ -620,12 +617,19 @@ export function App({ account, interrupted }: { account: Account | null; interru
         open(null);
         return;
       }
+      if (panel === "pitch") {
+        remember(writePosition(p, pos, { ...input, rest:false }, pitch - offset));
+        open(null);
+        return;
+      }
+      if (panel === "transpose") {
+        remember({ p:transposeProject(p, Number(value)), pos });
+        open(null);
+        return;
+      }
       change((d) => {
         const { m, v, e } = locate(d, pos.voiceId, pos.start);
         switch (panel) {
-          case "pitch":
-            if (pitch - offset < 0 || pitch - offset > 127) throw new Error("Altura fora do intervalo MIDI.");
-            return put(d, pos, { ...input, rest: false }, pitch - offset);
           case "addPitch":
             if (e.kind !== "note") throw new Error("Escolha uma nota.");
             if (pitch - offset < 0 || pitch - offset > 127 || pitch - offset === e.midi)
@@ -665,20 +669,6 @@ export function App({ account, interrupted }: { account: Account | null; interru
             }
             return startAt(d);
           }
-          case "transpose":
-            for (const event of allEvents(d)) {
-              if (event.kind !== "note") continue;
-              const shift = (midi: number) => {
-                const n = midi + Number(value);
-                if (n < 0 || n > 127) throw new Error("A transposição excede a extensão MIDI.");
-                return n;
-              };
-              event.midi = shift(event.midi);
-              delete event.accidental;
-              event.extra = event.extra?.map(shift);
-              if (event.chord) event.chord = transposeChord(event.chord, Number(value));
-            }
-            break;
           case "instruments": {
             const next=updatePlayers(d,part.id,data);
             if (!staffs(d.score).some(s=>s.id===staff.id) || next.id!==part.id) {
@@ -1146,7 +1136,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
                 <input name="value" required type="number" min={-24} max={24} defaultValue={2} />
               </label>
               <p>
-                Aplica-se às notas e cifras da partitura inteira. A armadura pode ser ajustada na aba Pauta.
+                Transpõe notas, ornamentos, acordes, cifras e armaduras. A bateria e os mapas de percussão ficam inalterados.
               </p>
             </>
           )}
