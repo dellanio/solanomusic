@@ -4,9 +4,10 @@ import { parseProject, readProject, writeProject, type Project } from "../core/a
 import { identifier } from "../core/model";
 
 type DocumentData = Record<string, unknown>;
-type Transaction = {
+export type Transaction = {
   read(path: string): Promise<unknown>;
   write(path: string, data: DocumentData): void;
+  remove?(path: string): void;
 };
 export interface Documents {
   read(path: string): Promise<unknown>;
@@ -47,8 +48,11 @@ function corrupt(): never {
 
 // O caminho sempre começa pelo usuário autenticado. Os prefixos também evitam
 // IDs reservados no Firestore, inclusive em arquivos importados de outro editor.
+export function userPath(uid: string) {
+  return "solanoUsers/u_" + Buffer.from(uid).toString("base64url");
+}
 function shelf(uid: string) {
-  return "solanoUsers/u_" + Buffer.from(uid).toString("base64url") + "/scores";
+  return userPath(uid) + "/scores";
 }
 function pathOf(uid: string, id: string) {
   if (!identifier.safeParse(id).success) badRequest();
@@ -57,7 +61,7 @@ function pathOf(uid: string, id: string) {
 const newest = (a: { revision: number }, b: { revision: number }) => b.revision - a.revision;
 
 export class Scores {
-  constructor(private readonly db: Documents) {}
+  constructor(readonly db: Documents) {}
 
   async list(uid: string) {
     return (await this.db.list(shelf(uid)))

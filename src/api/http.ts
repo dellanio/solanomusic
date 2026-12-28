@@ -1,4 +1,6 @@
 import { createServer, type IncomingMessage } from "node:http";
+import { Download, Jobs, type JobOptions } from "./jobs/start";
+import { requestLimit } from "./jobs/contracts";
 import { ApiError, type Scores } from "./scores";
 
 type VerifyToken = (token: string) => Promise<{ uid: string; firebase: { sign_in_provider: string } }>;
@@ -56,11 +58,11 @@ async function authenticate(req: IncomingMessage, verify: VerifyToken) {
   return user.uid;
 }
 
-async function jsonBody(req: IncomingMessage) {
+async function jsonBody(req: IncomingMessage, limit = 8 * 1024 * 1024 + 4096) {
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? ""))
     throw new ApiError(415, "Envie dados em JSON.");
-  const limit = 8 * 1024 * 1024 + 4096;
-  const tooBig = new ApiError(413, "Limite de 8 MiB por projeto.");
+  const tooBig = new ApiError(413, limit === requestLimit
+    ? "Limite de 16 KiB por pedido de exportação." : "Limite de 8 MiB por projeto.");
   if (Number(req.headers["content-length"]) > limit) throw tooBig;
   const parts: Buffer[] = [];
   let total = 0;
@@ -76,10 +78,17 @@ async function jsonBody(req: IncomingMessage) {
   }
 }
 
-async function route(req: IncomingMessage, store: Scores, verify: VerifyToken) {
+async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, jobs: Jobs) {
   const { method, url } = req;
   if (method === "GET" && url === "/healthz") return { ok: true };
   const uid = await authenticate(req, verify);
+  if (method === "POST" && url === "/exports") return jobs.enqueue(uid, await jsonBody(req, requestLimit));
+  const job = /^\/jobs\/([a-f0-9-]{36})(\/download)?$/.exec(url ?? "");
+  if (job) {
+    const id = job[1]!;
+    if (method === "GET") return job[2] ? jobs.download(uid, id) : jobs.status(uid, id);
+    if (method === "DELETE" && !job[2]) return jobs.cancel(uid, id);
+  }
   if (method === "GET" && url === "/scores") return { scores: await store.list(uid) };
   const match = /^\/scores\/([^/?#]+)(?:\/(restore|revisions)(?:\/([1-9][0-9]*))?)?$/.exec(url ?? "");
   if (match) {
@@ -101,7 +110,8 @@ async function route(req: IncomingMessage, store: Scores, verify: VerifyToken) {
   throw new ApiError(404, "Recurso indisponível.");
 }
 
-export function createApi(store: Scores, origins: string[], verify: VerifyToken) {
+export function createApi(store: Scores, origins: string[], verify: VerifyToken, options: JobOptions = {}) {
+  const jobs = new Jobs(store, options);
   return createServer({ requestTimeout: 30_000 }, async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Vary", "Origin");
@@ -115,11 +125,20 @@ export function createApi(store: Scores, origins: string[], verify: VerifyToken)
       }
       if (req.method === "OPTIONS") {
         res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-        res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
         res.writeHead(204).end();
         return;
       }
-      const result = await route(req, store, verify);
+      const result = await route(req, store, verify, jobs);
+      if (result instanceof Download) {
+        res.setHeader("Content-Type", result.type);
+        res.setHeader("Content-Disposition", 'attachment; filename="' + result.filename + '"');
+        res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
+        res.setHeader("Content-Length", result.bytes.byteLength);
+        res.end(result.bytes);
+        return;
+      }
+      if (req.method === "POST" && req.url === "/exports") res.statusCode = 202;
       res.end(JSON.stringify(result));
     } catch (error) {
       req.resume();

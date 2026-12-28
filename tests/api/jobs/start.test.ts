@@ -2,6 +2,7 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { afterEach, expect, test, vi } from "vitest";
 import { readProject, type Project } from "../../../src/core/archive";
+import type { JobOptions } from "../../../src/api/jobs/start";
 import { createApi } from "../../../src/api/http";
 import { Scores, type Documents } from "../../../src/api/scores";
 import ensemble from "../../fixtures/ensemble.json";
@@ -41,10 +42,10 @@ afterEach(async () => {
   servers.clear();
 });
 
-async function start(db = database(), options: object = {}) {
+async function start(db = database(), options: JobOptions = {}) {
   const scores = new Scores(db);
   const verify = async (uid: string) => ({ uid, firebase: { sign_in_provider: "google.com" } });
-  const api = Reflect.apply(createApi, undefined, [scores, [origin], verify, options]) as ReturnType<typeof createApi>;
+  const api = createApi(scores, [origin], verify, options);
   servers.add(api);
   api.listen(0, "127.0.0.1");
   await once(api, "listening");
