@@ -66,6 +66,9 @@ import { pagePlan, keyFor, applyOverride, layoutFor } from "../layout/part";
 import { ScoreSheet } from "./ScoreSheet";
 import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
+import { selectRange } from "./input/selection";
+import { EntryTools, type EntryMode } from "./input/EntryTools";
+import { addWrittenPitch, suggestedPitch, writingKey } from "./input/writing";
 import { Keyboard as MidiKeyboard } from "./input/Keyboard";
 import { stepInput } from "./input/midi";
 import { Polyphony } from "./ensemble/Polyphony";
@@ -114,7 +117,6 @@ const titles = {
 };
 type Panel = keyof typeof titles;
 type Snapshot = { p: Project; pos: Position };
-const entry: Record<string, number> = { c: 60, d: 62, e: 64, f: 65, g: 67, a: 69, b: 71 };
 const noOffset = { writtenOffset: 0 };
 
 function Modal({
@@ -248,6 +250,14 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [toast, setToast] = useState("");
   const timer = useRef(0);
   const [input, setInput] = useState(defaults);
+  const [entryMode,setEntryMode]=useState<EntryMode>("write");
+  const [firstTouch,setFirstTouch]=useState<Position|null>(null);
+  const extension=useRef<{anchor:Position;tip:Position}|null>(null);
+  function mode(value:EntryMode) {
+    extension.current=null;
+    setFirstTouch(null);
+    setEntryMode(value);
+  }
   const [span,setSpan]=useState<SpanChoice|null>(null);
   const [palette, showPalette] = useState(true),
     [second, setSecond] = useState(false);
@@ -374,6 +384,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     setReadView(null);
     setRehearsal(defaultRehearsal);
     setInput(defaults);
+    mode("write");
     setState({ p: project, pos: cursorAt(project) });
     open(null);
     setZoom(100);
@@ -405,6 +416,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
     remember({p:copy,pos:next});
   }
   function remember({p:copy,pos:next}:Snapshot) {
+    if (entryMode==="range") mode("select");
+    extension.current=null;
     stop();
     past.current = [...past.current.slice(-79), state];
     future.current = [];
@@ -427,7 +440,18 @@ export function App({ account, interrupted }: { account: Account | null; interru
     persist(next.p);
   }
   function select(position: Position) {
+    extension.current=null;
+    if (entryMode==="range") mode("select");
     setState({ p, pos: position });
+  }
+  function extendTo(tip:Position,from?:Position) {
+    const previous=extension.current;
+    const anchor=from??(previous?.tip===pos?previous.anchor:pos);
+    const next=selectRange(p,anchor,tip);
+    setFirstTouch(null);
+    setEntryMode("select");
+    extension.current={anchor,tip:next};
+    setState({p,pos:next});
   }
   function fail(e: unknown) {
     if (panel) setIssue(message(e));
@@ -506,6 +530,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         if (kind === "mode") next.rest = value === "rest";
         if (kind === "duration") next.unit = Number(value);
         if (kind === "dots") next.dots = input.dots === Number(value) ? 0 : Number(value);
+        mode("write");
         setInput(next);
         if (dropMidi !== undefined && (kind === "mode" || e.kind === "rest")) {
           writeGesture(dest,next,dropMidi);
@@ -524,21 +549,27 @@ export function App({ account, interrupted }: { account: Account | null; interru
     }
   }
 
-  const pick: StaffProps["onPick"] = (voiceId, start, midi, eventId, extend, dropId) => {
+  const pick: StaffProps["onPick"] = (voiceId, start, midi, eventId, extend, dropId, multiple) => {
     const dest = { voiceId, start, ids: [eventId] };
     if (dropId) {
       const cmd = byId.get(dropId);
       if (cmd) choose(cmd, pos.ids.includes(eventId) && pos.ids.length > 1 ? pos : dest, midi);
       return;
     }
-    if (extend) {
+    if (extend) { extendTo(dest); return; }
+    if (multiple) {
       const ids = pos.ids.includes(eventId) ? pos.ids.filter((id) => id !== eventId) : [...pos.ids, eventId];
       select({ ...dest, ids });
       return;
     }
     try {
+      if (entryMode==="range") {
+        if (firstTouch) extendTo(dest,firstTouch);
+        else {setFirstTouch(dest);setState({p,pos:dest});}
+        return;
+      }
       const { e } = locate(p, voiceId, start);
-      if (e.kind === "rest" || input.rest) writeGesture(dest,input,midi);
+      if (entryMode==="write" && (e.kind === "rest" || input.rest)) writeGesture(dest,input,midi);
       else select(dest);
     } catch (e) {
       notify(message(e));
@@ -550,12 +581,14 @@ export function App({ account, interrupted }: { account: Account | null; interru
     showPalette(true);
     setSearch((n) => n + 1);
   }
-  function move(direction: number) {
+  function move(direction: number, extend=false) {
     const events = notesOf(p, voice, pos.voiceId),
       index = events.findIndex((e) => e.id === point.e.id);
     const next = events[index + direction];
     if (next) {
-      select(selectedPosition(p, next.id));
+      const dest=selectedPosition(p,next.id);
+      if (extend) extendTo(dest);
+      else select(dest);
       requestAnimationFrame(()=>{
         workspace.current?.querySelector(".staff-selection line")?.scrollIntoView({
           block:"nearest", inline:"nearest", behavior:"instant",
@@ -583,7 +616,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
     const key = (e: KeyboardEvent) => {
       if (
         panel ||
-        e.defaultPrevented ||
+        e.defaultPrevented || e.isComposing ||
+        e.target instanceof HTMLElement && e.target.isContentEditable ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLSelectElement
@@ -602,7 +636,18 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       try {
-        if (mod && k==="g") open("position");
+        const command=writingKey(e,input);
+        if (command?.kind==="pitch") {
+          if (command.chord) change(d=>addWrittenPitch(d,pos,command.letter,offset));
+          else {setPitch(suggestedPitch(p,pos,command.letter,offset)); open("pitch");}
+        } else if (command?.kind==="figure") {
+          mode("write");
+          setInput(command.input);
+        } else if (command?.kind==="write") mode("write");
+        else if (command?.kind==="select") {
+          mode("select"); select({...pos,ids:[]});setSecond(false);
+        }
+        else if (mod && k==="g") open("position");
         else if (mod && k === "k") searchTools();
         else if (mod && k === "z") step(e.shiftKey);
         else if (mod && k === "y") step(true);
@@ -617,7 +662,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         } else if (mod) return;
         else if (k === "delete" || k === "backspace") choose(byId.get("action-erase")!);
         else if (k === " " && !(e.target instanceof HTMLButtonElement)) togglePlay();
-        else if (k === "arrowleft" || k === "arrowright") move(k === "arrowleft" ? -1 : 1);
+        else if (k === "arrowleft" || k === "arrowright") move(k === "arrowleft" ? -1 : 1, e.shiftKey);
         else if (k === "arrowup" || k === "arrowdown") {
           change((d) => {
             for (const ev of allEvents(d))
@@ -628,12 +673,6 @@ export function App({ account, interrupted }: { account: Account | null; interru
                 delete ev.accidental;
               }
           });
-        } else if (/^[a-g]$/.test(k)) {
-          setPitch(entry[k]!);
-          open("pitch");
-        } else if (k === "escape") {
-          select({ ...pos, ids: [] });
-          setSecond(false);
         } else if (k === "?") open("help");
         else return;
         e.preventDefault();
@@ -898,6 +937,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       </header>
       <main className="workspace" ref={workspace} onScroll={onScroll} aria-label="Partitura">
         <div className="paper-area">
+          {!printing && <EntryTools mode={entryMode} input={input} started={!!firstTouch} size={pos.ids.length} setMode={mode}/>}
           {(p.score.parts.length>1 || inst.strings || inst.percussion || twoHands) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
             {p.score.parts.length>1 && <select aria-label="Vista da partitura" value={partId ?? ""} onChange={e=>{
               const id = e.target.value;
@@ -1132,7 +1172,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
               } catch(err) { fail(err); }
             }}/>}
           {panel === "settings" && (
-            <>
+            <div className="page-settings">
               <p>
                 Folha {layoutFor(p,partId).paper??"A4"} · {printPages.length} {printPages.length === 1 ? "página" : "páginas"}
               </p>
@@ -1171,7 +1211,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
                 <Library />
                 Minhas partituras
               </Tool>
-            </>
+            </div>
           )}
           {panel === "export" && <ExportPanel
             p={display} nativeProject={p} partId={partId} account={account} delivery={delivery} mix={rehearsal.mix}
@@ -1189,7 +1229,13 @@ export function App({ account, interrupted }: { account: Account | null; interru
                   ["Ctrl / ⌘ K", "Buscar símbolo"],
                   ["Alt + 1 a 8", "Abrir a aba pela posição"],
                   ["Alt + clique", "Adicionar ou remover favorito"],
+                  ["Esc / N", "Selecionar ou escrever"],
+                  ["1 – 7", "Da semibreve à semifusa"],
+                  ["R / .", "Alternar pausa ou ponto de aumento"],
                   ["A – G", "Prévia de nota"],
+                  ["Shift + A – G", "Acrescentar altura ao acorde"],
+                  ["Shift + clique ou ← →", "Estender ou encurtar o trecho"],
+                  ["Ctrl / ⌘ + clique", "Alternar um evento da seleção"],
                   ["← →", "Percorrer eventos"],
                   ["↑ ↓", "Semitom · Shift para oitava"],
                   ["Shift + clique", "Seleção múltipla"],

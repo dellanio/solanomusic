@@ -26,6 +26,7 @@ export type StaffProps = {
     eventId: string,
     extend: boolean,
     dropId?: string,
+    multiple?: boolean,
   ) => void;
 };
 
@@ -50,9 +51,11 @@ function location(row: Row, clientX: number, clientY: number, voice: number, off
   const line = measure.voices[voice] ?? measure.voices[0]!;
   const distance = (head: { x: number; y: number }) => Math.hypot(x - head.x, y - head.y);
   const nearest = heads
-    .filter(h => (h.voiceId===line.id || (h.event.kind==="note" && h.event.crossStaff)) &&
-      Math.abs(x-h.x)<=10 && Math.abs(y-h.y)<=13)
-    .sort((a, b) => distance(a) - distance(b))[0];
+    .filter(h => h.voiceId===line.id || (h.event.kind==="note" &&
+      (h.event.crossStaff || Math.abs(x-h.x)<=9 && Math.abs(y-h.y)<=10)))
+    .filter(h=>Math.abs(x-h.x)<=10 && Math.abs(y-h.y)<=13)
+    .sort((a,b)=>Number(a.event.kind==="rest")-Number(b.event.kind==="rest") ||
+      distance(a)-distance(b) || Number(b.voiceId===line.id)-Number(a.voiceId===line.id))[0];
   if (nearest?.event.kind === "note") {
     return {
       voiceId: nearest.voiceId,
@@ -131,7 +134,7 @@ export function Staff(props: StaffProps) {
     const found = location(row.current, e.clientX, e.clientY, props.voice, props.offset);
     if (!found) return;
     const { voiceId, time, midi, id } = found;
-    props.onPick(voiceId, time, midi, id, e.shiftKey || e.ctrlKey || e.metaKey, command);
+    props.onPick(voiceId, time, midi, id, e.shiftKey, command, e.ctrlKey || e.metaKey);
   }
 
   function drop(e: DragEvent<HTMLDivElement>) {
