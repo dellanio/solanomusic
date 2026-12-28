@@ -3,6 +3,9 @@ import { staffs, partFor, type Measure, type Part } from "../core/model";
 import { transposeChord } from "../core/harmony";
 import { printedHands } from "./piano";
 import { playersInView } from "../core/instruments/player-data";
+import { playerPlans, type PlayerCue } from "../core/instruments/players";
+import { compare, fraction } from "../core/time";
+import { measureNumber } from "../core/measures";
 import type { Instrument } from "../core/instruments/profile";
 
 function selected(p: Project, partId?: string): Part {
@@ -46,8 +49,35 @@ export type StaffRow = {
   offset: number; measures: Measure[];
 };
 export type SystemRow = {
+  cues?: string[];
   group: number; first: boolean; start: number; measures: Measure[]; staves: StaffRow[];
 };
+
+/** Ler as trocas na grade completa para preservar a origem da indicação na
+ * parte isolada. Os rótulos pertencem à revisão em memória, nunca ao arquivo
+ * de layout. Reservar espaço apenas para os músicos da vista pedida. */
+function cueLabels(p: Project, partId?: string) {
+  const byBar = new Map<number,PlayerCue[]>();
+  if (!p.score.players?.length) return new Map<number,string[]>();
+  for (const {cues} of playerPlans(p)) for (const entry of cues) {
+    if (partId && entry.partId!==partId) continue;
+    const items=byBar.get(entry.index)??[];
+    items.push(entry);
+    byBar.set(entry.index,items);
+  }
+  const voices=new Map(p.score.parts.map(part=>[part.id,part.measures]));
+  const labels=new Map<number,string[]>();
+  for (const [i,items] of byBar) {
+    items.sort((a,b)=>compare(a.at,b.at));
+    labels.set(i,items.map(cue=>{
+      const bars=voices.get(cue.partId)!;
+      const [n,d]=fraction(cue.at[0]*bars[i]!.meter[1],cue.at[1]);
+      const beat=1+Math.floor(n/d)+(n%d?" + "+n%d+"/"+d:"");
+      return "C. "+measureNumber(bars,i)+" · tempo "+beat+" · "+cue.label;
+    }));
+  }
+  return labels;
+}
 
 /** A distribuição é calculada uma vez por sistema. Cada pauta mantém sua clave. */
 export function pagePlan(p: Project, width: number, partId?: string, narrow = false): SystemRow[][] {
@@ -77,6 +107,7 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
     });
     return {id:staff.id,partId:owner.id,lower:staff.id!==owner.id,instrument,offset,measures};
   });
+  const marks=cueLabels(p,partId);
   const result: SystemRow[][] = [[]];
   let group = 0;
   let used = 0;
@@ -94,7 +125,10 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
     const visible = layout.hideEmpty ? all.filter(line => all.some(s => s.partId===line.partId &&
       s.measures.some(m=>m.voices.some(v=>v.events.some(e=>e.kind==="note" || e.marks?.length || e.text))))) : all;
     const staves = visible.length ? visible : all;
-    const h = staves.reduce((height,s)=>{
+    const cues:string[]=[];
+    for(let i=start;i<end;i++) cues.push(...(marks.get(i)??[]));
+    const cueHeight = cues.reduce((mm,label)=>mm+5*Math.max(1,Math.ceil(label.length/64)),0);
+    const h = cueHeight + staves.reduce((height,s)=>{
       const verses = Math.max(0,...s.measures.flatMap(m=>m.voices.flatMap(v=>v.events.map(e=>e.kind==="note"?e.lyrics?.length??0:0))));
       const diagrams = s.measures.some(m=>m.voices.some(v=>v.events.some(e=>e.kind==="note" && e.diagram)));
       const tab = layout.showTab === false ? 0 : (s.instrument.strings?.length ?? 0)*2.2;
@@ -107,7 +141,7 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
       result.push(page);
       used = 0;
     }
-    page.push({first,group,start,measures:part.measures.slice(start,end),staves});
+    page.push({first,group,start,measures:part.measures.slice(start,end),staves,...(cues.length?{cues}:{})});
     used+=h;
     start=end;
   }

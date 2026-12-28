@@ -151,6 +151,7 @@ export function ScoreSheet({
               {row.first && p.layouts.blocks?.[row.group]?.title &&
                 (p.layouts.blocks.length>1 || p.layouts.blocks[row.group]!.title!==p.score.title) &&
                 <span className="exercise-title">{p.layouts.blocks[row.group]!.title}</span>}
+              {row.cues?.map((label,i)=><span key={"cue-"+i} className="player-cue">{label}</span>)}
               {row.staves.map((staff,index) => {
                 const label = staff.instrument.abbr ?? staff.instrument.name;
                 const grand = staff.lower || row.staves[index+1]?.partId === staff.partId;
