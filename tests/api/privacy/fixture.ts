@@ -57,7 +57,7 @@ export async function setup(options: JobOptions = {}) {
     },
   };
   const origin = "http://localhost:5173";
-  const scores = new Scores(db);
+  const scores = new Scores(db, () => clock.now);
   const api = createApi(scores, [origin], async uid => {
     if (removed.has(uid)) throw { code: "auth/user-not-found" };
     return {

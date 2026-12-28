@@ -13,6 +13,7 @@ export interface Documents {
   read(path: string): Promise<unknown>;
   list(path: string): Promise<unknown[]>;
   eraseCollection?(path: string): Promise<void>;
+  findOperation?(path: string, revision: number): Promise<string | undefined>;
   identity?: { active(uid: string): Promise<boolean>; remove(uid: string): Promise<void> };
   atomic<T>(work: (tx: Transaction) => Promise<T>): Promise<T>;
 }
@@ -30,18 +31,30 @@ const natural = z.number().int().nonnegative().safe();
 const base = { base: natural, operationId: identifier };
 const append = z.object({ ...base, project: z.unknown() }).strict();
 const restore = z.object({ ...base, from: natural.positive() }).strict();
-const summary = z.object({ revision: natural.positive(), updated: natural });
-const row = summary.extend({ title: z.string() });
+const windowMs = 30 * 86_400_000;
+const label = z.string().max(80).regex(/^[^\u0000-\u001f\u007f]*$/);
+const rename = z.object({
+  revision: natural.positive(), base: natural.positive(), label, previous: label,
+}).strict();
+const summary = z.object({
+  revision: natural.positive(), updated: natural, restoredFrom: natural.positive().optional(),
+});
+const row = summary.extend({ title: z.string(), name: label.min(1).optional() });
 export const scoreItem = row.extend({ id: identifier });
 const deleted = z.object({
   trashId: identifier, deletedAt: natural, expiresAt: natural,
   purge: z.object({ token: identifier, until: natural }).optional(),
 });
-export const storedScore = scoreItem.extend({ trash: deleted.optional() });
+export const storedScore = scoreItem.extend({ trash: deleted.optional(), reviewAt: natural.optional() });
 const operation = summary.extend({ digest: z.string() });
 const chunkBytes = 768 * 1024;
 const maxChunks = Math.ceil((8 * 1024 * 1024) / chunkBytes);
-const version = row.extend({ chunks: natural.positive().max(maxChunks) });
+const version = row.extend({ chunks: natural.positive().max(maxChunks), operationId: identifier.optional() });
+type Revision = z.infer<typeof version>;
+
+function retained(meta: Revision, current: number, now: number) {
+  return meta.revision <= current && (meta.revision === current || !!meta.name || meta.updated + windowMs > now);
+}
 
 function badRequest(): never {
   throw new ApiError(400, "Confira o projeto e os dados desta alteração.");
@@ -84,7 +97,7 @@ export async function visible(reader: Pick<Documents, "read">, uid: string, id: 
 const newest = (a: { revision: number }, b: { revision: number }) => b.revision - a.revision;
 
 export class Scores {
-  constructor(readonly db: Documents) {}
+  constructor(readonly db: Documents, private readonly now: () => number = Date.now) {}
 
   async entries(uid: string) {
     return (await this.db.list(shelf(uid))).map(doc => storedScore.parse(doc));
@@ -98,10 +111,75 @@ export class Scores {
 
   async history(uid: string, id: string) {
     await visible(this.db, uid, id);
-    const rows = await this.db.list(pathOf(uid, id) + "/revisions");
-    await visible(this.db, uid, id);
+    const path = pathOf(uid, id);
+    const rows = (await this.db.list(path + "/revisions")).map(doc => version.parse(doc));
+    const head = await visible(this.db, uid, id);
     if (!rows.length) missing();
-    return rows.map((doc) => row.parse(doc)).sort(newest);
+    const now = this.now();
+    const expired = rows.filter(r => r.revision < head.revision && !retained(r, head.revision, now));
+    for (const old of expired.slice(0, 8)) await this.prune(uid, id, old);
+    const keep = rows.filter(r => retained(r, head.revision, now));
+    // Um lote por consulta. Quando não há mais vencidas, aguardar a próxima
+    // data de vencimento, inclusive se a obra tiver só uma revisão antiga.
+    if (this.db.eraseCollection && (head.reviewAt ?? 0) <= now) {
+      const deadline = keep.reduce((time, r) => r.name || r.revision === head.revision
+        ? time : Math.min(time, r.updated + windowMs), now + windowMs);
+      await this.db.atomic(async tx => {
+        const current = await visible(tx, uid, id);
+        if (current.revision === head.revision && current.reviewAt === head.reviewAt)
+          tx.write(path, { ...current, reviewAt: expired.length > 8 ? now : deadline });
+      });
+    }
+    return keep.map(doc => row.parse(doc)).sort(newest);
+  }
+
+  private async prune(uid: string, id: string, selected: Revision) {
+    const target = pathOf(uid, id);
+    const path = target + "/revisions/" + selected.revision;
+    // As versões anteriores do servidor não registravam o ID da operação
+    // na revisão. Nos dados antigos, localizar o recibo pelo número.
+    const key = selected.operationId ?? await this.db.findOperation?.(target + "/operations", selected.revision);
+    await this.db.atomic(async tx => {
+      if (!tx.remove) return;
+      const head = await visible(tx, uid, id);
+      const raw = await tx.read(path);
+      if (!raw) return;
+      const current = version.parse(raw);
+      if (current.revision !== selected.revision || current.updated !== selected.updated ||
+          current.revision >= head.revision || retained(current, head.revision, this.now())) return;
+      if (key && identifier.safeParse(key).success) {
+        const receiptPath = target + "/operations/o_" + key;
+        const receipt = await tx.read(receiptPath);
+        if (receipt && operation.parse(receipt).revision === current.revision) tx.remove(receiptPath);
+      }
+      for (let n = 0; n < current.chunks; n++) tx.remove(path + "/solanoChunks/" + n);
+      tx.remove(path);
+    });
+  }
+
+  async name(uid: string, id: string, input: unknown) {
+    const parsed = rename.safeParse(input);
+    if (!parsed.success) badRequest();
+    const { revision, base, label, previous } = parsed.data;
+    const name = label.trim();
+    if (label && !name) badRequest();
+    const root = pathOf(uid, id);
+    const path = root + "/revisions/" + revision;
+    return this.db.atomic(async tx => {
+      const head = await visible(tx, uid, id);
+      const raw = await tx.read(path);
+      if (!raw) missing();
+      const current = version.parse(raw);
+      if (current.revision !== revision || !retained(current, head.revision, this.now())) missing();
+      if (base !== head.revision || ((current.name ?? "") !== previous && (current.name ?? "") !== name))
+        throw new ApiError(409, "A revisão mudou. Atualize o histórico antes de nomear.");
+      if ((current.name ?? "") === name) return row.parse(current);
+      if (name) current.name = name;
+      else delete current.name;
+      tx.write(path, current);
+      if (!name) tx.write(root, { ...head, reviewAt: this.now() });
+      return row.parse(current);
+    });
   }
 
   async load(uid: string, id: string, revision?: number) {
@@ -113,6 +191,7 @@ export class Scores {
     const data = await this.db.read(repo);
     if (!data) missing();
     const meta = version.parse(data);
+    if (!retained(meta, head.revision, this.now())) missing();
     const parts = await Promise.all(
       Array.from({ length: meta.chunks }, (_, index) => this.db.read(repo + "/solanoChunks/" + index)),
     );
@@ -123,7 +202,9 @@ export class Scores {
     });
     const result = await readProject(Buffer.concat(buffers)).catch(corrupt);
     if (result.status !== "ok" || result.project.score.id !== id || meta.revision !== revision) corrupt();
-    await visible(this.db, uid, id);
+    const current = await visible(this.db, uid, id);
+    const latest = await this.db.read(repo);
+    if (!latest || !retained(version.parse(latest), current.revision, this.now())) missing();
     return { project: result.project, revision, updated: meta.updated };
   }
 
@@ -163,7 +244,8 @@ export class Scores {
       // apagado o marcador. Nunca recriar obras de uma identidade removida.
       if (!head && this.db.identity && !(await this.db.identity.active(uid)))
         throw new ApiError(401, "Sessão encerrada.");
-      if (head && storedScore.parse(head).trash) missing();
+      const stored = head ? storedScore.parse(head) : undefined;
+      if (stored?.trash) missing();
       // Uma confirmação perdida continua idempotente mesmo com a base já avançada.
       const previous = await tx.read(op);
       if (previous) {
@@ -173,12 +255,22 @@ export class Scores {
       }
       if ((head ? summary.parse(head).revision : 0) !== base)
         throw new ApiError(409, "A versão da conta mudou. Compare antes de salvar.");
-      const receipt = { revision: base + 1, updated: Date.now() };
+      if ("from" in request) {
+        const source = await tx.read(path + "/revisions/" + request.from);
+        if (!source || !retained(version.parse(source), base, this.now())) missing();
+      }
+      const receipt = {
+        revision: base + 1, updated: this.now(),
+        ...("from" in request ? { restoredFrom: request.from } : {}),
+      };
       const record = { ...receipt, title: project.score.title };
       const repo = path + "/revisions/" + receipt.revision;
-      tx.write(path, { ...record, id });
+      const reviewAt = stored
+        ? Math.min(stored.reviewAt ?? 0, stored.updated + windowMs)
+        : receipt.updated + windowMs;
+      tx.write(path, { ...record, id, reviewAt });
       tx.write(op, { ...receipt, digest });
-      tx.write(repo, { ...record, chunks });
+      tx.write(repo, { ...record, chunks, operationId });
       for (let i = 0; i < chunks; i++) {
         tx.write(repo + "/solanoChunks/" + i, {
           bytes: Buffer.from(payload.subarray(i * chunkBytes, (i + 1) * chunkBytes)),

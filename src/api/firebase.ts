@@ -27,6 +27,11 @@ export function firebaseApi(app: App, origins: string[], options: JobOptions = {
     async list(path) {
       return (await db.collection(path).get()).docs.map((doc) => doc.data());
     },
+    async findOperation(path, revision) {
+      const result = await db.collection(path).where("revision", "==", revision).limit(1).get();
+      const key = result.docs[0]?.id;
+      return key?.startsWith("o_") ? key.slice(2) : undefined;
+    },
     async eraseCollection(path) {
       await db.recursiveDelete(db.collection(path));
     },
@@ -46,5 +51,5 @@ export function firebaseApi(app: App, origins: string[], options: JobOptions = {
       );
     },
   };
-  return createApi(new Scores(documents), origins, (token) => auth.verifyIdToken(token, true), options);
+  return createApi(new Scores(documents, options.now), origins, (token) => auth.verifyIdToken(token, true), options);
 }

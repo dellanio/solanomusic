@@ -37,6 +37,10 @@ export class Trash {
   async library(uid: string) {
     const rows = await this.scores.entries(uid);
     await this.sweep(uid, rows).catch(() => undefined);
+    const due = rows.filter(row => !row.trash && (row.reviewAt ?? 0) <= this.now())
+      .sort((a, b) => (a.reviewAt ?? 0) - (b.reviewAt ?? 0));
+    for (const row of due.slice(0, 2))
+      await this.scores.history(uid, row.id).catch(() => undefined);
     return rows.filter(row => !row.trash).map(row => scoreItem.parse(row))
       .sort((a, b) => b.updated - a.updated);
   }
@@ -83,7 +87,7 @@ export class Trash {
       if (mode === "recover") {
         if (!item.trash) missing();
         if (!("trashId" in request) || item.trash.trashId !== request.trashId) changed();
-        tx.write(target, head);
+        tx.write(target, { ...head, reviewAt: item.reviewAt ?? 0 });
         tx.write(op, { signature, receipt: head });
         return { receipt: head, retired: [] };
       }
@@ -91,7 +95,7 @@ export class Trash {
       const trash = { trashId: randomUUID(), deletedAt: now, expiresAt: now + retention };
       const receipt = { ...head, ...trash };
       const retired = await this.jobs.retire(tx, uid, id);
-      tx.write(target, { ...head, trash });
+      tx.write(target, { ...item, trash });
       tx.write(op, { signature, receipt });
       return { receipt, retired };
     });

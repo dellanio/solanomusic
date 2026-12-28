@@ -114,7 +114,7 @@ async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, j
   }
   if (method === "GET" && url === "/scores") return { scores: await trash.library(uid) };
   if (method === "GET" && url === "/trash") return { scores: await trash.list(uid) };
-  const match = /^\/scores\/([^/?#]+)(?:\/(restore|revisions|trash|recover|discard)(?:\/([1-9][0-9]*))?)?$/.exec(url ?? "");
+  const match = /^\/scores\/([^/?#]+)(?:\/(restore|revisions|trash|recover|discard|name)(?:\/([1-9][0-9]*))?)?$/.exec(url ?? "");
   if (match) {
     const [, raw, action, n] = match;
     let id: string;
@@ -125,6 +125,8 @@ async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, j
     }
     if (method === "POST" && !n && (action === "trash" || action === "recover"))
       return trash.change(uid, id, action, await jsonBody(req, requestLimit));
+    if (method === "POST" && !n && action === "name")
+      return store.name(uid, id, await jsonBody(req, requestLimit));
     if (method === "POST" && !n && action === "discard")
       return trash.discard(uid, id, await jsonBody(req, requestLimit));
     if (method === "GET" && (!action || action === "revisions")) {
