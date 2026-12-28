@@ -1,23 +1,32 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { uid } from "../music";
-import type { ScoreItem, TrashItem } from "./client";
+import type { LibraryItem } from "../../core/library";
+import { discardLocal, localTrash, recoverLocal, trashLocal } from "../storage";
+import type { TrashItem } from "./client";
 import type { Account } from "./session";
 
-type Controls = {
-  account: Account;
+export type Controls = {
+  account: Account | null;
   work: (action: () => Promise<void>) => Promise<void>;
   notify: (message: string) => void;
   refresh: () => void;
 };
 
 export function MoveToTrash({ account, work, refresh, notify, item, detach }: Controls & {
-  item: ScoreItem;
+  item: LibraryItem;
   detach: (id: string) => void;
 }) {
   const [operation, setOperation] = useState("");
   const label = "Mover " + item.title + " para a lixeira";
   async function move() {
+    if (!account) {
+      trashLocal(item);
+      notify("Partitura enviada à lixeira deste navegador por 30 dias.");
+      refresh();
+      detach(item.id);
+      return;
+    }
     account.sync.assertSwitchable();
     const drafts = await account.sync.store.list();
     if (drafts.some(d => d.operation && d.project.score.id === item.id))
@@ -40,8 +49,9 @@ export function MoveToTrash({ account, work, refresh, notify, item, detach }: Co
       {operation && (
         <div className="privacy-box">
           <strong>Enviar “{item.title}” à lixeira?</strong>
-          <p>Você pode restaurar a obra por 30 dias. As exportações temporárias serão canceladas e
-            as cópias confirmadas desta obra serão removidas deste aparelho.</p>
+          <p>Você pode restaurar a obra por 30 dias.
+            {account ? " As exportações temporárias serão canceladas e as cópias confirmadas desta obra serão removidas deste aparelho."
+              : " A obra e as versões locais continuarão ocupando espaço até a exclusão definitiva."}</p>
           <button type="button" className="outline" onClick={() => setOperation("")}>Cancelar envio</button>
           <button type="button" className="danger" onClick={() => void work(move)}>Confirmar envio à lixeira</button>
         </div>
@@ -54,15 +64,18 @@ function TrashRow({ account, work, refresh, notify, item }: Controls & { item: T
   const [operation] = useState(() => uid());
   const [confirm, setConfirm] = useState<string | null>(null);
   async function recover() {
-    await account.api.restoreTrash(item, operation);
+    if (account) await account.api.restoreTrash(item, operation);
+    else recoverLocal(item);
     notify("Partitura restaurada na revisão " + item.revision + ".");
     refresh();
   }
   async function discard() {
     if (confirm !== "EXCLUIR") return;
-    await account.api.discardTrash(item, confirm);
-    await account.sync.forgetConfirmed(item.id);
-    notify("Partitura excluída da conta.");
+    if (account) {
+      await account.api.discardTrash(item, confirm);
+      await account.sync.forgetConfirmed(item.id);
+    } else discardLocal(item, confirm);
+    notify(account ? "Partitura excluída da conta." : "Partitura excluída deste navegador.");
     refresh();
   }
   return (
@@ -78,7 +91,7 @@ function TrashRow({ account, work, refresh, notify, item }: Controls & { item: T
         </>
       ) : (
         <>
-          <label>Digite EXCLUIR para apagar esta obra e seu histórico da conta. Essa ação é irreversível.
+          <label>Digite EXCLUIR para apagar esta obra e seu histórico {account ? "da conta" : "deste navegador"}. Essa ação é irreversível.
             <input autoComplete="off" value={confirm} onChange={e => setConfirm(e.target.value)} />
           </label>
           <button type="button" className="outline" onClick={() => setConfirm(null)}>Cancelar exclusão</button>
@@ -93,7 +106,7 @@ function TrashRow({ account, work, refresh, notify, item }: Controls & { item: T
 export function TrashPanel(props: Controls) {
   const [rows, setRows] = useState<TrashItem[] | null>(null);
   async function toggle() {
-    setRows(rows === null ? await props.account.api.trashList() : null);
+    setRows(rows !== null ? null : props.account ? await props.account.api.trashList() : localTrash());
   }
   return (
     <section className="lib-section">
@@ -111,7 +124,7 @@ export function TrashPanel(props: Controls) {
   );
 }
 
-export function PrivacyPanel({ account, work, notify, refresh }: Controls) {
+export function PrivacyPanel({ account, work, notify, refresh }: Controls & { account: Account }) {
   const [confirm, setConfirm] = useState(false);
   async function clear() {
     const count = await account.sync.forgetConfirmed();

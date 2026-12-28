@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useRef, useSyncExternalStore, type ReactNode } from "react";
 import {
   BookOpen,
   Check,
@@ -18,15 +18,17 @@ import {
   UserRound,
 } from "lucide-react";
 import { type Project, writeProject } from "../../core/archive";
-import { download, library, loadScore } from "../storage";
-import { createScore, demo, uid } from "../music";
-import { MoveToTrash, PrivacyPanel, TrashPanel } from "./Trash";
+import { download, localCatalog } from "../storage";
+import type { LibraryItem } from "../../core/library";
+import { Catalog } from "./Catalog";
+import { demo, uid } from "../music";
+import { PrivacyPanel, TrashPanel } from "./Trash";
 import { AccountData } from "./AccountData";
 import { NameRevision } from "./NameRevision";
 import type { Draft } from "../drafts";
 import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
-import { patchSummary, type Revision, type ScoreItem } from "./client";
+import { patchSummary, type Revision } from "./client";
 import { checkpoints, saveCheckpoint, restoreCheckpoint, copyOf } from "./checkpoints";
 import { lesson } from "./lesson";
 
@@ -106,7 +108,7 @@ export function LibraryView({
   const [remember, setRemember] = useState(false);
   const [leave, setLeave] = useState(false);
   const [reload, refresh] = useState(0);
-  const [scores, setScores] = useState<ScoreItem[]>([]);
+  const [scores, setScores] = useState<LibraryItem[]>([]);
   const [versions, setVersions] = useState<Revision[]>([]);
   const [local, setLocal] = useState<ReturnType<typeof checkpoints>>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -120,7 +122,8 @@ export function LibraryView({
   const drive = account?.drive;
   const previous = account?.lastDrive(id);
   const confirmed = !!sync?.base && !sync.pending && !sync.sending;
-  const guestItems = account ? [] : library();
+  const guestItems = useMemo(() => account || tab !== "Biblioteca" ? [] : localCatalog(),
+    [account, tab, reload, id, project.score.revision]);
   const unavailable = (err: unknown) =>
     err instanceof Error && err.name !== "ZodError" && err.name !== "TypeError"
       ? err.message
@@ -289,6 +292,9 @@ export function LibraryView({
               <Action run={importFile}>
                 <FileMusic />Importar MusicXML, MXL ou MIDI
               </Action>
+              {account && !account.trusted && error && (
+                <Action run={rescue}><Download size={18} />Baixar edição em memória</Action>
+              )}
               {drafts.length > 0 && account && (
                 <section className="lib-section">
                   <h3>Alterações pendentes</h3>
@@ -340,49 +346,31 @@ export function LibraryView({
                     </button>
                   )}
                 </div>
-                {account
-                  ? scores.map((it) => (
-                      <div className="library-row" key={it.id + ":" + it.revision}>
-                        <Item
-                          text={it.title}
-                          label={"Revisão " + it.revision + " · " + date(it.updated)}
-                          run={() => void work(() => openRemote(it.id))}
-                        />
-                        <MoveToTrash account={account} work={work} notify={setNote} refresh={again} item={it}
-                          detach={moved => {
-                            if (id === moved) {
-                              account.sync.detach(moved);
-                              load(createScore("Sem título", "piano", 8), true);
-                            }
-                          }} />
-                      </div>
-                    ))
-                  : guestItems.map((it) => (
-                      <Item
-                        key={it.id}
-                        text={it.title}
-                        label={date(it.updated)}
-                        run={() => void work(() => load(loadScore(it.id)))}
-                      />
-                    ))}
+                <Catalog account={account} items={account ? scores : guestItems}
+                  key={account?.id ?? "visitante"}
+                  activeId={id} load={load} openRemote={openRemote} unsavedGuest={unsavedGuest}
+                  work={work} notify={setNote} refresh={again}
+                  update={next => setScores(rows => rows.map(row => row.id === next.id ? next : row))} />
                 {!fetching && !error && !(account ? scores : guestItems).length && (
                   <p>Crie sua primeira partitura ou abra um arquivo .solano.</p>
                 )}
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={() => void work(() => {
+                    if (unsavedGuest) throw new Error("Baixe sua edição pendente antes de abrir o exemplo.");
+                    account?.sync.assertSwitchable();
+                    account?.sync.detach(id);
                     const d = demo();
                     d.score.id = uid();
-                    load(d);
-                  }}
+                    load(d, true);
+                  })}
                 >
                   <BookOpen size={19} />
                   Abrir exemplo de ritmo
                 </button>
               </section>
-              {account && (
-                <TrashPanel key={reload} account={account} work={work} notify={setNote} refresh={again} />
-              )}
+              <Action run={create}><BookOpen size={18} />Modelos</Action>
+              <TrashPanel key={reload} account={account} work={work} notify={setNote} refresh={again} />
               <button type="button" className="help-link" onClick={help}>
                 Atalhos e ajuda
               </button>

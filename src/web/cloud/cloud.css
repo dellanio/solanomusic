@@ -222,19 +222,6 @@ dialog:has(.library-panel) form {
   }
 }
 
-.library-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  align-items: center;
-  gap: 7px;
-}
-.library-row .score-link span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.library-row .score-link svg {
-  flex: none;
-}
 .lib-body .trash-trigger,
 .lib-body button.danger {
   min-height: 44px;
@@ -285,4 +272,94 @@ dialog:has(.library-panel) form {
 .revision .privacy-box button {
   width: 100%;
   margin: 0;
+}
+
+.catalog-filter,
+.score-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.catalog-filter input,
+.catalog-filter select,
+.privacy-box label {
+  min-width: 0;
+  width: 100%;
+}
+.catalog-filter input { grid-column: 1 / -1; }
+.catalog-filter select { text-overflow: ellipsis; }
+.catalog-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 12px;
+  border: 1px solid #dce7e5;
+  gap: 6px;
+  padding: 6px;
+  min-width: 0;
+}
+.catalog-card .score-link {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  white-space: normal;
+}
+.catalog-card .score-link span,
+.catalog-card .score-link b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.score-link .score-thumb {
+  flex: none;
+  width: 62px;
+  background: white;
+  border-radius: 6px;
+}
+.catalog-card .library-tags {
+  color: var(--accent);
+  font-weight: 600;
+}
+.score-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.score-tools small {
+  flex: 1;
+  min-width: 65px;
+  padding-left: 6px;
+}
+.score-tools > button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.score-tools .privacy-box { flex: 1 1 100%; min-width: 0; }
+.score-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.score-actions button,
+.catalog-filter button {
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  padding: 7px;
+  font-size: 14px;
+}
+.score-actions button svg {
+  flex: none;
+  width: 16px;
+}
+.score-tools [aria-pressed="true"],
+.catalog-filter [aria-pressed="true"] {
+  color: #855500;
+  background: #fff1cd;
+}
+@media (max-width: 410px) {
+  .catalog-filter, .score-actions { grid-template-columns: minmax(0, 1fr); }
+  .lib-body .score-link .score-thumb { width: 44px; }
+  .lib-body .catalog-card .score-link { gap: 8px; padding: 8px; }
 }
