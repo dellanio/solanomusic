@@ -3,7 +3,7 @@ import { readMidi, type MidiGrid, type MidiPreview } from "../../workers/import/
 import { readXml, type ImportedXml } from "../../workers/import/xml";
 import { maxXmlBytes } from "../../workers/import/limits";
 
-export type Request = { file: File; grid: MidiGrid };
+export type Request = { file: File; grid: MidiGrid; purpose?: "selection" };
 export type Preview = MidiPreview | ImportedXml;
 export type Reply =
   | { kind: "native"; project: Project }
@@ -18,8 +18,9 @@ const legacy = new Map([
   ["enc", "Encore"], ["musx", "Finale"], ["mus", "Finale"], ["sib", "Sibelius"], ["dorico", "Dorico"],
 ]);
 
-async function inspect({ file, grid }: Request): Promise<Reply> {
+async function inspect({ file, grid, purpose }: Request): Promise<Reply> {
   const extension = file.name.match(/\.([^.]+)$/)?.[1]?.toLowerCase() ?? "";
+  if (purpose === "selection" && extension !== "solano") return reject("Escolha outro projeto .solano.");
   const source = legacy.get(extension);
   if (source) {
     return reject("Leitura direta de " + source + " (." + extension + ") indisponível. " +
@@ -42,7 +43,7 @@ async function inspect({ file, grid }: Request): Promise<Reply> {
     }
     const native = await readProject(bytes);
     if (native.status === "unsupported") return reject(native.message);
-    native.project.score.id = crypto.randomUUID();
+    if (purpose !== "selection") native.project.score.id = crypto.randomUUID();
     return { kind: "native", project: native.project };
   } catch (error) {
     if (error instanceof Error && "status" in error && (error.status === 413 || error.status === 422)) {
