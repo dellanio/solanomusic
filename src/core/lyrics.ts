@@ -1,4 +1,4 @@
-import { validateScore, type Voice, type Score, type MusicEvent } from "./model";
+import { staffs, mapStaffs, validateScore, type Voice, type Score, type MusicEvent } from "./model";
 
 function syllables(text: string) {
   const tokens = text.trim().match(/[^\s_-]+-?|_/gu) ?? [];
@@ -44,7 +44,7 @@ export function addLyrics(
   verse: number,
   text: string,
 ): Score {
-  const part = score.parts.find((p) => p.measures.some((m) => m.voices.some((v) => v.id === voiceId)));
+  const part = staffs(score).find((p) => p.measures.some((m) => m.voices.some((v) => v.id === voiceId)));
   if (!part) throw new Error("A voz selecionada não existe.");
   const first = part.measures.findIndex((m) => m.voices.some((v) => v.id === voiceId));
   const ordinal = part.measures[first]!.voices.findIndex((v) => v.id === voiceId);
@@ -56,6 +56,6 @@ export function addLyrics(
   const measures = part.measures.map((m) => ({ ...m, voices: m.voices.map((v) => byId.get(v.id) ?? v) }));
   return validateScore({
     ...score,
-    parts: score.parts.map((p) => (p === part ? { ...part, measures } : p)),
+    parts: mapStaffs(score, p => p === part ? measures : p.measures),
   });
 }

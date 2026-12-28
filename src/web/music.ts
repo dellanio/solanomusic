@@ -2,7 +2,7 @@ import type { Measure, MusicEvent, Voice } from "../core/model";
 import type { Project } from "../core/archive";
 import { compare, fraction, subtract, sum, type Fraction } from "../core/time";
 import { insert } from "../core/insert";
-import { partFor, staffs, validateScore, type Staff, type Part } from "../core/model";
+import { partFor, staffs, validateGrid, validateScore, type Staff, type Part } from "../core/model";
 import { catalog, profile, type Instrument } from "../core/instruments/profile";
 
 export const uid = () => crypto.randomUUID();
@@ -279,6 +279,7 @@ export function mark(p: Project, ids: string[], sign: string) {
   }
 }
 export function validate(p: Project) {
+  validateGrid(p.score);
   validateScore(p.score);
   if (!p.score.parts[0]?.measures.length) throw new Error("É preciso manter um compasso.");
 }

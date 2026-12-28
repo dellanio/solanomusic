@@ -1,6 +1,6 @@
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { z } from "zod";
-import { identifier, parseScore, staffs, partFor } from "./model";
+import { identifier, parseScore, staffs, partFor, validateGrid } from "./model";
 import { instrumentSchema } from "./instruments/profile";
 import { tabPitch } from "./instruments/tab";
 import { hitById } from "./instruments/kit";
@@ -28,6 +28,7 @@ const manifest = z.object({
 export function parseProject(value: unknown) {
   const data = projectSchema.parse(value);
   const score = parseScore(data.score);
+  validateGrid(score);
   const ids = new Set(data.instruments.map(item => item.id));
   if (ids.size !== data.instruments.length || score.parts.some(part => !ids.has(part.instrumentId))) {
     throw new Error("Vínculo de instrumento inválido.");

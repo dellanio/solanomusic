@@ -94,15 +94,9 @@ export function collectIds(score: Score) {
 
   natural.parse(score.revision);
   unique(score.id);
-  const reference = score.parts[0]?.measures;
-  if (!reference?.length) throw new Error("A grade deve conter ao menos um compasso.");
   for (const staff of staffs(score)) {
     unique(staff.id);
-    if (staff.measures.length !== reference.length) throw new Error("Número de compassos diferente na grade.");
-    for (const [index, measure] of staff.measures.entries()) {
-      const other = reference[index]!;
-      if (compare(measure.pickup ?? measure.meter, other.pickup ?? other.meter) !== 0)
-        throw new Error("Tempos incompatíveis na grade no compasso " + (index + 1) + ".");
+    for (const measure of staff.measures) {
       unique(measure.id);
       if (measure.pickup && compare(measure.pickup, measure.meter) >= 0) {
         throw new Error("Anacruse maior ou igual ao compasso.");
@@ -123,6 +117,20 @@ export function collectIds(score: Score) {
     }
   }
   return ids;
+}
+
+/** A montagem de partes admite trechos incompletos. Um projeto publicável exige a grade inteira. */
+export function validateGrid(score: Score) {
+  const reference = score.parts[0]?.measures;
+  if (!reference?.length) throw new Error("A grade deve conter ao menos um compasso.");
+  for (const staff of staffs(score)) {
+    if (staff.measures.length !== reference.length) throw new Error("Número de compassos diferente na grade.");
+    for (const [index, measure] of staff.measures.entries()) {
+      const other = reference[index]!;
+      if (compare(measure.pickup ?? measure.meter, other.pickup ?? other.meter) !== 0)
+        throw new Error("Tempos incompatíveis na grade no compasso " + (index + 1) + ".");
+    }
+  }
 }
 
 export function validateScore(score: Score) {
