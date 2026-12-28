@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { identifier } from "../../core/model";
-import { mediaTypes, type Artifact, type Frozen } from "../../workers/export/frozen";
+import { artifact, mediaTypes, type Artifact, type Frozen } from "../../workers/export/frozen";
 import { ApiFailure, type CloudApi } from "./client";
 
 const receipt = z.object({
@@ -128,6 +128,9 @@ export async function exportFromAccount(
         const bytes = await api.downloadExport(jobId, name, mime, signal);
         signal.throwIfAborted();
         if (expiresAt <= Date.now()) throw expired();
+        // O serviço mínimo identifica a resposta pelo job. O músico recebe
+        // título, escopo e revisão também nesse caso, sem expor o ID do job.
+        if (name === fallback) return artifact(frozen, bytes, warnings, extension === "zip");
         return { name, mime, bytes, warnings, scoreId, revision: revisionId, requestId: operationId };
       }
       stage(job.status === "queued" ? "Na fila" : "Processando");

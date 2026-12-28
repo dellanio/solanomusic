@@ -145,7 +145,7 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     expect(queued.status()).toBe(202);
     expect(queued.request().postDataJSON()).toMatchObject({ revisionId: 1, format: "midi" });
     expect(queued.request().postDataJSON()).not.toHaveProperty("project");
-    expect(delivery.suggestedFilename()).toMatch(/r1\.mid$/);
+    expect(delivery.suggestedFilename()).toMatch(/grade.*r1\.mid$/);
     expect((await readFile(await delivery.path())).toString("ascii", 0, 4)).toBe("MThd");
     // Uma falha da fila oferece a mesma revisão no aparelho, sem novo envio à API.
     await page.route(api + "/exports", route => route.fulfill({
