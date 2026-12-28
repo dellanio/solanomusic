@@ -40,7 +40,9 @@ export async function writePdf(title:string, pages:PageProof[], resources:Resour
   async function font(id:Typeface) {
     const found=fonts.get(id);
     if (found) return found;
-    const face=await doc.embedFont(resources[id],{subset:true});
+    // O recorte desta versão de Inter gera caracteres pesquisáveis, mas
+    // sem contorno em alguns leitores. Manter o arquivo de texto integral.
+    const face=await doc.embedFont(resources[id],{subset:id!=="body"});
     const value={face,chars:new Set(face.getCharacterSet())};
     fonts.set(id,value);
     return value;
@@ -48,6 +50,7 @@ export async function writePdf(title:string, pages:PageProof[], resources:Resour
   for (const [index,proof] of pages.entries()) {
     if (!proof.items.length) throw new Error("Página "+(index+1)+" vazia. Confira as quebras.");
     const page=doc.addPage([proof.width,proof.height]);
+    let activeFace:PDFFont|undefined;
     for (const item of proof.items) {
       if (item.type==="path") {
         page.pushOperators(pushGraphicsState(),concatTransformationMatrix(...item.matrix));
@@ -85,7 +88,11 @@ export async function writePdf(title:string, pages:PageProof[], resources:Resour
         if (item.knockout) {
           page.drawRectangle({x:x-0.6,y:item.y-1,width:width+1.2,height:item.size*0.92,color:white});
         }
-        page.drawText(ch,{font:current.face,x,y:item.y,size:item.size,color:ink});
+        if (activeFace!==current.face) {
+          page.setFont(current.face);
+          activeFace=current.face;
+        }
+        page.drawText(ch,{x,y:item.y,size:item.size,color:ink});
         x+=width;
       }
     }
