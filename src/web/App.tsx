@@ -1,6 +1,6 @@
 import { LibraryView, type LibraryPage, useStatus } from "./cloud/Library";
 import type { Account } from "./cloud/session";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import {
   Cloud,
@@ -112,16 +112,30 @@ function Modal({
   submit: (data: FormData) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current!;
+    const trigger = document.activeElement;
     d.showModal();
     d.querySelector<HTMLElement>(".pitch-preview, input:not([type=hidden]), textarea, select")?.focus();
-    return () => d.close();
+    return () => {
+      d.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected && !trigger.closest("dialog"))
+        trigger.focus({preventScroll:true});
+    };
   }, []);
   return (
     <dialog
       ref={ref}
       aria-label={title}
+      onFocusCapture={event=>{
+        const field=event.target;
+        if (!(field instanceof HTMLElement) || field.closest(".modal-actions")) return;
+        const box=field.getBoundingClientRect();
+        const actions=event.currentTarget.querySelector<HTMLElement>(".modal-actions");
+        if (!actions) return;
+        if (box.bottom+8 > actions.getBoundingClientRect().top)
+          field.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+      }}
       onCancel={(event) => {
         event.preventDefault();
         close();
@@ -253,6 +267,11 @@ export function App({ account, interrupted }: { account: Account | null; interru
     select({voiceId:(bar.voices[voice] ?? bar.voices[0]!).id,start:[0,1],ids:[]});
   }
   const count = ms.indexOf(point.m) + 1;
+  const focused=point.e;
+  const noteLabel=focused.kind==="note" ?
+    (inst.percussion ? (inst.kit?.find(hit=>hit.id===focused.hit)?.name ?? "Golpe") :
+      inst.writtenOffset ? "Altura escrita "+displayPitch(focused.midi,inst,"written")+
+        ". Som real "+displayPitch(focused.midi,inst,"concert") : displayPitch(focused.midi,inst,"concert")) : "Pausa";
   const beat = +(1 + ratio(pos.start) * point.m.meter[1]).toFixed(2);
   const active = [
     "mode-" + (input.rest ? "rest" : "note"),
@@ -934,7 +953,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
         <Tool name="Organizar página" cls="page-badge" click={() => open("settings")}>
           Página {Math.min(page, pages.length)} de {pages.length}
         </Tool>
-        <div className="position" aria-live="polite">
+        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {inst.name}. {noteLabel}. Compasso {count}, tempo {beat.toLocaleString("pt-BR")}, {voiceLabel}.
+        </span>
+        <div className="position">
           <span>Compasso {count}</span>
           <span>Tempo {beat.toLocaleString("pt-BR")}</span>
           <span>{voiceLabel}</span>

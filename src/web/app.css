@@ -411,7 +411,19 @@ kbd {
   box-shadow: 0 4px 18px #0001;
   pointer-events: none;
 }
+.sr-only {
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  white-space:nowrap;
+  clip-path:inset(50%);
+  border:0;
+}
 dialog {
+  scroll-padding-block:16px 92px;
   max-width: min(465px, 94vw);
   width: 100%;
   max-height: 89dvh;
