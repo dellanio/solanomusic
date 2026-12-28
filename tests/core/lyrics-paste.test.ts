@@ -1,25 +1,11 @@
 import { expect, test } from "vitest";
-import { createElement, type ComponentType } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readProject, writeProject } from "../../src/core/archive";
-import { parseScore, type MusicEvent, type Score, type Voice } from "../../src/core/model";
+import { parseScore, type Score, type Voice } from "../../src/core/model";
 import { addLyrics, assignLyrics } from "../../src/core/lyrics";
-
-type Preview = {
-  available: number;
-  anchors: { eventId: string; voiceId: string; measure: number; syllable: string; melisma: boolean; previous?: string }[];
-  overflow: string[];
-};
-type Api = {
-  previewLyrics: (score: Score, voice: string, start: string, verse: number, text: string) => Preview;
-  addLyrics: (score: Score, voice: string, start: string, verse: number, text: string, language?: string) => Score;
-};
-type Editor = {
-  LyricFields: ComponentType<{ score: Score; voiceId: string; event: MusicEvent }>;
-  applyLyrics: (score: Score, voice: string, start: string, data: FormData) => Score;
-};
-const api = import.meta.glob<Api>("../../src/core/lyrics.ts", { eager: true })["../../src/core/lyrics.ts"]!;
-const edit = import.meta.glob<Editor>("../../src/web/lyrics/LyricFields.tsx", { eager: true })["../../src/web/lyrics/LyricFields.tsx"];
+import * as api from "../../src/core/lyrics";
+import * as edit from "../../src/web/lyrics/LyricFields";
 
 function duet() {
   const first: Voice = { id: "v1", events: [
@@ -58,7 +44,7 @@ test("SM-18 o ataque ligado do compasso seguinte é pulado, a expressão preserv
 
 test("a prévia mostra âncoras, alteração da sílaba existente e sobras antes de qualquer troca", () => {
   const s = duet(), before = structuredClone(s);
-  expect(api?.previewLyrics).toBeTypeOf("function");
+  expect(api.previewLyrics).toBeTypeOf("function");
   const plan = api.previewLyrics(s, "v1", "a", 1, "Ó~ar ma-nhã_ fim já");
   expect(plan.available).toBe(4);
   expect(plan.anchors.map(a => [a.eventId, a.voiceId, a.measure, a.syllable, a.melisma])).toEqual([
@@ -98,18 +84,18 @@ test("rejeita elisão vazia, hífen perdido e idioma inválido, sem truncar ou d
 });
 
 test("o formulário está associado à nota selecionada e aplica a mesma distribuição da prévia", () => {
-  expect(edit?.LyricFields).toBeTypeOf("function");
+  expect(edit.LyricFields).toBeTypeOf("function");
   const score = duet(), event = line(score)[0]!.events[0]!;
-  const html = renderToStaticMarkup(createElement(edit!.LyricFields, {score,voiceId:"v1",event}));
+  const html = renderToStaticMarkup(createElement(edit.LyricFields, {score,voiceId:"v1",event}));
   for (const name of ["verse","language","value"]) expect(html).toContain('name="' + name + '"');
   expect(html).toContain('aria-live="polite"');
   expect(html).toContain("Ah");
   const data = new FormData();
   data.set("verse","2"); data.set("language","it"); data.set("value","Ma-re _");
-  const after = edit!.applyLyrics(score, "v1", "a", data);
+  const after = edit.applyLyrics(score, "v1", "a", data);
   expect(line(after)[0]).toMatchObject({lyricLanguages:[null,"it"]});
   expect(line(after)[0]!.events[0]).toMatchObject({lyrics:["Ah","Ma-"]});
   expect(line(after)[1]!.events[1]).toMatchObject({lyrics:["","_"]});
   data.set("value","Há mais sí-la-bas");
-  expect(() => edit!.applyLyrics(score,"v1","a",data)).toThrow(/excedentes/i);
+  expect(() => edit.applyLyrics(score,"v1","a",data)).toThrow(/excedentes/i);
 });

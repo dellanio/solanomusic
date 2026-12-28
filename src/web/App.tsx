@@ -36,7 +36,7 @@ import { parseProject, type Project } from "../core/archive";
 import { type Fraction } from "../core/time";
 import { displayPitch } from "../core/pitch";
 import { pasteRegion, transposeProject, writePosition } from "./revision";
-import { addLyrics } from "../core/lyrics";
+import { LyricFields, applyLyrics } from "./lyrics/LyricFields";
 import { addPickup, setPickup } from "../core/pickup";
 import { categories, commands, byId, type Command } from "./catalog";
 import { Palette } from "./Palette";
@@ -663,7 +663,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             break;
           case "lyric":
             if (e.kind !== "note") throw new Error("Escolha uma nota para a letra.");
-            d.score = addLyrics(d.score, v.id, e.id, Number(get("verse")), value);
+            d.score = applyLyrics(d.score,v.id,e.id,data);
             break;
           case "pickup": {
             const first = d.score.parts[0]!.measures[0]!;
@@ -1148,21 +1148,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
               </p>
             </>
           )}
-          {panel === "lyric" && (
-            <>
-              <label>
-                Estrofe
-                <input type="number" min={1} max={16} name="verse" defaultValue={1} required />
-              </label>
-              <label>
-                Letra
-                <textarea name="value" required placeholder="Separe as sílabas com hífen" />
-              </label>
-              <p>
-                Use _ para prolongar a sílaba. A distribuição começa na nota selecionada e pula as pausas.
-              </p>
-            </>
-          )}
+          {panel === "lyric" && <LyricFields score={p.score} voiceId={point.v.id} event={point.e}/>}
           {simpleText && (
             <label>
               {titles[panel]}
