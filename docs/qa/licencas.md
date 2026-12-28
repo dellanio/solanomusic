@@ -2,7 +2,7 @@
 
 **Coleta em 28 de dezembro de 2026** · Engenharia do SolanoMusic · Editor 0.3.0.
 
-**Decisão** — Prosseguir com os ensaios internos. Repetir a verificação antes de liberar uma cópia pública. Falta fechar a proveniência de componentes incorporados ao pacote de fontes do PDF, comparar a reconstrução do codificador MP3 com o módulo instalado e conferir o conteúdo da imagem final. Não houve publicação ou implantação nesta auditoria.
+**Decisão** — Prosseguir com ensaios internos e manter suspensa a distribuição pública. O módulo ES do codificador MP3 foi reproduzido com a versão esperada. A reconstrução do fontkit gera bytes idênticos com uma versão declarada diferente. Continuam pendentes a confirmação da origem e dos avisos do fontkit, a preparação do material de remontagem do codec para os destinatários e a revisão dos avisos transitivos da imagem a entregar. Não houve publicação ou implantação nesta auditoria.
 
 ## Ponto de partida
 
@@ -49,16 +49,9 @@ O HTML registra o uso do codificador, a possibilidade de alterá-lo, a depuraç�
 
 O commit `1fb0ef5fa177413107e2e107d054a9b994e3f79c` contém o [manifesto 1.2.7](https://github.com/gideonstele/lamejs/blob/1fb0ef5fa177413107e2e107d054a9b994e3f79c/package.json), a configuração do Vite, o código em `src/js` e o arquivo de versões do pnpm.
 
-A edição anterior declarava 1.2.6. O manifesto continua indicando o nome antigo do repositório. Antes de publicar, comparar uma recompilação com `node_modules/@breezystack/lamejs/dist/lamejs.js`, explicar qualquer divergência e conservar as fontes correspondentes, os dados e os comandos da edição entregue. Um link para o repositório de desenvolvimento, sozinho, não comprova que o destinatário consegue remontar aquela edição.
+O manifesto continua indicando o nome antigo do repositório. A [conferência das fontes](#conferência-das-fontes-e-dos-módulos-es) compara a recompilação com `node_modules/@breezystack/lamejs/dist/lamejs.js`. Para cada edição entregue, conservar as fontes correspondentes, os dados, as versões das ferramentas e os comandos usados na montagem. Um link para o repositório de desenvolvimento, sozinho, não comprova que o destinatário consegue remontar aquela edição.
 
-Para ensaiar a substituição em uma cópia local, use o seguinte procedimento.
-
-1. Instale o SolanoMusic com `npm ci --ignore-scripts`. Use um diretório separado para o código do codec na revisão indicada.
-2. No codec, use o arquivo `pnpm-lock.yaml` com `pnpm install --frozen-lockfile` e `pnpm run build`. Compare o módulo ES gerado com o que consta no pacote npm original antes de modificar a biblioteca.
-3. Após a alteração, copie o módulo compatível para `node_modules/@breezystack/lamejs/dist/lamejs.js` no diretório do editor.
-4. Execute `npx vitest run tests/workers/audio/encode.test.ts` e `npm run build` no editor. Confira o MP3 produzido por `dist/index.html` e repita a [prova de áudio](audio.md). Reverta a troca com uma instalação limpa.
-
-O ensaio de áudio funcional não comprova a disponibilidade da fonte correspondente. Antes de entregar uma versão pública, verifique também a forma de disponibilizar a remontagem, conforme a seção 4 da [LGPLv3](https://spdx.org/licenses/LGPL-3.0-only.html).
+A substituição de uma versão do módulo deve ser ensaiada em cópia de integração descartável. Depois de conferir a origem em ambiente isolado, testar a troca na entrada ES acima, executar `npx vitest run tests/workers/audio/encode.test.ts` e `npm run build` no editor e repetir a [prova de áudio](audio.md) apenas com obras sintéticas autorizadas. Registrar separadamente o resultado dessa substituição e a oferta do material de remontagem. A comparação abaixo verifica o módulo original. Antes da entrega pública, revisar o atendimento à seção 4 da [LGPLv3](https://spdx.org/licenses/LGPL-3.0-only.html).
 
 ### PDF
 
@@ -68,9 +61,67 @@ A [compilação de avisos](../../tools/qa/licenses/fontkit.txt) indica a origem 
 
 Os créditos distinguem os autores declarados nos metadados das declarações de direitos dos projetos de origem. A licença do projeto de origem, por si só, não identifica as mudanças internas da cópia 1.1.1.
 
-Antes de distribuir publicamente, conferir a procedência dos arquivos incorporados, em especial os forks de Brotli e Restructure, as tabelas de codificação e os auxiliares de execução. Registrar a resposta técnica ou comparar uma reconstrução a partir das fontes verificadas. As [dúvidas registradas no projeto](https://github.com/Hopding/pdf-lib/issues/1793) servem para acompanhamento.
+Antes de distribuir publicamente, conferir a procedência dos arquivos incorporados, em especial os forks de Brotli e Restructure, as tabelas de codificação e os auxiliares de execução. A comparação abaixo reproduziu o JavaScript, mas continua sem uma ligação documental entre a revisão de origem e a versão publicada no npm. As [dúvidas registradas no projeto](https://github.com/Hopding/pdf-lib/issues/1793) servem para acompanhamento.
 
 Se os avisos não puderem ser confirmados, substituir o componente ou retirar a saída afetada da versão pública e repetir os testes de impressão. Os avisos disponíveis acompanham os dois HTMLs desde já.
+
+## Conferência das fontes e dos módulos ES
+
+O [manifesto de entradas](../../tools/qa/licenca-origens.json) associa cada arquivo ao commit público e ao identificador de objeto Git observado. A seleção segue a entrada de cada módulo, os imports relativos, a configuração, o manifesto npm e o arquivo de dependências da biblioteca. Não inclui demos, partituras, gravações, bancos de amostras ou suítes de terceiros.
+
+| Componente | Entrada instalada | Origem de comparação | Verificação estática |
+| --- | --- | --- | --- |
+| @breezystack/lamejs 1.2.7 | `dist/lamejs.js` | [1fb0ef5, 1.2.7](https://github.com/gideonstele/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c) | 40 arquivos. O Vite aponta para `src/type.d.ts` na etapa de cópia, mas o repositório disponibiliza `type.d.ts` na raiz. A rotina não cria nem desloca esse arquivo para compensar a diferença. |
+| @pdf-lib/fontkit 1.1.1 | `dist/fontkit.es.js` | [72b8e42, 1.1.0](https://github.com/Hopding/fontkit/tree/72b8e42bd6a398d496a63a6d483eabeed43861fb) | 118 arquivos. O build gera `trie.json`, `trieIndic.json`, `trieUse.json`, `indic.json` e `use.json` a partir do código e das duas entradas `.machine`. A versão pública diverge da instalada. |
+
+O codec usa pnpm. O pacote de fontes usa Yarn Classic. A instalação das dependências resolveu os dois arquivos de versões sem modificar nenhum deles.
+
+A condição de êxito para um pacote exige versão de origem e versão publicada iguais, manifesto e arquivo de dependências conferidos, compilação com as entradas fixadas e igualdade integral dos bytes do módulo ES. O relatório calcula SHA-256 e compara o conteúdo sem normalizar espaços, datas, comentários ou finais de linha. A inspeção não executa o módulo instalado nem o arquivo gerado. Somente os geradores e empacotadores necessários à compilação entram em execução no contêiner de ensaio. O resultado de um pacote não certifica o outro.
+
+
+### Resultado da reconstrução
+
+Em [3e3342f](https://github.com/dellanio/solanomusic/commit/3e3342f8bf954e6819baee5b755db0c08420ae89), os dois processos independentes de compilação geraram exatamente os arquivos JavaScript usados no editor. O resultado por versão é diferente.
+
+| Componente | Bytes em cada cópia | SHA-256 comum às duas cópias | Resultado |
+| --- | ---: | --- | --- |
+| [lamejs](medicoes/origem-52238983767/lamejs.json) | 259.508 | `1c5f944911ccf2f6e29ab36c2e568363210ab16f50c0d76077060f40ecf91d28` | [Saída 0](https://github.com/dellanio/solanomusic/actions/runs/52238983767/job/161543853984). O código 1.2.7 recompõe o módulo 1.2.7. |
+| [fontkit](medicoes/origem-52238983767/fontkit.json) | 1.249.783 | `62ad9c769e6a7a9028b0c711504908f0a231955b39619aaabd56dd4eabe800be` | [Saída 2](https://github.com/dellanio/solanomusic/actions/runs/52238983767/job/161543853952). O código 1.1.0 recompõe o módulo 1.1.1. A única divergência detectada foi `versao-divergente`. |
+
+A comparação é limitada à entrada ES de cada pacote. Não cobre os demais arquivos do tarball npm, as declarações TypeScript, as versões UMD, os HTMLs minificados ou a concessão dos direitos necessários à distribuição. A execução de um pacote independe do estado do outro.
+
+A conferência foi repetida para [lamejs](https://github.com/dellanio/solanomusic/actions/runs/52239634527/job/161545924815) e [fontkit](https://github.com/dellanio/solanomusic/actions/runs/52239634527/job/161545924939), com os mesmos tamanhos, SHA-256 e resultados. Antes de preparar a imagem do fontkit, o segundo ensaio consultou os metadados públicos do npm com `npm view @pdf-lib/fontkit@1.1.1 version gitHead dist.integrity --json --registry=https://registry.npmjs.org/ --ignore-scripts`. A versão e a integridade coincidiram com o inventário npm. A consulta não devolveu `gitHead`.
+
+Das oito [branches públicas consultadas](https://github.com/Hopding/fontkit/branches), apenas `master` e `MoveDeps` tinham o nome `@pdf-lib/fontkit`. A primeira indicava 1.1.0 e a segunda 0.0.1. As referências `v1.1.1` e `1.1.1` não resolveram um manifesto. O [último commit consultado](https://github.com/Hopding/fontkit/commit/72b8e42bd6a398d496a63a6d483eabeed43861fb) trata de tipos. Esses dados não explicam como o pacote adquiriu a versão 1.1.1. Mantenha a divergência registrada até localizar uma fonte oficial correspondente.
+
+### Comandos para a equipe de integração
+
+Em um executor Linux x86-64 descartável, use Node.js 24.24.0, Docker local e uma cópia do repositório sem credenciais persistidas. Não injete segredos nem monte arquivos do usuário. Configure uma execução por pacote em matriz independente, com `id` igual a `lamejs` ou `fontkit`. O ambiente do GitHub Actions fornece `CI=true`, `GITHUB_ACTIONS=true` e `RUNNER_TEMP`.
+
+```sh
+npm ci --ignore-scripts --no-fund --no-audit
+./node_modules/.bin/vitest run tools/qa/licenca-fontes.test.ts
+node tools/qa/licenca-fontes.mjs instalado "$id"
+base="$RUNNER_TEMP/$id"
+node tools/qa/licenca-fontes.mjs coletar "$id" "$base"
+docker build --iidfile "$base/image.id" -f tools/qa/licenca-deps.Dockerfile "$base/deps"
+node tools/qa/licenca-fontes.mjs compilar "$id" "$base/fontes" "$(cat "$base/image.id")"
+```
+
+A [ferramenta de inspeção](../../tools/qa/licenca-fontes.mjs) distingue três etapas.
+
+1. `instalado` lê os módulos ES de uma instalação limpa do editor e informa seus tamanhos e resumos. Sem um resultado independente, a comparação aparece como `sem-resultado`.
+2. `coletar` cria um diretório novo. Baixa apenas os arquivos relacionados no manifesto em `raw.githubusercontent.com` por HTTPS, sem autenticação ou redirecionamentos. Cada resposta é confrontada com o identificador de objeto Git antes de ser salva. O contexto `deps` recebe somente o manifesto npm e as versões da biblioteca. A [imagem de preparação](../../tools/qa/licenca-deps.Dockerfile) instala as dependências com versões congeladas, sem scripts de instalação. Essa preparação requer acesso aos registros públicos de software. Os gerenciadores escolhidos para o ensaio são pnpm 8.15.9 e Yarn 1.22.22.
+3. `compilar` reconfere as entradas e copia somente os arquivos aprovados para outra pasta temporária. Inicia a imagem pelo ID local, sem baixar imagens, sem rede, sem privilégios e sem montar o projeto. O [processo interno](../../tools/qa/licenca-container.mjs) confere os dois arquivos de dependências, trabalha na memória temporária do contêiner e devolve somente os bytes do módulo. As fontes e os resultados intermediários devem ser descartados com o executor. Para a evidência do ensaio, guarde somente o JSON de diagnóstico junto à identificação do job.
+
+| Saída de `compilar` | Significado |
+| --- | --- |
+| 0 | Versão e bytes coincidentes para o módulo comparado. |
+| 1 | A ferramenta não conseguiu validar as entradas, preparar o ambiente ou gerar o módulo. A ausência de resultado impede a confirmação. |
+| 2 | A comparação foi executada e encontrou diferença de versão, conteúdo ou ambos. Examine `differences`, os tamanhos e os dois SHA-256. |
+
+Os [testes de controle](../../tools/qa/licenca-fontes.test.ts) usam cópias dos módulos já instalados para demonstrar igualdade e discrepância de um byte. Também recusam caminhos não autorizados e simulação de uma aprovação por bytes iguais com versões diferentes. Uma cópia usada neste controle não conta como reconstrução.
+
 
 ## Serviço e ferramentas
 
@@ -90,6 +141,8 @@ Para redistribuir uma imagem, registrar seu identificador, as versões exatas de
 
 O [Dockerfile](../../Dockerfile) copia a licença do SolanoMusic, inclui a página de impressão com os avisos e preserva os textos OFL das fontes locais. A autenticação e as APIs do Google são integrações de serviço. Os termos das contas e dos arquivos do usuário são uma verificação separada. Ferramentas externas usadas somente para medir saídas, como MuPDF, Poppler, Mido e FFmpeg, não fazem parte dos dois HTMLs.
 
+Na [prova privada da imagem](https://github.com/dellanio/solanomusic/actions/runs/52237802997/job/161540080000), os seis formatos de arquivo foram gerados no Debian 12, com Node.js 24.24.0 e os pacotes chromium e chromium-sandbox `156.0.8078.159-1~deb12u1`. Consulte o [relatório do servidor](servidor.md) e o [inventário observado na imagem](medicoes/imagem-161540080000/sistema.tsv). Esses registros identificam a instalação ensaiada. Uma instalação posterior pode selecionar outra versão dos pacotes de sistema.
+
 ## Como repetir
 
 1. Use Node.js 24.24.0 e uma instalação limpa com `npm ci --ignore-scripts`. Para incluir o teste de teclado offline fora do CI, defina `CHROME_PATH` com o caminho do executável local.
@@ -104,3 +157,5 @@ A [coleta inicial](https://github.com/dellanio/solanomusic/actions/runs/52235357
 Na [verificação do inventário e dos avisos](https://github.com/dellanio/solanomusic/actions/runs/52236690881/job/161536519694), em Ubuntu com Node.js 24.24.0, passaram os seis [testes da SM-61](../../tools/qa/licenses.test.ts). O ensaio de teclado usou Chromium offline em 360 por 740 pixels. A Ajuda de teste abriu os avisos com Enter e recuperou o foco após Escape e após acionar Fechar. A página não pediu recursos externos.
 
 A compilação produziu `dist/index.html` com 4.761,39 kB e `build/press/index.html` com 4.247,31 kB. A tipagem, os 30 testes do cliente da fila e os testes dos emuladores passaram. As sete falhas unitárias da execução geral ficaram nas provas de fidelidade XML e de revisão musical. A compilação e a prova automatizada de interface não encerram as verificações de procedência acima.
+
+Os [seis testes da ferramenta de conferência](https://github.com/dellanio/solanomusic/actions/runs/52238144945/job/161541175259) falharam antes da implementação e [passaram após a implementação](https://github.com/dellanio/solanomusic/actions/runs/52238983767/job/161543854044). O resultado é específico de `tools/qa/licenca-fontes.test.ts`. Na mesma execução houve falhas em outras suítes. A reconstrução em contêiner foi medida em dois processos próprios, identificados na tabela acima.
