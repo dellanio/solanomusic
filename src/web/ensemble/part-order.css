@@ -36,7 +36,8 @@
 
 .part-order .ordered-players button span { display:none; }
 @media (max-width:480px) {
-  .part-order .helper { line-height:1.35; }
+  .part-order details { margin-top:0; }
+  .part-order .helper { line-height:1.4; }
   .part-order .part-targets { margin:4px 0; }
   .part-order-review { padding:8px 12px; margin:6px 0; }
   .part-order-review ol { margin-top:4px; }
