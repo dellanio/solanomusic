@@ -1013,7 +1013,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       <main className="workspace" ref={workspace} onScroll={onScroll} aria-label="Partitura">
         <div className="paper-area">
           {!printing && <EntryTools mode={entryMode} input={input} started={!!firstTouch} size={pos.ids.length} setMode={mode} writeKey={visibleKey(keyConfig,"mode-note")} onRead={()=>open("events")}/>}
-          {(p.score.parts.length>1 || inst.strings || inst.percussion || twoHands) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
+          {(p.score.parts.length>1 || inst.writtenOffset!==0 || inst.strings || inst.percussion || twoHands) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
             {p.score.parts.length>1 && <select aria-label="Vista da partitura" value={partId ?? ""} onChange={e=>{
               const id = e.target.value;
               setSingle(Boolean(id));
