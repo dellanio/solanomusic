@@ -1,5 +1,55 @@
 # SM-57 · Acessibilidade, toque e teclado
 
+**Decisão parcial em 28 de dezembro de 2026.** Os cinco caminhos da página 22 da [especificação](../solanomusic-especificacao.pdf#page=22) têm controles automatizados em Chromium. Repetir em homologação com músicos que usem leitores de tela. A equipe de qualidade e acessibilidade responde pela repetição e pelo registro de cada exceção. A conformidade WCAG 2.2 AA e a abertura do piloto continuam pendentes.
+
+## Rodada local de teclado e toque
+
+Base `9271e67`, revisão testada `707990d`. A rodada usou Chromium 158.0.8127.0 com interface em português do Brasil e axe-core 4.10.3. As obras de teste foram criadas para essa conferência. A importação usa um único ataque MIDI sintético. O navegador trabalhou sem acesso à rede após abrir o editor local, sem credenciais ou arquivos de contas.
+
+A compilação e a conferência de tipos passaram. Foram aprovados 665 testes sem navegador, 104 de interface e os dois de comparação de layout. Três testes dependentes de emuladores ficaram fora dessa rodada. Das 104 provas de interface, 19 pertencem aos três arquivos de acessibilidade indicados abaixo.
+
+O teste usa uma janela de **512 × 384 ou 384 × 512 pixels CSS** e razão de pixels 2 para representar o espaço de um tablet de 1024 × 768 a 200% nas duas orientações. Em computador, 720 × 540 representa o espaço de 1440 × 1080 a 200%. A ampliação nativa do navegador exige teste à parte. O zoom de 200% da própria partitura tem um controle separado em 360 × 800.
+
+| Caminho | Etapas conferidas | O que falta confirmar |
+|---|---|---|
+| A · Preparar aula | Teclado até Nova partitura, escolher dueto, marcar Folha de exercícios, conferir os números 1 a 4 na prova e baixar um PDF A4 com uma página e o título escolhido. | Exercícios longos, aviso da segunda página e leitura em voz alta da prova. |
+| B · Recuperar acervo | Abrir o seletor, importar MIDI, mudar a quantização para 12, ler a prévia e verificar a duração de 1/12 na cópia. | Seletor do sistema, diagnóstico de formatos antigos e comparação com o documento de origem. |
+| C · Escrever | Em 512 × 384 escolher Colcheia, inserir altura com D, aplicar Acento pelas abas, reproduzir, pausar, parar e desfazer até o estado anterior ao acento. | Inteligibilidade da fala durante o som e seleção de várias notas com uma só mão. |
+| D · Adaptar | Isolar clarinete, alternar altura escrita e som real sem alteração da obra, buscar Transpor com Ctrl+K, conferir a cifra de C/G para D/A e transpor somente a parte. Conferir uma nova revisão, abrir a prova e cancelar. | Julgamento da grafia e leitura musical por quem usa tecnologia assistiva. |
+| E · Entregar | Chegar a Exportar com Tab, escolher o escopo, usar Enter para baixar PDF ou MIDI no aparelho. Validar dimensões do PDF e assinatura do MIDI. Esc ou o fim do download devolve o foco ao botão. | Retentativas da conta e do Drive em dispositivo autorizado. |
+
+Os caminhos A, B, D e E usaram teclado nas duas orientações do tablet ampliado. Em C, o teste também aplicou e desfez o acento na vertical. O anúncio do dueto inclui instrumento, Ré4 escrita, Dó4 real, compasso e voz. Na mixagem, a barra de espaço muda Solo 2 e o foco volta ao botão ao confirmar. Em 800 × 360, Esc fechou a mixagem e a exportação. Nesta última, o foco estava em Baixar MIDI.
+
+Para os alvos de teclado indicados, o teste usa Tab, setas, Enter, Espaço e Escape. Ele verifica o elemento ativo, o estado de foco visível, o contorno ou a sombra e se o centro está descoberto. O texto de uma região de estado na árvore acessível permite detectar anúncios ausentes. A pronúncia, a ordem da fala e as interrupções precisam de avaliação com leitor de tela.
+
+Para toque emulado em 360 × 800, 800 × 360, 768 × 1024 e 1024 × 768, o roteiro passa por acento e desfazer, dueto, seleção do clarinete, solo, importação e download MIDI. Em 1024 px, Nova partitura fica em Minhas partituras. Cada alvo acionado por toque mede pelo menos 44 × 44 px, incluindo o rótulo de Solo 2. A ferramenta de automação pode rolar o painel antes do toque. Ela preenche o título, escolhe opções e fornece o arquivo ao seletor. O teste não simula o teclado virtual do sistema nem mede esforço manual.
+
+## Falhas reproduzidas e correções
+
+- A primeira abertura ou rotação podia deixar o cursor atrás da bandeja. O editor aguarda as fontes, observa a área disponível e reposiciona a seleção sem tirar o foco de um controle da página. Em 360 px também se verifica a área clicável de Altura escrita.
+- Em paisagem, o transporte e a posição podiam desaparecer. A barra mantém os comandos e reserva espaço para compasso, tempo e voz. O ajuste para telas baixas devolveu à pauta 105 px em 512 × 384 e 66 px em 480 × 320. Antes desse ajuste sobravam 1 px e 0 px. Com a reprodução pausada, a conta ainda ultrapassava a borda em 16 px na largura de 480 px. A redução de espaços entre botões corrigiu o corte.
+- Em 1024 px, botões de duração tinham 43,2 px de largura. Em 1440 px, o comando de posição tinha 42 px de altura. O espaçamento da grade e a altura mínima foram corrigidos. O nome da parte também recebeu largura mínima de 44 px.
+- Na Semínima ativa, o foco azul sobre o verde tinha contraste calculado de 1,10 para 1. O contorno interno branco de 2 px e o texto branco sobre o verde têm contraste de 6,60 para 1. A verificação usa as cores calculadas pelo navegador e exige pelo menos 3 para 1 no contorno e 4,5 para 1 no texto. Ela cobre apenas esse par de cores.
+
+[Medidas de rotação](medicoes/acesso-rotacao/geometria.tsv) registram os 11 tamanhos. O cursor ficou dentro da área vertical da pauta, com centro descoberto, sem excesso horizontal na raiz. A coluna de menor lado cobre Desfazer, Voltar ao início, Ir para compasso e tempo, Semínima, Colcheia e Semifusa. Painéis e partitura podem exigir rolagem interna. Em 480 × 320, 66 px livres permitem ver o cursor e uma faixa da pauta. A legibilidade da frase musical inteira merece avaliação em aparelho.
+
+[Resultados por estado](medicoes/acesso-rotacao/regras.tsv) registram 25 análises com idioma `pt-BR`, sem violações automáticas. Em 15, o axe deixou a regra de contraste para revisão manual. A quantidade de regras inconclusivas pode variar com o conteúdo visível durante a coleta. A prova impressa é uma representação visual com conteúdo interno marcado como `inert`. O teste confere acesso à região, números e saída PDF, sem demonstrar leitura dos pentagramas pelo leitor de tela.
+
+## Reprodução
+
+Executar `npm run build`, `npm run check` e `npm run test:web`. Quando o Chrome local estiver em outro caminho, definir `CHROME_PATH` para o executável. Para repetir só a rodada de acessibilidade após compilar, usar
+
+```sh
+npx --no-install vitest run --maxWorkers=2 --hookTimeout=35000 \
+  tests/web/accessibility.browser.test.ts \
+  tests/web/acesso-rotacao.browser.test.ts \
+  tests/web/acesso-aula.browser.test.ts
+```
+
+Os arquivos `build/qa/acesso-*.json` guardam a lista de regras por estado. As capturas `build/qa/acesso-rotacao-*.png` mostram a seleção e o foco em Baixar MIDI. Para conferir os TSV, comparar cada cena com o JSON do mesmo nome depois do prefixo `acesso-` e as medidas com `acesso-rotacao-geometria.json`.
+
+## Rodada anterior de referência
+
 **Resultado parcial.** [Execução em Chrome](https://github.com/dellanio/solanomusic/actions/runs/52236446823) com os cinco fluxos de [accessibility.browser.test.ts](../../tests/web/accessibility.browser.test.ts) aprovados. O job principal ainda continha testes de outras frentes em desenvolvimento. A meta WCAG 2.2 AA e a operação com leitor de tela continuam em avaliação.
 
 | Cenário | Controle verificado | Regras aprovadas pelo axe | Verificação em aberto |
@@ -14,11 +64,11 @@ A análise com axe-core 4.10.3 reportou zero violações automáticas nesses cin
 
 O roteiro de teclado usa Tab e Enter reais no navegador, com área de 720 × 540 e razão de pixels 2, equivalente ao espaço útil de 1440 × 1080 ampliado. O roteiro de toque usa 360 × 800 com entrada tátil emulada, separada dos controles de zoom da partitura. Confirmar também a ampliação nativa do navegador com o equipamento do piloto.
 
-## Evidências de tela
+### Evidências de tela
 
 [Dueto em 360 px](telas/dueto-360.jpg) · [Bandeja expandida](telas/dueto-360-aberto.jpg) · [768 px](telas/dueto-768.jpg) · [1024 px](telas/dueto-1024.jpg) · [1440 px](telas/dueto-1440.jpg) · [TAB e acorde](telas/tab-acorde.jpg) · [Exportar](telas/exportar.jpg). As imagens são de controles sintéticos executados no navegador.
 
-## Navegadores e limites
+### Navegadores e limites
 
 [Firefox 153 e WebKit 26.5](https://github.com/dellanio/solanomusic/actions/runs/52233789040) concluíram a prova local, sem tráfego externo, com áudio ativo em 48.000 e 44.100 Hz respectivamente. Ambos geraram MIDI de 145 bytes e .solano de 13.469 bytes. [Dados dos leitores](medicoes/navegadores-ci-52233789040.json). Essa execução não comprova funcionamento no Safari de um aparelho Apple.
 
