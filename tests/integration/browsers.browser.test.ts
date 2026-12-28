@@ -70,6 +70,8 @@ function observeAudio() {
         clearInterval(timer);
         return;
       }
+      metrics.state = this.state;
+      metrics.elapsed = String(this.currentTime);
       if (this.state !== "running") return;
       meter.getFloatTimeDomainData(frame);
       let peak = 0;
@@ -117,14 +119,27 @@ for (const engine of [firefox, webkit]) {
       await button(page, "Som real").waitFor();
 
       await button(page, "Reproduzir").click();
-      await page.waitForFunction(() => Number(document.documentElement.dataset.peak) > 0.001);
-      await button(page, "Parar").click();
-      await page.waitForFunction(() => document.documentElement.dataset.closed === "yes");
+      // Se o dispositivo estiver indisponível, ainda exercitar as cópias
+      // e registrar o estado do contexto. Ausência de sinal reprova o teste.
+      const started = await page.evaluate(() => performance.now());
+      await page.waitForFunction(start => {
+        const metrics = document.documentElement.dataset;
+        return Number(metrics.peak) > 0.001 || metrics.closed === "yes" || performance.now() - start >= 4000;
+      }, started);
       const audio = await page.evaluate(() => {
-        const { rate, peak } = document.documentElement.dataset;
-        return { sampleRate: Number(rate), peak: Number(peak) };
+        const { rate, peak, elapsed, state } = document.documentElement.dataset;
+        return { sampleRate: Number(rate ?? 0), peak: Number(peak ?? 0), clock: Number(elapsed ?? 0), state };
       });
-      expect(audio.peak).toBeLessThanOrEqual(1);
+      console.info("SM_AUDIO", engine.name(), JSON.stringify(audio));
+      expect.soft(audio.state).toBe("running");
+      expect.soft(audio.clock).toBeGreaterThan(0);
+      expect.soft(audio.peak).toBeGreaterThan(0.001);
+      expect.soft(audio.peak).toBeLessThanOrEqual(1);
+      const stop = button(page, "Parar");
+      const playing = await stop.isVisible();
+      expect.soft(playing).toBe(true);
+      if (playing) await stop.click();
+      if (audio.sampleRate) await page.waitForFunction(() => document.documentElement.dataset.closed === "yes");
 
       const project = await save(page, "Baixar .solano");
       const midi = await save(page, "Baixar MIDI");

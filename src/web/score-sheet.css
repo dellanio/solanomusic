@@ -91,3 +91,8 @@
   .tray-open .paper-area:has(.score-strip) {gap:12px; padding-top:5px;}
   .grade:not(.proof) .part-name {padding-inline:1px;}
 }
+@media screen and (max-width:540px) and (min-height:660px) {
+  .editor.tray-open:has(.paper-area .grade) { --tray-height:min(37dvh,340px); }
+  .tray-open .grade:not(.proof) .part-line + .part-line {margin-top:0;}
+  .tray-open:has(.paper-area .grade) .sm-palette .pa-tabs {padding-block:0;}
+}

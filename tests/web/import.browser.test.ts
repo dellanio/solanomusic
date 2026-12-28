@@ -10,8 +10,8 @@ import { bundle, ornament } from "../workers/xml/samples";
 let browser: Browser;
 beforeAll(async () => {
   browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
-});
-afterAll(async () => { await browser.close(); });
+}, 35000);
+afterAll(async () => { await browser?.close(); }, 20000);
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first();
 const xml = strToU8(strFromU8(ornament).replace("<part-list>", "<work><work-title>Estudo local</work-title></work><part-list>"));

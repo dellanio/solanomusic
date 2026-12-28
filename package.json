@@ -44,7 +44,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test:web": "vitest run tests/web/*.browser.test.ts",
+    "test:web": "vitest run --maxWorkers=2 --hookTimeout=35000 tests/web/*.browser.test.ts",
     "api": "tsx src/api/server.ts",
     "test:emulators": "vitest run tests/api/firestore.emulator.test.ts tests/integration/account.browser.test.ts"
   }

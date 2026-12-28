@@ -9,8 +9,8 @@ import { audit } from "../../tools/qa/acesso";
 let browser: Browser;
 beforeAll(async () => {
   browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
-});
-afterAll(async () => { await browser.close(); });
+}, 35000);
+afterAll(async () => { await browser?.close(); }, 20000);
 
 // Área útil equivalente a uma tela de 1440 × 1080 a 200%, ou telefone de
 // 360 px. O zoom da partitura é testado separadamente com os controles reais.
