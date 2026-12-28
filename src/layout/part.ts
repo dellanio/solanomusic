@@ -73,7 +73,11 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
   const ids = new Set(p.layouts.breaks);
   const starts = new Set(layout.systemBreaks ?? []);
   const pages = new Set(layout.pageBreaks ?? []);
-  const selectedStaves=staffs(partId ? {...p.score, parts:[part]} : p.score);
+  // Os identificadores são de instrumentos da grade, jamais da mão avulsa.
+  // A prova segue a ordem vigente e conserva as âncoras e as quebras da grade.
+  const study=printing && !partId && layout.studyParts ? new Set(layout.studyParts) : undefined;
+  const visibleParts=partId?[part]:study?p.score.parts.filter(line=>study.has(line.id)):p.score.parts;
+  const selectedStaves=staffs({...p.score,parts:visibleParts});
   function boundary(index:number) {
     const id=part.measures[index]!.id;
     return ids.has(main[index]!.id) || pages.has(id) || starts.has(id);

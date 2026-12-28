@@ -303,7 +303,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const voice = point.m.voices.indexOf(point.v);
   const columns = mobile ? width < 540 ? 2 : 3 : second && width < 1130 ? 2 : 4;
   const printPages = useMemo(()=>proofPlan(display,partId),[display,partId]);
-  const pages = useMemo(()=>printing || (columns===4 && !layoutFor(display,partId).multiRest)
+  const pages = useMemo(()=>printing || (columns===4 && !layoutFor(display,partId).multiRest && !layoutFor(display,partId).studyParts)
     ? printPages : pagePlan(display,columns,partId,columns<4),
     [display,columns,printing,partId,printPages]);
   const measureIndex=ms.indexOf(point.m);

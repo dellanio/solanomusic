@@ -121,7 +121,7 @@ export function ScoreSheet({
     if (currentNumber!==undefined) currentNumber++;
     return result;
   });
-  const subtitle = multi ? "Grade geral" : instrument.name;
+  const subtitle = multi ? printing && layout.studyParts ? "Grade de estudo" : "Grade geral" : instrument.name;
   const dimensions = layout.paper === "Carta" ? [215.9,279.4] : [210,297];
   const [width,height] = layout.landscape ? dimensions.reverse() : dimensions;
   const style = {

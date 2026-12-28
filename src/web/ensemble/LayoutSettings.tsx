@@ -1,5 +1,6 @@
 import { applyOverride, layoutFor } from "../../layout/part";
 import type { Project } from "../../core/archive";
+import { instrumentFor } from "../music";
 
 function barIds(p:Project,partId?:string) {
   return (partId?p.score.parts.find(part=>part.id===partId)!:p.score.parts[0]!).measures.map(m=>m.id);
@@ -15,9 +16,13 @@ export function updateLayout(p:Project,partId:string|undefined,form:FormData) {
       return ids[bar-1]!;
     })));
   }
+  const subset=!partId && form.has("chooseStudy");
+  const study=subset?form.getAll("studyParts").map(String):undefined;
+  if(study && !study.length) throw new Error("Escolha pelo menos um instrumento para a grade de estudo.");
   p.layouts.composer=get("composer");
   p.layouts.arranger=get("arranger");
   applyOverride(p,partId,{
+    ...(study?{studyParts:study.length===p.score.parts.length?undefined:study}:{}),
     columns:Number(get("columns")),margin:Number(get("margin")),staffSize:Number(get("staffSize")),
     staffGap:Number(get("staffGap")),systemGap:Number(get("systemGap")),landscape:form.has("landscape"),
     align:get("align")==="justify"?"justify":get("align")==="center"?"center":"top",
@@ -44,6 +49,16 @@ export function LayoutSettings({p,partId,onApply,onReset}:{
       <label>Nova linha antes de<input name="systems" placeholder="Ex. 3, 7" defaultValue={numbers(settings.systemBreaks)}/></label>
       <label>Nova página antes de<input name="pages" placeholder="Ex. 5" defaultValue={numbers(settings.pageBreaks)}/></label>
     </div>
+    {!partId && p.score.parts.length>1 && <details className="study-parts">
+      <summary>Instrumentos da grade de estudo</summary>
+      <p>Escolha o que imprimir no PDF da grade. O editor, as partes avulsas e o áudio conservam todos os instrumentos.</p>
+      <input type="hidden" name="chooseStudy" value="1"/>
+      {p.score.parts.map((part,i)=><label className="flag" key={part.id}>
+        <input type="checkbox" name="studyParts" value={part.id}
+          defaultChecked={!settings.studyParts || settings.studyParts.includes(part.id)}/>
+        {i+1}. {instrumentFor(p,part.id).name}
+      </label>)}
+    </details>}
     <details><summary>Margens, pauta e créditos</summary>
       <div className="form-grid">
         <label>Margem (mm)<input type="number" name="margin" min={5} max={40} step={0.5} defaultValue={settings.margin??15}/></label>

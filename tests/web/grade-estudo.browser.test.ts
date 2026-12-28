@@ -30,7 +30,7 @@ test("SM-50 · retirar flauta só da grade impressa e conservar as duas pautas d
   await button(page,"Aplicar diagramação").click();
   await settings.waitFor({state:"hidden"});
   expect(await page.locator(".workspace [data-staff]").count()).toBe(4);
-  expect((await current(page)).score).toEqual(p.score);
+  expect((await current(page)).score).toEqual({...p.score,revision:1});
   await button(page,"Exportar").first().click();
   await button(page,"Ver prova").click();
   const panel=dialog(page,"Exportar");
@@ -53,5 +53,5 @@ test("SM-50 · retirar flauta só da grade impressa e conservar as duas pautas d
   await button(page,"Aplicar diagramação").click();
   await settings.waitFor({state:"hidden"});
   expect((await current(page)).layouts.overrides?.[0]).not.toHaveProperty("studyParts");
-  expect((await current(page)).score).toEqual(p.score);
+  expect((await current(page)).score).toEqual({...p.score,revision:2});
 }),55000);

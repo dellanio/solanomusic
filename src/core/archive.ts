@@ -25,6 +25,7 @@ const override = z.object({
   systemGap: z.number().min(0).max(35).optional(),
   showTab: z.boolean().optional(),
   hideEmpty: z.boolean().optional(),
+  studyParts: z.array(identifier).min(1).max(64).optional(),
   multiRest: z.boolean().optional(),
   positions: z.array(positionRule).max(8192).optional(),
   align: z.enum(["top","center","justify"]).optional(),
@@ -111,6 +112,11 @@ export function parseProject(value: unknown) {
     owners.add(item.partId);
     const part = item.partId ? score.parts.find(p => p.id === item.partId) : score.parts[0];
     if (!part) throw new Error("Parte de diagramação inexistente.");
+    if (item.studyParts) {
+      const ids=new Set(item.studyParts);
+      if(item.partId || ids.size!==item.studyParts.length || score.parts.filter(p=>ids.has(p.id)).length!==ids.size)
+        throw new Error("Confira os instrumentos da grade de estudo.");
+    }
     const allowed = new Set(part.measures.map(m => m.id));
     for (const list of [item.systemBreaks ?? [], item.pageBreaks ?? []]) {
       if (new Set(list).size !== list.length || list.some(id => !allowed.has(id)))

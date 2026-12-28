@@ -175,6 +175,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
         <button type="button" aria-expanded={showProof} onClick={()=>setShowProof(x=>!x)}>
           {showProof?"Ocultar prova":"Ver prova"}</button>
       </div>
+      {setting.studyParts && <p>Grade de estudo · {setting.studyParts.length} de {p.score.parts.length} instrumentos no PDF da grade. O ZIP inclui todas as partes.</p>}
       <p>{setting.paper??"A4"} · {setting.landscape?"paisagem":"retrato"} · {setting.margin??15} mm · {p.layouts.view==="written"?"altura escrita":"som real"}
         {partId && " · tom "+(pages[0]?.[0]?.staves[0]?.measures[0]?.key??"C")}</p>
       {showProof && <ProofWarnings key={JSON.stringify([exercise,part])} issues={report.issues}
