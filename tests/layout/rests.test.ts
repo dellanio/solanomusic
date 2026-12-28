@@ -1,20 +1,14 @@
 import { expect, test } from "vitest";
 import { parseProject, readProject, writeProject, type Project } from "../../src/core/archive";
 import { createScore, writeAt } from "../../src/web/music";
-import { applyOverride, pagePlan, type SystemRow } from "../../src/layout/part";
-import * as layout from "../../src/layout/part";
+import { applyOverride, pagePlan, proofPlan as proof } from "../../src/layout/part";
 
 function collapse(p: Project, id?: string) {
   const options = {multiRest:true, align:"justify", columns:4} as const;
   applyOverride(p,id,options);
 }
-type Span = {index:number; length:number};
-function proof(p: Project, id?: string) {
-  const fn=(layout as unknown as {proofPlan:(p:Project,id?:string)=>SystemRow[][]}).proofPlan;
-  return fn(p,id);
-}
 function slots(p:Project,id?:string) {
-  const rows=proof(p,id).flat() as Array<SystemRow & {slots?:Span[]}>;
+  const rows=proof(p,id).flat();
   return rows.flatMap(row=>row.slots ?? row.measures.map((_,i)=>({index:i+row.start,length:1})));
 }
 
@@ -75,7 +69,7 @@ test("SM-50 · pausas de piano conferem as duas mãos, o texto e as quebras manu
   expect(slots(p).map(s=>s.length)).toEqual([3,3,1,2,3]);
 });
 
-test("SM-50 · a pauta oculta por estar vazia nunca encobre a batuta de ensaio ou a indicação de tempo",()=>{
+test("SM-50 · a pauta oculta por estar vazia nunca encobre a marca de ensaio ou a indicação de tempo",()=>{
   const p=createScore("Ensaio",["flute","piano"],4);
   writeAt(p.score.parts[0]!.measures[0]!.voices[0]!,[0,1],[1,4],67);
   p.score.parts[1]!.measures[2]!.rehearsal="Cena 2";

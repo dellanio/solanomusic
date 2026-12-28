@@ -2,6 +2,7 @@ import { parseProject, type Project, type Override } from "../core/archive";
 import { staffs, partFor, type Measure, type Part } from "../core/model";
 import { transposeChord } from "../core/harmony";
 import { printedHands } from "./piano";
+import { containsCue, printSlots, type PrintSlot } from "./rests";
 import type { Instrument } from "../core/instruments/profile";
 
 function selected(p: Project, partId?: string): Part {
@@ -46,10 +47,16 @@ export type StaffRow = {
 };
 export type SystemRow = {
   group: number; first: boolean; start: number; measures: Measure[]; staves: StaffRow[];
+  slots?:PrintSlot[];
 };
 
+/** O editor conserva alvos por compasso. A prova pode agrupar as pausas de uma parte. */
+export function proofPlan(p:Project,partId?:string) {
+  return pagePlan(p,4,partId,false,true);
+}
+
 /** A distribuição é calculada uma vez por sistema. Cada pauta mantém sua clave. */
-export function pagePlan(p: Project, width: number, partId?: string, narrow = false): SystemRow[][] {
+export function pagePlan(p: Project, width: number, partId?: string, narrow = false, printing = false): SystemRow[][] {
   const layout = layoutFor(p,partId);
   const columns = narrow ? Math.min(width,layout.columns ?? width) : layout.columns ?? width;
   if (!Number.isInteger(columns) || columns < 1) throw new Error("Distribuição inválida.");
@@ -58,7 +65,14 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
   const ids = new Set(p.layouts.breaks);
   const starts = new Set(layout.systemBreaks ?? []);
   const pages = new Set(layout.pageBreaks ?? []);
-  const lines = staffs(partId ? {...p.score, parts:[part]} : p.score).map(staff => {
+  const selectedStaves=staffs(partId ? {...p.score, parts:[part]} : p.score);
+  function boundary(index:number) {
+    const id=part.measures[index]!.id;
+    return ids.has(main[index]!.id) || pages.has(id) || starts.has(id);
+  }
+  const collapsed=printing && layout.multiRest && (partId!==undefined || p.score.parts.length===1);
+  const places=collapsed ? printSlots(selectedStaves,staffs(p.score),boundary) : undefined;
+  const lines = selectedStaves.map(staff => {
     const owner = partFor(p.score,staff.id);
     const instrument = p.instruments.find(i => i.id===owner.instrumentId)!;
     const offset = p.layouts.view === "written" ? instrument.writtenOffset : 0;
@@ -81,17 +95,23 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
   let used = 0;
   const maxHeight = (layout.landscape ? (layout.paper==="Carta" ? 216 : 210) :
     layout.paper==="Carta" ? 279 : 297) - 2*(layout.margin ?? 15) - 32;
-  for (let start = 0; start < main.length; ) {
+  const size=places?.length ?? main.length;
+  const barAt=(slot:number)=>places ? places[slot]?.index ?? main.length : slot;
+  for (let i=0; i<size; ) {
+    const start=barAt(i);
     const first = start===0 || ids.has(main[start]!.id);
     if (first && start>0) group++;
-    let end = start + 1;
-    for (;end<main.length && end-start<columns;end++) {
-      const id = part.measures[end]!.id;
-      if (ids.has(main[end]!.id) || pages.has(id) || starts.has(id)) break;
-    }
-    const all = printedHands(lines.map(line => ({...line,measures:line.measures.slice(start,end)})));
-    const visible = layout.hideEmpty ? all.filter(line => all.some(s => s.partId===line.partId &&
-      s.measures.some(m=>m.voices.some(v=>v.events.some(e=>e.kind==="note" || e.marks?.length || e.text))))) : all;
+    let next=i+1;
+    while (next<size && next-i<columns && !boundary(barAt(next))) next++;
+    const end=barAt(next);
+    const slots=places?.slice(i,next);
+    const all = printedHands(lines.map(line => ({...line,
+      measures:slots ? slots.map(s=>line.measures[s.index]!) : line.measures.slice(start,end),
+    })));
+    const sounding=new Set(layout.hideEmpty ? all.filter(s=>s.measures.some(m=>
+      containsCue(m) || m.voices.some(v=>v.events.some(e=>e.kind==="note"))
+    )).map(s=>s.partId) : []);
+    const visible = layout.hideEmpty ? all.filter(s=>sounding.has(s.partId)) : all;
     const staves = visible.length ? visible : all;
     const h = staves.reduce((height,s)=>{
       const verses = Math.max(0,...s.measures.flatMap(m=>m.voices.flatMap(v=>v.events.map(e=>e.kind==="note"?e.lyrics?.length??0:0))));
@@ -106,9 +126,9 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
       result.push(page);
       used = 0;
     }
-    page.push({first,group,start,measures:part.measures.slice(start,end),staves});
+    page.push({first,group,start,measures:part.measures.slice(start,end),staves,...(slots?{slots}:{})});
     used+=h;
-    start=end;
+    i=next;
   }
   return result;
 }

@@ -24,6 +24,8 @@ const override = z.object({
   systemGap: z.number().min(0).max(35).optional(),
   showTab: z.boolean().optional(),
   hideEmpty: z.boolean().optional(),
+  multiRest: z.boolean().optional(),
+  align: z.enum(["top","center","justify"]).optional(),
   hideNumbers: z.boolean().optional(),
   heading: z.string().max(120).optional(),
   footer: z.string().max(120).optional(),
