@@ -6,6 +6,7 @@ import { transposeHarmony } from "../../core/harmony";
 import { exercises } from "../../core/exercises";
 import { keyFor } from "../../layout/part";
 import { blankStaff, instrumentFor, uid } from "../music";
+import { checkTuningLinks } from "./tuning-links";
 
 export function partNotes(part: Part) {
   return [part,...(part.staves??[])].flatMap(s=>s.measures.flatMap(m=>m.voices.flatMap(v=>
@@ -208,6 +209,7 @@ export function tunePart(
         ". Escolha outra corda ou use a posição automática.");
     }
   }
+  if (changed && mode === "position") checkTuningLinks(part, pending);
   // Ao manter o som, buscar as posições automáticas já na afinação final.
   if (mode === "pitch") for (const { note, bar } of pending) requirePositions(item, note, bar);
   if (changed) {
