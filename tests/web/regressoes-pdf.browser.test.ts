@@ -226,6 +226,8 @@ test("I06 · a prova individual governa grade, folha, clarinete escrito e ZIP da
     const part=scope==="grade"?"":p.score.parts[scope==="folha"?0:1]!.id;
     await panel.getByLabel("Escopo da exportação").selectOption(part);
     const proof=await capture(panel,scope,anchors);
+    await panel.locator(".export-preview").scrollIntoViewIfNeeded();
+    await page.screenshot({path:output+scope+"-1440.png",scale:"css",animations:"disabled"});
     const {name,body,metrics}=await measuredPdf(page,proof);
     expect(name).toMatch(/ · r18\.pdf$/);
     standalone.set(name,await inspect(body,proof));
@@ -259,6 +261,9 @@ test("I06 · em 360 px a prova conserva dimensões, fontes e alinhamento da grad
   await openStored(page,p);
   await button(page,"Exportar").first().click();
   const proof=await capture(dialog(page,"Exportar"),"grade",anchors);
+  await mkdir("build/qa",{recursive:true});
+  await dialog(page,"Exportar").locator(".export-preview").scrollIntoViewIfNeeded();
+  await page.screenshot({path:output+"grade-360.png",scale:"css",animations:"disabled"});
   const {body,metrics}=await measuredPdf(page,proof);
   await inspect(body,proof);
   expect(await current(page)).toEqual(p);
