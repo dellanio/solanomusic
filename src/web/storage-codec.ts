@@ -46,7 +46,7 @@ const marker = 255; // U+00FF é C3 BF. Um byte FF isolado nunca ocorre em UTF-8
 
 function takeId(bytes: Uint8Array, at: number, ids: Uint8Array, start: number) {
   if (bytes[at + span - 1] !== 34) return false;
-  for (const ch of field) if (bytes[at++] !== ch) return false;
+  for (let j = 0; j < field.length; j++) if (bytes[at++] !== field[j]) return false;
   for (let i = 0; i < 16; i++) {
     if ((i === 4 || i === 6 || i === 8 || i === 10) && bytes[at++] !== 45) return false;
     const upper = digit[bytes[at++]!]!;
@@ -60,16 +60,28 @@ function takeId(bytes: Uint8Array, at: number, ids: Uint8Array, start: number) {
 function separate(bytes: Uint8Array) {
   const ids = new Uint8Array(Math.floor(bytes.length / span) * 16);
   let used = 0;
+  let source = 0;
   let end = 0;
-  for (let i = 0; i < bytes.length; i++) {
-    if (bytes[i] === 34 && bytes[i + 1] === 105 && takeId(bytes, i, ids, used)) {
-      bytes[end++] = marker;
-      i += span - 1;
-      used += 16;
-    } else {
-      bytes[end++] = bytes[i]!;
+  // O primeiro hífen fica oito algarismos depois do início do UUID.
+  // Copia os intervalos entre os IDs sem ler o texto musical byte a byte.
+  for (let dash = bytes.indexOf(45); dash >= 0;) {
+    const begin = dash - field.length - 8;
+    if (begin < source || !takeId(bytes, begin, ids, used)) {
+      // Outra chave válida só pode começar depois deste hífen.
+      const quote = bytes.indexOf(34, dash + 1);
+      if (quote < 0) break;
+      dash = bytes.indexOf(45, quote + field.length + 8);
+      continue;
     }
+    bytes.copyWithin(end, source, begin);
+    end += begin - source;
+    bytes[end++] = marker;
+    used += 16;
+    source = begin + span;
+    dash = bytes.indexOf(45, source);
   }
+  bytes.copyWithin(end, source);
+  end += bytes.length - source;
   return { body: bytes.subarray(0, end), ids: ids.subarray(0, used) };
 }
 
