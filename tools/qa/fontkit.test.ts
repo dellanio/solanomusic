@@ -49,6 +49,9 @@ test("SM-61 o controle confere quatro distribuições, tipos e manual e conserva
   expect(report.differences).toContain("sem-gitHead");
   expect(report.differences).toContain("sem-licenca-propria");
   expect(report.fields).toEqual(["version"]);
+  expect(report.differences).toContain("documento-divergente:fontkit.d.ts");
+  expect(report.probes.types).toMatchObject({ equal: false, singleEdit: true, insertedBytes: 12 });
+  expect(report.probes.manifest).toMatchObject({ equal: false, singleEdit: true, insertedBytes: 0 });
   expect(report.bundles.map((entry: { name: string }) => entry.name).sort()).toEqual([...bundles].sort());
   expect(report.bundles.every((entry: { equal: boolean }) => entry.equal)).toBe(true);
   expect(report.documents.map((entry: { name: string }) => entry.name).sort()).toEqual(["README.md","fontkit.d.ts"]);
