@@ -1,0 +1,612 @@
+[
+  {
+    "filename": "ornamentos.musicxml",
+    "expected": {
+      "parts": 1,
+      "measures": 2,
+      "voices": 1,
+      "notes": 6,
+      "rests": 0,
+      "chords": 0,
+      "lyrics": 0,
+      "dynamics": 0,
+      "ties": 0,
+      "tabs": 0,
+      "percussion": 0,
+      "grace": 1
+    },
+    "report": {
+      "source": {
+        "parts": 1,
+        "measures": 2,
+        "voices": 1,
+        "notes": 6,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 1
+      },
+      "result": {
+        "parts": 1,
+        "measures": 2,
+        "voices": 1,
+        "notes": 6,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 1
+      },
+      "losses": [],
+      "warnings": []
+    },
+    "warnings": []
+  },
+  {
+    "filename": "ornamentos.mxl",
+    "expected": {
+      "parts": 1,
+      "measures": 2,
+      "voices": 1,
+      "notes": 6,
+      "rests": 0,
+      "chords": 0,
+      "lyrics": 0,
+      "dynamics": 0,
+      "ties": 0,
+      "tabs": 0,
+      "percussion": 0,
+      "grace": 1
+    },
+    "report": {
+      "source": {
+        "parts": 1,
+        "measures": 2,
+        "voices": 1,
+        "notes": 6,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 1
+      },
+      "result": {
+        "parts": 1,
+        "measures": 2,
+        "voices": 1,
+        "notes": 6,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 1
+      },
+      "losses": [],
+      "warnings": []
+    },
+    "warnings": []
+  },
+  {
+    "filename": "versos.musicxml",
+    "expected": {
+      "parts": 1,
+      "measures": 2,
+      "voices": 2,
+      "notes": 9,
+      "rests": 1,
+      "chords": 0,
+      "lyrics": 8,
+      "dynamics": 1,
+      "ties": 1,
+      "tabs": 0,
+      "percussion": 0,
+      "grace": 0
+    },
+    "report": {
+      "source": {
+        "parts": 1,
+        "measures": 2,
+        "voices": 2,
+        "notes": 9,
+        "rests": 1,
+        "chords": 0,
+        "lyrics": 8,
+        "dynamics": 1,
+        "ties": 1,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 0
+      },
+      "result": {
+        "parts": 1,
+        "measures": 2,
+        "voices": 2,
+        "notes": 9,
+        "rests": 1,
+        "chords": 0,
+        "lyrics": 8,
+        "dynamics": 1,
+        "ties": 1,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 0
+      },
+      "losses": [],
+      "warnings": []
+    },
+    "warnings": []
+  },
+  {
+    "filename": "versos.mxl",
+    "expected": {
+      "parts": 1,
+      "measures": 2,
+      "voices": 2,
+      "notes": 9,
+      "rests": 1,
+      "chords": 0,
+      "lyrics": 8,
+      "dynamics": 1,
+      "ties": 1,
+      "tabs": 0,
+      "percussion": 0,
+      "grace": 0
+    },
+    "report": {
+      "source": {
+        "parts": 1,
+        "measures": 2,
+        "voices": 2,
+        "notes": 9,
+        "rests": 1,
+        "chords": 0,
+        "lyrics": 8,
+        "dynamics": 1,
+        "ties": 1,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 0
+      },
+      "result": {
+        "parts": 1,
+        "measures": 2,
+        "voices": 2,
+        "notes": 9,
+        "rests": 1,
+        "chords": 0,
+        "lyrics": 8,
+        "dynamics": 1,
+        "ties": 1,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 0
+      },
+      "losses": [],
+      "warnings": []
+    },
+    "warnings": []
+  },
+  {
+    "filename": "cordas.musicxml",
+    "expected": {
+      "parts": 1,
+      "measures": 1,
+      "voices": 1,
+      "notes": 3,
+      "rests": 0,
+      "chords": 0,
+      "lyrics": 0,
+      "dynamics": 0,
+      "ties": 0,
+      "tabs": 3,
+      "percussion": 0,
+      "grace": 0
+    },
+    "report": {
+      "source": {
+        "parts": 1,
+        "measures": 1,
+        "voices": 1,
+        "notes": 3,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 3,
+        "percussion": 0,
+        "grace": 0
+      },
+      "result": {
+        "parts": 1,
+        "measures": 1,
+        "voices": 1,
+        "notes": 3,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 3,
+        "percussion": 0,
+        "grace": 0
+      },
+      "losses": [],
+      "warnings": [
+        "Violão de seis cordas, c. 1 — Confira as indicações individuais no acorde."
+      ]
+    },
+    "warnings": [
+      "Violão de seis cordas, c. 1 — Confira o som da TAB no Verovio 6.5.0, pois a transposição pode ser aplicada de novo e o capotraste pode ser ignorado.",
+      "Violão de seis cordas, c. 1 — Confira o limite de casas da TAB no editor de destino."
+    ]
+  },
+  {
+    "filename": "cordas.mxl",
+    "expected": {
+      "parts": 1,
+      "measures": 1,
+      "voices": 1,
+      "notes": 3,
+      "rests": 0,
+      "chords": 0,
+      "lyrics": 0,
+      "dynamics": 0,
+      "ties": 0,
+      "tabs": 3,
+      "percussion": 0,
+      "grace": 0
+    },
+    "report": {
+      "source": {
+        "parts": 1,
+        "measures": 1,
+        "voices": 1,
+        "notes": 3,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 3,
+        "percussion": 0,
+        "grace": 0
+      },
+      "result": {
+        "parts": 1,
+        "measures": 1,
+        "voices": 1,
+        "notes": 3,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 3,
+        "percussion": 0,
+        "grace": 0
+      },
+      "losses": [],
+      "warnings": [
+        "Violão de seis cordas, c. 1 — Confira as indicações individuais no acorde."
+      ]
+    },
+    "warnings": [
+      "Violão de seis cordas, c. 1 — Confira o som da TAB no Verovio 6.5.0, pois a transposição pode ser aplicada de novo e o capotraste pode ser ignorado.",
+      "Violão de seis cordas, c. 1 — Confira o limite de casas da TAB no editor de destino."
+    ]
+  },
+  {
+    "filename": "bateria.musicxml",
+    "expected": {
+      "parts": 1,
+      "measures": 1,
+      "voices": 2,
+      "notes": 5,
+      "rests": 0,
+      "chords": 0,
+      "lyrics": 0,
+      "dynamics": 0,
+      "ties": 0,
+      "tabs": 0,
+      "percussion": 5,
+      "grace": 1
+    },
+    "report": {
+      "source": {
+        "parts": 1,
+        "measures": 1,
+        "voices": 2,
+        "notes": 5,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 5,
+        "grace": 1
+      },
+      "result": {
+        "parts": 1,
+        "measures": 1,
+        "voices": 2,
+        "notes": 5,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 5,
+        "grace": 1
+      },
+      "losses": [],
+      "warnings": []
+    },
+    "warnings": []
+  },
+  {
+    "filename": "bateria.mxl",
+    "expected": {
+      "parts": 1,
+      "measures": 1,
+      "voices": 2,
+      "notes": 5,
+      "rests": 0,
+      "chords": 0,
+      "lyrics": 0,
+      "dynamics": 0,
+      "ties": 0,
+      "tabs": 0,
+      "percussion": 5,
+      "grace": 1
+    },
+    "report": {
+      "source": {
+        "parts": 1,
+        "measures": 1,
+        "voices": 2,
+        "notes": 5,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 5,
+        "grace": 1
+      },
+      "result": {
+        "parts": 1,
+        "measures": 1,
+        "voices": 2,
+        "notes": 5,
+        "rests": 0,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 5,
+        "grace": 1
+      },
+      "losses": [],
+      "warnings": []
+    },
+    "warnings": []
+  },
+  {
+    "filename": "conjunto.musicxml",
+    "expected": {
+      "parts": 6,
+      "measures": 1,
+      "voices": 7,
+      "notes": 7,
+      "rests": 0,
+      "chords": 1,
+      "lyrics": 1,
+      "dynamics": 0,
+      "ties": 0,
+      "tabs": 0,
+      "percussion": 1,
+      "grace": 0
+    },
+    "report": {
+      "source": {
+        "parts": 6,
+        "measures": 1,
+        "voices": 7,
+        "notes": 7,
+        "rests": 0,
+        "chords": 1,
+        "lyrics": 1,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 1,
+        "grace": 0
+      },
+      "result": {
+        "parts": 6,
+        "measures": 1,
+        "voices": 7,
+        "notes": 7,
+        "rests": 0,
+        "chords": 1,
+        "lyrics": 1,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 1,
+        "grace": 0
+      },
+      "losses": [],
+      "warnings": []
+    },
+    "warnings": []
+  },
+  {
+    "filename": "conjunto.mxl",
+    "expected": {
+      "parts": 6,
+      "measures": 1,
+      "voices": 7,
+      "notes": 7,
+      "rests": 0,
+      "chords": 1,
+      "lyrics": 1,
+      "dynamics": 0,
+      "ties": 0,
+      "tabs": 0,
+      "percussion": 1,
+      "grace": 0
+    },
+    "report": {
+      "source": {
+        "parts": 6,
+        "measures": 1,
+        "voices": 7,
+        "notes": 7,
+        "rests": 0,
+        "chords": 1,
+        "lyrics": 1,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 1,
+        "grace": 0
+      },
+      "result": {
+        "parts": 6,
+        "measures": 1,
+        "voices": 7,
+        "notes": 7,
+        "rests": 0,
+        "chords": 1,
+        "lyrics": 1,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 1,
+        "grace": 0
+      },
+      "losses": [],
+      "warnings": []
+    },
+    "warnings": []
+  },
+  {
+    "filename": "marcos.musicxml",
+    "expected": {
+      "parts": 1,
+      "measures": 203,
+      "voices": 1,
+      "notes": 3,
+      "rests": 200,
+      "chords": 0,
+      "lyrics": 0,
+      "dynamics": 0,
+      "ties": 0,
+      "tabs": 0,
+      "percussion": 0,
+      "grace": 0
+    },
+    "report": {
+      "source": {
+        "parts": 1,
+        "measures": 203,
+        "voices": 1,
+        "notes": 3,
+        "rests": 200,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 0
+      },
+      "result": {
+        "parts": 1,
+        "measures": 203,
+        "voices": 1,
+        "notes": 3,
+        "rests": 200,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 0
+      },
+      "losses": [],
+      "warnings": []
+    },
+    "warnings": []
+  },
+  {
+    "filename": "marcos.mxl",
+    "expected": {
+      "parts": 1,
+      "measures": 203,
+      "voices": 1,
+      "notes": 3,
+      "rests": 200,
+      "chords": 0,
+      "lyrics": 0,
+      "dynamics": 0,
+      "ties": 0,
+      "tabs": 0,
+      "percussion": 0,
+      "grace": 0
+    },
+    "report": {
+      "source": {
+        "parts": 1,
+        "measures": 203,
+        "voices": 1,
+        "notes": 3,
+        "rests": 200,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 0
+      },
+      "result": {
+        "parts": 1,
+        "measures": 203,
+        "voices": 1,
+        "notes": 3,
+        "rests": 200,
+        "chords": 0,
+        "lyrics": 0,
+        "dynamics": 0,
+        "ties": 0,
+        "tabs": 0,
+        "percussion": 0,
+        "grace": 0
+      },
+      "losses": [],
+      "warnings": []
+    },
+    "warnings": []
+  }
+]
