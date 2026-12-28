@@ -1,19 +1,11 @@
 import { expect, test } from "vitest";
 import type { Project } from "../../../src/core/archive";
-import { audioPlan, type PlaybackOptions } from "../../../src/core/play/plan";
+import type { PlaybackOptions } from "../../../src/core/play/plan";
 import { reference } from "./sample";
+import { renderPcm } from "../../../src/workers/audio/render";
 
-type Output = {
-  frames: number;
-  blocks: () => Generator<{ left: Int16Array; right: Int16Array }>;
-};
-const readers = import.meta.glob<{ renderPcm: (p: Project, opts?: PlaybackOptions) => Output }>(
-  "../../../src/**/audio/render.ts",
-);
 async function pcm(p: Project, options: PlaybackOptions = {}) {
-  const load = Object.values(readers)[0];
-  if (load) return (await load()).renderPcm(p, options);
-  return audioPlan(p, options) as unknown as Output;
+  return renderPcm(p, options);
 }
 
 test("I07: o PCM completo inclui seis partes e acrescenta 250 ms de liberação", async () => {
