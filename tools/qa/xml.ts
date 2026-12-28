@@ -25,3 +25,22 @@ for (const [name, create] of Object.entries(controls)) {
   }
 }
 writeFileSync(directory + "/reabertura.json", JSON.stringify(checks, null, 2) + "\n");
+
+// Variar somente o capotraste e o intervalo escrito da mesma digitação.
+// São outros três controles locais, independentes da leitura do Verovio.
+for (const [suffix, capo, offset] of [["base", 0, 0], ["oitava", 0, 12], ["capo", 2, 0]] as const) {
+  const project = controls.cordas();
+  const profile = project.instruments[0]!;
+  profile.capo = capo;
+  profile.writtenOffset = offset;
+  profile.writtenDiatonic = offset ? 7 : 0;
+  const event = project.score.parts[0]!.measures[0]!.voices[0]!.events[0]!;
+  assert(event.kind === "note");
+  event.midi = 60 + capo;
+  event.extra = [64 + capo, 67 + capo];
+  const { bytes } = writeXml(project);
+  const again = readXml(bytes).project.score.parts[0]!.measures[0]!.voices[0]!.events[0]!;
+  assert(again.kind === "note");
+  assert.deepEqual([again.midi, again.extra, again.tab, again.extraTabs], [event.midi, event.extra, event.tab, event.extraTabs]);
+  writeFileSync(directory + "/cordas-" + suffix + ".musicxml", bytes);
+}

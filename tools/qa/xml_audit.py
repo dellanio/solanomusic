@@ -1,4 +1,4 @@
-"""Auditoria local de cinco controles sintéticos. --prepare baixa somente os XSD."""
+"""Auditoria local de controles sintéticos. --prepare baixa somente os XSD."""
 import argparse
 import base64
 from collections import Counter
@@ -18,16 +18,17 @@ import verovio
 XSD = Path("build/xml-xsd")
 OUT = Path("build/qa/xml")
 REVISION = "799e2defb2ece0ae7bafe08dcbcac25b2c631d53"  # w3c-cg/musicxml v4.0
-BLOBS = {
-    "musicxml": "2f2d116e94095cf069a1b3daf3691297b83106d1",
-    "container": "f006381673086634366fbfddeb914af0849d929f",
-    "xml": "eeb9db56093d2382951cbcd1b61c2ccd9d674c92",
-    "xlink": "7b5e5e831189fcc5952c69aad52bc353125eb7bd",
+SHA256 = {
+    "musicxml": "bfe37ed25a9ec00e6f2591d53df260b84efe12aed209ba3ac0a76f9287665a99",
+    "container": "deddcc2f51e856de21397bbe25e2cf304ca9e3253b0d25dcc6349c390bc22fa6",
+    "xml": "616a3077df5cfc954ac74a75abe9697b95eef7a85dbe09367d995a483e840eb5",
+    "xlink": "6e601f8eeb41618b50e4c7f944dff754e57ea43b602755470dda24c9c2f6df92"
 }
 
 # Ordem do documento, por parte e compasso. Cada tupla delimita voz, início,
 # duração em terços de semínima e som MIDI real. Pausa = None, ornamento = 0 de duração.
 EXPECTED = {
+    "marcos": [[[(1, 0, 12, {200: 53, 201: 55, 203: 57}.get(n))] for n in range(1, 204)]],
     "ornamentos": [[
         [(1, 0, 0, 67), (1, 0, 1, 62), (1, 1, 1, 64), (1, 2, 1, 65), (1, 3, 6, 67), (1, 9, 3, 69)],
         [(1, 0, 12, 72)],
@@ -60,9 +61,7 @@ def schema_bytes(name, prepare=False):
             data = remote.read(512 * 1024)
     else:
         data = path.read_bytes()
-    # Conferir o identificador de blob publicado pelo repositório do W3C.
-    blob = b"blob " + str(len(data)).encode("ascii") + b"\0" + data
-    require(hashlib.sha1(blob, usedforsecurity=False).hexdigest() == BLOBS[name], f"XSD divergente: {name}")
+    require(hashlib.sha256(data).hexdigest() == SHA256[name], f"XSD divergente: {name}")
     if prepare:
         XSD.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
@@ -160,6 +159,8 @@ def notation(name, doc):
                 "Ligaduras de expressão entre compassos")
         require(q("//tie/@type") == q("//tied/@type") == ["start", "stop"], "Ligadura de duração")
     if name == "cordas":
+        require(q("//staff-lines/text()") == ["6"] and q("//line-detail[@print-object='no']/@line") == ["6"],
+                "Linhas visíveis e cordas")
         strings = {int(n.get("line")): pitch(n, "tuning-") for n in q("//staff-tuning")}
         require(strings == dict(enumerate((40, 45, 50, 55, 59, 64), 1)) and q("//capo/text()") == ["2"], "Afinação")
         fingering = [(int(n.findtext("string")), int(n.findtext("fret"))) for n in q("//technical")]
@@ -227,10 +228,28 @@ def reader_differences(name, data):
         compare("grace", data["grace"], 1)
     if name != "ornamentos":
         # O segundo ataque de Sol em versos é uma continuação de ligadura.
-        expected = {"versos": [48, 50, 60, 62, 64, 65, 67, 69], "cordas": [62, 66, 69],
+        expected = {"marcos": [53, 55, 57], "versos": [48, 50, 60, 62, 64, 65, 67, 69], "cordas": [62, 66, 69],
                     "bateria": [36, 37, 38, 42, 42, 46], "conjunto": [36, 38, 48, 60, 60, 60, 72]}
         compare("midi", sorted(event[1] for event in data["attacks"]), expected[name])
     return warnings
+
+
+def tab_probes(schema):
+    comparison = []
+    for label, capo, offset in (("base", 0, 0), ("oitava", 0, 12), ("capo", 2, 0), ("ambos", 2, 12)):
+        path = OUT / ("cordas.musicxml" if label == "ambos" else f"cordas-{label}.musicxml")
+        doc = parse(path.read_bytes())
+        schema.assertValid(doc)
+        data = inspect_reader(path)
+        expected = [60 + capo, 64 + capo, 67 + capo]
+        pitches = [event[3] for event in timeline(doc)[0][0]]
+        require(pitches == expected, "Altura de controle da TAB em " + label)
+        require([pitch(e) for e in doc.xpath("//pitch")] == [n + offset for n in expected], "Escrita da TAB")
+        observed = sorted(a[1] for a in data["attacks"])
+        comparison.append({"label": label, "capo": capo, "writtenOffset": offset,
+                           "expected": expected, "observed": observed, "positions": data["tablature"]})
+        print("SM_XML TAB", json.dumps(comparison[-1]), flush=True)
+    return comparison
 
 
 def audit():
@@ -240,7 +259,7 @@ def audit():
         "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         "versions": {package: version(package) for package in ("lxml", "mido", "verovio")},
         "schemaRevision": REVISION,
-        "schemaSha256": {key: hashlib.sha256(schema_bytes(key)).hexdigest() for key in BLOBS},
+        "schemaSha256": {key: hashlib.sha256(schema_bytes(key)).hexdigest() for key in SHA256},
         "controls": {},
     }
     failures = []
@@ -282,6 +301,10 @@ def audit():
             require(mei["note"] == sum(e[3] is not None for part in expected for bar in part for e in bar),
                     "Quantidade de notas no destino")
             require(mei["staff"] == (7 if name == "conjunto" else len(expected[0])), "Quantidade de pautas no destino")
+            if name == "marcos":
+                landmarks = [(tick, midi) for tick, midi, _ in data["attacks"]]
+                require(landmarks == [(4 * data["ppq"] * i, key) for i, key in [(199, 53), (200, 55), (202, 57)]],
+                        "F04: compassos 200, 201 e final")
             if name == "ornamentos":
                 require(any(tick == 4 * data["ppq"] and midi == 72 for tick, midi, _ in data["attacks"]),
                         "I09: início do segundo compasso")
@@ -291,7 +314,25 @@ def audit():
             print("SM_XML LEITOR", name, json.dumps(data, ensure_ascii=False), flush=True)
             for item in record["readerDifferences"]:
                 print("SM_XML REVISAR", name, json.dumps(item, ensure_ascii=False), flush=True)
+                require(name == "cordas" and item["field"] == "midi", "Diferença inesperada no Verovio")
         check("reader", reader)
+
+    def compare_tab():
+        probes = tab_probes(schemas["musicxml"])
+        result["tabComparison"] = probes
+        for sample in probes:
+            require(sample["positions"] == [["4", "10"], ["1", "0"], ["2", "8"]], "Digitação do leitor")
+            # Uma divergência da leitura só é conhecida se a afinação de base está correta.
+            # O Verovio 6.5.0 desconsidera o capo e aplica o intervalo sobre as cordas.
+            fallback = [n - sample["capo"] - sample["writtenOffset"] for n in sample["expected"]]
+            require(sample["observed"] in (sample["expected"], fallback),
+                    "Divergência inédita de leitura para " + sample["label"])
+    try:
+        compare_tab()
+    except Exception as exc:
+        failures.append(str(exc))
+        result["tabError"] = str(exc)
+        print("SM_XML ERRO TAB", exc, flush=True)
 
     path = OUT / "auditoria.json"
     path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -304,7 +345,7 @@ if __name__ == "__main__":
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--prepare", action="store_true", help="Baixar e verificar somente o esquema MusicXML 4.0.")
     if args.parse_args().prepare:
-        for key in BLOBS:
+        for key in SHA256:
             print("SM_XML XSD", key, hashlib.sha256(schema_bytes(key, True)).hexdigest())
     else:
         audit()

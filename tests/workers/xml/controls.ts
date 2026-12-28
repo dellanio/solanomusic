@@ -90,4 +90,19 @@ export function ensemble() {
   return parseProject(project);
 }
 
-export const controls = { ornamentos: ornaments, versos: verses, cordas: guitar, bateria: drums, conjunto: ensemble };
+export function landmarks() {
+  const sounds = new Map([[200, 53], [201, 55], [203, 57]]);
+  const bars = Array.from({ length: 203 }, (_, index) => {
+    const n = index + 1;
+    const midi = sounds.get(n);
+    const event: MusicEvent = midi === undefined
+      ? { kind: "rest", hidden: false, id: "r" + n, start: zero, duration: whole }
+      : note("n" + n, midi, zero, whole);
+    return bar("c" + n, [event]);
+  });
+  return solo("F04 · Marcos em 203 compassos", "vocal", ...bars);
+}
+
+export const controls = {
+  ornamentos: ornaments, versos: verses, cordas: guitar, bateria: drums, conjunto: ensemble, marcos: landmarks,
+};
