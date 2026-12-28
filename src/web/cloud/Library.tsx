@@ -21,6 +21,7 @@ import { type Project, writeProject } from "../../core/archive";
 import { download, library, loadScore } from "../storage";
 import { createScore, demo, uid } from "../music";
 import { MoveToTrash, PrivacyPanel, TrashPanel } from "./Trash";
+import { AccountData } from "./AccountData";
 import type { Draft } from "../drafts";
 import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
@@ -553,6 +554,7 @@ export function LibraryView({
               {account && (
                 <PrivacyPanel account={account} work={work} notify={setNote} refresh={again} />
               )}
+              {account && <AccountData key={account.id} account={account} work={work} notify={setNote} />}
               <section className="lib-section status-list">
                 <h3>Salvamento</h3>
                 <p>

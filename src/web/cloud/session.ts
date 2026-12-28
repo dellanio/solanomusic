@@ -8,6 +8,7 @@ import {
   initializeAuth,
   inMemoryPersistence,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   setPersistence,
   signInWithPopup,
   signOut,
@@ -109,6 +110,40 @@ export class Account {
     });
     this.sync = new Sync(recovered ?? new DraftStore(user.uid, this.trusted), this.api);
     this.drive = config?.driveId && google ? new DriveClient(config.driveId, google.uid, this.email) : null;
+  }
+  async closeAccount(confirm: string) {
+    if (confirm !== "ENCERRAR") throw new Error("Digite ENCERRAR para confirmar.");
+    const user = auth?.currentUser;
+    if (!user || user.uid !== this.id || this.closed) throw new ApiFailure(401);
+    this.sync.assertSwitchable();
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    try {
+      const credential = await reauthenticateWithPopup(user, provider);
+      if (credential.user.uid !== this.id || auth?.currentUser !== user || this.closed)
+        throw new ApiFailure(401);
+      await user.getIdToken(true);
+    } catch {
+      throw new Error("Confirmação interrompida. Para encerrar, escolha a mesma conta Google.");
+    }
+    const store = this.sync.store;
+    const pending = (await store.list()).some(row => row.operation);
+    const previous = !store.trusted && globalThis.indexedDB &&
+      (await new DraftStore(this.id, true).list()).some(row => row.operation);
+    if (pending || previous)
+      throw new Error("Entre neste aparelho como pessoal e sincronize as edições pendentes antes de encerrar.");
+    this.sync.assertSwitchable();
+    if (auth?.currentUser !== user || this.closed) throw new ApiFailure(401);
+    await this.api.closeAccount(confirm);
+    this.dispose();
+    try {
+      await store.eraseOwner();
+    } catch {
+      // O perfil já foi removido. Orientar sem reexibir dados da antiga conta.
+      window.alert("Conta encerrada. Limpe os dados deste site no navegador para remover as cópias locais.");
+    } finally {
+      if (auth?.currentUser === user) await logout();
+    }
   }
   async restore(id: string, from: number, base: number) {
     const key = JSON.stringify([id, from, base]);
