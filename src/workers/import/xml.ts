@@ -216,7 +216,15 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
     const chord = child(node, "chord");
     if (grace) {
       if (rest || child(node, "duration")) invalid("Ornamento com duração ou pausa.");
-      if (chord || node.children.some(c => !["grace", "pitch", "type", "voice", "staff", "stem"].includes(c.name))) {
+      if (["steal-time-previous", "steal-time-following", "make-time"].some(key => grace.attrs[key] !== undefined)) {
+        warn("Ajustes de tempo da nota de ornamento não são portáveis.");
+      }
+      if (lane.grace.length && lane.slash !== (grace.attrs.slash === "yes")) {
+        warn("Ornamentos com traços diferentes foram reunidos no mesmo grupo.");
+      }
+      const drum = child(node, "unpitched");
+      if (chord || node.children.some(c => !["grace", "pitch", "type", "voice", "staff", "stem"].includes(c.name) &&
+          !(drum && ["unpitched", "instrument", "notehead"].includes(c.name)))) {
         warn("Confira os sinais e acordes das notas de ornamento.");
       }
       if (lane.grace.length === 16) invalid("Mais de 16 notas de ornamento consecutivas.");

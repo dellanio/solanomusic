@@ -24,6 +24,7 @@ type VoiceContext = {
   staff: number;
   warn: Warn;
   flats: boolean;
+  openWords: boolean[];
 };
 
 const declaration = '<?xml version="1.0" encoding="UTF-8"?>\n';
@@ -80,10 +81,13 @@ function pitched(midi: number, context: VoiceContext, accidental?: Note["acciden
   return { xml: wrap("pitch", fallback), sign: "" };
 }
 
-function unpitched(midi: number, note: Note, context: VoiceContext) {
+function unpitched(midi: number, note: Note | undefined, context: VoiceContext) {
   const { profile, partId, devices } = context.part;
-  const hit = profile.kit?.find(item => note.hit && midi === note.midi ? item.id === note.hit :
-    item.midi === midi && item.head === (note.head ?? "normal"));
+  // A apojatura conserva só a chave MIDI. Recuperar a grafia do kit quando única.
+  const candidates = profile.kit?.filter(item => item.midi === midi) ?? [];
+  if (!note && candidates.length > 1) context.warn("Confira a cabeça de percussão do ornamento no mapa.");
+  const hit = note ? candidates.find(item => note.hit && midi === note.midi ? item.id === note.hit :
+    item.head === (note.head ?? "normal")) : candidates[0];
   const deviceKey = hit ? "id-" + hit.id : "midi-" + midi;
   if (!devices.has(deviceKey)) {
     devices.set(deviceKey, { id: partId + "-I" + (devices.size + 1), key: midi, name: hit?.name ?? "Golpe " + midi });
@@ -93,7 +97,8 @@ function unpitched(midi: number, note: Note, context: VoiceContext) {
   if (position >= 42) context.warn("Linha de percussão acima do limite de exibição. Som preservado.");
   const display = position >= 42 ? "<unpitched/>" : wrap("unpitched",
     wrap("display-step", "CDEFGAB"[position % 7]!) + wrap("display-octave", 4 + Math.floor(position / 7)));
-  return { xml: display, device: '<instrument id="' + devices.get(deviceKey)!.id + '"/>' };
+  const head = hit && hit.head !== "normal" ? wrap("notehead", heads[hit.head]) : "";
+  return { xml: display, device: '<instrument id="' + devices.get(deviceKey)!.id + '"/>', head };
 }
 
 function describe({ profile, partId, devices }: OutputPart) {
@@ -175,15 +180,27 @@ function harmony(text: string, { voice, staff, warn }: VoiceContext) {
     (match[4] ? name("bass", match[4], match[5]) : "") + wrap("staff", staff));
 }
 
-function verses(note: Note, previous: MusicEvent | undefined) {
-  const rows = note.lyrics ?? (note.lyric ? [note.lyric] : []);
-  const before = previous?.kind === "note" ? previous.lyrics ?? [previous.lyric] : [];
-  return rows.map((text, i) => {
+function verseRows(e: MusicEvent | undefined) {
+  return e?.kind === "note" ? e.lyrics ?? (e.lyric ? [e.lyric] : []) : [];
+}
+
+function verses(note: Note, previous: MusicEvent | undefined, next: MusicEvent | undefined, context: VoiceContext) {
+  const after = verseRows(next);
+  return verseRows(note).map((text, i) => {
     if (!text) return "";
-    const hyphen = text.endsWith("-");
-    const starts = before[i]?.endsWith("-");
-    const syllabic = starts ? (hyphen ? "middle" : "end") : (hyphen ? "begin" : "single");
-    const body = text === "_" ? "<extend/>" : wrap("syllabic", syllabic) + wrap("text", escaped(hyphen ? text.slice(0, -1) : text));
+    const extendsWord = after[i] === "_";
+    let body: string;
+    if (text === "_") {
+      if (!verseRows(previous)[i]) context.warn("Extensão de letra sem sílaba anterior. Confira a estrofe " + (i + 1) + ".");
+      body = type("extend", extendsWord ? "continue" : "stop");
+    } else {
+      // O hífen pode atravessar pausas e notas sem texto. Acompanhar cada estrofe da voz.
+      const hyphen = text.endsWith("-");
+      const syllabic = context.openWords[i] ? (hyphen ? "middle" : "end") : (hyphen ? "begin" : "single");
+      context.openWords[i] = hyphen;
+      body = wrap("syllabic", syllabic) + wrap("text", escaped(hyphen ? text.slice(0, -1) : text));
+      if (extendsWord) body += type("extend", "start");
+    }
     return '<lyric number="' + (i + 1) + '">' + body + "</lyric>";
   }).join("");
 }
@@ -214,7 +231,8 @@ function signs(event: MusicEvent, previous: MusicEvent | undefined, next: MusicE
   let notation = "";
   let arts = "";
   let embellishments = "";
-  if (has(previous, "slur") && previous?.kind === "note" && event.kind === "note") notation += type("slur", "stop");
+  const slur = (edge: "start" | "stop") => '<slur type="' + edge + '" number="' + voice + '"/>';
+  if (has(previous, "slur") && previous?.kind === "note" && event.kind === "note") notation += slur("stop");
   for (const sign of event.marks ?? []) {
     if (dynamics.has(sign)) before += direction(wrap("dynamics", empty(sign)), voice, staff);
     else if (articulationMap.has(sign)) arts += empty(articulationMap.get(sign)!);
@@ -222,7 +240,7 @@ function signs(event: MusicEvent, previous: MusicEvent | undefined, next: MusicE
     else if (sign === "segno" || sign === "coda") before += direction(empty(sign), voice, staff);
     else if (sign === "fermata") notation += empty(sign);
     else if (sign === "arpeggio") notation += "<arpeggiate/>";
-    else if (sign === "slur" && event.kind === "note" && next?.kind === "note") notation += type("slur", "start");
+    else if (sign === "slur" && event.kind === "note" && next?.kind === "note") notation += slur("start");
     else if (sign === "tie" && event.kind === "note" &&
         [event.midi, ...(event.extra ?? [])].some(midi => contains(next, midi))) continue;
     else if ((sign === "acciaccatura" || sign === "appoggiatura") && event.kind === "note" && event.grace?.length) continue;
@@ -253,8 +271,10 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
   let output = before;
   for (const midi of e.grace ?? []) {
     const slash = has(e, "acciaccatura") ? "yes" : "no";
-    output += wrap("note", '<grace slash="' + slash + '"/>' + pitched(midi, context).xml +
-      wrap("voice", voice) + "<type>eighth</type>" + where);
+    const grace = part.profile.percussion ? unpitched(midi, undefined, context) : pitched(midi, context);
+    output += wrap("note", '<grace slash="' + slash + '"/>' + grace.xml +
+      ("device" in grace ? grace.device : "") + wrap("voice", voice) + "<type>eighth</type>" +
+      ("head" in grace ? grace.head : "") + where);
   }
   for (const [index, midi] of [e.midi, ...(e.extra ?? [])].entries()) {
     const sound = part.profile.percussion ? unpitched(midi, e, context) : pitched(midi, context, index ? undefined : e.accidental);
@@ -266,7 +286,7 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
     const extras = ties("tied") + (index ? "" : notation) + technical(index ? e.extraTabs?.[index - 1] : e.tab);
     output += wrap("note", (index ? "<chord/>" : "") + sound.xml + duration + ties("tie") +
       ("device" in sound ? sound.device : "") + appearance + ("sign" in sound ? sound.sign : "") +
-      ratio + stem + head + where + (extras ? wrap("notations", extras) : "") + (index ? "" : verses(e, previous)));
+      ratio + stem + head + where + (extras ? wrap("notations", extras) : "") + (index ? "" : verses(e, previous, next, context)));
   }
   return output;
 }
@@ -283,6 +303,7 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
   const staves = [part, ...(part.staves ?? [])];
   const breaks = new Set(project.layouts.breaks);
   const keys = staves.map(() => "C");
+  const words = new Map<number, boolean[]>();
   let xml = "";
   const { profile } = output;
   for (const [i, primary] of part.measures.entries()) {
@@ -311,7 +332,9 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
         const number = s * 4 + v + 1;
         if (v || s) body += wrap("backup", ticks(primary.pickup ?? primary.meter, divisions));
         if (!v && bar.rehearsal) body += direction(wrap("rehearsal", escaped(bar.rehearsal)), number, s + 1);
-        const context: VoiceContext = { part: output, divisions, staff: s + 1, voice: number, flats, warn };
+        const openWords = words.get(number) ?? [];
+        words.set(number, openWords);
+        const context: VoiceContext = { part: output, divisions, staff: s + 1, voice: number, flats, warn, openWords };
         const measures = staves[s]!.measures;
         for (const [j, e] of voice.events.entries()) {
           const previous = voice.events[j - 1] ?? measures[i - 1]?.voices[v]?.events.at(-1);

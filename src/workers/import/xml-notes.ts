@@ -78,7 +78,8 @@ function hitFor(node: Node, unpitched: Node, head: Hit["head"], context: Context
   profile.kit ??= [];
   const found = profile.kit.find(item => item.midi === spec.midi && item.head === head && item.line === line);
   if (found) return found;
-  if (profile.kit.some(hit => hit.line === line && (hit.head === head || hit.midi === spec.midi))) {
+  // O perfil nativo exige uma tecla de entrada única, inclusive entre linhas.
+  if (profile.kit.some(hit => hit.midi === spec.midi || (hit.line === line && hit.head === head))) {
     warn("Posição de percussão ambígua. Som mantido sem vínculo com um golpe do mapa.");
     return { midi: spec.midi };
   }
@@ -194,7 +195,9 @@ function lyrics(node: Node, note: Note, { warn }: Context) {
     const parts = all(lyric, "text");
     let token = parts.map(p => p.text).join("");
     if (extension && !token) token = "_";
-    if (parts.length > 1 || (extension && parts.length)) warn("Confira as elisões e extensões da letra.");
+    if (parts.length > 1 || (extension && parts.length && extension.attrs.type !== "start")) {
+      warn("Confira as elisões e extensões da letra.");
+    }
     if (!token) continue;
     const type = value(lyric, "syllabic");
     if (type === "begin" || type === "middle") token += "-";
