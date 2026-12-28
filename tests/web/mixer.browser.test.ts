@@ -27,7 +27,7 @@ async function snapshot(page: Page, target: Locator, name: string, width: number
   await page.screenshot({path:"build/qa/ensaio-" + name + "-" + width + ".png",animations:"disabled"});
 }
 
-async function decode(page: Page) {
+async function decode(page: Page, scenario: string) {
   await consent(page).check();
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 30000 }), click(page, "Baixar MP3"),
@@ -35,7 +35,7 @@ async function decode(page: Page) {
   expect(download.suggestedFilename()).toMatch(/grade.*\.mp3$/);
   const bytes = await readFile(await download.path());
   // Decodificador do navegador, independente do sintetizador e da biblioteca de MP3.
-  return page.evaluate(async data => {
+  const result = await page.evaluate(async data => {
     const context = new OfflineAudioContext(2, 44100, 44100);
     const buffer = await context.decodeAudioData(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer);
     const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
@@ -50,6 +50,11 @@ async function decode(page: Page) {
     });
     return { seconds: buffer.duration, channels: buffer.numberOfChannels, peaks };
   }, bytes.toString("base64"));
+  console.info("SM_ENSAIO", JSON.stringify({ scenario, bytes: bytes.length, ...result }));
+  expect(result.channels).toBe(2);
+  expect(Math.abs(result.seconds - 2.25)).toBeLessThan(0.1);
+  expect(Math.max(...result.peaks.slice(6))).toBeLessThan(0.0005);
+  return result;
 }
 
 test("I07 · baixar o MP3 da grade após solar o sax e comparar as seis faixas com o solo", () => scene(async page => {
@@ -64,16 +69,13 @@ test("I07 · baixar o MP3 da grade após solar o sax e comparar as seis faixas c
   const fullList = await output.innerText();
   for (const instrument of before.instruments) expect(fullList).toContain(instrument.name);
   await snapshot(page, output, "grade", 1440);
-  const all = await decode(page);
-  expect(all.channels).toBe(2);
-  expect(Math.abs(all.seconds - 2.25)).toBeLessThan(0.1);
+  const all = await decode(page, "grade");
   expect(all.peaks.slice(0, 6).every(n => n > 0.005), JSON.stringify(all)).toBe(true);
-  expect(Math.max(...all.peaks.slice(6))).toBeLessThan(0.0005);
 
   await click(page, "Exportar");
   await page.getByLabel("Mistura do MP3").selectOption("current");
   expect(await output.innerText()).toBe("Sax alto em Mi♭");
-  const sax = await decode(page);
+  const sax = await decode(page, "solo");
   expect(sax.peaks[1]).toBeGreaterThan(0.005);
   expect(Math.max(...sax.peaks.filter((_, i) => i !== 1))).toBeLessThan(0.0005);
   expect(await current(page)).toEqual(before);
@@ -157,8 +159,8 @@ test("I10 · testar a faixa muda, corrigir o timbre do coral sem tocar no perfil
   expect(await panel.innerText()).toMatch(/Coral.*Cordas/is);
   expect(await consent(page).isChecked()).toBe(false);
   await snapshot(page, panel, "substituto", 1440);
-  const result = await decode(page);
-  expect(result.peaks[4]).toBeGreaterThan(0.005);
+  const result = await decode(page, "substituto");
+  expect(result.peaks.slice(0,6).every(n => n > 0.005), JSON.stringify(result)).toBe(true);
   expect(await current(page)).toEqual(before);
 }), 60000);
 
