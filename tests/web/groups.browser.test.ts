@@ -12,7 +12,7 @@ test("SM-17 criar uma quintina 5:4, preencher a pausa e desfazer em duas revisõ
   const form = dialog(page, "Quiáltera personalizada");
   await form.getByLabel("Figuras", {exact:true}).fill("5");
   await form.getByLabel("No tempo de", {exact:true}).fill("4");
-  await form.getByLabel("Unidade", {exact:true}).selectOption("16");
+  await form.getByRole("combobox", {name:"Unidade",exact:true}).selectOption("16");
   expect(await form.innerText()).toContain("1/20");
   await check(page, "quintina");
   await mkdir("build/qa",{recursive:true});

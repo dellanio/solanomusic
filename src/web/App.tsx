@@ -52,6 +52,8 @@ import { toggleChordPitch } from "./ensemble/tablature";
 import { Measures } from "./structure/Measures";
 import { measureNumber } from "../core/measures";
 import { ensureVoice } from "../core/voices";
+import { setTuplet } from "../core/groups";
+import { TupletFields } from "./structure/Tuplet";
 import { PositionFields, readPosition } from "./structure/Position";
 import { Pulse, pulseAt, applyPulse } from "./ensemble/Pulse";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
@@ -90,6 +92,7 @@ const titles = {
   measures: "Estrutura dos compassos",
   position: "Posição na partitura",
   span: "Conferir duração",
+  tuplet: "Quiáltera personalizada",
   settings: "Página e exercícios",
   rename: "Título da partitura",
   tempo: "Andamento",
@@ -502,7 +505,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           change((d) => edit(d, dest, cmd, offset, next));
         return;
       }
-      if (kind === "text" || value === "pickup" || value === "transpose" || value === "measures") {
+      if (kind === "text" || value === "pickup" || value === "transpose" || value === "measures" || value === "tuplet") {
         select(dest);
         open(value as Panel);
         return;
@@ -723,6 +726,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
       change((d) => {
         const { m, v, e } = locate(d, pos.voiceId, pos.start);
         switch (panel) {
+          case "tuplet": {
+            const ids=setTuplet(v,pos.start,{
+              actual:Number(get("actual")), normal:Number(get("normal")), unit:Number(get("unit")),
+            });
+            return {...pos,ids:[ids[0]!]};
+          }
           case "addPitch":
             if (e.kind !== "note") throw new Error("Escolha uma nota.");
             if (pitch - offset < 0 || pitch - offset > 127 || pitch - offset === e.midi)
@@ -1100,6 +1109,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           {panel==="tuning" && <Tuning p={p} id={part.id} pos={pos}/>}
           {panel==="hit" && <HitPicker inst={inst} onSound={previewTone}/>}
           {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids}/>}
+          {panel==="tuplet" && <TupletFields bar={printedNumber} voice={voice+1}/>}
           {panel==="position" && <PositionFields bars={ms} index={count-1} voice={voice} at={pos.start} instrument={inst.name}/>}
           {panel==="measures" && <Measures p={p} index={count-1} staffId={staff.id} onCancel={()=>open(null)}
             onApply={({project,index})=>{
