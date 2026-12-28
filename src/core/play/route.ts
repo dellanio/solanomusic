@@ -6,6 +6,7 @@ type Bar = {
   meter: Fraction;
   duration: Fraction;
   bpm: number;
+  tempo: number | undefined;
   signs: Set<string>;
 };
 
@@ -50,7 +51,7 @@ function writtenBars(score: Score, bpm: number): Bar[] {
     }
     bpm = tempo ?? bpm;
     if (!Number.isInteger(bpm) || bpm < 20 || bpm > 320) invalid(i, "andamento fora de 20 a 320 bpm.");
-    return { meter, duration, bpm, signs };
+    return { meter, duration, bpm, tempo, signs };
   });
 }
 
@@ -74,6 +75,12 @@ function repeats(bars: Bar[]) {
       startAt.set(i, section?.begin ?? implicit);
       if (section?.first !== undefined) skipAt.set(i, section.first);
       implicit = i + 1;
+      // Dentro de uma seção maior, a abertura direita da barra dupla
+      // deve ocupar seu próprio nível, antes do retorno externo.
+      const next = bars[implicit];
+      if (signs.has("repeatBoth") && open.length && next && !next.signs.has("repeatStart")) {
+        open.push({ begin: implicit });
+      }
     }
   }
   if (open.length) invalid(open.at(-1)!.begin, "falta a barra de fim de repetição.");
@@ -148,5 +155,14 @@ export function performanceBars(score: Score, bpm: number, start: number, linear
   const indices = linear ? bars.map((_, i) => i) : ordered(bars, 16384);
   const from = indices.indexOf(start);
   if (from < 0) invalid(start, "fora da ordem de execução. Escolha a execução linear.");
-  return indices.slice(from).map(index => ({ index, ...bars[index]! }));
+  let previous = -1;
+  const played = new Map<number, number>();
+  return indices.slice(from).map(index => {
+    const bar = bars[index]!;
+    if (previous < 0 || index <= previous) bpm = played.get(index) ?? bar.bpm;
+    else bpm = bar.tempo ?? bpm;
+    played.set(index, bpm);
+    previous = index;
+    return { index, ...bar, bpm };
+  });
 }

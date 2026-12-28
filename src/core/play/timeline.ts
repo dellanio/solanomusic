@@ -29,53 +29,61 @@ function tick(value: Fraction) {
   return Math.round((value[0] * 4 * ppq) / value[1]);
 }
 
-// O estado pertence à posição escrita. Ao saltar para trás não se deve levar
-// o forte ou o programa da última passagem ao começo da frase.
-function expressions(staff: Measure[], ordinal: number, program: number) {
-  let velocity = 77;
-  const result = new Map<string, Expression>();
-  for (const m of staff) {
-    for (const event of m.voices[ordinal]?.events ?? []) {
-      const marks = event.marks ?? [];
-      for (const mark of marks) {
-        velocity = levels.get(mark) ?? velocity;
-        if (mark.startsWith("program:")) {
-          const value = mark.slice(8);
-          if (!/^\d{1,3}$/.test(value) || Number(value) > 127) {
-            throw new Error("Programa MIDI inválido no evento " + event.id + ".");
-          }
-          program = Number(value);
-        }
+type State = { velocity: number; program: number };
+
+function express(event: MusicEvent, state: State): Expression {
+  const marks = event.marks ?? [];
+  for (const mark of marks) {
+    state.velocity = levels.get(mark) ?? state.velocity;
+    if (mark.startsWith("program:")) {
+      const value = mark.slice(8);
+      if (!/^\d{1,3}$/.test(value) || Number(value) > 127) {
+        throw new Error("Programa MIDI inválido no evento " + event.id + ".");
       }
-      const accent = marks.includes("accent") || marks.includes("marcato") ? 17 : 0;
-      const level = marks.includes("sfz")
-        ? 121
-        : marks.includes("fp")
-          ? 100
-          : Math.min(127, velocity + accent);
-      const gate = marks.includes("staccatissimo")
-        ? 0.25
-        : marks.includes("staccato")
-          ? 0.5
-          : marks.includes("portato")
-            ? 0.8
-            : 1;
-      result.set(event.id, { velocity: level, gate, program });
+      state.program = Number(value);
     }
   }
-  return result;
+  const accent = marks.includes("accent") || marks.includes("marcato") ? 17 : 0;
+  const level = marks.includes("sfz")
+    ? 121
+    : marks.includes("fp")
+      ? 100
+      : Math.min(127, state.velocity + accent);
+  const gate = marks.includes("staccatissimo")
+    ? 0.25
+    : marks.includes("staccato")
+      ? 0.5
+      : marks.includes("portato")
+        ? 0.8
+        : 1;
+  return { velocity: level, gate, program: state.program };
 }
 
 function voiceLine(staff: Measure[], ordinal: number, program: number, runs: Run[]): Tone[] {
-  const expression = expressions(staff, ordinal, program);
+  const entrances = new Map<number, State>();
+  const state = { velocity: 77, program };
   const notes: Tone[] = [];
+  // Se o ensaio começa no meio da obra, recuperar o estado escrito até ali.
+  for (let i = 0; i < runs[0]!.first; i++) {
+    entrances.set(i, { ...state });
+    for (const event of staff[i]!.voices[ordinal]?.events ?? []) express(event, state);
+  }
   for (const run of runs) {
+    // O retorno restaura o estado da visita. Um salto para a frente não
+    // deve aplicar alterações que estavam no trecho omitido.
+    const saved = entrances.get(run.first);
+    if (saved) Object.assign(state, saved);
+    const expression = new Map<string, Expression>();
     const events: MusicEvent[] = [];
     for (let i = run.first; i <= run.last; i++) {
+      entrances.set(i, { ...state });
       const m = staff[i]!;
       const voice = m.voices[ordinal];
       if (voice) {
-        for (const event of voice.events) events.push(event);
+        for (const event of voice.events) {
+          events.push(event);
+          expression.set(event.id, express(event, state));
+        }
       } else {
         events.push({
           id: m.id, kind: "rest", hidden: true, start: [0, 1], duration: m.pickup ?? m.meter,
