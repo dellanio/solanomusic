@@ -24,7 +24,10 @@ test("SM-61 avisos offline abrem com Enter e devolvem foco à Ajuda com Escape e
     await page.goto(file);
     await page.locator(".staff svg").first().waitFor();
     expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    await page.keyboard.press("Shift+/");
+    // A barra de atalhos está recolhida em 360 px. A ajuda também fica na biblioteca.
+    await page.getByRole("button", { name: "Minhas partituras", exact: true }).click();
+    await page.getByRole("button", { name: "Atalhos e ajuda", exact: true }).click();
+    await page.getByRole("dialog", { name: "Atalhos de escrita" }).waitFor();
     const link = page.getByRole("link", { name: /licenças/i });
     const dialog = page.getByRole("dialog", { name: /licenças/i });
     await link.focus();
