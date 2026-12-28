@@ -22,10 +22,10 @@ export function countProject(project: Project): Counts {
     const profile = instruments.get(part.instrumentId)!;
     for (const staff of [part, ...(part.staves ?? [])]) {
       let voices = 0;
-      for (const bar of staff.measures) {
+      for (const [index, bar] of staff.measures.entries()) {
         voices = Math.max(voices, bar.voices.length);
-        for (const voice of bar.voices) {
-          for (const e of voice.events) {
+        for (const [v, voice] of bar.voices.entries()) {
+          for (const [j, e] of voice.events.entries()) {
             result.dynamics += e.marks?.filter(mark => dynamics.has(mark)).length ?? 0;
             if (e.kind === "rest") {
               if (!e.hidden) result.rests++;
@@ -38,7 +38,13 @@ export function countProject(project: Project): Counts {
             if (e.chord) result.chords++;
             if (e.tab) result.tabs++;
             result.tabs += e.extraTabs?.filter(Boolean).length ?? 0;
-            if (e.marks?.includes("tie")) result.ties++;
+            if (e.marks?.includes("tie")) {
+              const next = voice.events[j + 1] ?? staff.measures[index + 1]?.voices[v]?.events[0];
+              if (next?.kind === "note") {
+                const target = [next.midi, ...(next.extra ?? [])];
+                result.ties += [e.midi, ...(e.extra ?? [])].filter(midi => target.includes(midi)).length;
+              }
+            }
             result.lyrics += e.lyrics?.filter(Boolean).length ?? (e.lyric ? 1 : 0);
           }
         }

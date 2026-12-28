@@ -14,6 +14,7 @@ export type Context = {
   sounds: Map<string, { midi: number; name: string }>;
   source: Counts;
   slurs: Map<string, { start?: string; stop?: string }>;
+  ties: Map<string, Set<number>>;
   id: () => string;
   warn: Warn;
 };
@@ -59,7 +60,7 @@ export function readTuning(node: Node, context: Context) {
   profile.frets = Math.max(profile.frets, profile.capo);
 }
 
-function hitFor(node: Node, unpitched: Node, head: Hit["head"], context: Context) {
+function hitFor(node: Node, unpitched: Node, head: Hit["head"], context: Context): { midi: number; id?: string } {
   const { profile, sounds, warn } = context;
   const key = child(node, "instrument")?.attrs.id;
   const spec = key ? sounds.get(key) : sounds.size === 1 ? [...sounds.values()][0] : undefined;
@@ -77,6 +78,10 @@ function hitFor(node: Node, unpitched: Node, head: Hit["head"], context: Context
   profile.kit ??= [];
   const found = profile.kit.find(item => item.midi === spec.midi && item.head === head && item.line === line);
   if (found) return found;
+  if (profile.kit.some(hit => hit.line === line && (hit.head === head || hit.midi === spec.midi))) {
+    warn("Posição de percussão ambígua. Som mantido sem vínculo com um golpe do mapa.");
+    return { midi: spec.midi };
+  }
   if (profile.kit.length >= 128) invalid("Kit com mais de 128 golpes.");
   const hit = { id: context.id(), line, head, ...spec };
   profile.kit.push(hit);
@@ -102,7 +107,8 @@ export function readPitch(node: Node, context: Context): Pick<Note, "midi" | "hi
   const drum = child(node, "unpitched");
   if (drum) {
     const hit = hitFor(node, drum, partial.head ?? "normal", context);
-    return { ...partial, hit: hit.id, midi: hit.midi };
+    if (hit.id) partial.hit = hit.id;
+    return { ...partial, midi: hit.midi };
   }
   const written = required(node, "pitch");
   const alter = value(written, "alter");
@@ -138,10 +144,24 @@ function technical(node: Node, e: MusicEvent, { profile, warn }: Context) {
   }
 }
 
+function startsTie(node: Node) {
+  return all(node, "tie").some(t => t.attrs.type === "start") ||
+    all(node, "notations").some(group =>
+      all(group, "tied").some(t => t.attrs.type === "start" || t.attrs.type === "continue"));
+}
+
+function rememberTie(node: Node, tone: Note, context: Context) {
+  if (!startsTie(node)) return;
+  const pitches = context.ties.get(tone.id) ?? new Set<number>();
+  pitches.add(tone.midi);
+  context.ties.set(tone.id, pitches);
+}
+
 export function chordTone(node: Node, base: Note, context: Context) {
   const tone: Note = {
     kind: "note", start: base.start, duration: base.duration, id: base.id, ...readPitch(node, context),
   };
+  rememberTie(node, tone, context);
   base.extra ??= [];
   if (base.extra.length === 15) invalid("Mais de 16 notas no acorde.");
   const index = base.extra.length;
@@ -150,7 +170,7 @@ export function chordTone(node: Node, base: Note, context: Context) {
   for (const group of all(node, "notations")) {
     for (const item of group.children) {
       if (item.name === "technical") technical(item, tone, context);
-      else context.warn("Confira a notação individual da altura no acorde — " + item.name + ".");
+      else if (item.name !== "tied") context.warn("Confira a notação individual da altura no acorde — " + item.name + ".");
     }
   }
   if (tone.tab) {
@@ -158,7 +178,7 @@ export function chordTone(node: Node, base: Note, context: Context) {
       context.warn("Corda repetida no acorde. Altura preservada sem posição de TAB.");
     } else setExtraTab(context.profile, base, index, tone.tab);
   }
-  if (child(node, "lyric") || child(node, "tie") || child(node, "unpitched") || tone.accidental) {
+  if (child(node, "lyric") || child(node, "unpitched") || tone.accidental) {
     context.warn("Confira as indicações individuais no acorde.");
   }
 }
@@ -190,7 +210,7 @@ export function annotations(node: Node, e: MusicEvent, context: Context) {
   const { warn } = context;
   if (e.kind === "note") {
     lyrics(node, e, context);
-    if (all(node, "tie").some(tie => tie.attrs.type === "start")) mark(e, "tie");
+    rememberTie(node, e, context);
   }
   for (const group of all(node, "notations")) {
     for (const item of group.children) {
@@ -209,9 +229,8 @@ export function annotations(node: Node, e: MusicEvent, context: Context) {
           ends[type] = item.attrs.number ?? "1";
           context.slurs.set(e.id, ends);
         } else warn("Confira a continuação da ligadura de expressão.");
-      } else if (name === "tied") {
-        if (item.attrs.type === "start" || item.attrs.type === "continue") mark(e, "tie");
-      } else if (name === "dynamics") {
+      } else if (name === "tied") continue;
+      else if (name === "dynamics") {
         for (const sign of item.children) {
           if (dynamics.has(sign.name)) mark(e, sign.name);
           else warn("Dinâmica sem equivalente — " + sign.name + ".");
@@ -234,11 +253,9 @@ export function countNote(node: Node, source: Counts) {
     if (child(node, "unpitched")) source.percussion++;
   }
   source.lyrics += all(node, "lyric").length;
-  let tie = all(node, "tie").some(t => t.attrs.type === "start");
+  if (startsTie(node)) source.ties++;
   for (const notation of all(node, "notations")) {
-    tie ||= all(notation, "tied").some(t => t.attrs.type === "start" || t.attrs.type === "continue");
     for (const t of all(notation, "technical")) if (child(t, "string") || child(t, "fret")) source.tabs++;
     for (const d of all(notation, "dynamics")) source.dynamics += d.children.length;
   }
-  if (tie) source.ties++;
 }

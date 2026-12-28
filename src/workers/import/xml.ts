@@ -1,6 +1,5 @@
 import { parseProject, type Project } from "../../core/archive";
 import type { Measure, MusicEvent } from "../../core/model";
-import { invalidTies } from "../../core/ties";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
 import { countProject, diff, emptyCounts, type Counts, type XmlReport } from "./diff";
 import { inspectArchive, type XmlFormat } from "./limits";
@@ -207,6 +206,9 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
       invalid("Nota sem tipo de altura único.");
     }
     countNote(node, source);
+    if (["attack", "release", "dynamics", "end-dynamics", "pizzicato", "time-only"].some(k => node.attrs[k] !== undefined)) {
+      warn("Ajustes individuais de ataque, duração ou dinâmica não são portáveis.");
+    }
     const voice = value(node, "voice") || "1";
     const lane = track(staff, voice);
     const rest = child(node, "rest");
@@ -276,7 +278,7 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
   }
 }
 
-function checkLinks(staff: Staff, slurs: Context["slurs"], warn: (index: number, message: string) => void) {
+function checkLinks(staff: Staff, { slurs, ties }: Pick<Context, "slurs" | "ties">, warn: (index: number, message: string) => void) {
   for (const [index, bar] of staff.measures.entries()) {
     for (const [v, voice] of bar.voices.entries()) {
       for (const [j, event] of voice.events.entries()) {
@@ -291,10 +293,16 @@ function checkLinks(staff: Staff, slurs: Context["slurs"], warn: (index: number,
         if (endpoints?.stop && (!previous || slurs.get(previous.id)?.start !== endpoints.stop)) {
           warn(index, "Fim de ligadura sem início na nota anterior.");
         }
-        if (event.marks?.includes("tie") && invalidTies(next ? [event, next] : [event]).includes(event.id)) {
-          event.marks = event.marks.filter(mark => mark !== "tie");
-          warn(index, "Ligadura sem destino compatível na mesma voz.");
-        }
+        const tied = ties.get(event.id);
+        if (!tied || event.kind !== "note") continue;
+        const target = next?.kind === "note" ? [next.midi, ...(next.extra ?? [])] : [];
+        const common = [event.midi, ...(event.extra ?? [])].filter(midi => target.includes(midi));
+        // A marca nativa une todas as alturas em comum. Aplicá-la a um
+        // subconjunto eliminaria ataques que existem no documento original.
+        if (!common.length) warn(index, "Ligadura sem destino compatível na mesma voz.");
+        else if (common.length !== tied.size || common.some(midi => !tied.has(midi))) {
+          warn(index, "Ligadura parcial de acorde sem equivalente. Confira os ataques.");
+        } else mark(event, "tie");
       }
     }
   }
@@ -352,7 +360,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
     const count = integer((attrs && value(attrs, "staves")) ?? "1", 1, 4, "pautas");
     const staves: Staff[] = Array.from({ length: count }, () => ({ measures: [], voices: new Map() }));
     const state: State = { meter: [4, 4], divisions: 1, staves };
-    const slurs: Context["slurs"] = new Map();
+    const links: Pick<Context, "slurs" | "ties"> = { slurs: new Map(), ties: new Map() };
     if (count === 2) profile.grand = true;
     const part: Part = { id: id(), instrumentId: profile.id, measures: staves[0]!.measures };
     if (count > 1) part.staves = staves.slice(1).map(staff => ({ id: id(), measures: staff.measures }));
@@ -365,7 +373,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
     for (const [index, input] of measures.entries()) {
       const warn: Warn = message => alert(index, message);
       try {
-        convertBar(input, index, state, { ...instrument, id, warn, source, slurs });
+        convertBar(input, index, state, { ...instrument, id, warn, source, ...links });
       } catch (error) {
         const message = error instanceof XmlError ? error.message : "Tempo musical inválido.";
         throw new XmlError(error instanceof XmlError ? error.status : 422, location(index) + message);
@@ -381,7 +389,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
         project.layouts.breaks.push(m.id);
       }
     }
-    for (const staff of staves) checkLinks(staff, slurs, alert);
+    for (const staff of staves) checkLinks(staff, links, alert);
   }
   const validated = parseProject(project);
   const report = diff(source, countProject(validated), reference);
@@ -390,9 +398,12 @@ function convert(root: Node, reference?: Partial<Counts>) {
 }
 
 export function readXml(bytes: Uint8Array, reference?: Partial<Counts>): ImportedXml {
-  const { format, document } = inspectArchive(bytes);
+  const { format, document, attachments } = inspectArchive(bytes);
   try {
-    return { format, ...convert(tree(document), reference) };
+    const result = convert(tree(document), reference);
+    if (attachments) result.report.warnings.push(
+      "O MXL inclui anexos que ficam no original. Total de arquivos adicionais — " + attachments + ".");
+    return { format, ...result };
   } catch (error) {
     if (error instanceof XmlError) throw error;
     return invalid("Partitura incompatível com os limites do editor. O original foi preservado.");

@@ -290,7 +290,7 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
     const warn: Warn = message => alert(profile.name + ", c. " + (i + 1) + " — " + message);
     const divisions = resolution(bars);
     let body = i && bars.some(b => breaks.has(b.id)) ? '<print new-system="yes"/>' : "";
-    if (primary.bar === "repeatStart" || primary.bar === "repeatBoth") {
+    if (primary.bar === "repeatStart" || part.measures[i - 1]?.bar === "repeatBoth") {
       body += '<barline location="left"><repeat direction="forward"/></barline>';
     }
     body += attributes(bars, !i, divisions, profile, warn);

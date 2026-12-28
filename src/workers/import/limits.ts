@@ -3,7 +3,7 @@ import { XmlError, decode, invalid, over, required, tree } from "./xml-nodes";
 
 export type ArchiveLimits = { maxBytes: number; maxEntries: number; maxExpandedBytes: number };
 export type XmlFormat = "musicxml" | "mxl";
-export type XmlDocument = { format: XmlFormat; document: Uint8Array };
+export type XmlDocument = { format: XmlFormat; document: Uint8Array; attachments?: number };
 
 export const maxXmlBytes = 8 * 1024 * 1024;
 const ceilings: ArchiveLimits = { maxBytes: maxXmlBytes, maxExpandedBytes: maxXmlBytes, maxEntries: 64 };
@@ -124,6 +124,11 @@ export function inspectArchive(input: Uint8Array, requested: Partial<ArchiveLimi
   }
   try {
     const entries = directory(bytes, limits);
+    const mime = entries.get("mimetype");
+    const expected = "application/vnd.recordare.musicxml";
+    if (mime && (mime.size !== expected.length || decode(extract(mime)) !== expected)) {
+      invalid("O tipo de mídia declarado não corresponde a um MXL.");
+    }
     const container = tree(extract(entries.get(manifestName)));
     if (container.name !== "container" || container.children.length !== 1) invalid("Manifesto MXL inválido.");
     const roots = required(container, "rootfiles");
@@ -134,8 +139,12 @@ export function inspectArchive(input: Uint8Array, requested: Partial<ArchiveLimi
       invalid("O manifesto não identifica uma partitura MusicXML.");
     }
     const name = path(first.attrs["full-path"]);
-    if (name === manifestName || name.endsWith("/")) invalid("Raiz inválida no MXL.");
-    return { format: "mxl", document: extract(entries.get(name)) };
+    if (name === manifestName || name === "mimetype" || name.endsWith("/")) invalid("Raiz inválida no MXL.");
+    // As representações alternativas podem ser PDFs, imagens ou áudio.
+    // Não abrir esses anexos nem encaminhá-los a outro leitor.
+    const attachments = [...entries.keys()].filter(file =>
+      !file.endsWith("/") && file !== manifestName && file !== "mimetype" && file !== name).length;
+    return { format: "mxl", document: extract(entries.get(name)), attachments };
   } catch (error) {
     if (error instanceof XmlError) throw error;
     return invalid("Arquivo MXL danificado.");
