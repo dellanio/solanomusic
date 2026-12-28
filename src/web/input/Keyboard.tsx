@@ -26,13 +26,23 @@ export function Keyboard({input,onMessage,position}: Props) {
     }
     setWaiting(true);
     try {
-      const stop = await connectMidi(navigator.requestMIDIAccess?.bind(navigator),msg=>callback.current(msg));
+      const stop = await connectMidi(
+        navigator.requestMIDIAccess?.bind(navigator),
+        msg => { if (active.current) callback.current(msg); },
+        count => {
+          if (!active.current) return;
+          setStatus(count === 0
+            ? "Nenhuma entrada MIDI conectada. Reconecte o aparelho ou use o teclado virtual."
+            : count === 1
+              ? "Entrada MIDI conectada. A janela aberta recebe as notas."
+              : count + " entradas MIDI conectadas. A janela aberta recebe as notas.");
+        },
+      );
       if (!active.current) { stop(); return; }
       close.current = stop;
-      setStatus("Entrada MIDI conectada. A janela aberta recebe as notas.");
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : "Use o teclado virtual ou digite as notas.");
-    } finally { setWaiting(false); }
+      if (active.current) setStatus(err instanceof Error ? err.message : "Use o teclado virtual ou digite as notas.");
+    } finally { if (active.current) setWaiting(false); }
   }
   return <>
     <div className="row-controls">
@@ -46,11 +56,12 @@ export function Keyboard({input,onMessage,position}: Props) {
     <p>Som real · 1/{input.unit}{input.dots>0?" com "+input.dots+" ponto(s)":""}. Cada tecla insere uma nota e avança o cursor.</p>
     <div className="row-controls">
       <button type="button" className="outline" disabled={octave<=-1} onClick={()=>setOctave(o=>o-1)}>− Oitava</button>
-      <strong>{octave}</strong>
-      <button type="button" className="outline" disabled={octave>=8} onClick={()=>setOctave(o=>o+1)}>+ Oitava</button>
+      <strong aria-live="polite"><span className="sr-only">Oitava </span>{octave}</strong>
+      <button type="button" className="outline" disabled={octave>=9} onClick={()=>setOctave(o=>o+1)}>+ Oitava</button>
     </div>
-    <div className="piano-keys" role="group" aria-label="Notas em som real">
-      {Array.from({length:12},(_,i)=>{
+    <div className="piano-keys" role="group" aria-label="Notas em som real"
+      style={octave === 9 ? {gridTemplateColumns:"repeat(5,minmax(0,1fr))"} : undefined}>
+      {Array.from({length:octave === 9 ? 8 : 12},(_,i)=>{
         const midi=(octave+1)*12+i;
         const name=displayPitch(midi,{writtenOffset:0},"concert");
         const dark = [1,3,6,8,10].includes(i);
