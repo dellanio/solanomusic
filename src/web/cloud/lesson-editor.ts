@@ -3,6 +3,10 @@ const invalid = () => new Error("Use a mesma versão publicada do editor para pr
 /** O arquivo da aula é a compilação estática. Nunca serializar a página
  * aberta ou aproveitar uma resposta personalizada para uma conta. */
 function verifyEditor(source: string) {
+  // O analisador fecha elementos truncados de forma automática.
+  if (source.trimEnd().slice(-7).toLowerCase() !== "</html>") {
+    throw new Error("Transferência incompleta do editor. Confira a rede e tente preparar a aula de novo.");
+  }
   const doc = new DOMParser().parseFromString(source, "text/html");
   const root = doc.getElementById("root");
   const licenses = doc.getElementById("licencas")?.textContent;
@@ -11,6 +15,7 @@ function verifyEditor(source: string) {
     root.children.length !== 1 || root.firstElementChild?.tagName !== "P" || root.firstElementChild.childElementCount ||
     !licenses || licenses !== document.getElementById("licencas")?.textContent ||
     !doc.querySelector("script[type=module]") || !doc.querySelector("style") ||
+    !doc.querySelector("template#leitor-licencas") ||
     doc.querySelector("script[src],link[href],iframe,object,img,form,.editor") ||
     doc.querySelector("body > :not(#root,#licencas,#leitor-licencas,script,style)")
   ) throw invalid();
