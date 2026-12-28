@@ -1,3 +1,6 @@
+import { gzipSync } from "node:zlib";
+import { CloudApi } from "../../src/web/cloud/client";
+import { specimen, inspect } from "../../tools/qa/scale-project";
 import { once } from "node:events";
 import { type AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -169,4 +172,30 @@ test("recusa configuração incompleta e emuladores em produção", () => {
   expect(() => configuration({ ...env, FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099" })).toThrow();
   expect(() => configuration({ ...env, ...emulators, GOOGLE_CLOUD_PROJECT: "real-solano" })).toThrow();
   expect(configuration({ ...env, ...emulators }).host).toBe("127.0.0.1");
+});
+
+test("SM-58 envia obra de 60 mil eventos dentro da cota e relê a revisão exata",async()=>{
+  const project=specimen("large");
+  const api=new CloudApi(url,async()=>"titular-grande");
+  const request={project,base:0,operationId:"controle-60mil"};
+  const original=await inspect(project);
+  const saved=await api.append(request);
+  expect(saved.revision).toBe(1);
+  const result=await api.read(project.score.id);
+  expect(await inspect(result.project)).toEqual(original);
+  expect((await api.append(request)).revision).toBe(1);
+  expect((await call("outro-grande","/"+project.score.id)).code).toBe(404);
+  api.dispose();
+},60000);
+
+test("SM-58 rejeita revisão expandida além do teto e corpo comprimido inválido",async()=>{
+  const post=(data:Buffer,encoding:string)=>fetch(url+"/scores/controle/revisions",{
+    method:"POST",headers:{Authorization:"Bearer titular-comprimido","Content-Type":"application/json",
+      "Content-Encoding":encoding},body:new Uint8Array(data),
+  });
+  const excessive=gzipSync(Buffer.alloc(17*1024*1024,32));
+  expect((await post(excessive,"gzip")).status).toBe(413);
+  expect((await post(Buffer.from("incompleto"),"gzip")).status).toBe(400);
+  expect((await post(Buffer.from("{}"),"outro")).status).toBe(415);
+  expect((await call("titular-comprimido","/controle")).code).toBe(404);
 });
