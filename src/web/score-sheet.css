@@ -54,3 +54,34 @@
   .part-line.paired .staff { border-left: 1px solid black; }
   .paper .systems { row-gap:var(--score-gap); }
 }
+.proof-host {
+  --zoom: 1;
+  position:absolute;
+  inset:0 auto auto -10000px;
+  pointer-events:none;
+  width:max-content;
+  color:#111;
+}
+.paper.proof {
+  --zoom: 1;
+  width:var(--paper-width);
+  height:var(--paper-height);
+  min-height:0;
+  margin:0;
+  box-shadow:none;
+  padding:var(--paper-margin);
+  overflow:visible;
+  color:#111;
+}
+.paper.proof .score-title { gap:1mm; margin:0 0 5mm; }
+.paper.proof .piece { font-size:26pt; min-height:0; letter-spacing:normal; }
+.paper.proof .instrument { font-size:15pt; min-height:0; letter-spacing:normal; }
+.paper.proof .folio { display:block; left:50%; transform:translateX(-50%); }
+.paper.proof .exercise-number { font-size:12pt; left:-4%; top:50%; }
+.paper.proof .systems { row-gap:var(--score-gap); }
+.paper.proof .part-line { gap:2mm; }
+.paper.proof .part-name { color:#111; font-size:9pt; padding:0; background:none; }
+.paper.proof .part-line.paired .staff { box-shadow:none; border-left:1px solid black; }
+.paper.proof .staff-selection { display:none; }
+.paper.proof .staff .vf-notehead { fill:black !important; }
+@media print { .proof-host { display:none!important; } }

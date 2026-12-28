@@ -32,6 +32,9 @@ export function ScoreSheet({
   const dimensions = layout.paper === "Carta" ? [215.9,279.4] : [210,297];
   const [width,height] = layout.landscape ? dimensions.reverse() : dimensions;
   const style = {
+    "--paper-width": width+"mm",
+    "--paper-height": height+"mm",
+    "--paper-margin": (layout.margin ?? 15)+"mm",
     "--sheet-ratio": height!/width!,
     "--score-margin": (layout.margin ?? 15) / width! * 100+"%",
     "--score-gap": (layout.systemGap ?? 4) + "mm",
@@ -40,7 +43,7 @@ export function ScoreSheet({
   return <>
     {printing && <style>{"@page { size: "+width+"mm "+height+"mm; margin:0 }"}</style>}
     {pages.map((rows, index) => (
-      <article className={"paper"+(multi ? " grade" : "")} style={style} key={index} aria-label={"Página "+(index+1)}>
+      <article className={"paper"+(multi ? " grade" : "")+(printing?" proof":"")} style={style} key={index} aria-label={"Página "+(index+1)}>
         {index === 0 ? <div className="score-title">
           <button className="piece" onClick={onTitle}>{p.score.title}</button>
           <button className="instrument" onClick={onInstrument}>
@@ -53,7 +56,7 @@ export function ScoreSheet({
         <div className="systems">
           {rows.map(row => {
             const metrics = rowMetrics(row.staves.map(s => s.measures));
-            return <section key={row.measures[0]!.id} className="system">
+            return <section key={row.measures[0]!.id} data-bar={row.start + 1} className="system">
               {row.first && !layout.hideNumbers && <span className="exercise-number">{row.group + 1}.</span>}
               {row.staves.map((staff,index) => {
                 const label = staff.instrument.abbr ?? staff.instrument.name;

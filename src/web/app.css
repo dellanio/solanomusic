@@ -853,12 +853,12 @@ dialog dd {
     width: auto;
   }
   .paper {
-    width: 210mm;
-    height: 297mm;
+    width: var(--paper-width,210mm);
+    height: var(--paper-height,297mm);
     min-height: auto;
     margin: 0;
     box-shadow: none;
-    padding: 15mm 15mm 15mm 25mm;
+    padding: var(--paper-margin,15mm);
     break-after: page;
   }
   .paper:last-child {
