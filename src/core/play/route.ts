@@ -193,3 +193,8 @@ export function performanceBars(
     return { index, ...bar, bpm };
   });
 }
+
+export type EndingSpan = { number: 1 | 2; edge: "single" | "start" | "middle" | "end" };
+export function endingSpans(_score: Score): Map<number, EndingSpan> {
+  return new Map();
+}

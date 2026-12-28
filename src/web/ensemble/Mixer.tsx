@@ -74,6 +74,7 @@ type Props = {
   settings: Rehearsal;
   current?: number;
   selection?: string[];
+  onJump?: (index: number) => void;
 };
 
 export function Mixer({ p, volume, settings, current = 0, selection = [] }: Props) {
