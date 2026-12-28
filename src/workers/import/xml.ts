@@ -6,6 +6,7 @@ import { countProject, diff, emptyCounts, type Counts, type XmlReport } from "./
 import { partReview, reviewLink, reviewMeasure, type PartReview } from "./xml-review";
 import { inspectArchive, type XmlFormat } from "./limits";
 import { barline, directions } from "./xml-directions";
+import { lyricDefaults, planVerses } from "./xml-lyrics";
 import { XmlError, all, child, integer, invalid, over, required, tree, value, type Node } from "./xml-nodes";
 import { annotations, chordTone, countNote, mark, readInstrument, readPitch, readTuning, type Context } from "./xml-notes";
 import { major, minor, normalTypes, readClef, tabPlayback, warnings, type Warn } from "./xml-values";
@@ -393,14 +394,15 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
   proof.finish(bars, extent);
 }
 
-type Links = Pick<Context, "slurs" | "ties" | "stops">;
-function checkLinks(staff: Staff, { slurs, ties, stops }: Links, warn: (index: number, message: string) => void,
+type Links = Pick<Context, "slurs" | "ties" | "stops" | "verses">;
+function checkLinks(staff: Staff, { slurs, ties, stops, verses }: Links, warn: (index: number, message: string) => void,
     review: PartReview, staffNumber: number) {
   for (const [index, bar] of staff.measures.entries()) {
     for (const [v, voice] of bar.voices.entries()) {
       for (const [j, event] of voice.events.entries()) {
         const next = voice.events[j + 1] ?? staff.measures[index + 1]?.voices[v]?.events[0];
         const previous = voice.events[j - 1] ?? staff.measures[index - 1]?.voices[v]?.events.at(-1);
+        if (event.kind === "note" && event.lyrics) verses.check(previous, event, next, message => warn(index, message));
         const endpoints = slurs.get(event.id);
         if (endpoints?.start) {
           if (event.kind === "note" && next?.kind === "note" && slurs.get(next.id)?.stop === endpoints.start) {
@@ -452,7 +454,7 @@ function credits(root: Node, layouts: Project["layouts"], warn: Warn) {
     if (joined.length > 120) warn("Créditos acima de 120 caracteres. Consulte o original.");
     else layouts[role] = joined;
   }
-  if (child(root, "defaults") || child(root, "credit")) {
+  if (child(root, "defaults")?.children.some(tag => tag.name !== "lyric-language") || child(root, "credit")) {
     warn("Confira a diagramação e os textos de página do original.");
   }
 }
@@ -477,6 +479,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
     layouts: { view: "written", breaks: [] },
   };
   credits(root, project.layouts, messages.add);
+  const languages = lyricDefaults(root, messages.add);
   let serial = 0;
   // O tamanho no disco não limita o custo da grade. Uma pauta ausente em
   // muitos compassos gera vozes e pausas mesmo sem mais elementos XML.
@@ -494,7 +497,9 @@ function convert(root: Node, reference?: Partial<Counts>) {
     const count = integer((attrs && value(attrs, "staves")) ?? "1", 1, 4, "pautas");
     const staves: Staff[] = Array.from({ length: count }, () => ({ measures: [], voices: new Map() }));
     const state: State = { meter: [4, 4], nextNumber: 1, divisions: 1, staves };
-    const links: Links = { slurs: new Map(), ties: new Map(), stops: new Map() };
+    const links: Links = {
+      slurs: new Map(), ties: new Map(), stops: new Map(), verses: planVerses(measures, languages),
+    };
     if (count === 2) profile.grand = true;
     const part: Part = { id: id(), instrumentId: profile.id, measures: staves[0]!.measures };
     if (count > 1) part.staves = staves.slice(1).map(staff => ({ id: id(), measures: staff.measures }));
