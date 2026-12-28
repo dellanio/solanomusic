@@ -785,10 +785,10 @@ dialog dd {
   /* Dar espaço à troca entre altura escrita e som real acima da pauta. */
   .tray-open:has(.score-strip) { --tray-height:min(40dvh,360px); }
 }
-@media screen and (max-height: 600px) and (min-width: 540px) and (max-width: 920px) {
+@media screen and (max-height: 600px) and (min-width: 480px) and (max-width: 920px) {
   :root {
     --bar: 54px;
-    --tray-height: clamp(148px,42dvh,200px);
+    --tray-height: clamp(136px,42dvh,200px);
   }
   .topbar { display:flex; gap:4px; padding-inline:6px; }
   .brand-zone,.top-actions { flex:none; gap:0; }
@@ -818,8 +818,12 @@ dialog dd {
   .position span:first-child { width:100%; }
   .position span:nth-child(2):before { content:none; }
 }
-@media screen and (max-height:600px) and (min-width:540px) and (max-width:690px) {
+@media screen and (max-height:600px) and (min-width:480px) and (max-width:690px) {
   .brand-zone .brand span, .primary.export svg { display:none; }
+}
+@media screen and (max-height:600px) and (min-width:480px) and (max-width:539px) {
+  .toolbar .bpm svg { display:none; }
+  .rail button { font-size:12px; }
 }
 @media screen and (min-width: 921px) {
   .editor:has(.sm-palette[data-side="right"]) {
