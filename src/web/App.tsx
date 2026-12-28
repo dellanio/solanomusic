@@ -14,8 +14,6 @@ import {
   Library,
   Minus,
   Music2,
-  Pause,
-  Play,
   Plus,
   Redo2,
   Save,
@@ -71,7 +69,7 @@ import {
   validate,
 } from "./music";
 import { defaults, edit, notesOf, checkTies, put, selectedPosition, startAt, type Position } from "./edit";
-import { play } from "./playback";
+import { Transport, usePlayer } from "./audio/Transport";
 
 const titles = {
   library: "Minhas partituras",
@@ -232,11 +230,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [pitch, setPitch] = useState(60);
   const [volume, setVolume] = useState(0.55);
   const [rehearsal,setRehearsal] = useState(defaultRehearsal);
-  const [playing, setPlaying] = useState(false);
-  const [sounding, setSounding] = useState("");
   const dirtyGuest = useRef(false);
   const [saved, setSaved] = useState(() => !account && library().some((item) => item.id === p.score.id));
-  const stopPlay = useRef<(() => void) | null>(null);
   const [source,setSource] = useState<File | null>(null);
   const openFile = useRef<HTMLInputElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
@@ -295,6 +290,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setToast(""), 3100);
   }
+  const player = usePlayer(p, volume, rehearsal, count - 1, notify, staff.id);
+  const { stop, togglePlay, sounding } = player;
   const delivery=useDelivery(account,notify);
   function open(which: Panel | null) {
     setIssue("");
@@ -326,39 +323,6 @@ export function App({ account, interrupted }: { account: Account | null; interru
       dirtyGuest.current = true;
       setSaved(false);
       notify("Sem espaço local. Exporte uma cópia .solano.");
-    }
-  }
-  function stop() {
-    stopPlay.current?.();
-    stopPlay.current = null;
-    setPlaying(false);
-    setSounding("");
-  }
-  function togglePlay() {
-    if (playing) {
-      stop();
-      return;
-    }
-    try {
-      const practice = rehearsal.speed===100 ? p : structuredClone(p);
-      if (practice!==p) {
-        const adjusted = (n:number)=>Math.max(20, Math.min(320, Math.round(n*rehearsal.speed/100)));
-        practice.layouts.bpm=adjusted(practice.layouts.bpm??96);
-        for (const line of staffs(practice.score)) for (const m of line.measures) if (m.bpm) m.bpm=adjusted(m.bpm);
-      }
-      stopPlay.current = play(
-        practice,
-        volume,
-        (id) => {
-          setSounding(id ?? "");
-          if (!id) setPlaying(false);
-        },
-        count - 1,
-        {light:rehearsal.light,linear:rehearsal.linear,mix:rehearsal.mix},
-      );
-      setPlaying(true);
-    } catch (e) {
-      notify(message(e));
     }
   }
   function load(project: Project, attached = false) {
@@ -622,7 +586,6 @@ export function App({ account, interrupted }: { account: Account | null; interru
     if (account) window.addEventListener("online", account.sync.flush);
     window.addEventListener("beforeunload", beforeLeave);
     return () => {
-      stopPlay.current?.();
       clearTimeout(timer.current);
       if (account) window.removeEventListener("online", account.sync.flush);
       window.removeEventListener("beforeunload", beforeLeave);
@@ -772,13 +735,11 @@ export function App({ account, interrupted }: { account: Account | null; interru
       >
         <SkipBack size={19} fill="currentColor" />
       </Tool>
-      <Tool name={playing ? "Parar" : "Reproduzir"} click={togglePlay} cls="transport">
-        {playing ? <Pause fill="currentColor" size={19} /> : <Play fill="currentColor" size={19} />}
-      </Tool>
-      <Tool name="Andamento" click={() => open("tempo")} cls="bpm">
+      <Transport player={player}/>
+      {!player.active && <Tool name="Andamento" click={() => open("tempo")} cls="bpm">
         <Music2 size={18} />
         {p.layouts.bpm ?? 96} bpm
-      </Tool>
+      </Tool>}
     </>
   );
   const onScroll = () => {
@@ -870,7 +831,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           <ScoreSheet project={p} pages={pages} partId={partId} active={staff}
             printing={printing} voice={voice} onPick={pick} onStaff={chooseStaff}
             selected={printing ? [] : sounding ? [sounding] : pos.ids}
-            cursor={sounding || printing ? null : pos}
+            cursor={printing ? null : player.cursor ?? pos}
             onTitle={()=>open("rename")} onInstrument={()=>open("instruments")}/>
         </div>
       </main>
@@ -1052,7 +1013,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             onOpen={open}/>}
           {panel==="tuning" && <Tuning p={p} id={part.id} pos={pos}/>}
           {panel==="hit" && <HitPicker inst={inst} onSound={previewTone}/>}
-          {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal}/>}
+          {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids}/>}
           {panel === "settings" && (
             <>
               <p>

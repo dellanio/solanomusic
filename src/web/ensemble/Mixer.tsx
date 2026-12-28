@@ -1,16 +1,27 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Project } from "../../core/archive";
-import { expandRoute, type Mix } from "../playback";
+import type { Mix } from "../playback";
+import { studyBars } from "../../core/play/study";
+import { staffs } from "../../core/model";
 import { instrumentFor } from "../music";
 import { soundFallback } from "../../core/instruments/profile";
 
 export type Rehearsal = {
-  mix:Mix;
-  light:boolean;
-  linear:boolean;
-  speed:number;
+  mix: Mix;
+  light: boolean;
+  linear: boolean;
+  speed: number;
+  countIn: boolean;
+  metronome: boolean;
+  follow: boolean;
+  guide: boolean;
+  loop: boolean;
+  range?: { from: number; to: number };
 };
-export const defaultRehearsal:Rehearsal={mix:{},light:false,linear:false,speed:100};
+export const defaultRehearsal: Rehearsal = {
+  mix: {}, light: false, linear: false, speed: 100, countIn: false, metronome: false,
+  follow: true, guide: false, loop: false,
+};
 
 export function previewTone(midi:number) {
   const ctx=new AudioContext();
@@ -27,36 +38,118 @@ export function previewTone(midi:number) {
   source.stop(now+0.36);
 }
 
-export function readRehearsal(p:Project,data:FormData):Rehearsal {
-  const mix:Mix = Object.create(null);
-  p.score.parts.forEach((part,i)=>{
-    const id = String(data.get("sound-"+i)??"");
-    mix[part.id]={
-      solo:data.has("solo-"+i),mute:data.has("mute-"+i),
-      volume:Number(data.get("level-"+i))/100,pan:Number(data.get("pan-"+i))/100,
-      ...(id ? {instrument:id} : {}),
+export function readRehearsal(p: Project, data: FormData): Rehearsal {
+  const mix: Mix = Object.create(null);
+  p.score.parts.forEach((part, i) => {
+    const id = String(data.get("sound-" + i) ?? "");
+    mix[part.id] = {
+      solo: data.has("solo-" + i), mute: data.has("mute-" + i),
+      volume: Number(data.get("level-" + i) ?? 100) / 100, pan: Number(data.get("pan-" + i)) / 100,
+      ...(id ? { instrument: id } : {}),
     };
   });
-  return {mix, light:data.has("light"),linear:data.has("linear"),speed:Number(data.get("speed"))};
+  const speed = Number(data.get("speed") ?? 100);
+  if (!Number.isFinite(speed) || speed < 25 || speed > 200)
+    throw new Error("Escolha uma velocidade de estudo entre 25% e 200%.");
+  const settings: Rehearsal = {
+    mix, speed, light: data.has("light"), linear: data.has("linear"),
+    countIn: data.has("countIn"), metronome: data.has("metronome"), follow: data.has("follow"),
+    guide: data.has("guide"), loop: data.has("range") && data.has("loop"),
+  };
+  if (data.has("range")) {
+    const from = Number(data.get("from")) - 1;
+    const to = Number(data.get("to")) - 1;
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from ||
+        to >= p.score.parts[0]!.measures.length)
+      throw new Error("Revise os compassos inicial e final do trecho A–B.");
+    settings.range = { from, to };
+  }
+  return settings;
 }
 
-export function Mixer({p,volume,settings}:{p:Project;volume:number;settings:Rehearsal}) {
-  const [reset,setReset]=useState(false);
-  const [master,setMaster]=useState(Math.round(volume*100));
-  let route:string;
-  try { route=expandRoute(p.score).map(i=>i+1).join(" → "); }
-  catch (err) { route=err instanceof Error ? err.message : "Confira as repetições."; }
+type Props = {
+  p: Project;
+  volume: number;
+  settings: Rehearsal;
+  current?: number;
+  selection?: string[];
+};
+
+export function Mixer({ p, volume, settings, current = 0, selection = [] }: Props) {
+  const [reset, setReset] = useState(false);
+  const [master, setMaster] = useState(Math.round(volume * 100));
+  const total = p.score.parts[0]!.measures.length;
+  const [linear, setLinear] = useState(settings.linear);
+  const [range, setRange] = useState(!!settings.range);
+  const [from, setFrom] = useState(String((settings.range?.from ?? current) + 1));
+  const [to, setTo] = useState(String((settings.range?.to ?? total - 1) + 1));
+  const route = useMemo(() => {
+    try {
+      const order = studyBars(p, {
+        linear, startMeasure: range ? Number(from) - 1 : current,
+        ...(range ? { endMeasure: Number(to) - 1 } : {}),
+      });
+      return order.map(bar => bar.index + 1).join(" → ");
+    } catch (err) {
+      return err instanceof Error ? err.message : "Confira as repetições.";
+    }
+  }, [p, current, range, linear, from, to]);
+
+  function applySelection() {
+    const ids = new Set(selection);
+    let first = total;
+    let last = -1;
+    for (const staff of staffs(p.score)) staff.measures.forEach((m, i) => {
+      if (m.voices.some(v => v.events.some(event => ids.has(event.id)))) {
+        first = Math.min(first, i);
+        last = Math.max(last, i);
+      }
+    });
+    setRange(true);
+    setFrom(String((last < 0 ? current : first) + 1));
+    setTo(String((last < 0 ? current : last) + 1));
+  }
+
   return <>
     <label>Volume geral · {master}%
       <input type="range" name="value" min="0" max="100" value={master} onChange={e=>setMaster(+e.target.value)}/>
     </label>
     <div className="ensemble-actions">
       <label className="flag"><input type="checkbox" name="light" defaultChecked={settings.light}/>Modo leve</label>
-      <label className="flag"><input type="checkbox" name="linear" defaultChecked={settings.linear}/>Tocar sem saltos</label>
+      <label className="flag"><input type="checkbox" name="linear" checked={linear}
+        onChange={e => setLinear(e.target.checked)}/>Tocar sem saltos</label>
     </div>
-    <details><summary>Ordem de execução e velocidade</summary>
-      <p className="route">{route}</p>
-      <label>Velocidade de estudo (%)<input type="number" min={25} max={200} step={5} name="speed" defaultValue={settings.speed}/></label>
+    <details>
+      <summary>Ordem de execução e velocidade</summary>
+      <p className="route" aria-live="polite">{route}</p>
+      <label>Velocidade de estudo (%)<input type="number" min={25} max={200} step={1}
+        name="speed" defaultValue={settings.speed} required/></label>
+      <div className="ensemble-actions">
+        <label className="flag"><input type="checkbox" name="range" checked={range}
+          onChange={e => setRange(e.target.checked)}/>Trecho A–B</label>
+        <button type="button" className="outline" onClick={applySelection}>
+          {selection.length ? "Usar seleção" : "Usar compasso atual"}
+        </button>
+      </div>
+      {range && <>
+        <div className="form-grid">
+          <label>Compasso inicial (A)<input type="number" name="from" min={1} max={total}
+            value={from} onChange={e => setFrom(e.target.value)} required/></label>
+          <label>Compasso final (B)<input type="number" name="to" min={1} max={total}
+            value={to} onChange={e => setTo(e.target.value)} required/></label>
+        </div>
+        <label className="flag"><input type="checkbox" name="loop" defaultChecked={settings.loop}/>
+          Repetir o trecho até parar</label>
+        <p className="helper">Inclui os dois compassos. Não acrescenta ritornelos à partitura.</p>
+      </>}
+      <div className="ensemble-actions">
+        <label className="flag"><input type="checkbox" name="countIn" defaultChecked={settings.countIn}/>Contagem inicial</label>
+        <label className="flag"><input type="checkbox" name="metronome" defaultChecked={settings.metronome}/>Metrônomo</label>
+        <label className="flag"><input type="checkbox" name="follow" defaultChecked={settings.follow}/>Seguir cursor</label>
+        <label className="flag"><input type="checkbox" name="guide" defaultChecked={settings.guide}/>Guia de cifras</label>
+      </div>
+      <p className="helper">A contagem usa um compasso. O metrônomo segue o andamento local.
+        A velocidade e as guias de estudo não entram nos arquivos.</p>
     </details>
     <p className="helper">O ensaio usa síntese aproximada. O MP3 inclui o conjunto completo, salvo se você escolher a mistura atual.</p>
     {p.score.parts.map((part,i)=>{
