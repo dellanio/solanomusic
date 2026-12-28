@@ -2,7 +2,7 @@
 
 [Plano aprovado](../solanomusic-plano.md) · [Especificação](../solanomusic-especificacao.pdf) · [Regressões](../solanomusic-plano.md#anexo--regressões-obrigatórias)
 
-EM VALIDAÇÃO 53 · IMPLEMENTADA 2 · BLOQUEADA 4 · EM EXECUÇÃO 1 · CONCLUÍDA 3
+EM VALIDAÇÃO 54 · IMPLEMENTADA 1 · BLOQUEADA 4 · EM EXECUÇÃO 1 · CONCLUÍDA 3
 
 Base auditada em 28/12/2026. Os PRs são encadeados. O commit indica a entrega ou prova representativa de cada tarefa. A execução vinculada pode verificar várias entregas em conjunto. Uma falha esperada no primeiro teste indica uma lacuna, sem aprovar a entrega. Resultados em emuladores ou janelas redimensionadas não certificam provedores ou dispositivos reais.
 
@@ -57,9 +57,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 03
 
 - **Aceite** — Exibir Dó4 real no clarinete em Si bemol. Mostrar Ré4 escrito. Alternar duas vezes conserva MIDI 60 e a revisão. M08.
-- **Testes** — tests/core/transposition, tests/web/transpose.browser, route-tempo.browser e exportação MIDI
-- **Resultado** — A vista escrita do clarinete indica Ré4 para o MIDI 60. A troca de vista preserva o som e a revisão. A transposição musical cobre 4.320 combinações de armadura, intervalo e grafia, mais 1.224 pares direcionados.
-- **Evidências, commit e PR** — [Registro](transposicao.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [18eb53ce](https://github.com/dellanio/solanomusic/commit/18eb53cea2d10b956994ecba80e2ae21549c3607) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — M08 em regressoes-transpositor-solo.browser e rhythm.browser
+- **Resultado** — Clarinete sozinho ou na grade alterna som real e altura escrita sem mudar os bytes da obra nem o MIDI 60. Conservadas as 5.544 combinações de transposição da prova anterior.
+- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
 - **Pendências** — Amostras de controle. Revisar grafias enarmônicas menos frequentes com músicos.
 - **Próxima ação** — Repetir M08 com arquivo de trabalho autorizado.
 
@@ -112,9 +112,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 09
 
 - **Aceite** — Digitar Mi4, subir uma oitava e cancelar. A prévia mostra Mi5. Cancelar mantém o original e não gera revisão. Confirmar insere uma nota.
-- **Testes** — tests/web/writing-keys, writing-exercise, writing-keys.browser e editor.browser
-- **Resultado** — Entrada por letras, oitava por contexto, acorde com Shift, pausa, duração e pontos. O primeiro ataque do exercício seguinte usa seu próprio contexto.
-- **Evidências, commit e PR** — [Registro](atalhos-escrita.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [13816d4c](https://github.com/dellanio/solanomusic/commit/13816d4c9affd5acaffb52c4cf4492f1d602abde) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — preview-placement.browser, drag-pitch.browser e writing-keys.browser
+- **Resultado** — Prévia diatônica e oitava por teclado, cancelamento e arraste da altura selecionada. Edição por toque conserva a letra e a duração.
+- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
 - **Pendências** — Amostras sintéticas e teclado de teste.
 - **Próxima ação** — Conferir teclados ABNT2 e navegação assistiva no piloto.
 
@@ -123,9 +123,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 09
 
 - **Aceite** — Arrastar a 24 px da borda e repetir usando só os botões. O encaixe é equivalente. Esc cancela o arraste, sem gravar comando musical.
-- **Testes** — tests/web/notation, palette, editor.browser e accessibility.browser
-- **Resultado** — Os 160 IDs originais foram conferidos. A paleta incorporou breve, vozes adicionais, estrutura, região, proporções e controle de barras.
-- **Evidências, commit e PR** — [Registro](escrita.md) · [CI 52246526490](https://github.com/dellanio/solanomusic/actions/runs/52246526490) · commit [55222ed9](https://github.com/dellanio/solanomusic/commit/55222ed9ba117ce5e02126e962c66fc6b50f47d5) · [PR #6](https://github.com/dellanio/solanomusic/pull/6)
+- **Testes** — palette-viewport.browser, editor.browser e palette-dock
+- **Resultado** — As duas paletas trocam de borda, preservam as abas e guardam a posição por largura. Clique, teclado e arraste exercitados. Mantidos os 160 comandos de origem.
+- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
 - **Pendências** — Confirmar toque e legibilidade em aparelhos físicos.
 - **Próxima ação** — Repetir com teclado, toque e leitor de tela no piloto.
 
@@ -134,9 +134,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 11
 
 - **Aceite** — Reduzir a largura de 1024 para 360 px e restaurar. Bandeja acessível, foco preservado, seleção visível e alvos de 44 px. Posição fora do projeto.
-- **Testes** — editor.browser, accessibility.browser, reading.browser, range.browser e midi-keys.browser
-- **Resultado** — Bandeja móvel de oito abas, dois toques para o intervalo, grade de flauta e clarinete, posição escolhida e retorno por evento em 360 px. Preferências separadas da obra.
-- **Evidências, commit e PR** — [Registro](aula.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [4c720c56](https://github.com/dellanio/solanomusic/commit/4c720c56c9a34b751e2e6628c62dbcc4d6e17e71) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — palette-viewport.browser, accessibility.browser e editor.browser
+- **Resultado** — Oito abas e alvos de 44 px em retrato a 360 px. Redimensionar conserva foco, pesquisa, cursor e posição musical. A bandeja acima ou abaixo e a restauração preservam a colcheia pontuada.
+- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
 - **Pendências** — Amostra em Chrome, dispositivo físico e tela de leitor assistivo pendentes.
 - **Próxima ação** — Repetir a troca de orientação com zoom e teclado virtual no aparelho alvo.
 
@@ -145,22 +145,22 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 04 09
 
 - **Aceite** — Marcar quatro notas por clique e por símbolo arrastado. As mesmas quatro recebem acentos. Soltar fora não altera nada. Um desfazer remove os quatro.
-- **Testes** — tests/web/range.browser, editor.browser e region.browser
-- **Resultado** — Quatro eventos podem ser selecionados em bloco e receber acento. O retorno à revisão inicial e os alvos de seleção são conferidos no navegador.
-- **Evidências, commit e PR** — [Registro](aula.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [2adbd9b0](https://github.com/dellanio/solanomusic/commit/2adbd9b0d3d2d9f4aad9c3d000c8b43c47fb8700) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — recent.browser, preview-placement.browser e range.browser
+- **Resultado** — Acento no trecho por clique ou arraste gera a mesma revisão, com um único desfazer. Soltar fora, cancelar ou arrastar de fora preserva as notas.
+- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
 - **Pendências** — Nenhum arraste em aparelho físico nesta execução.
 - **Próxima ação** — Revisar posicionamento e cancelamento do gesto por toque com usuário.
 
 ## 14 · Buscar um comando
 
-**IMPLEMENTADA** · Dependências 08
+**EM VALIDAÇÃO** · Dependências 08
 
 - **Aceite** — Buscar “anacruze” e usar um atalho durante a escrita de letra. Busca oferece Anacruse. A digitação na letra não insere nota nem aciona atalho.
-- **Testes** — npm run check e test:web
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
-- **Pendências** — Repetir no conjunto integrado.
-- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+- **Testes** — shortcuts, shortcuts.browser, recent.browser e editor.browser
+- **Resultado** — Busca de anacruze, seis recentes compartilhados, remapeamento, proteção de texto e desativação de atalhos de caractere exercitados.
+- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
+- **Pendências** — Aparelhos físicos e tecnologia assistiva pendentes.
+- **Próxima ação** — Repetir em teclado ABNT2 com leitor de tela.
 
 ## 15 · Acrescentar anacruse
 
@@ -233,11 +233,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 07 20
 
 - **Aceite** — Dispor quatro trechos de dois compassos. Acrescentar conteúdo que não caiba. Com margens de 15 mm e pauta de 7 mm, o caso curto cabe. No caso longo, avisar o primeiro excedente.
-- **Testes** — tests/layout/part, tests/web/exercise-sheet.browser, tools/qa/pdf.py
-- **Resultado** — Folha de quatro trechos de dois compassos e trecho isolado cabem em uma página A4 cada. Medição de 7,003 mm para as cinco pautas após corrigir a largura útil.
-- **Evidências, commit e PR** — [Registro](aula.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [7740f763](https://github.com/dellanio/solanomusic/commit/7740f763886f0acbd7d105320505dca36e831b7d) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
-- **Pendências** — Confirmar margens com impressão física e a identificação do primeiro bloco excedente em folhas longas.
-- **Próxima ação** — Revisar a paginação e executar a prova excedente na candidata.
+- **Testes** — exercise-sheet.browser, layout e leitura independente de PDF
+- **Resultado** — Folha inicial de quatro exercícios em A4. Criar o quinto identifica o primeiro excedente. Desfazer recupera uma página.
+- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
+- **Pendências** — Confirmar tamanho e margens em papel físico.
+- **Próxima ação** — Imprimir em tamanho real e medir pauta, margem e texto.
 
 ## 22 · Entrar com Google
 
@@ -629,9 +629,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 12 13 14 15 39 47 48 56
 
 - **Aceite** — Usar leitor de tela, teclado e um único toque sem arrastar. Concluir os cinco fluxos com foco visível, rótulos em português e zoom de 200%. Registrar exceções.
-- **Testes** — tests/web/reading.browser, range.browser, accessibility.browser, midi-keys.browser e axe-core
-- **Resultado** — Leitura por evento e voz, foco ao entrar e sair com Enter e Esc, retorno ao segundo compasso, edição e desfazer. Contraste durante a troca de modo corrigido. Criação verificada em quatro larguras.
-- **Evidências, commit e PR** — [Registro](aula.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [1d5541f6](https://github.com/dellanio/solanomusic/commit/1d5541f62c3d68002d84fe72c9b8d18de26af2d7) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — axe-core, leitura da pauta, atalhos, quatro larguras e toque no Chromium
+- **Resultado** — A conferência automática passou após corrigir a largura das abas, o nome do controle de leitura e o retorno do foco. Falta validação assistiva manual.
+- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
 - **Pendências** — O Chrome com toque emulado não substitui NVDA, VoiceOver, TalkBack, testes a 200% com tecnologia assistiva ou avaliação pelos participantes.
 - **Próxima ação** — Concluir auditoria manual dos cinco fluxos e da matriz de aparelhos.
 
