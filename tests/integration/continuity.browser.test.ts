@@ -11,10 +11,10 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const action = (page: Page, name: string) => dialog(page).getByRole("button", { name, exact: true });
 const revision = (page: Page, n: number) => page.locator(".cloud-trigger").getByText("Rev. " + n, { exact: true }).waitFor();
 
-async function login(page: Page, id: string) {
+async function login(page: Page, id: string, personal = true) {
   await page.evaluate(sub => sessionStorage.setItem("solano-teste", sub), id);
   await button(page, "Conta e sincronização").click();
-  await dialog(page).getByRole("checkbox", { name: /Este aparelho é pessoal/ }).check();
+  await dialog(page).getByRole("checkbox", { name: /Este aparelho é pessoal/ }).setChecked(personal);
   const network: string[] = [];
   page.on("requestfailed", r => {
     if (r.url().includes("/identitytoolkit.googleapis.com/"))
@@ -393,6 +393,34 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await revision(page, 2);
     expect((await (await local.check(a)).account.read(id)).project.score.title).toBe("Rascunho da primeira conta");
   }, 90000);
+
+  test("I05 no aparelho compartilhado a saída avisa da edição em memória e oferece o arquivo", async () => {
+    const page = await (await newDevice()).open();
+    await login(page, randomUUID(), false);
+    const id = await create(page, "Estudo no aparelho comum");
+    await page.context().setOffline(true);
+    await rename(page, "Rascunho em memória");
+    await page.locator(".cloud-trigger.attention").waitFor();
+    await button(page, "Conta e sincronização").click();
+    await action(page, "Sair da conta").click();
+    await dialog(page).getByText(/Sair agora pode apagar sua edição/).waitFor();
+    const [file] = await Promise.all([
+      page.waitForEvent("download"), action(page, "Baixar minha edição").click(),
+    ]);
+    expect(await readProject(await readFile(await file.path()))).toMatchObject({
+      status: "ok", project: { score: { id, title: "Rascunho em memória" } },
+    });
+    await action(page, "Confirmar saída").click();
+    await dialog(page).waitFor({ state: "hidden" });
+    await page.context().setOffline(false);
+    await login(page, randomUUID(), false);
+    await dialog(page).getByText(/Crie sua primeira partitura/).waitFor();
+    expect(await page.getByText(/Estudo no aparelho comum|Rascunho em memória/).count()).toBe(0);
+    await page.reload();
+    await button(page, "Conta e sincronização").click();
+    await action(page, "Entrar com Google").waitFor();
+    expect(await page.getByText(/Estudo no aparelho comum|Rascunho em memória/).count()).toBe(0);
+  }, 75000);
 
   test("I11 outro aparelho lê vozes, relações, TAB e quebras e restaura a revisão 2 na 6 sem perder a 5", async () => {
     const owner = randomUUID();
