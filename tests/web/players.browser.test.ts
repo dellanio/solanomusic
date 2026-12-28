@@ -77,6 +77,15 @@ test("SM-36 · rever a pausa da troca, invalidar a confirmação e restaurar a r
   expect(after.score.parts[0]).toEqual(before.score.parts[0]);
   expect(after.score.parts[1]!.measures[0]).toMatchObject({players:[{from:[0,1],to:[1,1]}]});
   expect(after.score.parts[1]!.measures[1]).toEqual(p.score.parts[1]!.measures[1]);
+  const messages=page.locator(".paper .player-cue");
+  expect(await messages.count()).toBe(2);
+  expect(await messages.nth(1).innerText()).toMatch(/Madeiras 1.*trocar para.*clarinete/i);
+  await mkdir("build/qa",{recursive:true});
+  await page.setViewportSize({width:1440,height:900});
+  await page.screenshot({path:"build/qa/musicos-1440.png",scale:"css"});
+  await page.getByRole("combobox",{name:"Vista da partitura"}).selectOption(p.score.parts[1]!.id);
+  expect(await messages.count()).toBe(1);
+  expect(await messages.first().innerText()).toMatch(/trocar para.*clarinete/i);
   await page.keyboard.press("Control+z");
   expect(await revision(page,p.score.id,1)).toEqual(before);
   await page.keyboard.press("Control+y");
