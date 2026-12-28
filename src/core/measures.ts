@@ -1,5 +1,6 @@
 import { maxProjectBytes, parseProject, type Project } from "./archive";
 import { mapStaffs, staffs, type Measure, type MusicEvent, type Score, type Staff, type Voice } from "./model";
+import { joinPlayerSpans, splitPlayerSpans } from "./instruments/player-data";
 import { addPickup, setPickup } from "./pickup";
 import { playbackRoute } from "./play/route";
 import { exercises } from "./exercises";
@@ -107,6 +108,8 @@ function signature(bar: Measure, options: Signature, local: boolean): Measure {
     }
     if (beats !== bar.meter[0] || unit !== bar.meter[1]) delete next.groups;
     next.meter = [beats, unit];
+    if (bar.players?.some(spanOfPlayer => compare(spanOfPlayer.to, span(next)) > 0))
+      throw new Error("A nova fórmula cortaria um vínculo de músico. Libere o trecho excedente antes de encurtar.");
     if (compare(span(next), span(bar))) next.voices = bar.voices.map(v => fit(v, span(next)));
   }
   if (options.groups === null) delete next.groups;
@@ -244,6 +247,7 @@ function split(bar: Measure, at: Fraction, outgoing: Map<string, string>, pickup
     second.meter = [bar.meter[0] * (unit / bar.meter[1]) - beats, unit];
     if (bar.groups) [first.groups, second.groups] = splitGroups(scaled(bar, unit), beats);
   }
+  splitPlayerSpans(bar, at, first, second);
   return [first, second];
 }
 
@@ -294,6 +298,7 @@ function join(a: Measure, b: Measure): Measure {
     if (b.bar) result.bar = b.bar;
     else delete result.bar;
   }
+  joinPlayerSpans(a, b, result);
   return result;
 }
 

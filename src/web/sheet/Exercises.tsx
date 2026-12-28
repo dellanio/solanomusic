@@ -129,7 +129,7 @@ export function Exercises({p,staffId,partId,change,listen}:Props) {
     <h3>Exercícios da folha</h3>
     <p>Arraste a alça ou use as setas para ordenar. A pausa entre exercícios é de 1 segundo.</p>
     <CopyMeasures p={p} insert={(source,first,last,title)=>update(
-      d=>copyExercise(d,source,first,last,title),"Cópia independente adicionada.",items.length)}/>
+      d=>copyExercise(d,source===p?d:source,first,last,title),"Cópia independente adicionada.",items.length)}/>
     <div className="exercise-status">
       <span role="status">{drag!==undefined && destination!==undefined ?
         "Mover "+(drag+1)+" para a posição "+(destination+1):status}</span>
