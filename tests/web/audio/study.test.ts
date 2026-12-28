@@ -1,0 +1,212 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { audioPlan, midiBytes, play, type PlaybackOptions } from "../../../src/web/playback";
+import { reference } from "../../workers/audio/sample";
+
+type Study = PlaybackOptions & {
+  speed?: number;
+  countIn?: boolean;
+  metronome?: boolean;
+  loop?: boolean;
+  guide?: boolean;
+  onMeasure?: (index: number) => void;
+};
+type Controls = (() => void) & {
+  pause?: () => void;
+  resume?: () => void;
+  seek?: (measure: number) => void;
+  next?: () => void;
+};
+
+function score(bars: number) {
+  const p = reference(bars);
+  p.score.parts.length = 1;
+  p.layouts.bpm = 120;
+  return p;
+}
+
+// Relógio independente do temporizador da página. Cada dispositivo continua
+// acessível após o fechamento, para flagrar callbacks ou filas antigas.
+class Device {
+  state = "running";
+  currentTime = 0;
+  destination = {};
+  onstatechange: (() => void) | null = null;
+  sources: { at: number; end: number; hz: number }[] = [];
+  createOscillator() {
+    const tone = { at: 0, end: 0, hz: 0 };
+    return {
+      frequency: { setValueAtTime(n: number) { tone.hz = n; }, exponentialRampToValueAtTime() {} },
+      connect() {},
+      start: (n: number) => { tone.at = n; this.sources.push(tone); },
+      stop(n: number) { tone.end = n; },
+    };
+  }
+  createGain() {
+    return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} };
+  }
+  async close() { this.state = "closed"; this.onstatechange?.(); }
+}
+
+function prepare(p: ReturnType<typeof score>, options: Study = {}) {
+  const devices: Device[] = [];
+  const timers = new Map<number, () => void>();
+  const cursors: (string | null)[] = [];
+  let serial = 0;
+  vi.stubGlobal("AudioContext", class extends Device {
+    constructor() { super(); devices.push(this); }
+  });
+  vi.stubGlobal("window", {
+    setInterval(tick: () => void) { timers.set(++serial, tick); return serial; },
+    clearInterval(id: number) { timers.delete(id); },
+  });
+  const handle: Controls = play(p, 1, id => cursors.push(id), 0, options);
+  const device = () => devices.at(-1)!;
+  const advance = (seconds: number) => {
+    const d = device();
+    const end = d.currentTime + seconds;
+    while (d.currentTime < end) {
+      d.currentTime = Math.min(end, d.currentTime + 0.025);
+      for (const tick of [...timers.values()]) tick();
+    }
+  };
+  return { handle, devices, timers, cursors, device, advance };
+}
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+test("a velocidade de ensaio escala os extremos e cada andamento sem arredondar a partitura", () => {
+  const p = score(2);
+  p.layouts.bpm = 20;
+  p.score.parts[0]!.measures[1]!.bpm = 320;
+  const before = structuredClone(p);
+  const normal = audioPlan(p);
+  const midi = midiBytes(p);
+  for (const speed of [25, 137, 200]) {
+    const { device, handle, advance } = prepare(p, { speed });
+    advance(normal.seconds * 100 / speed + 0.2);
+    const [a, b] = device().sources;
+    expect(a!.end - a!.at).toBeCloseTo(12 * 100 / speed, 8);
+    expect(b!.end - b!.at).toBeCloseTo(0.75 * 100 / speed, 8);
+    handle();
+  }
+  expect(p).toEqual(before);
+  expect(audioPlan(p)).toEqual(normal);
+  expect(midiBytes(p)).toEqual(midi);
+});
+
+test("uma velocidade impossível não abre o dispositivo", () => {
+  for (const speed of [0, 24, 201, Number.NaN]) {
+    expect(() => prepare(score(1), { speed })).toThrow(/velocidade/i);
+  }
+});
+
+test("contagem de um compasso, acentos e metrônomo acompanham o andamento do trecho", () => {
+  const p = score(2);
+  for (const m of p.score.parts[0]!.measures) {
+    m.meter = [3, 4];
+    m.voices[0]!.events[0]!.duration = [3, 4];
+  }
+  p.score.parts[0]!.measures[1]!.bpm = 60;
+  const { device, advance, cursors } = prepare(p, { countIn: true, metronome: true });
+  advance(1.4);
+  expect(cursors).toEqual([]);
+  advance(5);
+  const all = device().sources.sort((a, b) => a.at - b.at);
+  const beats = all.filter(s => s.end - s.at < 0.1);
+  expect(beats.map(b => Math.round(1000 * (b.at - beats[0]!.at)))).toEqual(
+    [0, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000],
+  );
+  expect(beats[0]!.hz).toBeGreaterThan(beats[1]!.hz);
+  expect(beats[3]!.hz).toBe(beats[0]!.hz);
+  expect(cursors).toEqual(["n0", "n0-1", null]);
+  expect(audioPlan(p).seconds).toBe(4.5);
+});
+
+test("em 6/8 o metrônomo marca duas semínimas pontuadas, sem entrar no arquivo", () => {
+  const p = score(1);
+  const m = p.score.parts[0]!.measures[0]!;
+  m.meter = [6,8];
+  m.voices[0]!.events[0]!.duration = [3,4];
+  const options = { metronome: true, light: true };
+  const { device, advance } = prepare(p, options);
+  advance(2);
+  const beats = device().sources.filter(s => s.end - s.at < 0.1);
+  expect(beats).toHaveLength(2);
+  expect(beats[1]!.at - beats[0]!.at).toBeCloseTo(0.75, 8);
+  expect(audioPlan(p, options).notes).toHaveLength(1);
+});
+
+test("A–B temporário respeita a rota escrita e a opção linear sem nova contagem na volta", () => {
+  const p = score(4);
+  const bars = p.score.parts[0]!.measures;
+  bars[1]!.bar = "repeatStart";
+  bars[2]!.bar = "repeatEnd";
+  const before = structuredClone(p);
+  for (const linear of [false, true]) {
+    const order: number[] = [];
+    const options = { linear, startMeasure: 1, endMeasure: 2, loop: true, countIn: true,
+      onMeasure: (index: number) => order.push(index) };
+    const { advance, cursors, handle } = prepare(p, options);
+    advance(10.2);
+    expect(cursors).toEqual(["n0-1", "n0-2", "n0-1", "n0-2", "n0-1"]);
+    expect(order).toEqual([1, 2, 1, 2, 1]);
+    handle();
+    expect(audioPlan(p, options).seconds).toBe(linear ? 4 : 8);
+  }
+  expect(p).toEqual(before);
+});
+
+test("o cursor de compasso atravessa a pausa inteira, sem inventar ataques", () => {
+  const p = score(3);
+  p.score.parts[0]!.measures[1]!.voices[0]!.events = [
+    { id: "pausa", start: [0,1], duration: [1,1], kind: "rest", hidden: false },
+  ];
+  const order: number[] = [];
+  const { advance, cursors } = prepare(p, { onMeasure: i => order.push(i) });
+  advance(6.2);
+  expect(order).toEqual([0, 1, 2]);
+  expect(cursors).toEqual(["n0", "n0-2", null]);
+});
+
+test("pausar, continuar, avançar e buscar encerram a fila antiga sem perder a posição", () => {
+  const p = score(4);
+  const { advance, cursors, timers, device, handle } = prepare(p);
+  advance(0.65);
+  const first = device();
+  const stale = [...timers.values()][0]!;
+  handle.pause?.();
+  expect(first.state).toBe("closed");
+  expect(timers.size).toBe(0);
+  expect(cursors).toEqual(["n0"]);
+  handle.resume?.();
+  first.currentTime = 20;
+  stale();
+  advance(1.6);
+  expect(cursors).toEqual(["n0", "n0-1"]);
+  const second = device();
+  handle.next?.();
+  expect(second.state).toBe("closed");
+  advance(0.2);
+  expect(cursors.at(-1)).toBe("n0-2");
+  handle.seek?.(0);
+  advance(0.2);
+  expect(cursors.at(-1)).toBe("n0");
+  const last = device();
+  last.state = "closed";
+  last.onstatechange?.();
+  handle();
+  expect(cursors).toEqual(["n0", "n0-1", "n0-2", "n0", null]);
+  expect(timers.size).toBe(0);
+});
+
+test("uma cifra só recebe a tríade guia se o músico ativar a opção", () => {
+  const p = score(1);
+  p.score.parts[0]!.measures[0]!.voices[0]!.events[0]!.chord = "Am";
+  const bare = prepare(p);
+  expect(bare.device().sources).toHaveLength(1);
+  bare.handle();
+  const guided = prepare(p, { guide: true });
+  expect(guided.device().sources).toHaveLength(4);
+  guided.handle();
+  expect(audioPlan(p).notes).toHaveLength(1);
+});
