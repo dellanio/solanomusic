@@ -21,6 +21,9 @@ const base = {
   text: z.string().max(256).optional(),
   marks: z.array(identifier).max(64).optional(),
   tuplet: identifier.optional(),
+  ratio: z.object({actual:positive.min(2).max(32),normal:positive.max(32),
+    unit:positive.max(128).refine(n=>Number.isInteger(Math.log2(n)))}).strict().optional(),
+  beam: z.enum(["join","break"]).optional(),
 };
 const musicalEvent = z.discriminatedUnion("kind", [
   z.object({
