@@ -1,4 +1,5 @@
-import { strToU8, unzipSync, zipSync } from "fflate";
+import { strToU8, zipSync } from "fflate";
+import { directory, extract } from "./zip";
 import { z } from "zod";
 import { identifier, parseScore, staffs, partFor, validateGrid } from "./model";
 import { instrumentSchema } from "./instruments/profile";
@@ -7,6 +8,7 @@ import { hitById } from "./instruments/kit";
 
 const names = ["score.json", "layouts.json", "instruments.json"] as const;
 const maxBytes = 8 * 1024 * 1024;
+export const maxProjectBytes = 16 * 1024 * 1024;
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 const override = z.object({
@@ -39,11 +41,11 @@ const projectSchema = z.object({
   score: z.unknown(), instruments: z.array(instrumentSchema).min(1), layouts: layout,
 }).strict();
 const digest = z.object({
-  size: z.number().int().nonnegative().max(maxBytes),
+  size: z.number().int().nonnegative().max(maxProjectBytes),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();
 const manifest = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.union([z.literal(1),z.literal(2)]),
   files: z.object({ "score.json": digest, "layouts.json": digest, "instruments.json": digest }).strict(),
 }).strict();
 
@@ -104,7 +106,7 @@ function encode(value: unknown) {
   return strToU8(JSON.stringify(value));
 }
 
-/** O primeiro formato usa ZIP sem compactação para limitar o custo de leitura. */
+/** Conservar o formato 1 sempre que couber. O formato 2 aceita Deflate com expansão limitada. */
 export async function writeProject(value: unknown): Promise<Uint8Array> {
   const project = parseProject(value);
   const payload = {
@@ -117,7 +119,15 @@ export async function writeProject(value: unknown): Promise<Uint8Array> {
     const bytes = payload[name];
     files[name] = { size: bytes.length, sha256: await sha256(bytes) };
   }
-  const bytes = zipSync({ "manifest.json": encode({ schemaVersion: 1, files }), ...payload }, { level: 0 });
+  const rawSize=names.reduce((size,key)=>size+payload[key].length,0);
+  const mtime=new Date(2000,0,1);
+  if (rawSize<=maxBytes) {
+    const plain=zipSync({ "manifest.json": encode({ schemaVersion:1, files }), ...payload },{level:0,mtime});
+    if (plain.length<=maxBytes) return plain;
+  }
+  const header=encode({schemaVersion:2,files});
+  if(rawSize+header.length>maxProjectBytes) throw new Error("O projeto expandido ultrapassa 16 MiB.");
+  const bytes=zipSync({"manifest.json":[header,{level:0}], ...payload},{level:6,mtime});
   if (bytes.length > maxBytes) throw new Error("O projeto ultrapassa 8 MiB.");
   return bytes;
 }
@@ -130,53 +140,32 @@ export async function readProject(input: Uint8Array): Promise<ReadResult> {
   if (input.length < 22 || input.length > maxBytes) throw new Error("Tamanho de projeto inválido.");
   // Uma cópia explícita também isola Buffer do Node, cujo slice compartilha memória.
   const bytes = new Uint8Array(input);
-  const seen = new Set<string>();
-  let total = 0;
-
-  // Ler somente o manifesto até saber qual contrato aplicar aos demais arquivos.
-  const { "manifest.json": header } = unzipSync(bytes, {
-    filter(entry) {
-      total += entry.originalSize;
-      if (seen.size >= 64 || seen.has(entry.name) || total > maxBytes) {
-        throw new Error("Estrutura ZIP inválida.");
-      }
-      seen.add(entry.name);
-      if (entry.name !== "manifest.json") return false;
-      if (entry.compression !== 0 || entry.size !== entry.originalSize || entry.size > 16384) {
-        throw new Error("Manifesto incompatível.");
-      }
-      return true;
-    },
-  });
-  if (!header) throw new Error("Manifesto ausente.");
-  const raw = decode(header);
+  const entries=directory(bytes,{maxBytes,maxEntries:64,maxExpandedBytes:maxProjectBytes});
+  const head=entries.get("manifest.json");
+  if(!head) throw new Error("Manifesto ausente.");
+  if(head.method!==0 || head.size>16384) throw new Error("Manifesto incompatível.");
+  const raw=decode(extract(head));
   const { schemaVersion } = z.object({ schemaVersion: z.number().int().positive().safe() }).parse(raw);
-  if (schemaVersion !== 1) {
-    return { status: "unsupported", bytes,
-      message: "Versão " + schemaVersion + " incompatível. Arquivo original preservado." };
+  if (schemaVersion !== 1 && schemaVersion !== 2) {
+    return {status:"unsupported",bytes,
+      message:"Versão "+schemaVersion+" incompatível. Arquivo original preservado."};
   }
-
-  const { files } = manifest.parse(raw);
-  const allowed = new Set<string>(names);
-  const entries = unzipSync(bytes, {
-    filter(entry) {
-      if (entry.name === "manifest.json") return false;
-      if (!allowed.has(entry.name) || entry.compression !== 0 || entry.size !== entry.originalSize) {
-        throw new Error("Entrada ZIP incompatível com o formato 1.");
-      }
-      return true;
-    },
-  });
-  for (const name of names) {
-    const entry = entries[name];
-    if (!entry || entry.length !== files[name].size || await sha256(entry) !== files[name].sha256) {
-      throw new Error("Falha de integridade em " + name);
-    }
+  const {files}=manifest.parse(raw);
+  if(entries.size!==names.length+1) throw new Error("Estrutura ZIP inválida.");
+  const data={} as Record<(typeof names)[number],Uint8Array>;
+  for(const name of names) {
+    const member=entries.get(name);
+    if(!member || member.size!==files[name].size) throw new Error("Falha de integridade em "+name);
+    if(schemaVersion===1 && member.method!==0)
+      throw new Error("Entrada ZIP incompatível com o formato 1.");
+    const item=extract(member);
+    if(await sha256(item)!==files[name].sha256) throw new Error("Falha de integridade em "+name);
+    data[name]=item;
   }
   const project = parseProject({
-    score: decode(entries["score.json"]!),
-    layouts: decode(entries["layouts.json"]!),
-    instruments: decode(entries["instruments.json"]!),
+    score: decode(data["score.json"]!),
+    layouts: decode(data["layouts.json"]!),
+    instruments: decode(data["instruments.json"]!),
   });
   return { status: "ok", project };
 }
