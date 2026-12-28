@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Project } from "../core/archive";
 import type { Staff } from "../core/model";
 import { layoutFor, type SystemRow } from "../layout/part";
@@ -22,6 +22,55 @@ type Props = {
   onInstrument: () => void;
 };
 
+type SlotProps = {
+  index:number;
+  className:string;
+  style:CSSProperties;
+  deferred:boolean;
+  selected:boolean;
+  rows:SystemRow[];
+  children:()=>ReactNode;
+};
+
+/** Guarda o espaço das folhas fora da tela. A impressão sempre monta a obra inteira. */
+function PageSlot({index,className,style,deferred,selected,rows,children}:SlotProps) {
+  const ref=useRef<HTMLElement>(null);
+  const [near,setNear]=useState(index===0);
+  const [focus,setFocus]=useState(false);
+  const [measured,setMeasured]=useState(0);
+  const mounted=!deferred || near || selected || focus;
+  useLayoutEffect(()=>{
+    if (!deferred) return;
+    const node=ref.current!;
+    if (typeof IntersectionObserver==="undefined") {
+      setNear(true);
+      return;
+    }
+    const observer=new IntersectionObserver(entries=>{
+      const entry=entries.at(-1);
+      if (!entry) return;
+      if (!entry.isIntersecting) {
+        const height=node.getBoundingClientRect().height;
+        if (height>0) setMeasured(height);
+      }
+      setNear(entry.isIntersecting);
+    },{root:node.closest(".workspace"),rootMargin:"120px 0px"});
+    observer.observe(node);
+    return ()=>observer.disconnect();
+  },[deferred]);
+  const last=rows.at(-1)!;
+  return <article ref={ref} className={className} aria-label={"Página "+(index+1)}
+    data-first-bar={rows[0]!.start+1} data-last-bar={last.start+last.measures.length}
+    tabIndex={mounted?undefined:0}
+    onFocusCapture={()=>{ if (deferred) setFocus(true); }}
+    onBlurCapture={event=>{
+      if (!event.currentTarget.contains(event.relatedTarget)) setFocus(false);
+    }}
+    style={!mounted && measured?{...style,height:measured}:style}>
+    {mounted?children():<span className="folio">{index+1}</span>}
+  </article>;
+}
+
 export function ScoreSheet({
   project:p,pages,partId,active,selected,cursor,voice,printing,onPick,onStaff,onTitle,onInstrument,
 }: Props) {
@@ -43,7 +92,12 @@ export function ScoreSheet({
   return <>
     {printing && <style>{"@page { size: "+width+"mm "+height+"mm; margin:0 }"}</style>}
     {pages.map((rows, index) => (
-      <article className={"paper"+(multi ? " grade" : "")+(printing?" proof":"")} style={style} key={index} aria-label={"Página "+(index+1)}>
+      <PageSlot key={index} index={index} rows={rows} style={style}
+        className={"paper"+(multi ? " grade" : "")+(printing?" proof":"")}
+        deferred={!printing && pages.length>4}
+        selected={Boolean(cursor && rows.some(row=>row.staves.some(s=>s.measures.some(m=>
+          m.voices.some(v=>v.id===cursor.voiceId)))))}>
+        {()=><>
         {index === 0 ? <div className="score-title">
           <button className="piece" onClick={onTitle}>{p.score.title}</button>
           <button className="instrument" onClick={onInstrument}>
@@ -80,7 +134,8 @@ export function ScoreSheet({
           })}
         </div>
         <span className="folio">{layout.footer && layout.footer + " · "}{index + 1}</span>
-      </article>
+        </>}
+      </PageSlot>
     ))}
   </>;
 }

@@ -496,7 +496,14 @@ export function App({ account, interrupted }: { account: Account | null; interru
     const events = notesOf(p, voice, pos.voiceId),
       index = events.findIndex((e) => e.id === point.e.id);
     const next = events[index + direction];
-    if (next) select(selectedPosition(p, next.id));
+    if (next) {
+      select(selectedPosition(p, next.id));
+      requestAnimationFrame(()=>{
+        workspace.current?.querySelector(".staff-selection line")?.scrollIntoView({
+          block:"nearest", inline:"nearest", behavior:"instant",
+        });
+      });
+    }
   }
   useEffect(() => {
     const beginPrint = () => flushSync(() => setPrinting(true));
