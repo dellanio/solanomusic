@@ -1,4 +1,5 @@
 import type { Project } from "../archive";
+import { resolveMix, type PlaybackOptions } from "./mix";
 import { ppq, timeline } from "./timeline";
 
 type MidiEvent = { at: number; data: number[] };
@@ -32,9 +33,14 @@ function label(name: string): MidiEvent {
   return { at: 0, data: [255, 3, ...vlq(bytes.length), ...bytes] };
 }
 
+type MidiOptions = Pick<PlaybackOptions, "linear" | "parts" | "startMeasure" | "endMeasure">;
+
 /** Standard MIDI File tipo 1, uma faixa por parte, com canal independente por voz. */
-export function midiBytes(p: Project, options: { linear?: boolean } = {}): Uint8Array<ArrayBuffer> {
-  const { tracks, tempos, ticks, meters } = timeline(p, 0, options.linear);
+export function midiBytes(p: Project, options: MidiOptions = {}): Uint8Array<ArrayBuffer> {
+  const mix = resolveMix(p, {}, "full", options.parts);
+  const { tracks, tempos, ticks, meters } = timeline(
+    p, options.startMeasure, options.linear, mix, options.endMeasure,
+  );
   const count = tracks.length + 1;
   const bytes = [77, 84, 104, 100, 0, 0, 0, 6, 0, 1, count >> 8, count & 255, ppq >> 8, ppq & 255];
   const conductor = [label(p.score.title)];

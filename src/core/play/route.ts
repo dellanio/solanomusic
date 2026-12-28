@@ -147,17 +147,32 @@ export function expandRoute(score: Score, limit = 16384): number[] {
   return ordered(writtenBars(score, 96), limit);
 }
 
-export function performanceBars(score: Score, bpm: number, start: number, linear: boolean) {
+export function performanceBars(
+  score: Score, bpm: number, start: number, linear: boolean, endMeasure?: number,
+) {
   const bars = writtenBars(score, bpm);
   if (!Number.isInteger(start) || start < 0 || start >= bars.length) {
     throw new RangeError("Escolha um compasso válido para começar.");
   }
+  if (endMeasure !== undefined && (!Number.isInteger(endMeasure) || endMeasure < start || endMeasure >= bars.length)) {
+    throw new RangeError("Escolha um compasso final válido para o trecho.");
+  }
   const indices = linear ? bars.map((_, i) => i) : ordered(bars, 16384);
   const from = indices.indexOf(start);
   if (from < 0) invalid(start, "fora da ordem de execução. Escolha a execução linear.");
+  // Limites inclusivos. Não se conectam trechos separados por um salto
+  // para fora da seleção, mesmo que a rota volte a entrar mais tarde.
+  const selected = indices.slice(from);
+  if (endMeasure !== undefined) {
+    const exit = selected.findIndex(i => i < start || i > endMeasure);
+    if (exit >= 0) selected.length = exit;
+    if (!selected.includes(endMeasure)) {
+      invalid(endMeasure, "o salto sai do trecho antes do fim. Escolha a execução linear.");
+    }
+  }
   let previous = -1;
   const played = new Map<number, number>();
-  return indices.slice(from).map(index => {
+  return selected.map(index => {
     const bar = bars[index]!;
     if (previous < 0 || index <= previous) bpm = played.get(index) ?? bar.bpm;
     else bpm = bar.tempo ?? bpm;

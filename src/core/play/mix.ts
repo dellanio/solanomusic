@@ -14,6 +14,8 @@ export type PlaybackOptions = {
   light?: boolean;
   linear?: boolean;
   startMeasure?: number;
+  endMeasure?: number;
+  parts?: string[];
 };
 
 type SoundProfile = Project["instruments"][number] & {
@@ -62,11 +64,22 @@ function level(value: number | undefined, fallback: number, minimum: number) {
 }
 
 /** A saída completa ignora o estado transitório do ensaio, inclusive a escolha de timbre. */
-export function resolveMix(p: Project, mix: Mix = {}, scope: "full" | "current" = "full") {
+export function resolveMix(
+  p: Project,
+  mix: Mix = {},
+  scope: "full" | "current" = "full",
+  parts: string[] = [],
+) {
+  const selected = new Set(parts);
+  const known = new Set(p.score.parts.map(part => part.id));
+  for (const id of selected) {
+    if (!known.has(id)) throw new Error("A parte escolhida não pertence ao projeto.");
+  }
   const settings = (id: string) =>
     scope === "current" && Object.hasOwn(mix, id) ? mix[id] : undefined;
   const solo = p.score.parts.some(part => settings(part.id)?.solo);
   return p.score.parts.flatMap(part => {
+    if (selected.size && !selected.has(part.id)) return [];
     const strip = settings(part.id);
     if (strip?.mute || (solo && !strip?.solo)) return [];
     const volume = level(strip?.volume, 1, 0);

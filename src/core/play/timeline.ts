@@ -104,8 +104,14 @@ function voiceLine(staff: Measure[], ordinal: number, program: number, runs: Run
 }
 
 /** Relógio único de MIDI, ensaio e áudio final. Só arredonda os limites absolutos. */
-export function timeline(p: Project, start = 0, linear = false, mix: MixPart[] = resolveMix(p)) {
-  const bars = performanceBars(p.score, p.layouts.bpm ?? 96, start, linear);
+export function timeline(
+  p: Project,
+  start = 0,
+  linear = false,
+  mix: MixPart[] = resolveMix(p),
+  endMeasure?: number,
+) {
+  const bars = performanceBars(p.score, p.layouts.bpm ?? 96, start, linear, endMeasure);
   const meters: { at: number; meter: Fraction }[] = [];
   const tempos: { at: number; bpm: number }[] = [];
   const runs: Run[] = [];

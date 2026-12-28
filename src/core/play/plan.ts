@@ -43,9 +43,9 @@ function clock(tempos: { at: number; bpm: number }[]) {
 
 /** Plano puro em segundos. A amplitude de pico é gain × velocity / 127. */
 export function audioPlan(p: Project, options: PlaybackOptions = {}) {
-  const mix = resolveMix(p, options.mix, options.scope);
+  const mix = resolveMix(p, options.mix, options.scope, options.parts);
   if (!mix.length) throw new Error("A mixagem está em silêncio. Revise os solos, os mudos e os volumes.");
-  const { tracks, tempos, ticks } = timeline(p, options.startMeasure, options.linear, mix);
+  const { tracks, tempos, ticks } = timeline(p, options.startMeasure, options.linear, mix, options.endMeasure);
   const missing = tracks.filter(t => t.sound === "none" && t.voices.length).map(t => t.name);
   if (missing.length && !options.light) {
     throw new Error("Sem timbre para " + missing.join(", ") + ". Escolha um substituto ou exclua a parte da mistura atual.");
