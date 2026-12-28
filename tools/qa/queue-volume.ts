@@ -80,7 +80,10 @@ async function measure(size: Profile) {
   for (const revision of [1, 2]) {
     const operationId = "controle-" + revision;
     project.score.revision = revision;
-    if (revision === 2) project.layouts.bpm++;
+    if (revision === 2) {
+      assert(project.layouts.bpm !== undefined);
+      project.layouts.bpm++;
+    }
     const receipt = await scores.save(uid, scoreId, { project, base: revision - 1, operationId });
     assert.equal(receipt.revision, revision);
     const repo = path + "/revisions/" + revision;
