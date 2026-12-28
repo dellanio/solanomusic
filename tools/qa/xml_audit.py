@@ -260,16 +260,26 @@ def inspect_reader(source):
     nodes = mei.xpath("//*[local-name()='music']//*")
     counts = Counter(etree.QName(e).localname for e in nodes if isinstance(e.tag, str))
     played = mido.MidiFile(file=BytesIO(base64.b64decode(reader.renderToMIDI())))
-    attacks = []
-    tempos = []
+    attacks, spans, tempos = [], [], []
     for track in played.tracks:
         tick = 0
+        active = {}
         for event in track:
             tick += event.time
             if event.type == "set_tempo":
                 tempos.append([tick, event.tempo])
+            if event.type not in ("note_on", "note_off"):
+                continue
+            key = (event.note, event.channel + 1)
             if event.type == "note_on" and event.velocity:
-                attacks.append([tick, event.note, event.channel + 1])
+                attacks.append([tick, *key])
+                active.setdefault(key, []).append(tick)
+            else:
+                require(active.get(key), f"{source.name} com liberação sem ataque em {tick}")
+                start = active[key].pop(0)
+                require(start < tick, f"{source.name} com nota sem duração em {tick}")
+                spans.append([start, tick, *key])
+        require(not any(active.values()), source.name + " com nota sem liberação")
     return {
         "pages": pages,
         "mei": {k: counts[k] for k in (
@@ -280,6 +290,7 @@ def inspect_reader(source):
         "tablature": [[e.get("tab.course"), e.get("tab.fret")] for e in mei.xpath("//*[@tab.fret]")],
         "ppq": played.ticks_per_beat,
         "attacks": sorted(attacks),
+        "spans": sorted(spans),
         "tempos": tempos,
     }
 
@@ -292,25 +303,34 @@ def reader_differences(name, data):
             warnings.append({"field": label, "expected": expected, "observed": actual})
 
     mei = data["mei"]
+    ppq = data["ppq"]
+    starts = [t for t, _, _ in data["attacks"]]
     if name == "ornamentos":
+        compare("pitches", [key for _, key, _ in data["attacks"]], [67, 62, 64, 65, 67, 69, 72])
+        compare("pulses", starts[:1] + starts[2:], [0, ppq // 3, 2 * ppq // 3, ppq, 3 * ppq, 4 * ppq])
+        require(len(starts) == 7 and 0 < starts[1] < ppq // 3, "Apojatura fora da primeira tercina")
         for key in ("tuplet", "trill", "mordent", "turn"):
             compare(key, mei[key], 1)
         compare("grace", data["grace"], 1)
     if name == "versos":
+        compare("pulses", starts, [n * ppq for n in (0, 0, 2, 3, 4, 4, 5, 7)])
         compare("slur", mei["slur"], 2)
         compare("tie", mei["tie"], 1)
         compare("lyrics", sorted(data["lyrics"]), sorted(["Ne", "ve", "Luz", "Sol", "a", "zul"]))
     if name == "quintina":
+        compare("pulses", starts, [n * ppq // 5 for n in (0, 0, 1, 3, 4, 10, 15, 20, 20, 25, 35)])
         compare("tuplet", mei["tuplet"], 1)
     if name in ("cordas", "diagrama"):
         compare("tab.course/tab.fret", sorted(data["tablature"]), [["1", "0"], ["2", "8"], ["4", "10"]])
     if name == "bateria":
         compare("grace", data["grace"], 1)
+        compare("channels", [c for _, _, c in data["attacks"]], [10] * 6)
+        compare("pulses", starts[:2] + starts[3:], [0, 0, ppq, 2 * ppq, 3 * ppq])
+        require(len(starts) == 6 and 0 < starts[2] < ppq, "Apojatura fora do primeiro golpe")
     if name == "forma":
         compare("route", [event[1] for event in data["attacks"]], ROUTE)
         compare("pulses", [event[0] for event in data["attacks"]], [4 * data["ppq"] * i for i in range(len(ROUTE))])
     if name == "andamento":
-        ppq = data["ppq"]
         tempos = data["tempos"]
         require(tempos and tempos[0] == [0, 500000] and tempos[-1][1] == 750000, "Extremos do metrônomo no leitor")
         compare("pulses", [event[0] for event in data["attacks"]], [0, 4 * ppq, 8 * ppq])
@@ -331,20 +351,25 @@ def reader_differences(name, data):
     return warnings
 
 
-def tab_probes(schema):
+def tab_probes(schemas):
     comparison = []
     for label, capo, offset in (("base", 0, 0), ("oitava", 0, 12), ("capo", 2, 0), ("ambos", 2, 12)):
         path = OUT / ("cordas.musicxml" if label == "ambos" else f"cordas-{label}.musicxml")
         doc = parse(path.read_bytes())
-        schema.assertValid(doc)
+        schemas["musicxml"].assertValid(doc)
+        packed = path.with_suffix(".mxl")
+        check_package(packed.read_bytes(), path.read_bytes(), schemas["container"])
         data = inspect_reader(path)
+        other = inspect_reader(packed)
+        require(data == other, "TAB diferente no MXL em " + label)
         expected = [60 + capo, 64 + capo, 67 + capo]
         pitches = [event[3] for event in timeline(doc)[0][0]]
         require(pitches == expected, "Altura de controle da TAB em " + label)
         require([pitch(e) for e in doc.xpath("//pitch")] == [n + offset for n in expected], "Escrita da TAB")
         observed = sorted(a[1] for a in data["attacks"])
         comparison.append({"label": label, "capo": capo, "writtenOffset": offset,
-                           "expected": expected, "observed": observed, "positions": data["tablature"]})
+                           "expected": expected, "observed": observed, "positions": data["tablature"],
+                           "mxlObserved": sorted(a[1] for a in other["attacks"]), "sameFormats": data == other})
         print("SM_XML TAB", json.dumps(comparison[-1]), flush=True)
     return comparison
 
@@ -394,7 +419,12 @@ def audit():
         def reader():
             data = inspect_reader(xml)
             record["verovio"] = data
-            require(inspect_reader(mxl) == data, "Leituras distintas de XML e MXL")
+            packed_data = inspect_reader(mxl)
+            record["verovioMxl"] = packed_data
+            changed = [field for field in data if data[field] != packed_data[field]]
+            record["formatDifferences"] = changed
+            print("SM_XML FORMATOS", name, len(data["spans"]), len(packed_data["spans"]), changed, flush=True)
+            require(not changed, "Leituras distintas de XML e MXL em " + ", ".join(changed))
             mei = data["mei"]
             require(mei["measure"] == len(expected[0]), "Quantidade de compassos no destino")
             require(mei["note"] == sum(e[3] is not None for part in expected for bar in part for e in bar),
@@ -421,7 +451,7 @@ def audit():
         check("reader", reader)
 
     def compare_tab():
-        probes = tab_probes(schemas["musicxml"])
+        probes = tab_probes(schemas)
         result["tabComparison"] = probes
         for sample in probes:
             require(sample["positions"] == [["4", "10"], ["1", "0"], ["2", "8"]], "Digitação do leitor")

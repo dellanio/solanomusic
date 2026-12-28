@@ -76,9 +76,12 @@ for (const [suffix, capo, offset] of [["base", 0, 0], ["oitava", 0, 12], ["capo"
   assert(event.kind === "note");
   event.midi = 60 + capo;
   event.extra = [64 + capo, 67 + capo];
-  const { bytes } = writeXml(project);
-  const again = readXml(bytes).project.score.parts[0]!.measures[0]!.voices[0]!.events[0]!;
-  assert(again.kind === "note");
-  assert.deepEqual([again.midi, again.extra, again.tab, again.extraTabs], [event.midi, event.extra, event.tab, event.extraTabs]);
-  writeFileSync(directory + "/cordas-" + suffix + ".musicxml", bytes);
+  for (const format of ["musicxml", "mxl"] as const) {
+    const { bytes } = writeXml(project, format);
+    const again = readXml(bytes).project.score.parts[0]!.measures[0]!.voices[0]!.events[0]!;
+    assert(again.kind === "note");
+    assert.deepEqual([again.midi, again.extra, again.tab, again.extraTabs],
+      [event.midi, event.extra, event.tab, event.extraTabs]);
+    writeFileSync(directory + "/cordas-" + suffix + "." + format, bytes);
+  }
 }
