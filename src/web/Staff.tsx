@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type DragEvent, type KeyboardEvent, type Mouse
 import type { Measure, Voice } from "../core/model";
 import { dragNote, type MoveNote } from "./input/noteDrag";
 import { compare, sum, type Fraction } from "../core/time";
+import { isSpacer } from "../layout/piano";
 import { beatAt, pitchAt } from "./engrave";
 import { byId } from "./catalog";
 import type { Instrument } from "../core/instruments/profile";
@@ -204,10 +205,18 @@ export function Staff(props: StaffProps) {
     if (e.key !== "Enter" || !row.current || e.repeat) return;
     const { cursor, voice, offset, onPick } = props;
     const { areas } = row.current;
-    const area = areas.find((a) => a.measure.voices[voice]?.id === cursor?.voiceId) ?? areas[0];
+    // A nota transferida mantém a voz da mão de origem, mesmo ao lado
+    // de outra voz no mesmo instante. Ignorar as pausas só de desenho.
+    const active = cursor && areas.find(a=>a.measure.voices.some(v=>{
+      if (v.id!==cursor.voiceId) return false;
+      const item=eventAt(v,cursor.start);
+      return item && !isSpacer(item);
+    }));
+    const area = active ?? areas[0];
     if (!area) return;
-    const line = area.measure.voices[voice] ?? area.measure.voices[0]!;
-    const start: Fraction = cursor?.voiceId === line.id ? cursor.start : [0, 1];
+    const line = active?.measure.voices.find(v=>v.id===cursor?.voiceId)
+      ?? area.measure.voices[voice] ?? area.measure.voices[0]!;
+    const start: Fraction = active && cursor ? cursor.start : [0, 1];
     const event = eventAt(line, start);
     if (!event) return;
     e.preventDefault();
