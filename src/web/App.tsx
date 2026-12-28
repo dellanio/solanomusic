@@ -259,7 +259,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [entryMode,setEntryMode]=useState<EntryMode>("write");
   const [firstTouch,setFirstTouch]=useState<Position|null>(null);
   const extension=useRef<{anchor:Position;tip:Position}|null>(null);
+  const readingAt=useRef<Position|null>(pos);
   function mode(value:EntryMode) {
+    readingAt.current=null;
     extension.current=null;
     setFirstTouch(null);
     setEntryMode(value);
@@ -576,9 +578,11 @@ export function App({ account, interrupted }: { account: Account | null; interru
       if (cmd) choose(cmd, pos.ids.includes(eventId) && pos.ids.length > 1 ? pos : dest, midi);
       return;
     }
-    // Enter lê a posição atual. A altura do ponteiro só existe no clique
-    // ou toque e não deve ser usada para gravar uma nota pelo teclado.
-    if (keyboard && !extend && entryMode!=="range") {
+    // Ler uma pausa com as setas não arma a escrita. N ou o comando
+    // Escrever volta a permitir a entrada explícita com Enter.
+    const reading=readingAt.current===pos && voiceId===pos.voiceId && eventId===point.e.id;
+    if (keyboard && !extend && entryMode!=="range" &&
+        (reading || (entryMode==="select" && pos.ids.includes(eventId)))) {
       if (voiceId!==pos.voiceId || eventId!==point.e.id) select(dest);
       open("events");
       return;
@@ -624,6 +628,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   // diálogo antes de devolver o teclado ao ponto de leitura.
   useLayoutEffect(()=>{
     if (!focusCursor.current || panel || printing) return;
+    readingAt.current=pos;
     let disposed=false;
     const origin=document.activeElement;
     const restore=()=>{

@@ -406,10 +406,13 @@ export function Palette({
     } else {
       changeTab(next);
       if(tabRequest?.focus) {
-        tabs.current?.querySelectorAll("button")[categories.indexOf(next)]?.focus({preventScroll:true});
-        if(!tabs.current) requestAnimationFrame(()=>{
-          tabs.current?.querySelectorAll("button")[categories.indexOf(next)]?.focus({preventScroll:true});
-        });
+        const focusTab=()=>{
+          const button=tabs.current?.querySelectorAll("button")[categories.indexOf(next)];
+          button?.focus({preventScroll:true});
+          button?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+        };
+        if(tabs.current) focusTab();
+        else requestAnimationFrame(focusTab);
       }
     }
   },[tabRequest?.seq,tabRequest?.tab,tabRequest?.term,tabRequest?.focus]);
