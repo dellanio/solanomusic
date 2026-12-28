@@ -32,7 +32,7 @@ function strike(bar:Measure,inst:Instrument,id:string) {
 }
 const revised = {
   id:"open", name:"Chimbal de ensaio", input:59, midi:54, line:5,
-  head:"DI", voice:3, stem:"down",
+  head:"SQ", voice:3, stem:"down",
 } satisfies KitHit;
 
 test("M09 · ensaia todas as técnicas do catálogo sem gravar nem duplicar a chave",()=>{
@@ -80,14 +80,14 @@ test("SM-38 · personaliza só a parte escolhida, mantém a âncora e usa a nova
   expect(p.instruments.find(i=>i.id==="kit")).toEqual(profile("kit"));
   expect(saved).toMatchObject({low:36,absoluteLow:36,high:54,absoluteHigh:54});
   expect(resolveHit(saved,5,"X").midi).toBe(42);
-  expect(resolveHit(saved,5,"DI").midi).toBe(54);
+  expect(resolveHit(saved,5,"SQ").midi).toBe(54);
   expect(()=>hitByInput(saved,46)).toThrow();
   const original=before.score.parts[0]!.measures[0]!.voices[0]!.events[0]!;
-  expect(part.measures[0]!.voices[0]!.events[0]).toEqual({...original,midi:54,head:"DI"});
+  expect(part.measures[0]!.voices[0]!.events[0]).toEqual({...original,midi:54,head:"SQ"});
   const bar=part.measures[1]!;
   const pos=stepInput(p,{voiceId:bar.voices[0]!.id,start:[0,1],ids:[]},[0x99,59,99],defaults);
   expect(pos?.voiceId).toBe(bar.voices[2]!.id);
-  expect(bar.voices[2]!.events[0]).toMatchObject({midi:54,head:"DI",stem:"down",hit:"open"});
+  expect(bar.voices[2]!.events[0]).toMatchObject({midi:54,head:"SQ",stem:"down",hit:"open"});
   expect(bar.voices[0]!.events[0]!.kind).toBe("rest");
   expect(await readProject(await writeProject(p))).toEqual({status:"ok",project:p});
 });

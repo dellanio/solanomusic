@@ -50,7 +50,7 @@ test("SM-38 · legenda, pré-escuta e edição isolada da bateria em 360 px",()=
   expect(await current(page)).toEqual(before);
   await field("hitAction").selectOption("edit");
   await field("hitName").fill("Chimbal de ensaio");
-  await field("hitHead").selectOption("DI");
+  await field("hitHead").selectOption("SQ");
   await field("hitMidi").fill("54");
   await field("hitInput").fill("42");
   expect(await panel.innerText()).toMatch(/entrada.*diferente|entrada.*usada/i);
@@ -79,10 +79,10 @@ test("SM-38 · legenda, pré-escuta e edição isolada da bateria em 360 px",()=
   const part=after.score.parts[0]!;
   expect(part.instrumentId).not.toBe("kit");
   expect(after.instruments.find(i=>i.id===part.instrumentId)?.kit).toContainEqual({
-    id:"open",name:"Chimbal de ensaio",line:5,head:"DI",input:59,midi:55,voice:3,stem:"down",
+    id:"open",name:"Chimbal de ensaio",line:5,head:"SQ",input:59,midi:55,voice:3,stem:"down",
   });
   const event=part.measures[0]!.voices[0]!.events[0]!;
-  expect(event).toEqual({...before.score.parts[0]!.measures[0]!.voices[0]!.events[0],head:"DI",midi:55});
+  expect(event).toEqual({...before.score.parts[0]!.measures[0]!.voices[0]!.events[0],head:"SQ",midi:55});
   await page.reload();
   await page.locator('.staff [data-event-id="'+event.id+'"]').first().waitFor({state:"attached"});
   await button(page,"Mapa de percussão").click();
