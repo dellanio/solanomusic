@@ -629,11 +629,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 12 13 14 15 39 47 48 56
 
 - **Aceite** — Usar leitor de tela, teclado e um único toque sem arrastar. Concluir os cinco fluxos com foco visível, rótulos em português e zoom de 200%. Registrar exceções.
-- **Testes** — axe-core, leitura da pauta, atalhos, quatro larguras e toque no Chromium
-- **Resultado** — A conferência automática passou após corrigir a largura das abas, o nome do controle de leitura e o retorno do foco. Falta validação assistiva manual.
-- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
-- **Pendências** — O Chrome com toque emulado não substitui NVDA, VoiceOver, TalkBack, testes a 200% com tecnologia assistiva ou avaliação pelos participantes.
-- **Próxima ação** — Concluir auditoria manual dos cinco fluxos e da matriz de aparelhos.
+- **Testes** — Teclado e toque em orientações distintas, 25 estados axe, folha, adaptação e MIDI a 200%.
+- **Resultado** — Em 512 × 384 a área de pauta cresceu de 1 para 105 px. Em 480 × 320 de 0 para 66 px. Sem violações automatizadas nos 25 estados. Os 104 testes da interface passaram.
+- **Evidências, commit e PR** — [Registro](acessibilidade.md) · [CI 52299169995](https://github.com/dellanio/solanomusic/actions/runs/52299169995) · commit [707990d7](https://github.com/dellanio/solanomusic/commit/707990d7e22c1956af4409acfe89708ba7532bc4) · [PR #25](https://github.com/dellanio/solanomusic/pull/25)
+- **Pendências** — 15 estados requerem conferência manual de contraste. A navegação entre sistemas e as extremidades do inspetor precisam de correção. Faltam leitores de tela e aparelhos físicos.
+- **Próxima ação** — Repetir o foco em mudanças de sistema e a bateria com NVDA, VoiceOver e TalkBack.
 
 ## 58 · Medir resposta
 

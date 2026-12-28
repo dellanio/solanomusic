@@ -389,7 +389,7 @@ kbd {
   font-size: 14px;
   font-weight: 530;
   gap: 10px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 16px;
   border-radius: 22px;
 }
@@ -641,6 +641,7 @@ dialog dd {
   }
   .workspace {
     bottom: 102px;
+    scroll-padding-block:min(12px,5%);
   }
   .tray-open .workspace {
     bottom: calc(102px + var(--tray-height));
@@ -777,23 +778,56 @@ dialog dd {
     padding-inline: 5px;
   }
 }
-@media (max-height: 530px) and (max-width: 920px) {
+@media screen {
+  .workspace .paper:not(.proof) .part-name { min-width:44px; }
+}
+@media screen and (max-width:540px) and (min-height:660px) {
+  /* Dar espaço à troca entre altura escrita e som real acima da pauta. */
+  .tray-open:has(.score-strip) { --tray-height:min(40dvh,360px); }
+}
+@media screen and (max-height: 600px) and (min-width: 480px) and (max-width: 920px) {
   :root {
     --bar: 54px;
-    --tray-height: 47dvh;
+    --tray-height: clamp(136px,42dvh,200px);
   }
-  .topbar {
-    display: flex;
+  .topbar { display:flex; gap:4px; padding-inline:6px; }
+  .brand-zone,.top-actions { flex:none; gap:0; }
+  .save-state { display:none; }
+  .toolbar { gap:0; border:0; }
+  .toolbar .transport { margin:0; }
+  .toolbar .bpm { padding-inline:4px; }
+  .workspace { bottom:64px; }
+  .tray-open .workspace { bottom:calc(64px + var(--tray-height)); }
+  /* Reservar o início da barra inferior para ler e alterar a posição. */
+  .rail { padding-left:150px; }
+  .editor .statusbar, .editor.tray-open.top-tray .statusbar {
+    left:0;
+    right:auto;
+    bottom:0;
+    width:150px;
+    height:64px;
+    z-index:18;
   }
-  .toolbar {
-    display: none;
+  .statusbar .position {
+    width:100%;
+    flex-wrap:wrap;
+    gap:0 5px;
+    line-height:1.25;
+    font-size:12px;
   }
-  .statusbar {
-    display: none;
-  }
-  .tray-open .workspace {
-    bottom: calc(64px + var(--tray-height));
-  }
+  .position span:first-child { width:100%; }
+  .position span:nth-child(2):before { content:none; }
+}
+@media screen and (max-height:600px) and (min-width:480px) and (max-width:690px) {
+  .brand-zone .brand span, .primary.export svg { display:none; }
+}
+@media screen and (max-height:600px) and (min-width:480px) and (max-width:539px) {
+  /* Parar e Avançar substituem o andamento durante a reprodução. */
+  .topbar { gap:0; padding-inline:3px; }
+  .toolbar .rule { display:none; }
+  .primary.export { padding-inline:5px; }
+  .toolbar .bpm svg { display:none; }
+  .rail button { font-size:12px; }
 }
 @media screen and (min-width: 921px) {
   .editor:has(.sm-palette[data-side="right"]) {

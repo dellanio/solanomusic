@@ -640,18 +640,31 @@ export function App({ account, interrupted }: { account: Account | null; interru
     };
   }, []);
   useLayoutEffect(() => {
-    if(printing) return;
-    const id=requestAnimationFrame(()=>{
-      if (!workspace.current) return;
-      const selected=workspace.current.querySelector(".staff-selection line");
-      if(!selected) return;
-      const area=workspace.current.getBoundingClientRect();
-      const cursor=selected.getBoundingClientRect();
-      if(cursor.top-12<area.top || cursor.bottom+12>area.bottom)
-        selected.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
-    });
-    return ()=>cancelAnimationFrame(id);
-  },[mobile,desk.shortTray,desk.above,palette,printing,width]);
+    const space=workspace.current;
+    if(printing || !space) return;
+    let disposed=false, frame=0;
+    const reveal=()=>{
+      if (disposed) return;
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        const active=document.activeElement;
+        if (active && space.contains(active) && active!==space && !active.closest(".staff")) return;
+        const selected=space.querySelector(".staff-selection line");
+        if (!selected) return;
+        const area=space.getBoundingClientRect();
+        const cursor=selected.getBoundingClientRect();
+        if(cursor.top-12<area.top || cursor.bottom+12>area.bottom ||
+          cursor.left<area.left || cursor.right>area.right)
+          selected.scrollIntoView({block:mobile?"nearest":"center",inline:"nearest",behavior:"instant"});
+      });
+    };
+    // No primeiro desenho a pauta aguarda as fontes. Girar ou ampliar também
+    // pode mudar somente a altura disponível, sem alterar a largura da janela.
+    void document.fonts.ready.then(reveal);
+    const observer=new ResizeObserver(reveal);
+    observer.observe(space);
+    return ()=>{disposed=true;observer.disconnect();cancelAnimationFrame(frame);};
+  },[mobile,desk.shortTray,desk.above,palette,printing,width,zoom,p.score.id]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
