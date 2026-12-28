@@ -2,7 +2,9 @@ import { zipSync } from "fflate";
 import { writeProject, type Project } from "../../core/archive";
 import { mapStaffs } from "../../core/model";
 import { midiBytes } from "../../core/play/midi";
-import type { PlaybackOptions } from "../../core/play/mix";
+import { performanceBars } from "../../core/play/route";
+import { playbackWarnings } from "../../core/play/indications";
+import { resolveMix, type PlaybackOptions } from "../../core/play/mix";
 import { partView } from "../../layout/part";
 import { renderMp3 } from "../audio/encode";
 import { writeXml, writeXmlBlocks } from "./xml";
@@ -30,6 +32,15 @@ function splitExercises(p: Project):Project[] {
   });
 }
 
+export function soundNotes(p:Project,options:PlaybackOptions,mp3=false) {
+  const tracks=resolveMix(p,options.mix,options.scope,options.parts);
+  const bars=performanceBars(p.score,p.layouts.bpm??96,options.startMeasure??0,
+    Boolean(options.linear),options.endMeasure);
+  const warnings=playbackWarnings(p,bars,tracks.map(item=>item.partId));
+  if(mp3) warnings.unshift("Síntese aproximada, 44,1 kHz, estéreo, 192 kbit/s.");
+  return warnings;
+}
+
 export async function renderArtifact(f:Frozen): Promise<Artifact> {
   const {options:o,project:p}=f;
   const options:PlaybackOptions = {};
@@ -43,10 +54,10 @@ export async function renderArtifact(f:Frozen): Promise<Artifact> {
   }
   switch (o.format) {
     case "solano":return artifact(f,await writeProject(p));
-    case "midi":return artifact(f,midiBytes(p,options));
+    case "midi":return artifact(f,midiBytes(p,options),soundNotes(p,options));
     case "mp3": {
       if (!o.allowSubstitutes) throw new Error("Confirme a síntese aproximada.");
-      return artifact(f,renderMp3(p,options),["Síntese aproximada, 44,1 kHz, estéreo, 192 kbit/s."]);
+      return artifact(f,renderMp3(p,options),soundNotes(p,options,true));
     }
     case "musicxml":
     case "mxl": {

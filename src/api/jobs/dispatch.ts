@@ -2,7 +2,7 @@ import type { Project } from "../../core/archive";
 import { midiBytes } from "../../core/play/midi";
 import { partView } from "../../layout/part";
 import { renderMp3 } from "../../workers/audio/encode";
-import { artifact, freezeExport, renderArtifact, type OutputOptions } from "../../workers/export/artifact";
+import { artifact, freezeExport, renderArtifact, soundNotes, type OutputOptions } from "../../workers/export/artifact";
 import type { ExportRequest } from "./contracts";
 
 function selectedScore(project: Project, ids: string[]) {
@@ -25,9 +25,9 @@ export async function dispatch(project: Project, request: ExportRequest) {
       // Preservar a grade para não perder mudanças de andamento e sinais das partes omitidas.
       const playback = { ...request.options, parts };
       const frozen = { project, options, revision: revisionId, requestId: operationId };
-      if (format === "midi") return artifact(frozen, midiBytes(project, playback));
+      if (format === "midi") return artifact(frozen, midiBytes(project, playback), soundNotes(project, playback));
       if (!options.allowSubstitutes) throw new Error("Síntese aproximada não autorizada.");
-      return artifact(frozen, renderMp3(project, playback), ["Síntese aproximada, 44,1 kHz, estéreo, 192 kbit/s."]);
+      return artifact(frozen, renderMp3(project, playback), soundNotes(project, playback, true));
     }
     if (format === "musicxml" || format === "mxl") project = selectedScore(project, parts);
   }
