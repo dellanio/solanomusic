@@ -19,9 +19,12 @@ function shape(el:SVGGraphicsElement) {
     case "path": return el.getAttribute("d");
     case "polygon":
     case "polyline":return "M"+el.getAttribute("points")+(el.localName==="polygon"?"Z":"");
+    case "ellipse":
     case "circle": {
-      const start=n("cx")-n("r"),r=n("r");
-      return "M"+start+" "+n("cy")+"a"+r+" "+r+" 0 1 0 "+2*r+" 0a"+r+" "+r+" 0 1 0 "+(-2*r)+" 0Z";
+      const rx=el.localName==="circle"?n("r"):n("rx");
+      const ry=el.localName==="circle"?rx:n("ry");
+      const start=n("cx")-rx;
+      return "M"+start+" "+n("cy")+"a"+rx+" "+ry+" 0 1 0 "+2*rx+" 0a"+rx+" "+ry+" 0 1 0 "+(-2*rx)+" 0Z";
     }
     default: throw new Error("Confira o símbolo "+el.localName+" antes da impressão.");
   }
