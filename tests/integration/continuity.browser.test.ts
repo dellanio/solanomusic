@@ -1,0 +1,301 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import type { Page } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
+import { parseProject, readProject, writeProject } from "../../src/core/archive";
+import { createScore } from "../../src/web/music";
+import { startLocal } from "./continuity/environment";
+
+const dialog = (page: Page) => page.locator("dialog");
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const action = (page: Page, name: string) => dialog(page).getByRole("button", { name, exact: true });
+const revision = (page: Page, n: number) => page.locator(".cloud-trigger").getByText("Rev. " + n, { exact: true }).waitFor();
+
+async function login(page: Page, id: string) {
+  await page.evaluate(sub => sessionStorage.setItem("solano-teste", sub), id);
+  await button(page, "Conta e sincronização").click();
+  await dialog(page).getByRole("checkbox", { name: /Este aparelho é pessoal/ }).check();
+  await action(page, "Entrar com Google").click();
+  await dialog(page).getByText("Salvas na conta").waitFor();
+  await action(page, "Conta").click();
+  await dialog(page).getByText(id + "@example.test", { exact: true }).waitFor();
+  await action(page, "Biblioteca").click();
+}
+
+async function rename(page: Page, title: string) {
+  await button(page, "Renomear partitura").click();
+  await dialog(page).locator("input[name=value]").fill(title);
+  await action(page, "Confirmar").click();
+  await dialog(page).waitFor({ state: "hidden" });
+}
+
+async function download(page: Page) {
+  await button(page, "Conta e sincronização").click();
+  const [file] = await Promise.all([
+    page.waitForEvent("download"), action(page, "Baixar projeto editável").click(),
+  ]);
+  expect(file.suggestedFilename()).toMatch(/\.solano$/);
+  const bytes = await readFile(await file.path());
+  const opened = await readProject(bytes);
+  if (opened.status !== "ok") throw new Error("A cópia não é editável.");
+  await action(page, "Fechar").click();
+  return { bytes, project: opened.project };
+}
+
+async function importCopy(page: Page, bytes: Uint8Array) {
+  await page.locator("input[type=file]").setInputFiles({
+    name: "aula.solano", mimeType: "application/octet-stream", buffer: Buffer.from(bytes),
+  });
+}
+
+function study() {
+  const project = createScore("Cordas ligadas", "guitar", 3);
+  const measures = project.score.parts[0]!.measures;
+  project.layouts.breaks.push(measures[2]!.id);
+  project.layouts.overrides = [{
+    systemBreaks: [measures[1]!.id], pageBreaks: [measures[2]!.id], showTab: true,
+  }];
+  for (const [i, measure] of measures.entries()) {
+    measure.voices[0]!.events = [{
+      kind: "note", id: randomUUID(), start: [0, 1], duration: [1, 1],
+      midi: 64, tab: { string: 1, fret: 0 }, extra: [59], extraTabs: [{ string: 2, fret: 0 }],
+      ...(i === 0 ? { marks: ["tie"] } : {}),
+    }];
+    measure.voices[1]!.events = [{
+      kind: "note", id: randomUUID(), start: [0, 1], duration: [1, 1],
+      midi: 40, tab: { string: 6, fret: 0 }, ...(i === 0 ? { marks: ["slur"] } : {}),
+    }];
+  }
+  return parseProject(project);
+}
+
+const emulators = process.env.FIREBASE_AUTH_EMULATOR_HOST && process.env.FIRESTORE_EMULATOR_HOST;
+describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
+  let local: Awaited<ReturnType<typeof startLocal>>;
+  beforeAll(async () => { local = await startLocal(); }, 90000);
+  afterAll(async () => { await local?.close(); }, 30000);
+
+  async function newDevice() {
+    const client = await local.device();
+    onTestFinished(async () => {
+      await client.context.close();
+      expect(client.errors).toEqual([]);
+    });
+    return client;
+  }
+
+  async function create(page: Page, title: string) {
+    await action(page, "Nova partitura").click();
+    await dialog(page).locator("input[name=title]").fill(title);
+    const [r] = await Promise.all([
+      page.waitForResponse(r => r.url().startsWith(local.api + "/scores/") &&
+        r.url().endsWith("/revisions") && r.request().method() === "POST"),
+      action(page, "Criar partitura").click(),
+    ]);
+    expect(r.status()).toBe(200);
+    await revision(page, 1);
+    return new URL(r.url()).pathname.split("/")[2]!;
+  }
+
+  test("I01 e I04 recusam o Drive, salvam, baixam e confirmam o envio interrompido sem duplicação", async () => {
+    const owner = randomUUID();
+    const page = await (await newDevice()).open();
+    await login(page, owner);
+    expect(await page.evaluate(() => window.driveTest.scopes)).toEqual([]);
+    await action(page, "Drive").click();
+    await action(page, "Conectar Google Drive").click();
+    await dialog(page).getByText(/Autorização do Drive cancelada/).waitFor();
+    await action(page, "Biblioteca").click();
+    const id = await create(page, "Estudo de continuidade");
+    const { account } = await local.check(owner);
+    const saved = (await account.read(id)).project;
+    expect((await download(page)).project).toEqual(saved);
+
+    await button(page, "Minhas partituras").click();
+    await action(page, "Drive").click();
+    await action(page, "Conectar Google Drive").click();
+    await action(page, "Salvar cópia no Drive").click();
+    await dialog(page).getByText(/autorização do Drive expirou/i).waitFor();
+    expect(await page.evaluate(() => window.driveTest.scopes.length)).toBe(2);
+    await action(page, "Conectar Google Drive").click();
+    await action(page, "Salvar cópia no Drive").click();
+    await dialog(page).getByText(/Cópia confirmada no Drive/).waitFor();
+    const audit = await page.evaluate(() => window.driveTest);
+    expect(audit.gestures).toEqual([true, true, true]);
+    expect(audit.scopes).toEqual(Array(3).fill("https://www.googleapis.com/auth/drive.file"));
+    expect(audit.files).toBe(1);
+    const requestId = audit.actions[0]?.split(" ")[1];
+    expect(requestId).toBeTruthy();
+    expect(audit.actions).toEqual([
+      "consulta " + requestId, "reserva", "início " + requestId,
+      "envio " + requestId, "consulta " + requestId,
+    ]);
+    expect(await readProject(new Uint8Array(audit.content))).toEqual({ status: "ok", project: saved });
+    expect(await account.list()).toMatchObject([{ id, revision: 1 }]);
+    await dialog(page).getByRole("button", { name: /Estudo de continuidade.*Abrir como nova partitura/ }).click();
+    await revision(page, 1);
+    const copy = (await download(page)).project;
+    expect(copy.score.id).not.toBe(id);
+    expect(copy.score.parts).toEqual(saved.score.parts);
+    expect((await account.read(id)).project).toEqual(saved);
+  }, 90000);
+
+  test("I02 reabre a última edição no aparelho ainda sem rede e envia uma vez ao reconectar", async () => {
+    const owner = randomUUID();
+    const device = await newDevice();
+    const page = await device.open();
+    await login(page, owner);
+    const id = await create(page, "Estudo inicial");
+    await device.context.setOffline(true);
+    await rename(page, "Edição intermediária");
+    await rename(page, "Última edição sem rede");
+    await page.locator(".cloud-trigger.attention").waitFor();
+    await page.close();
+    const next = await device.open();
+    await dialog(next).getByRole("button", { name: /Última edição sem rede.*Retomar/ }).click();
+    await next.locator(".cloud-trigger.attention").waitFor();
+    expect(await next.evaluate(() => navigator.onLine)).toBe(false);
+    const { account } = await local.check(owner);
+    expect(await account.history(id)).toMatchObject([{ revision: 1 }]);
+    let posts = 0;
+    next.on("request", r => {
+      if (r.url() === local.api + "/scores/" + id + "/revisions" && r.method() === "POST") posts++;
+    });
+    await device.context.setOffline(false);
+    await revision(next, 2);
+    expect((await account.read(id)).project.score.title).toBe("Última edição sem rede");
+    expect(await account.history(id)).toMatchObject([{ revision: 2 }, { revision: 1 }]);
+    expect(posts).toBe(1);
+  }, 75000);
+
+  test("I03 duas abas com a mesma base conservam a obra confirmada e a cópia em conflito", async () => {
+    const owner = randomUUID();
+    const device = await newDevice();
+    const first = await device.open();
+    await login(first, owner);
+    const id = await create(first, "Base compartilhada");
+    const second = await device.open();
+    await dialog(second).getByRole("button", { name: /Base compartilhada.*Revisão 1/ }).click();
+    await revision(second, 1);
+    await rename(first, "Confirmada na primeira aba");
+    await revision(first, 2);
+    await rename(second, "Alterada na segunda aba");
+    await second.locator(".cloud-trigger.attention").waitFor();
+    await button(second, "Conta e sincronização").click();
+    await dialog(second).getByText(/Na conta · Confirmada na primeira aba/).waitFor();
+    await dialog(second).getByText(/Neste aparelho · Alterada na segunda aba/).waitFor();
+    await action(second, "Manter as duas versões").click();
+    await revision(second, 1);
+    const { account } = await local.check(owner);
+    const list = await account.list();
+    expect(list).toHaveLength(2);
+    const copy = list.find(s => s.id !== id)!;
+    expect(copy).toMatchObject({ title: "Alterada na segunda aba (cópia)", revision: 1 });
+    const original = (await account.read(id)).project;
+    expect(original.score.title).toBe("Confirmada na primeira aba");
+    expect((await account.read(copy.id)).project.score.parts).toEqual(original.score.parts);
+    expect(await account.history(id)).toMatchObject([{ revision: 2 }, { revision: 1 }]);
+  }, 75000);
+
+  test("I05 trocar a conta oculta obra, histórico, rascunho, tarefa e download da sessão anterior", async () => {
+    const [a, b] = [randomUUID(), randomUUID()] as const;
+    const page = await (await newDevice()).open();
+    await login(page, a);
+    const id = await create(page, "Estudo da primeira conta");
+    await button(page, "Exportar").click();
+    const [queued, file] = await Promise.all([
+      page.waitForResponse(r => r.url() === local.api + "/exports" && r.request().method() === "POST"),
+      page.waitForEvent("download"), action(page, "Baixar MIDI").click(),
+    ]);
+    expect(queued.status()).toBe(202);
+    const { jobId } = await queued.json() as { jobId: string };
+    expect((await readFile(await file.path())).toString("ascii", 0, 4)).toBe("MThd");
+    if (await dialog(page).isVisible()) await action(page, "Fechar").click();
+    await page.context().setOffline(true);
+    await rename(page, "Rascunho da primeira conta");
+    await page.locator(".cloud-trigger.attention").waitFor();
+    await button(page, "Conta e sincronização").click();
+    await action(page, "Sair da conta").click();
+    await dialog(page).getByText(/Há alterações pendentes.*retomá-las/).waitFor();
+    await action(page, "Confirmar saída").click();
+    await dialog(page).waitFor({ state: "hidden" });
+    await page.context().setOffline(false);
+    await login(page, b);
+    await dialog(page).getByText(/Crie sua primeira partitura/).waitFor();
+    expect(await page.getByText(/da primeira conta/).count()).toBe(0);
+    expect(await page.getByText(a + "@example.test").count()).toBe(0);
+    expect(await dialog(page).locator("svg.score-thumb").count()).toBe(0);
+    const other = await local.check(b);
+    expect(await other.account.list()).toEqual([]);
+    for (const path of ["/scores/" + id, "/scores/" + id + "/revisions",
+      "/scores/" + id + "/revisions/1", "/jobs/" + jobId, "/jobs/" + jobId + "/download"]) {
+      const body = await other.denied(path);
+      expect(body).toEqual({ error: expect.any(String) });
+      expect(JSON.stringify(body)).not.toContain(id);
+      expect(JSON.stringify(body)).not.toContain(jobId);
+      expect(JSON.stringify(body)).not.toContain("primeira conta");
+    }
+    await action(page, "Conta").click();
+    await action(page, "Sair da conta").click();
+    await action(page, "Confirmar saída").click();
+    await dialog(page).waitFor({ state: "hidden" });
+    await login(page, a);
+    await dialog(page).getByRole("button", { name: /Rascunho da primeira conta.*Retomar/ }).click();
+    await revision(page, 2);
+    expect((await (await local.check(a)).account.read(id)).project.score.title).toBe("Rascunho da primeira conta");
+  }, 90000);
+
+  test("I11 outro aparelho lê vozes, relações, TAB e quebras e restaura a revisão 2 na 6 sem perder a 5", async () => {
+    const owner = randomUUID();
+    const page = await (await newDevice()).open();
+    await login(page, owner);
+    const source = study();
+    await importCopy(page, await writeProject(source));
+    await revision(page, 1);
+    const { account } = await local.check(owner);
+    const library = await account.list();
+    expect(library).toHaveLength(1);
+    const { id } = library[0]!;
+    for (let n = 2; n <= 5; n++) {
+      await rename(page, "Cordas ligadas " + n);
+      await revision(page, n);
+    }
+    const version2 = (await account.read(id, 2)).project;
+    const version5 = (await account.read(id, 5)).project;
+    expect(version5.score.parts).toEqual(source.score.parts);
+    expect(version5.layouts).toEqual(source.layouts);
+    expect(version5.instruments).toEqual(source.instruments);
+    const { bytes, project } = await download(page);
+    expect(project).toEqual(version5);
+
+    const other = await (await newDevice()).open();
+    await button(other, "Minhas partituras").click();
+    await importCopy(other, bytes);
+    await other.locator(".piece").filter({ hasText: "Cordas ligadas 5" }).waitFor();
+    const reopened = parseProject(await other.evaluate(() =>
+      JSON.parse(localStorage.getItem("solano:obra:" + localStorage.getItem("solano:atual"))!).project));
+    expect(reopened.score.id).not.toBe(id);
+    expect(reopened.score.parts).toEqual(version5.score.parts);
+    expect(reopened.layouts).toEqual(version5.layouts);
+    expect(reopened.instruments).toEqual(version5.instruments);
+
+    await login(other, owner);
+    await dialog(other).getByRole("button", { name: /Cordas ligadas 5.*Revisão 5/ }).click();
+    async function restore(from: number, next: number) {
+      await button(other, "Minhas partituras").click();
+      await action(other, "Histórico").click();
+      await dialog(other).locator(".revision").filter({ hasText: "Revisão " + from + " ·" })
+        .getByRole("button", { name: "Restaurar", exact: true }).click();
+      await action(other, "Confirmar restauração da revisão " + from).click();
+      await revision(other, next);
+    }
+    await restore(2, 6);
+    expect((await account.read(id, 6)).project).toEqual(version2);
+    expect((await account.read(id, 5)).project).toEqual(version5);
+    await restore(5, 7);
+    expect((await download(other)).project).toEqual(version5);
+    expect((await account.history(id)).map(r => [r.revision, r.restoredFrom])).toEqual([
+      [7, 5], [6, 2], [5, undefined], [4, undefined], [3, undefined], [2, undefined], [1, undefined],
+    ]);
+  }, 90000);
+});
