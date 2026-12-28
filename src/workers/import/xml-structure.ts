@@ -11,6 +11,9 @@ const unique = new Map<string, readonly string[]>([
   ["transpose", ["chromatic", "diatonic", "octave-change"]],
   ["staff-details", ["staff-lines", "capo"]],
   ["key", ["fifths", "mode"]],
+  ["direction", ["voice", "staff", "offset", "sound"]],
+  ["harmony", ["staff", "offset"]],
+  ["sound", ["offset"]],
 ]);
 
 /** Conferir a árvore original antes de normalizar as duas organizações.

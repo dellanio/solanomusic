@@ -25,9 +25,6 @@ type State = { meter: Fraction; groups?: number[]; nextNumber: number; divisions
 function parts(root: Node) {
   const timewise = root.name === "score-timewise";
   checkStructure(root, timewise);
-  if (child(root, timewise ? "part" : "measure") || child(root, "note")) {
-    invalid("Partes, compassos ou notas fora da organização declarada em " + root.name + ".");
-  }
   const list = new Map<string, SourcePart>();
   for (const meta of all(required(root, "part-list"), "score-part")) {
     if (!meta.attrs.id || list.has(meta.attrs.id)) invalid("Identificação de parte ausente ou repetida.");
@@ -288,7 +285,6 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
       continue;
     }
     if (node.name !== "note") {
-      if (node.name === "part" || node.name === "measure") invalid("Parte ou compasso aninhado na sequência de notas.");
       if (node.name !== "print") warn("Elemento sem equivalente — " + node.name + ".");
       continue;
     }
@@ -550,6 +546,10 @@ function convert(root: Node, reference?: Partial<Counts>) {
       try {
         convertBar(input, index, state, { ...instrument, id, warn, source: review.source, ...links }, review);
         const local = review.measures[index]!.source;
+        if (!profile.strings && all(input, "attributes").some(a =>
+          all(a, "clef").some(clef => value(clef, "sign") === "TAB"))) {
+          warn("Clave TAB sem afinação de cordas. Confira as alturas na clave de Sol.");
+        }
         if (profile.strings && (local.notes || local.grace)) {
           if (!tabChecked) tabPlayback(profile, warn);
           tabChecked = true;

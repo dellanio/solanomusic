@@ -18,6 +18,7 @@ export function readNavigation(sound: Node | undefined, warn: Warn) {
   const result: { mark: string; label: string }[] = [];
   if (!sound) return result;
   for (const item of sound.children) {
+    if (item.name === "offset") continue;
     if (item.name === "midi-instrument" || item.name === "midi-device") {
       warn("Mudança local de timbre ou dispositivo MIDI. A cópia mantém o instrumento inicial.");
     } else warn("Indicação de execução sem equivalente — " + item.name + ".");
@@ -50,7 +51,7 @@ function tempoOf(metronome: Node | undefined, sound: Node | undefined, warn: War
       if (matches || !Number.isFinite(tempo) || tempo < 20 || tempo > 320) {
         if (!matches) warn("Andamento de execução sem valor utilizável. Mantido o metrônomo escrito.");
         if (n !== bpm) warn("Andamento arredondado para BPM inteiro.");
-        return { bpm, unit };
+        return { bpm, unit, writtenOnly: raw === undefined || !matches };
       }
       warn("Metrônomo e som divergentes. Confira a unidade de andamento.");
     } else warn("Metrônomo sem andamento equivalente.");
@@ -62,7 +63,7 @@ function tempoOf(metronome: Node | undefined, sound: Node | undefined, warn: War
     return;
   }
   if (!Number.isInteger(bpm)) warn("Andamento arredondado para BPM inteiro.");
-  return { bpm: Math.round(bpm), unit: quarter };
+  return { bpm: Math.round(bpm), unit: quarter, writtenOnly: false };
 }
 
 /** A unidade pertence ao metrônomo. sound.tempo é sempre por semínima.
@@ -88,9 +89,11 @@ export function tempos(warn: Warn) {
     ramp = { bar, key, words, keep };
     return true;
   }
-  function read(node: Node, bar: Measure, start: Fraction, metronome: Node | undefined, sound: Node | undefined) {
+  function read(node: Node, bar: Measure, written: Fraction, played: Fraction,
+      metronome: Node | undefined, sound: Node | undefined) {
     const tempo = tempoOf(metronome, sound, warn);
     if (!tempo) return;
+    const start = tempo.writtenOnly ? written : played;
     if (ramp && ramp.bar === bar && node.attrs.id === ramp.key + "-end") {
       if (ramp.stop || compare(bar.tempoUnit ?? quarter, tempo.unit)) {
         ramp.ambiguous = true;

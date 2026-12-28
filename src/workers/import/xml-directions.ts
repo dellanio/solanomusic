@@ -60,12 +60,16 @@ export function directions(context: Context, review: (staff: number, at: Fractio
     }
   }
   function read(node: Node, staff: number, bar: Measure, cursor: Fraction, divisions: number) {
-    const offset = integer(value(node, "offset") ?? "0", -100000000, 100000000, "deslocamento");
-    const delta = fraction(Math.abs(offset), 4 * divisions);
-    const start = offset < 0 ? subtract(cursor, delta) : sum([cursor, delta]);
-    const target = key(staff, value(node, "voice"), start);
-    function attach(apply: Pending["apply"]) {
-      const item = { key: target, apply, staff, start };
+    function position(item: Node) {
+      const offset = integer(value(item, "offset") ?? "0", -100000000, 100000000, "deslocamento");
+      const delta = fraction(Math.abs(offset), 4 * divisions);
+      return offset < 0 ? subtract(cursor, delta) : sum([cursor, delta]);
+    }
+    const start = position(node);
+    const voice = value(node, "voice");
+    function attach(apply: Pending["apply"], at = start) {
+      const target = key(staff, voice, at);
+      const item = { key: target, apply, staff, start: at };
       pending.push(item);
       if (!waiting.has(target)) waiting.set(target, []);
       waiting.get(target)!.push(item);
@@ -89,8 +93,13 @@ export function directions(context: Context, review: (staff: number, at: Fractio
       return;
     }
     const sound = node.name === "sound" ? node : child(node, "sound");
+    // Em direction, offset desloca a impressão por padrão. O som só
+    // acompanha com sound="yes". Um offset próprio de sound prevalece.
+    const played = !sound || sound === node ? start :
+      child(sound, "offset") ? position(sound) :
+      child(node, "offset")?.attrs.sound === "yes" ? start : cursor;
     const commands = readNavigation(sound, warn);
-    for (const { mark: name } of commands) attach(event => mark(event, name));
+    for (const { mark: name } of commands) attach(event => mark(event, name), played);
     let metronome: Node | undefined;
     for (const group of all(node, "direction-type")) {
       for (const sign of group.children) {
@@ -109,7 +118,9 @@ export function directions(context: Context, review: (staff: number, at: Fractio
           });
           if (!speed.begin(node, bar, start, words, keep)) keep();
         } else if (sign.name === "segno" || sign.name === "coda") {
-          attach(event => mark(event, sign.name));
+          // O mesmo destino pode aparecer no desenho e no comando.
+          // A cópia só tem uma âncora para ele. Priorizar a execução.
+          if (!commands.some(command => command.mark === sign.name)) attach(event => mark(event, sign.name));
         } else if (sign.name === "rehearsal") {
           if (compare(start, [0, 1]) || bar.rehearsal) warn("Confira a posição da marca de ensaio.");
           bar.rehearsal = sign.text;
@@ -119,7 +130,10 @@ export function directions(context: Context, review: (staff: number, at: Fractio
         } else warn("Indicação sem equivalente — " + sign.name + ".");
       }
     }
-    speed.read(node, bar, start, metronome, sound);
+    if (compare(start, played) && (commands.length || (metronome && sound?.attrs.tempo !== undefined))) {
+      warn("Indicação escrita e som em posições diferentes. Confira as âncoras na cópia.");
+    }
+    speed.read(node, bar, start, played, metronome, sound);
   }
   function finish(extent: Fraction) {
     speed.finish(extent);
