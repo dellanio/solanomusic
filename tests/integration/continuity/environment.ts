@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { deleteApp, initializeApp } from "firebase-admin/app";
-import { chromium } from "playwright-core";
+import { chromium, type CDPSession } from "playwright-core";
 import { build } from "vite";
 import { expect } from "vitest";
 import { firebaseApi } from "../../../src/api/firebase";
@@ -88,15 +88,20 @@ export async function startLocal() {
       });
       const errors: string[] = [];
       let offline = false;
+      const sessions = new Set<CDPSession>();
+      const network = (session: CDPSession) => session.send("Network.overrideNetworkState", {
+        offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+      });
       context.setDefaultTimeout(12000);
       context.on("page", page => page.on("pageerror", error => errors.push(error.name)));
       await context.addInitScript(localDrive);
       await context.route("**/*", route => {
         const url = new URL(route.request().url());
-        // Ao reabrir sem rede, o HTML já está disponível no aparelho.
-        if (offline && url.origin === origin && url.pathname === "/")
-          return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
-        if ([origin, auth, api].includes(url.origin)) return route.continue();
+        // O editor continua instalado no loopback. Uma página criada por
+        // route.fulfill perde a origem de rede local em algumas versões do Chrome.
+        if (url.origin === origin) return route.continue();
+        if (url.origin === auth || url.origin === api)
+          return offline ? route.abort("internetdisconnected") : route.continue();
         errors.push("Recurso não local " + route.request().resourceType());
         return route.abort();
       });
@@ -104,10 +109,17 @@ export async function startLocal() {
         context, errors,
         async setOffline(value: boolean) {
           offline = value;
-          await context.setOffline(value);
+          // A rota bloqueia de fato os dois serviços. O Chrome sinaliza a
+          // mudança também em navigator.onLine e nos eventos online e offline.
+          await Promise.all([...sessions].map(network));
         },
         async open() {
           const page = await context.newPage();
+          const session = await context.newCDPSession(page);
+          sessions.add(session);
+          page.once("close", () => sessions.delete(session));
+          await session.send("Network.enable");
+          if (offline) await network(session);
           await page.goto(origin);
           return page;
         },

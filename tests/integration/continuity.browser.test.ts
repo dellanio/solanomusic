@@ -243,6 +243,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await login(page, owner);
     const id = await create(page, "Estudo inicial");
     await device.setOffline(true);
+    await page.waitForFunction(() => !navigator.onLine);
     await rename(page, "Edição intermediária");
     await rename(page, "Última edição sem rede");
     await page.locator(".cloud-trigger.attention").waitFor();
@@ -258,6 +259,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
       if (r.url() === local.api + "/scores/" + id + "/revisions" && r.method() === "POST") posts++;
     });
     await device.setOffline(false);
+    await next.waitForFunction(() => navigator.onLine);
     await revision(next, 2);
     expect((await account.read(id)).project.score.title).toBe("Última edição sem rede");
     expect(await account.history(id)).toMatchObject([{ revision: 2 }, { revision: 1 }]);
