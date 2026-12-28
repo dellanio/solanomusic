@@ -116,7 +116,10 @@ export function edit(p: Project, pos: Position, cmd: Command, offset: number, in
     // Validar a coluna inteira antes de alterar qualquer pauta.
     const changed = column.map(bar => structuredClone(bar));
     for (const bar of changed) changeMeter(bar, [n!, d!]);
-    column.forEach((bar, i) => Object.assign(bar, changed[i]));
+    column.forEach((bar, i) => {
+      if (!changed[i]!.groups) delete bar.groups;
+      Object.assign(bar, changed[i]);
+    });
     return { voiceId: v.id, start: [0, 1], ids: [] };
   } else if (kind === "duration" || kind === "dots") {
     resize(v, e, duration(input));

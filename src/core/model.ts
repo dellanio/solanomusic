@@ -29,6 +29,7 @@ const musicalEvent = z.discriminatedUnion("kind", [
     extraTabs: z.array(z.object({string:positive.max(24),fret:natural.max(48)}).strict().nullable()).max(15).optional(),
     hit: identifier.optional(),
     grace: z.array(natural.max(127)).min(1).max(16).optional(),
+    gate: positive.max(100).optional(),
     stem: z.enum(["up","down"]).optional(),
     extra: z.array(natural.max(127)).max(15).optional(),
     accidental: z.enum(["#", "b", "n", "##", "bb"]).optional(),
@@ -42,6 +43,7 @@ const voice = z.object({ id: identifier, events: z.array(musicalEvent).min(1) })
 const measure = z.object({
   pickup: duration.optional(),
   bpm: positive.min(20).max(320).optional(),
+  groups: z.array(positive.max(64)).min(1).max(64).optional(),
   clef: z.enum(["treble", "bass", "alto", "tenor", "percussion"]).optional(),
   key: z.string().regex(/^[A-G][b#]?m?$/).optional(),
   bar: z.enum(["single", "double", "end", "repeatStart", "repeatEnd", "repeatBoth"]).optional(),
@@ -99,6 +101,9 @@ export function collectIds(score: Score) {
     unique(staff.id);
     for (const measure of staff.measures) {
       unique(measure.id);
+      if (measure.groups && measure.groups.reduce((total,n)=>total+n,0) !== measure.meter[0]) {
+        throw new Error("Os grupos de pulsação devem somar " + measure.meter[0] + ".");
+      }
       if (measure.pickup && compare(measure.pickup, measure.meter) >= 0) {
         throw new Error("Anacruse maior ou igual ao compasso.");
       }
@@ -124,10 +129,18 @@ export function collectIds(score: Score) {
 export function validateGrid(score: Score) {
   const reference = score.parts[0]?.measures;
   if (!reference?.length) throw new Error("A grade deve conter ao menos um compasso.");
+  // Um arquivo importado pode declarar os acentos em apenas uma pauta.
+  const patterns = new Map<number,string>();
   for (const staff of staffs(score)) {
     if (staff.measures.length !== reference.length) throw new Error("Número de compassos diferente na grade.");
     for (const [index, measure] of staff.measures.entries()) {
       const other = reference[index]!;
+      if (measure.groups) {
+        const pattern = measure.meter[1] + "/" + measure.groups.join("+");
+        if (patterns.has(index) && patterns.get(index) !== pattern)
+          throw new Error("Compasso " + (index+1) + " com agrupamentos divergentes na grade.");
+        patterns.set(index,pattern);
+      }
       if (compare(measure.pickup ?? measure.meter, other.pickup ?? other.meter) !== 0)
         throw new Error("Tempos incompatíveis na grade no compasso " + (index + 1) + ".");
     }

@@ -51,6 +51,7 @@ export function blankStaff(reference: Measure[], clef: Measure["clef"]): Staff {
     if (m.key) result.key = m.key;
     if (m.bar) result.bar = m.bar;
     if (m.bpm) result.bpm = m.bpm;
+    if (m.groups) result.groups = [...m.groups];
     if (!index && clef) result.clef = clef;
     return result;
   });
@@ -236,6 +237,7 @@ export function changeMeter(m: Measure, meter: Fraction) {
       events[events.length - 1] = { ...last, duration: subtract(limit, last.start) };
     return { ...v, events };
   });
+  if (meter[0] !== m.meter[0] || meter[1] !== m.meter[1]) delete m.groups;
   Object.assign(m, { meter, voices });
 }
 
