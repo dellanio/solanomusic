@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { parseProject, type Project } from "../core/archive";
 
-export type DraftOperation = { operationId: string; project: Project; base: number };
+export type DraftOperation = {
+  operationId: string;
+  project: Project;
+  base: number;
+  /** Ausente nos registros antigos e nos pedidos que podem ter chegado à conta. */
+  queued?: true | undefined;
+};
 export type Draft = {
   uid: string;
   copyId: string;
@@ -20,7 +26,7 @@ export class DraftConflictError extends Error {
 type Change = (current: Draft | undefined) => Draft | undefined;
 
 function operation(project: Project, base: number): DraftOperation {
-  return { project, base, operationId: crypto.randomUUID() };
+  return { project, base, operationId: crypto.randomUUID(), queued: true };
 }
 
 function same(a: Project, b: Project) {
@@ -40,6 +46,7 @@ const record = z
       .object({
         base: revision,
         operationId: z.string().uuid(),
+        queued: z.literal(true).optional(),
         project: projectSchema,
       })
       .strict()
@@ -171,6 +178,16 @@ export class DraftStore {
   /** Um reenvio não autoriza adotar uma edição nova de outra aba. */
   current(copyId: string): Promise<Draft | undefined> {
     return this.change(copyId, undefined, true);
+  }
+
+  /** Antes do primeiro envio, congelar a edição mais recente na mesma transação
+   * que registra a tentativa. Se o recibo se perder, reabrir repete esses bytes. */
+  beginSend(copyId: string): Promise<Draft | undefined> {
+    return this.change(copyId, current => {
+      if (!current?.operation?.queued) return current;
+      const { operationId, base } = current.operation;
+      return { ...current, operation: { operationId, base, project: current.project } };
+    });
   }
 
   private change(copyId: string, apply?: Change, requireCurrent = false): Promise<Draft | undefined> {
