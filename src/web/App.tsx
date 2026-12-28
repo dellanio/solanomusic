@@ -645,8 +645,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
       if(!selected) return;
       const area=workspace.current.getBoundingClientRect();
       const cursor=selected.getBoundingClientRect();
-      if(cursor.top<area.top || cursor.bottom>area.bottom)
-        selected.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+      if(cursor.top-12<area.top || cursor.bottom+12>area.bottom)
+        selected.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
     });
     return ()=>cancelAnimationFrame(id);
   },[mobile,desk.shortTray,desk.above,palette,printing,width]);
@@ -1027,7 +1027,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             </select>}
             <button type="button" aria-pressed={display.layouts.view==="concert"}
               onClick={()=>setReadView(display.layouts.view==="concert"?"written":"concert")}>
-              {display.layouts.view==="concert" ? "Som real" : "Escrita"}
+              {display.layouts.view==="concert" ? "Som real" : "Altura escrita"}
             </button>
             {twoHands && point.e.kind==="note" && <button type="button" onClick={()=>{
               const event=point.e;

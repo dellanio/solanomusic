@@ -7,7 +7,7 @@ test("SM-05 alternar escrita e som real é uma preferência de leitura", () => s
   const raw = () => page.evaluate(() => localStorage.getItem("solano:obra:" + localStorage.getItem("solano:atual")));
   const before = await raw();
   expect(before).toBeTruthy();
-  await page.getByRole("group",{name:"Grade e partes"}).getByRole("button",{name:"Escrita",exact:true}).click();
+  await page.getByRole("group",{name:"Grade e partes"}).getByRole("button",{name:"Altura escrita",exact:true}).click();
   expect(await button(page,"Som real").getAttribute("aria-pressed")).toBe("true");
   expect(await raw()).toBe(before);
   expect(await button(page,"Desfazer").isDisabled()).toBe(true);

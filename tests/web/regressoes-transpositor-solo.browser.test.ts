@@ -38,7 +38,7 @@ for (const touch of [true,false]) {
     const original=await raw();
     const height=()=>head.getAttribute("y").then(Number);
     const written=await height();
-    for (const name of ["Escrita","Som real"]) {
+    for (const name of ["Altura escrita","Som real"]) {
       const control=toggle(name);
       await control.waitFor();
       expect(await control.getAttribute("aria-pressed")).toBe(String(name==="Som real"));
@@ -51,15 +51,15 @@ for (const touch of [true,false]) {
       expect(uncovered,"O controle deve ser alcançável sem outra janela por cima").toBe(true);
       if (touch) await control.tap();
       else await page.keyboard.press("Enter");
-      await toggle(name==="Escrita"?"Som real":"Escrita").waitFor();
-      if (name==="Escrita") expect(await height()).toBeGreaterThan(written);
+      await toggle(name==="Altura escrita"?"Som real":"Altura escrita").waitFor();
+      if (name==="Altura escrita") expect(await height()).toBeGreaterThan(written);
       else expect(await height()).toBe(written);
       await readSound(page);
       expect(await raw()).toBe(original);
       expect(await current(page)).toEqual(p);
     }
     await reloadStored(page,p.score.id);
-    await toggle("Escrita").waitFor();
+    await toggle("Altura escrita").waitFor();
     expect(await height()).toBe(written);
     expect(await current(page)).toEqual(p);
   },touch),45000);
