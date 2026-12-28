@@ -312,6 +312,9 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await dialog(second).getByText(/Na conta · Base compartilhada · revisão 2/).waitFor();
     await dialog(second).getByText(/Neste aparelho · Base compartilhada/).waitFor();
     await dialog(second).getByText(/Diferenças em .*compassos 1/).waitFor();
+    const compare = dialog(second).locator(".conflict");
+    expect(await compare.innerText()).toMatch(/Conta de edição.*@example\.test/);
+    expect((await compare.innerText()).match(/\d+ compassos · Composição/g)).toHaveLength(2);
     await action(second, "Manter as duas versões").click();
     await revision(second, 1);
     const { account } = await local.check(owner);
@@ -475,4 +478,56 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
       [7, 5], [6, 2], [5, undefined], [4, undefined], [3, undefined], [2, undefined], [1, undefined],
     ]);
   }, 90000);
+
+  test("I11 isola duas revisões danificadas e recupera uma cópia sem substituir a obra", async () => {
+    const owner = randomUUID();
+    const { account } = await local.check(owner);
+    const project = createScore("Original do conjunto", "flute", 3);
+    const id = project.score.id;
+    await account.append({ base: 0, operationId: randomUUID(), project });
+    await account.nameRevision(id, (await account.history(id))[0]!, 1, "Leitura do grupo");
+    project.score.parts[0]!.measures.pop();
+    for (const base of [1, 2]) {
+      project.score.title = "Original " + (base + 1);
+      await account.append({ base, operationId: randomUUID(), project });
+    }
+    const first = await account.read(id, 1);
+    const { id: uid } = await account.account();
+    const { pathOf } = await import("../../src/api/scores");
+    const { initializeApp, deleteApp } = await import("firebase-admin/app");
+    const { getFirestore } = await import("firebase-admin/firestore");
+    expect(process.env.FIRESTORE_EMULATOR_HOST).toMatch(/^127\.0\.0\.1:\d+$/);
+    const demo = initializeApp({ projectId: "demo-solano" }, randomUUID());
+    try {
+      const root = getFirestore(demo).doc(pathOf(uid, id));
+      for (const n of [2, 3]) await root.collection("revisions").doc(String(n)).collection("solanoChunks").doc("0").delete();
+    } finally {
+      await deleteApp(demo);
+    }
+    const page = await (await newDevice()).open();
+    await page.setViewportSize({ width: 360, height: 760 });
+    await login(page, owner);
+    await dialog(page).getByRole("button", { name: /Original 3.*Revisão 3/ }).click();
+    await dialog(page).getByText(/Revisão 3 danificada/).waitFor();
+    await dialog(page).getByText(/Última revisão íntegra.*1/).waitFor();
+    const [diagnostic] = await Promise.all([
+      page.waitForEvent("download"), action(page, "Baixar diagnóstico").click(),
+    ]);
+    expect(JSON.parse(await readFile(await diagnostic.path(), "utf8"))).toEqual({
+      code: "revision_damaged", revision: 3, lastGood: 1,
+    });
+    const [saved] = await Promise.all([
+      page.waitForEvent("download"), action(page, "Baixar revisão íntegra").click(),
+    ]);
+    expect(await readProject(await readFile(await saved.path()))).toMatchObject({ status: "ok", project: first.project });
+    expect(await account.list()).toHaveLength(1);
+    await action(page, "Recuperar como nova obra").click();
+    await revision(page, 1);
+    const library = await account.list();
+    expect(library).toHaveLength(2);
+    const copy = library.find(item => item.id !== id)!;
+    expect((await account.read(copy.id)).project.score.parts).toEqual(first.project.score.parts);
+    expect((await account.history(id))[2]).toMatchObject({ name: "Leitura do grupo", checkpoint: "structure" });
+    await expect(account.read(id)).rejects.toMatchObject({ status: 500, revision: 3 });
+  }, 75000);
 });
