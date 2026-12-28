@@ -96,6 +96,12 @@ test("SM-36 · setas, Esc e botões de subir e descer permitem revisar a mesma o
   expect(space,"Nome completo da parte ativa em 360 px").toBeGreaterThanOrEqual(0);
   await check(page,"ordem-360");
   await preview.scrollIntoViewIfNeeded();
+  const clearance=await panel.evaluate(el=>{
+    const actions=el.querySelector(".part-order .ensemble-actions")!.getBoundingClientRect();
+    const footer=el.querySelector(".modal-actions")!.getBoundingClientRect();
+    return footer.top-actions.bottom;
+  });
+  expect(clearance,"Ações da prévia de três partes acima do rodapé fixo").toBeGreaterThanOrEqual(6);
   await mkdir("build/qa",{recursive:true});
   await page.screenshot({path:"build/qa/ordem-360.png",scale:"css"});
   await apply.click();
