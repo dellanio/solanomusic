@@ -46,6 +46,7 @@ import { Players, HitPicker, Tuning, updateTuning, updatePlayers, putHit } from 
 import { Mixer, defaultRehearsal, readRehearsal, previewTone } from "./ensemble/Mixer";
 import { fitTab, movePart } from "./ensemble/formation";
 import { toggleChordPitch } from "./ensemble/tablature";
+import { Pulse, pulseAt, applyPulse } from "./ensemble/Pulse";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
 import { checkRange } from "../core/instruments/profile";
 import { pagePlan, keyFor, applyOverride, layoutFor } from "../layout/part";
@@ -262,6 +263,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     select({voiceId:(bar.voices[voice] ?? bar.voices[0]!).id,start:[0,1],ids:[]});
   }
   const count = ms.indexOf(point.m) + 1;
+  const pulse = useMemo(()=>pulseAt(p,count-1),[p,count]);
   const focused=point.e;
   const noteLabel=focused.kind==="note" ?
     (inst.percussion ? (inst.kit?.find(hit=>hit.id===focused.hit)?.name ?? "Golpe") :
@@ -640,7 +642,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             d.score.title = value || "Sem título";
             break;
           case "tempo":
-            d.layouts.bpm = Number(value);
+            applyPulse(d,pos,count-1,data);
             break;
           case "rehearsal":
             m.rehearsal = value;
@@ -728,7 +730,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       <Transport player={player}/>
       {!player.active && <Tool name="Andamento" click={() => open("tempo")} cls="bpm">
         <Music2 size={18} />
-        {p.layouts.bpm ?? 96} bpm
+        {pulse.bpm} bpm
       </Tool>}
     </>
   );
@@ -1103,20 +1105,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
               </p>
             </>
           )}
-          {panel === "tempo" && (
-            <label>
-              Batidas por minuto
-              <input
-                autoFocus
-                name="value"
-                required
-                type="number"
-                min={20}
-                max={320}
-                defaultValue={p.layouts.bpm ?? 96}
-              />
-            </label>
-          )}
+          {panel === "tempo" && <Pulse p={p} index={count-1} current={pulse} event={point.e}/>}
           {panel === "pickup" && (
             <label>
               Duração da anacruse
