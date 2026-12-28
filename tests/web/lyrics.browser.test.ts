@@ -103,6 +103,16 @@ test("SM-18 colagem, sobras e duas estrofes persistem na voz de origem a 360 pix
     expect(await svg.locator("[data-verse-number]").allTextContents()).toEqual(expect.arrayContaining(["1.","2."]));
     expect(await svg.locator("[data-melisma]").count()).toBeGreaterThanOrEqual(2);
     expect(await svg.locator("text").allTextContents()).not.toContain("_");
+    // A partitura é conferida sem a bandeja, como após o gesto de recolher.
+    const close=page.getByRole("button",{name:"Fechar paleta",exact:true});
+    if(await close.first().isVisible()) await close.first().click();
+    await svg.first().scrollIntoViewIfNeeded();
+    const visible=await svg.first().evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      const space=el.closest(".workspace")!.getBoundingClientRect();
+      return rect.top>=space.top-1 && rect.bottom<=space.bottom+1;
+    });
+    expect(visible).toBe(true);
     await page.screenshot({path:"build/qa/estrofes-360.png",animations:"disabled"});
     expect(errors).toEqual([]);
   } finally { await browser.close(); }

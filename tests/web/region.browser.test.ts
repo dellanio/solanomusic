@@ -32,6 +32,17 @@ test("copia quatro colcheias para outra voz com prévia, sem alterar a origem e 
     await page.setViewportSize({ width, height: width === 360 ? 800 : 960 });
     await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const viewport=await panel.evaluate(d=>{
+      const title=d.querySelector(".modal-heading")!.getBoundingClientRect();
+      const preview=d.querySelector(".ms-preview")!.getBoundingClientRect();
+      const actions=d.querySelector(".modal-actions")!.getBoundingClientRect();
+      const dialog=d.getBoundingClientRect();
+      return {title:title.top>=dialog.top-1, preview:preview.top>=title.bottom-1,
+        lead:preview.top+60<=actions.top, actions:actions.bottom<=dialog.bottom+1};
+    });
+    expect.soft(viewport,"a prévia fica visível após mudar para "+width+" px").toEqual({
+      title:true,preview:true,lead:true,actions:true,
+    });
     await page.screenshot({ path: "build/qa/regiao-" + width + ".png", scale: "css" });
   }
   await button(page, "Aplicar à região").click();

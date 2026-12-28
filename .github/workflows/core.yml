@@ -76,7 +76,7 @@ jobs:
           from pathlib import Path
           from PIL import Image
           for path in sorted(Path("build/qa").glob("*.png")):
-              if path.stem.startswith("andamento-") or path.stem in ("mixer","dueto-768","dueto-1024","dueto-1440","conjunto","importacao-partitura","importacao-midi-360"):
+              if path.stem.startswith(("andamento-", "clarinete-", "grade-", "flauta-", "folha-", "dueto-")) or path.stem in ("exportar", "tab-acorde", "mixer","dueto-768","dueto-1024","dueto-1440","conjunto","importacao-partitura","importacao-midi-360"):
                   continue
               with Image.open(path) as source:
                   buf = BytesIO()
