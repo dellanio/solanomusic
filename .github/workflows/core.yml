@@ -42,6 +42,9 @@ jobs:
       - run: npm run test:web
       - run: npm run test:layout
       - run: npm run test:reference
+      - name: Reabrir as obras de controle em outra página
+        if: ${{ !cancelled() }}
+        run: npx vitest run tools/qa/scale-local.browser.test.ts
       - name: Validar a conta no Firebase local
         if: ${{ !cancelled() }}
         run: |
@@ -218,6 +221,10 @@ jobs:
           npm ci --ignore-scripts --no-fund --no-audit --engine-strict
           npx vite build
           npx playwright-core install --with-deps firefox webkit
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=solano rate=48000
+          pactl set-default-sink solano
           npx vitest run tests/integration/browsers.browser.test.ts
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always() && steps.mode.outputs.measure == 'true'
