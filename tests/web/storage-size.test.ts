@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { deflateSync } from "fflate";
+import { crc32 } from "../../src/core/zip";
 import { initial, library, loadScore, prefix, save } from "../../src/web/storage";
 import { specimen } from "../../tools/qa/scale-project";
 
@@ -100,4 +102,66 @@ test("ao editar o exemplo após falha na abertura, a revisão indisponível fica
   save(example);
   expect(shelf.getItem(key)).toBe(original);
   expect(loadScore(example.score.id)).toEqual(example);
+});
+
+test("a revisão compactada antes da separação de IDs continua legível e intacta", () => {
+  const project = specimen("small", 7);
+  const { id, title } = project.score;
+  const bytes = new TextEncoder().encode(JSON.stringify({ project, updated: 73 }));
+  const old = JSON.stringify({
+    id, title, updated: 73, format: "deflate-base64-v1",
+    bytes: bytes.length, checksum: crc32(bytes), data: Buffer.from(deflateSync(bytes)).toString("base64"),
+  });
+  shelf.setItem(prefix + id, old);
+  shelf.setItem(active, id);
+  expect(library()).toEqual([{ id, title, updated: 73 }]);
+  expect(initial()).toEqual(project);
+  expect(shelf.getItem(prefix + id)).toBe(old);
+});
+
+test("uma cota parcial conserva IDs mistos, as quatro vozes, acordes, letras e quebras da partitura", () => {
+  const p = specimen("small", 9);
+  const first = p.score.parts[0]!.measures[0]!;
+  first.voices[1]!.id = "voz:manual.2";
+  first.voices[2]!.id = "01234567-ABCD-4321-8180-3456789ABCDE";
+  first.voices[3]!.id = "00000000-0000-0000-0000-00000000000x";
+  const e = first.voices[0]!.events[0]!;
+  const originalId = e.id;
+  Object.assign(e, {
+    chord: "C#m7/G#", extra: [76,79,83], lyrics: ["Olá, céu 🌤", "ÿ ß ♬"],
+    text: JSON.stringify({ id: originalId }) + "\u0000\u0001\u00ff",
+  });
+  const original = structuredClone(p);
+  shelf.limit = 21 * 1024;
+  expect(() => save(p)).not.toThrow();
+  const key = prefix + p.score.id;
+  const saved = shelf.getItem(key)!;
+  expect(saved.length).toBeLessThanOrEqual(shelf.limit);
+  expect(initial()).toEqual(original);
+  expect(p).toEqual(original);
+  shelf.limit = 512;
+  p.score.revision++;
+  expect(() => save(p)).toThrow();
+  expect(shelf.getItem(key)).toBe(saved);
+  expect(initial()).toEqual(original);
+});
+
+test("a tabela de IDs recusa truncamento, adulteração ou expansão impossível sem substituir o registro", () => {
+  const p = specimen("small", 10);
+  const key = prefix + p.score.id;
+  shelf.limit = 45000;
+  save(p);
+  shelf.limit = Infinity;
+  const packed = JSON.parse(shelf.getItem(key)!);
+  const ids = String(packed.ids ?? "");
+  const altered = (ids.startsWith("A") ? "B" : "A") + ids.slice(1);
+  for (const change of [
+    { ids: altered }, { ids: ids.slice(0,-4) }, { ids: "AA==" },
+    { idsChecksum: -1 }, { bytes: 16 * 1024 * 1024 + 1 },
+  ]) {
+    const broken = JSON.stringify({ ...packed, ...change });
+    shelf.setItem(key, broken);
+    expect(() => loadScore(p.score.id)).toThrow();
+    expect(shelf.getItem(key)).toBe(broken);
+  }
 });
