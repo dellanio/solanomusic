@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import type { Locator, Page } from "playwright-core";
 import { expect, test } from "vitest";
-import { button, check, current, dialog, enter, focus, scene, tab } from "./accessible";
+import { button, check, current, dialog, duet, enter, focus, scene, tab } from "./accessible";
 
 const out="build/qa/acesso-rotacao-";
 const midi={name:"pulso.mid",mimeType:"audio/midi",buffer:Buffer.from([
@@ -39,7 +39,7 @@ async function size(control:Locator) {
 test("SM-57 · abrir e girar conserva o cursor, o anúncio, o transporte e os alvos de toque",()=>scene(async page=>{
   await mkdir("build/qa",{recursive:true});
   const measurements=[];
-  for (const [width,height] of [[360,800],[800,360],[568,320],[640,360],[720,540],[768,1024],[1024,768],[1440,1080]] as const) {
+  for (const [width,height] of [[360,800],[800,360],[512,384],[384,512],[480,320],[568,320],[640,360],[720,540],[768,1024],[1024,768],[1440,1080]] as const) {
     await page.setViewportSize({width,height});
     await settle(page);
     const geometry=await cursor(page);
@@ -64,7 +64,7 @@ test("SM-57 · abrir e girar conserva o cursor, o anúncio, o transporte e os al
       sides.push(side);
     }
     measurements.push({width,height,...geometry,minimum:Math.min(...sides)});
-    if ([360,800,720,1024].includes(width))
+    if ([360,800,512,384,720,1024].includes(width))
       await page.screenshot({path:out+width+".png",scale:"css"});
   }
   await writeFile(out+"geometria.json",JSON.stringify(measurements,null,2)+"\n");
@@ -199,3 +199,68 @@ test("SM-57 · o contorno de foco se destaca da ferramenta ativa",()=>scene(asyn
   expect(contrast.outline).toBeGreaterThanOrEqual(3);
   expect(contrast.ink).toBeGreaterThanOrEqual(4.5);
 }),25000);
+
+for (const [width,height] of [[512,384],[384,512]] as const) {
+  test("SM-57 · teclado nos cinco fluxos com área de tablet a 200% em "+width+" × "+height,()=>scene(async page=>{
+    await page.setViewportSize({width,height});
+    await settle(page);
+    const audit=(name:string)=>check(page,"tablet-"+width+"-"+name);
+    await duet(page);
+    const clarinet=page.getByRole("button",{name:/Selecionar Clarinete/}).first();
+    await enter(page,clarinet);
+    await page.keyboard.press("d");
+    const insert=dialog(page,"Inserir nota");
+    expect(await insert.ariaSnapshot()).toContain("Ré4");
+    await page.keyboard.press("Enter");
+    await insert.waitFor({state:"hidden"});
+    const position=page.getByRole("status").filter({hasText:/Clarinete.*Ré4.*Dó4.*Compasso 1.*Voz 1/});
+    expect(await position.count()).toBeGreaterThan(0);
+    await audit("dueto");
+
+    await tab(page,page.getByRole("tab",{name:"Notas",exact:true}));
+    await page.keyboard.press("ArrowRight");
+    const accent=button(page,"Acento");
+    await enter(page,accent);
+    expect(await accent.getAttribute("aria-pressed")).toBe("true");
+    await audit("paleta");
+    await page.keyboard.press("Control+z");
+    expect(await accent.getAttribute("aria-pressed")).toBe("false");
+
+    const mix=button(page,"Mixagem");
+    await enter(page,mix);
+    const panel=dialog(page,"Mixagem");
+    const solo=panel.getByRole("checkbox",{name:"Solo 2"});
+    await tab(page,solo);
+    await page.keyboard.press("Space");
+    expect(await solo.isChecked()).toBe(true);
+    await audit("mixagem");
+    await enter(page,button(page,"Confirmar"));
+    await panel.waitFor({state:"hidden"});
+    await focus(mix,"Volta da mixagem");
+
+    await enter(page,button(page,"Minhas partituras"));
+    const library=dialog(page,"Minhas partituras");
+    const [chooser]=await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),
+      enter(page,library.getByRole("button",{name:/Importar MusicXML/}))]);
+    await chooser.setFiles(midi);
+    const review=dialog(page,"Importar partitura");
+    const grid=review.getByRole("combobox",{name:"Quantização MIDI"});
+    await tab(page,grid);
+    await page.keyboard.press("ArrowUp");
+    await review.getByText(/Nenhum ataque ou fim/).waitFor();
+    await focus(grid,"Quantização revisada");
+    await audit("importar");
+    await enter(page,button(page,"Abrir cópia"));
+    await review.waitFor({state:"hidden"});
+    expect((await current(page)).score.parts[0]!.measures[0]!.voices[0]!.events[0]).toMatchObject({duration:[1,12]});
+
+    const exporting=button(page,"Exportar");
+    await enter(page,exporting);
+    await tab(page,button(page,"Baixar MIDI"));
+    await audit("exportar");
+    await page.screenshot({path:out+"exportar-"+width+".png",scale:"css"});
+    await validateMidi(page,()=>page.keyboard.press("Enter"));
+    await dialog(page,"Exportar").waitFor({state:"hidden"});
+    await focus(exporting,"Volta depois de baixar MIDI");
+  }),60000);
+}
