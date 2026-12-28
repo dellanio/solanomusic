@@ -14,7 +14,7 @@ Abra **Minhas partituras** pela marca do editor ou por **Biblioteca**. A aba mos
 1. Abra a partitura. Clique na marca **SolanoMusic** e escolha **Histórico → Guardar versão** antes de mudar a tonalidade ou recortar um exercício. O navegador mantém até dez pontos por obra, conforme o espaço disponível.
 2. Após editar, volte ao histórico e escolha **Restaurar como cópia**. A obra atual permanece com o mesmo nome e conteúdo. A versão escolhida abre com outro identificador e o sufixo “(cópia)”.
 3. Na versão web compilada, escolha **Biblioteca → Preparar aula offline**. Extraia o ZIP, abra `SolanoMusic.html` e importe `Partitura.solano` por **Abrir .solano**. Teste no aparelho da aula antes de sair. O arquivo baixado pode ser lido por quem tiver acesso à pasta. Para distribuir apenas a folha, use **Exportar → Imprimir ou salvar em PDF**.
-4. Exporte o projeto editável depois de editar offline. Importe essa cópia no aparelho de destino. O navegador pode apagar dados locais ao limpar o armazenamento, remover o perfil ou encerrar uma janela privada.
+4. **Ao editar em `SolanoMusic.html`, baixe o `.solano` atualizado antes de recarregar ou fechar a página.** Num dos ensaios, a página aberta diretamente pelo arquivo (`file:`) voltou com o armazenamento vazio. Importe a cópia editável para continuar a aula. No editor web, use o mesmo endereço e perfil de navegador. Limpar os dados do site, remover o perfil ou encerrar uma janela privada também pode apagar dados locais. Consulte a [prova de reabertura](qa/conta.md#reabertura-no-editor-web-e-no-arquivo-local).
 
 Veja a biblioteca em [360 px](qa/telas/biblioteca-360.jpg) e em [1440 px](qa/telas/biblioteca-1440.jpg).
 

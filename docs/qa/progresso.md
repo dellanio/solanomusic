@@ -244,77 +244,77 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 06
 
 - **Aceite** — Cancelar a primeira tentativa e concluir a segunda pelo Firebase. Uma sessão ativa, biblioteca do usuário certo, sem solicitar Drive. I01.
-- **Testes** — npm run check, test:web e test:emulators
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
-- **Pendências** — Contas, domínios e dispositivos de homologação.
-- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+- **Testes** — Autenticação no navegador com emulador e cancelamento em teste isolado.
+- **Resultado** — Início da sessão com provedor emulado sem autorização do Drive. Biblioteca e pesquisa separadas por identidade.
+- **Evidências, commit e PR** — [Registro](conta.md) · [CI 52257702897](https://github.com/dellanio/solanomusic/actions/runs/52257702897) · commit [fdce7710](https://github.com/dellanio/solanomusic/commit/fdce7710aa263dde1b270732a6ba8c6c9bf0bf9d) · [PR #7](https://github.com/dellanio/solanomusic/pull/7)
+- **Pendências** — Fluxo Google de produção e domínio homologado.
+- **Próxima ação** — Repetir o cancelamento e a nova entrada com conta autorizada em I01.
 
 ## 23 · Isolar proprietários
 
 **EM VALIDAÇÃO** · Dependências 22
 
 - **Aceite** — Tentar ler obra de A com sessão B e com sessão vencida. B não vê título, revisão ou objeto. Sessão vencida pede autenticação. I05.
-- **Testes** — npm run check, test:web e test:emulators
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
-- **Pendências** — Contas, domínios e dispositivos de homologação.
-- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+- **Testes** — Duas identidades em tests/api/firestore.emulator, API e testes de encerramento.
+- **Resultado** — IDs iguais não permitem ler nem descartar a obra da outra identidade. Token anterior ao encerramento recusado com 401.
+- **Evidências, commit e PR** — [Registro](conta.md) · [CI 52257702897](https://github.com/dellanio/solanomusic/actions/runs/52257702897) · commit [fdce7710](https://github.com/dellanio/solanomusic/commit/fdce7710aa263dde1b270732a6ba8c6c9bf0bf9d) · [PR #7](https://github.com/dellanio/solanomusic/pull/7)
+- **Pendências** — Homologação do provedor.
+- **Próxima ação** — Testar I05 em aparelhos compartilhados e verificar o histórico do navegador.
 
 ## 24 · Gravar revisão
 
 **EM VALIDAÇÃO** · Dependências 23
 
 - **Aceite** — Enviar duas vezes a mesma operação e depois alterar a base. Só uma revisão para o mesmo pedido. Base antiga com operação nova devolve 409.
-- **Testes** — npm run check, test:web e test:emulators
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
-- **Pendências** — Contas, domínios e dispositivos de homologação.
-- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+- **Testes** — Operações idempotentes da API, testes de concorrência e restauração no navegador.
+- **Resultado** — A repetição após perda de resposta confirma a mesma revisão. Conflito de base não sobrescreve o original.
+- **Evidências, commit e PR** — [Registro](conta.md) · [CI 52257702897](https://github.com/dellanio/solanomusic/actions/runs/52257702897) · commit [fdce7710](https://github.com/dellanio/solanomusic/commit/fdce7710aa263dde1b270732a6ba8c6c9bf0bf9d) · [PR #7](https://github.com/dellanio/solanomusic/pull/7)
+- **Pendências** — Latência e custos com banco externo.
+- **Próxima ação** — Medir com as condições de rede e a conta do piloto.
 
 ## 25 · Recuperar rascunho
 
 **EM VALIDAÇÃO** · Dependências 06 24
 
 - **Aceite** — Perder a rede após editar e fechar após confirmação local. No aparelho confiável, recuperar a última edição. Reconectar grava uma vez. I02.
-- **Testes** — Provas de sincronização, navegador com limite de rede e Firebase emulado.
-- **Resultado** — 30/30 confirmações em cada modo de gravação, automática ou manual, em conexão fria e aquecida. Um envio por revisão.
-- **Evidências, commit e PR** — [Registro](desempenho.md) · [CI 52237502822](https://github.com/dellanio/solanomusic/actions/runs/52237502822) · commit [62a329d7](https://github.com/dellanio/solanomusic/commit/62a329d7e9f8aed9ee34ad618fb78f09bcbfa1eb) · [PR #5](https://github.com/dellanio/solanomusic/pull/5)
-- **Pendências** — Contas, domínios e dispositivos de homologação.
-- **Próxima ação** — Confirmar prazos em conta real na rede de homologação.
+- **Testes** — tests/integration/account.browser, tests/web/stored-project e recuperação local.
+- **Resultado** — A edição recuperada foi aceita uma vez. Quatro recargas HTTPS conservaram a revisão completa. file:// entregou armazenamento vazio antes do editor em uma de quatro recargas.
+- **Evidências, commit e PR** — [Registro](conta.md) · [CI 52257702897](https://github.com/dellanio/solanomusic/actions/runs/52257702897) · commit [fdce7710](https://github.com/dellanio/solanomusic/commit/fdce7710aa263dde1b270732a6ba8c6c9bf0bf9d) · [PR #7](https://github.com/dellanio/solanomusic/pull/7)
+- **Pendências** — Homologar I02 em origens seguras nos dois aparelhos.
+- **Próxima ação** — Repetir perda real de rede no dispositivo confiável e conferir o rascunho.
 
 ## 26 · Resolver duas abas
 
 **EM VALIDAÇÃO** · Dependências 24 25
 
 - **Aceite** — Editar a mesma base em duas abas, salvar uma após a outra. Comparação mostra ambas. Criar cópia não substitui a primeira. I03.
-- **Testes** — npm run check, test:web e test:emulators
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
-- **Pendências** — Contas, domínios e dispositivos de homologação.
-- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+- **Testes** — Duas abas do navegador com a mesma revisão e API local.
+- **Resultado** — O salvamento concorrente preservou a revisão 3 e a opção de manter ambas criou outra obra.
+- **Evidências, commit e PR** — [Registro](conta.md) · [CI 52257702897](https://github.com/dellanio/solanomusic/actions/runs/52257702897) · commit [fdce7710](https://github.com/dellanio/solanomusic/commit/fdce7710aa263dde1b270732a6ba8c6c9bf0bf9d) · [PR #7](https://github.com/dellanio/solanomusic/pull/7)
+- **Pendências** — Contas de homologação.
+- **Próxima ação** — Repetir I03 com alternância real de rede.
 
 ## 27 · Restaurar o histórico
 
 **EM VALIDAÇÃO** · Dependências 24
 
 - **Aceite** — Restaurar revisão 2 quando a última é 5. Cria a 6 com conteúdo da 2. A 5 permanece disponível. I11.
-- **Testes** — npm run check, test:web e test:emulators
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
-- **Pendências** — Contas, domínios e dispositivos de homologação.
-- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+- **Testes** — Histórico nomeado, retenção e repetição após perda de resposta.
+- **Resultado** — Restaurar a revisão 2 produziu uma única revisão 4 no cenário com três versões. O histórico conserva a base e a última versão.
+- **Evidências, commit e PR** — [Registro](conta.md) · [CI 52257702897](https://github.com/dellanio/solanomusic/actions/runs/52257702897) · commit [fdce7710](https://github.com/dellanio/solanomusic/commit/fdce7710aa263dde1b270732a6ba8c6c9bf0bf9d) · [PR #7](https://github.com/dellanio/solanomusic/pull/7)
+- **Pendências** — Repetir o percurso completo de I11 com cinco revisões em conta real.
+- **Próxima ação** — Comparar o manifesto da sexta revisão e reabrir a quinta.
 
 ## 28 · Sair em aparelho comum
 
 **EM VALIDAÇÃO** · Dependências 22 25
 
 - **Aceite** — Sair de A, entrar como B e voltar pelo histórico do navegador. Não expor rascunho, miniatura ou nomes de A. Avisar sobre pendências antes de apagar. I05.
-- **Testes** — npm run check, test:web e test:emulators
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
-- **Pendências** — Contas, domínios e dispositivos de homologação.
-- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+- **Testes** — Saída em duas abas, limpeza seletiva e reautenticação com emuladores.
+- **Resultado** — Após a saída o título privado desapareceu nas duas abas. O descarte da conta revogou o acesso e manteve a outra conta.
+- **Evidências, commit e PR** — [Registro](conta.md) · [CI 52257702897](https://github.com/dellanio/solanomusic/actions/runs/52257702897) · commit [fdce7710](https://github.com/dellanio/solanomusic/commit/fdce7710aa263dde1b270732a6ba8c6c9bf0bf9d) · [PR #7](https://github.com/dellanio/solanomusic/pull/7)
+- **Pendências** — Histórico de navegação e cache no aparelho físico compartilhado.
+- **Próxima ação** — Confirmar I05 com A, B e retorno no dispositivo de aula.
 
 ## 29 · Pedir acesso ao Drive
 
@@ -641,8 +641,8 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 
 - **Aceite** — Repetir a obra média 30 vezes por configuração. p95 de abertura até 4 s no notebook e 7 s no telefone. Nota visível em até 100 e 150 ms.
 - **Testes** — tools/qa/performance, scale, tests/web/scale.browser e testes da conta, tools/qa/remote
-- **Resultado** — Na obra média, maior p95 de 803 ms para abrir, 63,2 ms por nota e 27,9 ms para gravar no Chrome do CI. Na obra grande, p95 de 169,7 ms e máximo de 181 ms na gravação de 60 mil eventos. Na conta emulada, 120 confirmações íntegras e maior p95 de 1.742,1 ms com 10 Mbit/s e 80 ms.
-- **Evidências, commit e PR** — [Registro](desempenho.md) · [CI 52241921836](https://github.com/dellanio/solanomusic/actions/runs/52241921836) · commit [60a87952](https://github.com/dellanio/solanomusic/commit/60a87952dbb575d67da4017065fee542f85969a7) · [PR #6](https://github.com/dellanio/solanomusic/pull/6)
+- **Resultado** — Na obra média no CI, maiores p95 de 803 ms ao abrir, 63,2 ms por nota e 27,9 ms para gravar. Com 60 mil eventos e miniatura ativa, p95 de 173,6 ms para gravar e 544 ms ao reabrir. Na conta emulada, 120 confirmações íntegras, maior p95 de 1.742,1 ms a 10 Mbit/s e 80 ms.
+- **Evidências, commit e PR** — [Registro](conta.md) · [CI 52254141870](https://github.com/dellanio/solanomusic/actions/runs/52254141870) · commit [8a46392a](https://github.com/dellanio/solanomusic/commit/8a46392a8f9e95e7f0c0bc2cdb326f977d27eb09) · [PR #7](https://github.com/dellanio/solanomusic/pull/7)
 - **Pendências** — O executor não representa os equipamentos e provedores do piloto.
 - **Próxima ação** — Repetir 30 vezes por configuração na revisão final, no notebook e no telefone especificados.
 
@@ -662,11 +662,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 26 27 28 32 33 34 35
 
 - **Aceite** — Aplicar I01 a I05 e I11 com rede instável e contas distintas. Os seis casos passam sem perda, exposição ou duplicação. Restaurar um backup em ambiente isolado.
-- **Testes** — tests/api/recovery.test.ts, tools/qa/recuperacao.mjs
-- **Resultado** — 4 controles de manifesto e dois ciclos separados de emuladores passaram. Histórico r1 a r4 após remoção e adulteração controladas.
-- **Evidências, commit e PR** — [Registro](recuperacao.md) · [CI 52231729487](https://github.com/dellanio/solanomusic/actions/runs/52231729487) · commit [01c13780](https://github.com/dellanio/solanomusic/commit/01c137807e3588f36f408cff37f5f6e7141b823d) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
-- **Pendências** — Provedores e dispositivos físicos, retenção e tempos de restauração do serviço.
-- **Próxima ação** — Repetir I01–I05 e I11 nas contas de homologação.
+- **Testes** — Emuladores de duas identidades, histórico espaçado, exclusão, portabilidade ZIP e recuperação local.
+- **Resultado** — Os casos de conta passaram inclusive com expiração, falha parcial e descarte seletivo. A restauração anterior entre emuladores está em recuperacao.md.
+- **Evidências, commit e PR** — [Registro](conta.md) · [CI 52257702897](https://github.com/dellanio/solanomusic/actions/runs/52257702897) · commit [fdce7710](https://github.com/dellanio/solanomusic/commit/fdce7710aa263dde1b270732a6ba8c6c9bf0bf9d) · [PR #7](https://github.com/dellanio/solanomusic/pull/7)
+- **Pendências** — Contas Google reais, retenção do backup externo, coleta de vencidos de contas inativas e ensaio operacional.
+- **Próxima ação** — Ensaiar restauração de produção em ambiente isolado com autorização e repetir I01–I05 e I11.
 
 ## 61 · Verificar direitos
 
