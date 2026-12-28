@@ -116,8 +116,11 @@ export function parseChord(text:string):ChordAnalysis|null {
 
 type Root = NonNullable<ReturnType<typeof root>>;
 
-function shift(note: Root, interval: number, preferFlats: boolean) {
-  const table = note.flat || (!note.accidental && preferFlats) ? chromatic.flat : chromatic.sharp;
+export type ChordSpelling = "auto" | "flat" | "sharp";
+
+function shift(note: Root, interval: number, preferFlats: boolean, spelling: ChordSpelling) {
+  const flat = spelling === "auto" ? note.flat || (!note.accidental && preferFlats) : spelling === "flat";
+  const table = flat ? chromatic.flat : chromatic.sharp;
   const result = table[(note.pitch + interval + 24) % 12]!;
   const latin = note.name.length > 1;
   let base = latin ? solfege[result[0]!]! : result[0]!;
@@ -131,7 +134,7 @@ function shift(note: Root, interval: number, preferFlats: boolean) {
   return base + result[1];
 }
 
-export function analyzeChord(text: string, semitones: number) {
+export function analyzeChord(text: string, semitones: number, spelling: ChordSpelling = "auto") {
   if (!Number.isSafeInteger(semitones)) throw new RangeError("O intervalo deve usar semitons inteiros.");
   const split=splitChord(text);
   if (!split) return {text,review:true};
@@ -139,27 +142,27 @@ export function analyzeChord(text: string, semitones: number) {
   if (!interval) return {text,review:false};
   const {main,bass,separator}=split;
   const flats=main.flat || !!bass?.flat;
-  const suffix=bass ? separator + shift(bass,interval,flats) : "";
-  const result=shift(main,interval,flats) + main.tail + suffix;
+  const suffix=bass ? separator + shift(bass,interval,flats,spelling) : "";
+  const result=shift(main,interval,flats,spelling) + main.tail + suffix;
   return {text:text.replace(text.trim(),result),review:false};
 }
 
-export function transposeChord(symbol: string, semitones: number): string {
-  return analyzeChord(symbol, semitones).text;
+export function transposeChord(symbol: string, semitones: number, spelling: ChordSpelling = "auto"): string {
+  return analyzeChord(symbol, semitones, spelling).text;
 }
 
 type Note=Extract<MusicEvent,{kind:"note"}>;
 
 /** Editar a cópia da nota. Uma transposição consegue mudar o símbolo, mas a
  * escolha da digitação continua com o músico. O texto livre fica intocado. */
-export function transposeHarmony(note:Note, semitones:number) {
+export function transposeHarmony(note:Note, semitones:number, spelling:ChordSpelling="auto") {
   if (!note.chord) {
     delete note.chordAnalysis;
     delete note.chordReview;
     delete note.diagram;
     return;
   }
-  const result=analyzeChord(note.chord,semitones);
+  const result=analyzeChord(note.chord,semitones,spelling);
   if (!semitones) return;
   const previous=note.chordReview;
   const original=previous?.original ?? note.chord;

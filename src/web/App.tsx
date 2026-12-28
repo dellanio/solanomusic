@@ -37,7 +37,8 @@ import { compare, sum, type Fraction } from "../core/time";
 import { previewSpan, writeSpan } from "../core/overbar";
 import { SpanFields, type SpanChoice } from "./structure/Span";
 import { displayPitch } from "../core/pitch";
-import { pasteRegion, transposeProject, writePosition } from "./revision";
+import { pasteRegion, writePosition } from "./revision";
+import { Transpose, transposeForm } from "./ensemble/Transpose";
 import { ChordFields, applyChord } from "./lyrics/ChordFields";
 import { LyricFields, applyLyrics } from "./lyrics/LyricFields";
 import { addPickup, setPickup } from "../core/pickup";
@@ -719,7 +720,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       if (panel === "transpose") {
-        const result=transposeProject(p,Number(value));
+        const result=transposeForm(p,part.id,data);
         const reviews=staffs(result.score).flatMap(s=>s.measures).flatMap(m=>m.voices)
           .flatMap(v=>v.events).filter(e=>e.kind==="note" && e.chordReview);
         remember({p:result,pos});
@@ -1256,17 +1257,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
               </select>
             </label>
           )}
-          {panel === "transpose" && (
-            <>
-              <label>
-                Semitons
-                <input name="value" required type="number" min={-24} max={24} defaultValue={2} />
-              </label>
-              <p>
-                Transpõe notas, ornamentos, acordes, cifras reconhecidas e armaduras. Revise as digitações após mudar o tom. Percussão e cifras livres conservam os valores originais.
-              </p>
-            </>
-          )}
+          {panel === "transpose" && <Transpose p={p} partId={part.id} index={count-1}/>}
           {panel === "chord" && <ChordFields event={point.e} instrument={inst}/>}
           {panel === "lyric" && <LyricFields score={p.score} voiceId={point.v.id} event={point.e}/>}
           {simpleText && (

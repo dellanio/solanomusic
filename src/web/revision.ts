@@ -1,10 +1,8 @@
 import { parseProject, type Project } from "../core/archive";
-import { transposeHarmony } from "../core/harmony";
 import { validateTab } from "../core/instruments/tab";
 import { parseScore, partFor, staffs, type Staff, type Voice } from "../core/model";
 import { copyRegion } from "../core/region";
 import { invalidTies } from "../core/ties";
-import { keyFor } from "../layout/part";
 import { put, type Input, type Position } from "./edit";
 import { fitTab } from "./ensemble/formation";
 import { instrumentFor, locate, staffOf } from "./music";
@@ -78,33 +76,7 @@ export function writePosition(p: Project, position: Position, input: Input, midi
   return { p: draft, pos };
 }
 
-export function transposeProject(p: Project, delta: number) {
-  if (!Number.isInteger(delta) || Math.abs(delta)>24) throw new Error("Escolha até 24 semitons inteiros.");
-  const result = structuredClone(p);
-  function move(midi: number) {
-    const n = midi + delta;
-    if (n < 0 || n > 127) throw new Error("A transposição excede a extensão MIDI.");
-    return n;
-  }
-  for (const line of staffs(result.score)) {
-    const profile = instrumentFor(result, line.id);
-    if (profile.percussion) continue;
-    for (const [index, bar] of line.measures.entries()) {
-      if (bar.key || index === 0) bar.key = keyFor(bar.key ?? "C", delta);
-      for (const voice of bar.voices) for (const note of voice.events) {
-        if (note.kind !== "note") continue;
-        note.midi = move(note.midi);
-        if (note.extra) note.extra = note.extra.map(move);
-        if (note.grace) note.grace = note.grace.map(move);
-        delete note.accidental;
-        if (note.chord || note.diagram) transposeHarmony(note,delta);
-        if (profile.strings) fitTab(profile, note);
-      }
-    }
-  }
-  result.score.revision++;
-  return parseProject(result);
-}
+export { transposeProject } from "../core/transposition";
 
 /** Em outra parte a afinação e o mapa do destino prevalecem sobre a origem. */
 export function pasteRegion(p: Project, ids: string[], target: Position) {
