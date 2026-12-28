@@ -14,6 +14,7 @@ import { layoutFor, proofPlan } from "../../layout/part";
 import { freezeExport, type Format, type OutputOptions } from "../../workers/export/frozen";
 import type { Account } from "../cloud/session";
 import { preloadDrive } from "../drive";
+import { DriveDestination } from "../drive/Destination";
 import { instrumentFor } from "../music";
 import { ScoreSheet } from "../ScoreSheet";
 import { downloadFile } from "./deliver";
@@ -52,6 +53,7 @@ function Receipt({delivery}:{delivery:Delivery}) {
   return <section className="receipt" aria-label="Última exportação">
     <strong role="status">{item.stage} · r{task.frozen.revision}</strong>
     <small>{file?file.name+" · "+readable(file.bytes.length):task.frozen.project.score.title+" · "+labels[task.frozen.options.format]}</small>
+    {task.destination==="drive" && <small className="drive-receipt">Destino desta entrega · <bdi>{task.folder?.name ?? "Meu Drive"}</bdi></small>}
     {item.error && <p role="alert">{item.error}</p>}
     {file && file.warnings.length>0 && <details><summary>Avisos da exportação ({file.warnings.length})</summary>
       <ul>{file.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul>
@@ -181,8 +183,8 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
         }}>Google Drive</button>
       </div>
     </div>
-    {toDrive && (account?.drive ? <p>{account.email} · Meu Drive
-      {!account.drive.connected && " · Conecte o Drive para enviar a cópia pronta."}</p> :
+    {toDrive && (account?.drive ? <DriveDestination key={account.id} drive={account.drive}
+      email={account.email} disabled={busy} /> :
       <button type="button" className="outline" onClick={drive}>Configurar Google Drive</button>)}
     {confirmed && account && exercise<0 && <label className="flag">
       <input type="checkbox" checked={remote} onChange={e=>setRemote(e.target.checked)}/>
