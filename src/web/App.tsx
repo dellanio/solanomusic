@@ -44,7 +44,12 @@ import { categories, commands, byId, type Command } from "./catalog";
 import { Palette } from "./Palette";
 import type { StaffProps } from "./Staff";
 import { staffs, partFor } from "../core/model";
-import { pagePlan, keyFor } from "../layout/part";
+import { Players, HitPicker, Tuning, updateTuning, updatePlayers, putHit } from "./ensemble/Players";
+import { Mixer, defaultRehearsal, readRehearsal, previewTone } from "./ensemble/Mixer";
+import { fitTab, movePart } from "./ensemble/formation";
+import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
+import { checkRange } from "../core/instruments/profile";
+import { pagePlan, keyFor, applyOverride, layoutFor } from "../layout/part";
 import { ScoreSheet } from "./ScoreSheet";
 import { Keyboard as MidiKeyboard } from "./input/Keyboard";
 import { stepInput } from "./input/midi";
@@ -57,7 +62,6 @@ import {
   duplicate,
   instruments,
   locate,
-  profile,
   ratio,
   reorder,
   sections,
@@ -73,6 +77,8 @@ const titles = {
   instruments: "Instrumentos",
   mixer: "Mixagem",
   midi: "Entrada MIDI",
+  tuning: "Afinação e TAB",
+  hit: "Mapa de percussão",
   settings: "Página e exercícios",
   rename: "Título da partitura",
   tempo: "Andamento",
@@ -208,6 +214,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [zoom, setZoom] = useState(100);
   const [pitch, setPitch] = useState(60);
   const [volume, setVolume] = useState(0.55);
+  const [rehearsal,setRehearsal] = useState(defaultRehearsal);
   const [playing, setPlaying] = useState(false);
   const [sounding, setSounding] = useState("");
   const dirtyGuest = useRef(false);
@@ -308,14 +315,21 @@ export function App({ account, interrupted }: { account: Account | null; interru
       return;
     }
     try {
+      const practice = rehearsal.speed===100 ? p : structuredClone(p);
+      if (practice!==p) {
+        const adjusted = (n:number)=>Math.max(20, Math.min(320, Math.round(n*rehearsal.speed/100)));
+        practice.layouts.bpm=adjusted(practice.layouts.bpm??96);
+        for (const line of staffs(practice.score)) for (const m of line.measures) if (m.bpm) m.bpm=adjusted(m.bpm);
+      }
       stopPlay.current = play(
-        p,
+        practice,
         volume,
         (id) => {
           setSounding(id ?? "");
           if (!id) setPlaying(false);
         },
         count - 1,
+        {light:rehearsal.light,linear:rehearsal.linear,mix:rehearsal.mix},
       );
       setPlaying(true);
     } catch (e) {
@@ -336,6 +350,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     future.current = [];
     clipboard.current = null;
     setSingle(false);
+    setRehearsal(defaultRehearsal);
     setInput(defaults);
     setState({ p: project, pos: cursorAt(project) });
     open(null);
@@ -348,6 +363,19 @@ export function App({ account, interrupted }: { account: Account | null; interru
     const copy = structuredClone(p);
     const next = fn(copy) ?? pos;
     copy.score.revision++;
+    for (const line of staffs(copy.score)) {
+      const instrument=instrumentFor(copy,line.id);
+      if (!instrument.strings && !instrument.kit) continue;
+      for (const m of line.measures) for (const v of m.voices) for (const event of v.events) {
+        if (event.kind!=="note") continue;
+        if (instrument.strings) fitTab(instrument,event);
+        if (event.hit) {
+          const hit=instrument.kit?.find(h=>h.id===event.hit);
+          if (!hit || hit.midi!==event.midi || hit.head!==(event.head??"normal"))
+            throw new Error("Escolha o golpe e a cabeça no mapa de percussão.");
+        }
+      }
+    }
     validate(copy);
     if (checkTies(copy) && !checkTies(p))
       throw new Error("Remova a ligadura antes de alterar a nota ligada.");
@@ -356,6 +384,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
     future.current = [];
     setState({ p: copy, pos: next });
     persist(copy);
+    const result=locate(copy,next.voiceId,next.start).e;
+    if (result.kind==="note") {
+      const current=instrumentFor(copy,staffOf(copy,next.voiceId).id);
+      if (current.strings && !result.tab) notify("Sem posição na TAB. Confira a afinação e a altura.");
+      else if (!current.percussion && checkRange(current,result.midi)!=="inside") notify("Nota fora da extensão de referência. Confira a parte.");
+    }
   }
   function step(redo = false) {
     const [from, to] = redo ? [future, past] : [past, future];
@@ -602,7 +636,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
         requestTab((prev) => ({ tab: "Notas", seq: prev.seq + 1 }));
         return;
       }
+      if (panel==="settings") return;
+      if (panel==="midi") return;
       if (panel === "mixer") {
+        setRehearsal(readRehearsal(p,data));
         setVolume(Number(value) / 100);
         stop();
         open(null);
@@ -670,21 +707,14 @@ export function App({ account, interrupted }: { account: Account | null; interru
             }
             break;
           case "instruments": {
-            const next =
-              get("instrument") === "custom"
-                ? {
-                    id: "custom",
-                    name: get("custom") || "Personalizado",
-                    writtenOffset: Number(get("offset")),
-                  }
-                : profile(get("instrument"));
-            if (next.id !== inst.id) {
-              if (!d.instruments.some(i=>i.id===next.id)) d.instruments.push(next);
-              partFor(d.score,staff.id).instrumentId = next.id;
+            const next=updatePlayers(d,part.id,data);
+            if (!staffs(d.score).some(s=>s.id===staff.id) || next.id!==part.id) {
+              return {voiceId:next.measures[count-1]!.voices[0]!.id,start:[0,1],ids:[]};
             }
-            d.layouts.view = get("view") === "concert" ? "concert" : "written";
             break;
           }
+          case "tuning": updateTuning(d,pos,part.id,data); break;
+          case "hit": return putHit(d,part.id,pos,input,get("hit"));
         }
         parseProject(d);
       });
@@ -804,8 +834,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
       </header>
       <main className="workspace" ref={workspace} onScroll={onScroll} aria-label="Partitura">
         <div className="paper-area">
-          {p.score.parts.length>1 && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
-            <select aria-label="Vista da partitura" value={partId ?? ""} onChange={e=>{
+          {(p.score.parts.length>1 || inst.strings || inst.kit) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
+            {p.score.parts.length>1 && <select aria-label="Vista da partitura" value={partId ?? ""} onChange={e=>{
               const id = e.target.value;
               setSingle(Boolean(id));
               if (id) chooseStaff(id,count-1);
@@ -815,11 +845,13 @@ export function App({ account, interrupted }: { account: Account | null; interru
               {p.score.parts.map((item,i)=><option key={item.id} value={item.id}>
                 {i+1}. {instrumentFor(p,item.id).name}
               </option>)}
-            </select>
+            </select>}
             <button type="button" aria-pressed={p.layouts.view==="concert"}
               onClick={()=>setState({p:{...p,layouts:{...p.layouts,view:p.layouts.view==="concert"?"written":"concert"}},pos})}>
               {p.layouts.view==="concert" ? "Som real" : "Escrita"}
             </button>
+            {inst.strings && <button onClick={()=>open("tuning")}>Afinação e TAB</button>}
+            {inst.kit && <button onClick={()=>open("hit")}>Mapa de percussão</button>}
             <button type="button" aria-label="Editar formação" onClick={()=>open("instruments")}><Plus size={16}/><span className="mode-text">Instrumento</span></button>
           </div>}
           <ScoreSheet project={p} pages={pages} partId={partId} active={staff}
@@ -997,49 +1029,17 @@ export function App({ account, interrupted }: { account: Account | null; interru
               <p>Comece a 96 bpm. Você pode mudar o andamento depois.</p>
             </>
           )}
-          {panel === "instruments" && (
-            <>
-              <label>
-                Instrumento
-                <select name="instrument" defaultValue={inst.id}>
-                  {instrumentOptions}
-                  <option value="custom">Personalizado</option>
-                </select>
-              </label>
-              <details open={inst.id === "custom"}>
-                <summary>Configurar instrumento personalizado</summary>
-                <label>
-                  Nome
-                  <input name="custom" maxLength={80} defaultValue={inst.id === "custom" ? inst.name : ""} />
-                </label>
-                <label>
-                  Semitons acima do som real
-                  <input type="number" name="offset" min={-48} max={48} defaultValue={inst.writtenOffset} />
-                </label>
-              </details>
-              <label>
-                Altura na pauta
-                <select name="view" defaultValue={p.layouts.view}>
-                  <option value="written">Escrita</option>
-                  <option value="concert">Som real</option>
-                </select>
-              </label>
-              <p>Mudar a vista preserva a altura de reprodução.</p>
-            </>
-          )}
-          {panel === "mixer" && (
-            <>
-              <label>
-                {inst.name} · Volume
-                <input type="range" name="value" min="0" max="100" defaultValue={volume * 100} />
-              </label>
-              <p>Pré-escuta com timbre sintetizado simples.</p>
-            </>
-          )}
+          {panel === "instruments" && <Players p={p} id={part.id} key={part.id}
+            onMove={delta=>{try{change(d=>movePart(d,part.id,delta));}catch(err){fail(err);}}}
+            onSelect={id=>chooseStaff(id,count-1)}
+            onOpen={open}/>}
+          {panel==="tuning" && <Tuning p={p} id={part.id} pos={pos}/>}
+          {panel==="hit" && <HitPicker inst={inst} onSound={previewTone}/>}
+          {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal}/>}
           {panel === "settings" && (
             <>
               <p>
-                Folha A4 · {printPages.length} {printPages.length === 1 ? "página" : "páginas"}
+                Folha {layoutFor(p,partId).paper??"A4"} · {printPages.length} {printPages.length === 1 ? "página" : "páginas"}
               </p>
               {printPages.length > 1 && (
                 <p>O exercício {printPages[1]![0]!.group + 1} é o primeiro a ocupar a página seguinte.</p>
@@ -1053,6 +1053,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
                   <Plus />
                 </Tool>
               </div>
+              <LayoutSettings p={p} partId={partId}
+                onApply={form=>{try{change(d=>updateLayout(d,partId,form));open(null);}catch(err){fail(err);}}}
+                onReset={()=>{try{change(d=>applyOverride(d,partId,null));open(null);}catch(err){fail(err);}}}/>
               {sections(p).map((g, i, groups) => (
                 <div key={g[0]!.id} className="row-controls">
                   <span>
