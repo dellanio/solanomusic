@@ -392,3 +392,18 @@ test("no laço de pausas Avançar segue ao próximo compasso e reinicia o metrô
   handle();
   expect(timers.size).toBe(0);
 });
+
+test("a retomada deixa em silêncio o golpe de bateria já encerrado", () => {
+  const p = reference(1);
+  p.layouts.bpm = 120;
+  const { advance, handle, device, timers } = prepare(p, { light: true });
+  advance(0.625);
+  expect(device().sources).toHaveLength(6);
+  handle.pause?.();
+  handle.resume?.();
+  const remaining = device().sources;
+  expect(remaining).toHaveLength(5);
+  for (const tone of remaining) expect(tone.end - tone.at).toBeCloseTo(1.5, 8);
+  handle();
+  expect(timers.size).toBe(0);
+});

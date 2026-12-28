@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
-import type { Page } from "playwright-core";
+import { mkdir, readFile } from "node:fs/promises";
+import type { Locator, Page } from "playwright-core";
 import { expect, test } from "vitest";
 import { button, current, scene } from "./accessible";
 import { openStored } from "./stored-project";
@@ -16,6 +16,16 @@ async function grade(page: Page, p = staggered()) {
 }
 const click = (page: Page, label: string) => button(page, label).first().click();
 const consent = (page: Page) => page.getByLabel(/Aceitar.*síntese/);
+
+async function snapshot(page: Page, target: Locator, name: string, width: number) {
+  await page.setViewportSize({width, height: width === 360 ? 800 : 940});
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await target.evaluate(el => el.scrollIntoView({block:"center", behavior:"instant"}));
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  await mkdir("build/qa", {recursive:true});
+  await page.screenshot({path:"build/qa/ensaio-" + name + "-" + width + ".png",animations:"disabled"});
+}
 
 async function decode(page: Page) {
   await consent(page).check();
@@ -53,6 +63,7 @@ test("I07 · baixar o MP3 da grade após solar o sax e comparar as seis faixas c
   const output = page.locator('[data-output="mix"]');
   const fullList = await output.innerText();
   for (const instrument of before.instruments) expect(fullList).toContain(instrument.name);
+  await snapshot(page, output, "grade", 1440);
   const all = await decode(page);
   expect(all.channels).toBe(2);
   expect(Math.abs(all.seconds - 2.25)).toBeLessThan(0.1);
@@ -114,6 +125,8 @@ test("I10 · testar a faixa muda, corrigir o timbre do coral sem tocar no perfil
   await trySound();
   expect(await read(page), "Sem timbre o teste deve explicar a causa antes de emitir som").toEqual([]);
   expect(await channel.innerText()).toMatch(/sem timbre.*modo leve/is);
+  await snapshot(page, channel, "timbre", 360);
+  await page.setViewportSize({width:1440,height:940});
 
   await page.getByLabel("Modo leve").check();
   await trySound();
@@ -142,6 +155,8 @@ test("I10 · testar a faixa muda, corrigir o timbre do coral sem tocar no perfil
   expect(await panel.innerText()).toMatch(/Coral.*sem timbre/is);
   await page.getByLabel("Mistura do MP3").selectOption("current");
   expect(await panel.innerText()).toMatch(/Coral.*Cordas/is);
+  expect(await consent(page).isChecked()).toBe(false);
+  await snapshot(page, panel, "substituto", 1440);
   const result = await decode(page);
   expect(result.peaks[4]).toBeGreaterThan(0.005);
   expect(await current(page)).toEqual(before);
@@ -150,6 +165,9 @@ test("I10 · testar a faixa muda, corrigir o timbre do coral sem tocar no perfil
 test("SM-41 · a grade continua após a suspensão do dispositivo e Parar encerra todas as notas", () => scene(async page => {
   const p = reference(1);
   p.layouts.bpm = 30;
+  // Seis notas sustentadas. O teste do relógio cobre separadamente a
+  // percussão que já terminou quando o sistema suspende a saída.
+  p.instruments[5]!.percussion = false;
   await grade(page, p);
   await observe(page);
   await click(page, "Reproduzir");
@@ -165,3 +183,37 @@ test("SM-41 · a grade continua após a suspensão do dispositivo e Parar encerr
   ]);
   expect(await control.getAttribute("aria-label")).toBe("Reproduzir");
 }), 30000);
+
+test("SM-41 · a prévia leve no aparelho pausa a grade, isola duas faixas e cancela sem travar", () => scene(async page => {
+  const p = reference(1);
+  p.layouts.bpm = 20;
+  p.instruments[4]!.sound = "none";
+  const before = await grade(page, p);
+  await observe(page);
+  await click(page, "Mixagem");
+  await page.getByLabel("Modo leve").check();
+  await click(page, "Confirmar");
+  await click(page, "Reproduzir");
+  await expect.poll(async () => (await read(page))[0]?.forms).toEqual(Array(6).fill("sine"));
+  await click(page, "Mixagem");
+  expect((await read(page))[0]?.state).toBe("running");
+  // Dois comandos consecutivos no mesmo turno, antes do fim natural do primeiro som.
+  await page.evaluate(() => {
+    const buttons = document.querySelectorAll<HTMLButtonElement>(".channel button");
+    buttons[0]!.click();
+    buttons[4]!.click();
+  });
+  await click(page, "Cancelar");
+  await expect.poll(async () => (await read(page)).map(o => [o.state, o.stops])).toEqual([
+    ["closed", 6], ["closed", 1], ["closed", 1],
+  ]);
+  const transport = page.locator("button.transport");
+  expect(await transport.getAttribute("aria-label")).toBe("Continuar");
+  await transport.click();
+  await expect.poll(async () => (await read(page))[3]?.state).toBe("running");
+  await click(page, "Parar");
+  const sessions = await read(page);
+  expect(sessions).toHaveLength(4);
+  expect(sessions.every(item => item.state === "closed" && item.forms.length === item.stops)).toBe(true);
+  expect(await current(page)).toEqual(before);
+}), 45000);
