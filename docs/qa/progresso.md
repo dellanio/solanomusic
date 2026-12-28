@@ -398,11 +398,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 05 08
 
 - **Aceite** — Cadastrar instrumento ausente e repetir sem amostra aprovada. Reabrir nome, clave, linhas, transposição e extensão. Indicar o substituto sonoro. Repetir por perfil P0.
-- **Testes** — tests/qa/perfis, tests/core/instruments/player*, tests/web/players, player-transfer e player-privacy.browser
-- **Resultado** — 66 fichas nos controles de notação, posição, reabertura, PDF e MIDI. A–B–A, duas mãos, avisos de troca e isolamento de três partes em PDF conferidos. 128 candidatos P1 fora do catálogo de lançamento.
-- **Evidências, commit e PR** — [Registro](musicos.md) · [CI 52275737907](https://github.com/dellanio/solanomusic/actions/runs/52275737907) · commit [2b09d42a](https://github.com/dellanio/solanomusic/commit/2b09d42a9cd617a9dee294656ba70125ee32fec9) · [PR #10](https://github.com/dellanio/solanomusic/pull/10)
-- **Pendências** — 0/66 fichas com parecer presencial. Cronometrar as trocas e confirmar os timbres com músicos. A indicação segue a escrita antes das repetições.
-- **Próxima ação** — Conferir o modo de manter a escrita na troca de instrumento e o repertório do piloto.
+- **Testes** — 66 perfis na prova técnica, conjunto de referência, troca, ordem e isolamento dos perfis em navegador e armazenamentos de teste
+- **Resultado** — A grade se reordena sem separar as mãos do piano. Troca com prévia da escrita ou som, alerta de extensão, proteção de TAB, perfis por dono e limpeza com aviso de falha. 690 testes principais e 85 no navegador.
+- **Evidências, commit e PR** — [Registro](troca-instrumentos.md) · [CI 52288128503](https://github.com/dellanio/solanomusic/actions/runs/52288128503) · commit [9a6f8168](https://github.com/dellanio/solanomusic/commit/9a6f8168a5744f0ceef3a5e3e828bc2e309a4344) · [PR #14](https://github.com/dellanio/solanomusic/pull/14)
+- **Pendências** — 0/66 pareceres musicais humanos. Faltam aparelhos físicos, acessibilidade assistiva e parecer de músicos e professores.
+- **Próxima ação** — Aplicar a ficha musical por instrumento e homologar a recuperação das contas no dispositivo da escola.
 
 ## 37 · Vincular a TAB
 

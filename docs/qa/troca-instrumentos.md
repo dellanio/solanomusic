@@ -55,6 +55,11 @@ A [medição da sobreposição](https://github.com/dellanio/solanomusic/actions/
 
 Na [rodada final da implementação](https://github.com/dellanio/solanomusic/actions/runs/52286597531/job/161699495654), revisão `06488806585b8bc82f476681a5a491b0e8ab7eaa`, passaram 690 testes da etapa principal e 85 de navegador, incluindo os 13 testes de lógica e 6 de navegador desta frente. A revisão de imagens em 360 × 800 px confirmou o aviso de privacidade em `perfil-local-360.png`, a advertência de extensão e retirada da TAB em `troca-instrumento-360.png` e a prévia com os botões acima do rodapé em `ordem-360.png`. O teste do painel compartilhado examina a saída do componente nos quatro contextos de acesso.
 
+Na [conferência em computador](https://github.com/dellanio/solanomusic/actions/runs/52288128503/job/161704664610), revisão `9a6f8168a5744f0ceef3a5e3e828bc2e309a4344`, a prova também registrou duas telas em 1440 × 1000 px. Em `troca-instrumento-1440.png`, o clarinete conserva o Ré4 escrito ao passar para a flauta, o som sobe de Dó4 para Ré4 e a cifra passa de C/E para D/F♯. Em `ordem-1440.png`, a prévia mostra a flauta passando da primeira para a terceira posição, com as duas pautas do piano na mesma parte. As duas imagens foram feitas antes da confirmação e os testes conferiram o resultado salvo em seguida.
+
 ### Aceite pendente
 
 A revisão por músicos deve avaliar extensão, conforto da execução, equivalência da leitura, grafia enarmônica, digitação e clareza dos avisos. O ensaio com Chromium usa páginas locais e dimensões simuladas. O teste de remoção usa cadastros fictícios e falhas simuladas de armazenamento. Ainda cabe avaliar o uso com leitores de tela, aparelhos físicos e as políticas de retenção do navegador adotado pela escola.
+
+
+[Pacote com as cinco capturas de computador e celular](https://github.com/dellanio/solanomusic/actions/runs/52288128503/artifacts/18046912697). O GitHub limita a retenção dos artefatos. Para reproduzir as imagens, execute os testes de navegador acima e abra os cinco PNG em `build/qa/`.
