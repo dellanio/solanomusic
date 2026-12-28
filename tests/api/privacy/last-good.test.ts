@@ -112,3 +112,16 @@ test("SM-33 · restauração externa exige uma base confirmada, preserva a obra 
     { revision: 2, title: project.score.title }, { revision: 1, title, checkpoint: "drive" },
   ]);
 });
+
+test("SM-27 · antes de importar, marcar só a revisão confirmada pelo mesmo proprietário", async () => {
+  const { call, save } = await setup();
+  await save(0);
+  const action = path + "/checkpoint";
+  expect((await call(action, { base: 1 }, other)).status).toBe(404);
+  expect((await call(action, { base: 2 })).status).toBe(409);
+  expect((await call(action, { base: 1, uid: other })).status).toBe(400);
+  for (let i = 0; i < 2; i++) expect((await call(action, { base: 1 })).data).toMatchObject({
+    revision: 1, checkpoint: "import",
+  });
+  expect((await call(path + "/revisions")).data.revisions).toMatchObject([{ revision: 1, checkpoint: "import" }]);
+});
