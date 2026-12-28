@@ -3,6 +3,7 @@ import { exercises } from "./exercises";
 import { type ChordSpelling, transposeChord, transposeHarmony } from "./harmony";
 import { checkRange, type Instrument } from "./instruments/profile";
 import { chordTabs } from "./instruments/tab";
+import { measureLabel } from "./measures";
 import type { MusicEvent, Part, Staff } from "./model";
 import { toWritten, unpitched } from "./pitch";
 
@@ -141,17 +142,18 @@ export function transposeReference(p: Project, partId?: string, start = 0) {
 function checkBoundary(staff: Staff, index: number) {
   if (index <= 0 || index >= staff.measures.length) return;
   const linked = staff.measures[index - 1]!.voices.some(voice => voice.events.at(-1)?.marks?.includes("tie"));
-  if (linked) throw new Error("Inclua os dois lados da ligadura entre os compassos " + index + " e " + (index + 1) + ".");
+  if (linked) throw new Error("Inclua os dois lados da ligadura entre os compassos " +
+    measureLabel(staff.measures, index - 1) + " e " + measureLabel(staff.measures, index) + ".");
 }
 
-function moveNote(original: Note, profile: Instrument, measure: number, keyBefore: string, keyAfter: string,
+function moveNote(original: Note, profile: Instrument, staff: Staff, measure: number, keyBefore: string, keyAfter: string,
   options: Transposition, summary: TranspositionPreview): Note {
   const delta = summary.semitones;
   const spelling = options.spelling ?? "auto";
   function move(pitch: number) {
     const result = pitch + delta;
     if (result < 0 || result > 127)
-      throw new Error(profile.name + ", compasso " + measure + ". A transposição excede a extensão MIDI.");
+      throw new Error(profile.name + ", compasso " + measureLabel(staff.measures, measure - 1) + ". A transposição excede a extensão MIDI.");
     summary.pitches++;
     const range = checkRange(profile, result);
     if (range !== "inside") {
@@ -251,7 +253,7 @@ function processScore(p: Project, options: Transposition, apply: boolean): Trans
         for (const voice of bar.voices) {
           for (const [j, event] of voice.events.entries()) {
             if (event.kind !== "note") continue;
-            const note = moveNote(event, instrument, i + 1, before, after, options, summary);
+            const note = moveNote(event, instrument, line, i + 1, before, after, options, summary);
             if (apply) voice.events[j] = note;
           }
         }

@@ -46,6 +46,13 @@ export function measureNumber(bars: readonly Measure[], index: number): number {
   return index + 1;
 }
 
+/** A grade aceita posições desde 1, mesmo com reinícios de numeração na folha. */
+export function measureLabel(bars: readonly Measure[], index: number) {
+  const printed = measureNumber(bars, index);
+  const position = index + 1;
+  return printed === position ? String(printed) : printed + " (posição " + position + ")";
+}
+
 function blank(source: Measure): Measure {
   return {
     id: id(), meter: source.meter,
@@ -317,7 +324,7 @@ function links(score: Score, validate: boolean) {
           if (!linked(event)) continue;
           const next = voice.events[i + 1] ?? line.measures[index + 1]?.voices[v]?.events[0];
           if (validate && (!next || invalidTies([event, next]).includes(event.id))) {
-            throw new Error("Compasso " + (index + 1) + " — a alteração deixaria uma ligadura sem destino.");
+            throw new Error("Compasso " + measureLabel(line.measures, index) + " — a alteração deixaria uma ligadura sem destino.");
           }
           if (next) result.set(event.id, next.id);
         }

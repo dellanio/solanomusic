@@ -1,5 +1,6 @@
 import { parseProject, type Project } from "../archive";
 import { partFor, staffs, type Measure, type Staff, type Voice } from "../model";
+import { measureLabel } from "../measures";
 import { unpitched } from "../pitch";
 import { invalidTies } from "../ties";
 import { compare, subtract, type Fraction } from "../time";
@@ -58,14 +59,14 @@ function erase(duration: Fraction): Entry {
   return { event: rest(duration), offset: zero, languages: undefined };
 }
 
-function description(area: RegionSelection, action: RegionAction, first: number, dest: number) {
+function description(bars: readonly Measure[], area: RegionSelection, action: RegionAction, first: number, dest: number) {
   const labels = { copy: "Cópia", accent: "Acento", erase: "Apagar com pausas", remove: "Remover tempo" };
-  const point = (p: Place) => "c. " + (p.index + 1) + " em " + p.at.join("/");
+  const point = (p: Place) => "c. " + measureLabel(bars, p.index) + " em " + p.at.join("/");
   const range = (index: number, count = 1) => count === 1 ? String(index + 1) : (index + 1) + " a " + (index + count);
   const lanes = (n: number, voice: number) => "pauta " + range(n, area.staffCount) + " · voz " + range(voice, area.voiceCount);
   const source = labels[action.kind] + " · " + point(area.from) + " até " + point(area.to) + " · " + lanes(first, area.voice);
   if (action.kind === "copy") return source + " → " + point(action.target) + " · " + lanes(dest, action.target.voice);
-  if (action.kind === "remove") return source + ". Deslocar até o fim do c. " + (action.through + 1) + " e completar com pausas.";
+  if (action.kind === "remove") return source + ". Deslocar até o fim do c. " + measureLabel(bars, action.through) + " e completar com pausas.";
   return source;
 }
 
@@ -198,7 +199,7 @@ export function previewRegion(p: Project, area: RegionSelection, action: RegionA
   const project = { ...p, score: { ...p.score, parts } };
   parseProject(project);
   return {
-    project, ...cursor, ids: [...stats.ids], duration, summary: description(area, action, first, dest),
+    project, ...cursor, ids: [...stats.ids], duration, summary: description(all[0]!.measures, area, action, first, dest),
     requiresConfirmation: stats.confirm, affected: stats.ids.size, replaced: stats.replaced,
     warnings: [...stats.warnings], sounds: stats.sounds,
   };
