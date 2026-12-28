@@ -2,6 +2,9 @@ import { strToU8, zipSync } from "fflate";
 import { parseProject, type Project } from "../../core/archive";
 import type { Measure, MusicEvent } from "../../core/model";
 import type { Fraction } from "../../core/time";
+import { endingSpans, type EndingSpan } from "../../core/play/route";
+import { quarter, quarterRate, tempoUnits } from "../../core/play/tempo";
+import { navigation } from "../import/xml-form";
 import { keyFor } from "../../layout/part";
 import { maxXmlBytes, type XmlFormat } from "../import/limits";
 import { invalid, over } from "../import/xml-nodes";
@@ -26,6 +29,7 @@ type VoiceContext = {
   warn: Warn;
   flats: boolean;
   openWords: boolean[];
+  ending: EndingSpan | undefined;
   languages: readonly (string | null)[];
 };
 
@@ -288,7 +292,13 @@ function signs(event: MusicEvent, previous: MusicEvent | undefined, next: MusicE
     if (dynamics.has(sign)) before += direction(wrap("dynamics", empty(sign)), voice, staff);
     else if (articulationMap.has(sign)) arts += empty(articulationMap.get(sign)!);
     else if (ornamentMap.has(sign)) embellishments += empty(ornamentMap.get(sign)!);
-    else if (sign === "segno" || sign === "coda") before += direction(empty(sign), voice, staff);
+    else if (sign === "volta1" || sign === "volta2") {
+      if (sign !== "volta" + context.ending?.number) warn("Confira as casas de repetição, sem extensão inequívoca.");
+    } else if (navigation.has(sign)) {
+      const command = navigation.get(sign)!;
+      const label = command.label ? wrap("words", command.label) : empty(sign);
+      before += direction(label, voice, staff, "<sound " + command.attr + '="' + command.token + '"/>');
+    }
     else if (sign === "fermata") notation += empty(sign);
     else if (sign === "arpeggio") notation += "<arpeggiate/>";
     else if (sign === "slur" && event.kind === "note" && next?.kind === "note") notation += slur("start");
@@ -352,19 +362,30 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
   return output;
 }
 
-function ending(style: Measure["bar"]) {
-  if (style === "repeatEnd" || style === "repeatBoth") return '<barline location="right"><repeat direction="backward"/></barline>';
-  if (style === "double" || style === "end") return '<barline location="right">' +
-    wrap("bar-style", style === "end" ? "light-heavy" : "light-light") + "</barline>";
-  return "";
+function ending(style: Measure["bar"], span: EndingSpan | undefined) {
+  const repeat = style === "repeatEnd" || style === "repeatBoth" ? '<repeat direction="backward"/>' : "";
+  const line = style === "double" || style === "end" ?
+    wrap("bar-style", style === "end" ? "light-heavy" : "light-light") : "";
+  const close = span && (span.edge === "single" || span.edge === "end") ?
+    '<ending number="' + span.number + '" type="' + (span.number === 1 ? "stop" : "discontinue") + '"/>' : "";
+  return line || close || repeat ? '<barline location="right">' + line + close + repeat + "</barline>" : "";
 }
 
-function writePart(project: Project, partIndex: number, output: OutputPart, alert: Warn) {
+function metronome(bpm: number, unit: Fraction) {
+  const mark = tempoUnits.find(item => item.value.join("/") === unit.join("/"));
+  if (!mark) invalid("Unidade de andamento sem equivalente.");
+  return direction(wrap("metronome", wrap("beat-unit", mark.xml) + (unit[0] === 3 ? "<beat-unit-dot/>" : "") +
+    wrap("per-minute", bpm)), 1, 1, '<sound tempo="' + quarterRate(bpm, unit) + '"/>');
+}
+
+function writePart(project: Project, partIndex: number, output: OutputPart, alert: Warn, spans: Map<number, EndingSpan>) {
   const part = project.score.parts[partIndex]!;
   const staves = [part, ...(part.staves ?? [])];
   const breaks = new Set(project.layouts.breaks);
   const keys = staves.map(() => keyFor("C", output.profile.percussion ? 0 : output.profile.writtenOffset));
   let printed = 0;
+  let speed = project.layouts.bpm ?? 96;
+  let unit: Fraction = project.layouts.tempoUnit ?? quarter;
   const words = new Map<number, boolean[]>();
   let xml = "";
   const { profile } = output;
@@ -374,14 +395,31 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
     const warn: Warn = message => alert(profile.name + ", c. " + (i + 1) + " — " + message);
     const divisions = resolution(bars);
     let body = i && bars.some(b => breaks.has(b.id)) ? '<print new-system="yes"/>' : "";
-    if (primary.bar === "repeatStart" || part.measures[i - 1]?.bar === "repeatBoth") {
-      body += '<barline location="left"><repeat direction="forward"/></barline>';
-    }
+    const span = spans.get(i);
+    const forward = primary.bar === "repeatStart" || part.measures[i - 1]?.bar === "repeatBoth";
+    const start = span && (span.edge === "start" || span.edge === "single") ?
+      '<ending number="' + span.number + '" type="start"/>' : "";
+    if (start || forward) body += '<barline location="left">' + start +
+      (forward ? '<repeat direction="forward"/>' : "") + "</barline>";
     body += attributes(bars, !i, divisions, profile, warn);
-    const bpm = primary.bpm ?? (!partIndex && !i ? project.layouts.bpm : undefined);
-    if (bpm) {
-      body += direction(wrap("metronome", "<beat-unit>quarter</beat-unit>" + wrap("per-minute", bpm)),
-        1, 1, '<sound tempo="' + bpm + '"/>');
+    const local = bars.find(bar => bar.bpm !== undefined);
+    const target = bars.find(bar => bar.tempoTo !== undefined)?.tempoTo;
+    if (local?.bpm) {
+      speed = local.bpm;
+      unit = local.tempoUnit ?? quarter;
+    }
+    const bpm = local?.bpm ?? (!partIndex && !i ? project.layouts.bpm : undefined);
+    if (bpm || target) body += metronome(speed, unit);
+    let finalTempo = "";
+    if (target) {
+      // A indicação e o metrônomo final continuam legíveis em outros
+      // editores. O par de IDs permite reconstituir a curva na reabertura.
+      const key = "SMgradual-" + output.partId + "-" + (i + 1);
+      const label = target > speed ? "accel." : target < speed ? "rit." : "a tempo";
+      body += direction(wrap("words", label), 1, 1).replace("<direction>", '<direction id="' + key + '-start">');
+      finalTempo = metronome(target, unit).replace("<direction>", '<direction id="' + key + '-end">');
+      warn("Variação gradual com início e fim explícitos. Outros leitores podem mudar o andamento de uma vez.");
+      speed = target;
     }
     for (const [s, bar] of bars.entries()) {
       if (bar.voices.length > 4) invalid("Mais de quatro vozes por pauta.");
@@ -401,7 +439,8 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
         const openWords = words.get(number) ?? [];
         words.set(number, openWords);
         const context: VoiceContext = {
-          part: output, divisions, staff: s + 1, voice: number, flats, warn, openWords, languages: voice.lyricLanguages ?? [],
+          part: output, divisions, staff: s + 1, voice: number, flats, warn, openWords, ending: span,
+          languages: voice.lyricLanguages ?? [],
         };
         const measures = staves[s]!.measures;
         for (const [j, e] of voice.events.entries()) {
@@ -413,7 +452,7 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
       }
     }
     xml += '<measure number="' + printed + '"' + (primary.pickup ? ' implicit="yes"' : "") + ">" +
-      body + ending(primary.bar) + "</measure>";
+      body + finalTempo + ending(primary.bar, span) + "</measure>";
     if (xml.length > maxXmlBytes) over();
   }
   return '<part id="' + output.partId + '">' + xml + "</part>";
@@ -437,6 +476,7 @@ function packageMxl(bytes: Uint8Array) {
 export function writeXml(input: Project, target: XmlFormat = "musicxml"): ExportedXml {
   const project = parseProject(input);
   const messages = warnings();
+  const spans = endingSpans(project.score);
   const profiles = new Map(project.instruments.map(p => [p.id, p]));
   let body = "";
   let headers = "";
@@ -444,7 +484,7 @@ export function writeXml(input: Project, target: XmlFormat = "musicxml"): Export
     const output: OutputPart = {
       partId: "P" + (index + 1), profile: profiles.get(part.instrumentId)!, devices: new Map(),
     };
-    body += writePart(project, index, output, messages.add);
+    body += writePart(project, index, output, messages.add, spans);
     headers += describe(output);
     if (body.length + headers.length > maxXmlBytes) over();
   }

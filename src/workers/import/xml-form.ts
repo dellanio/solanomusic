@@ -1,0 +1,98 @@
+import type { Measure } from "../../core/model";
+import { quarter, quarterRate, tempoUnits } from "../../core/play/tempo";
+import { compare, type Fraction } from "../../core/time";
+import { all, child, value, type Node } from "./xml-nodes";
+import type { Warn } from "./xml-values";
+
+export const navigation = new Map([
+  ["dc", { attr: "dacapo", label: "D.C.", token: "yes" }],
+  ["ds", { attr: "dalsegno", label: "D.S.", token: "1" }],
+  ["toCoda", { attr: "tocoda", label: "al Coda", token: "1" }],
+  ["fine", { attr: "fine", label: "Fine", token: "yes" }],
+  ["segno", { attr: "segno", label: "", token: "1" }],
+  ["coda", { attr: "coda", label: "", token: "1" }],
+]);
+
+export function readNavigation(sound: Node | undefined, warn: Warn) {
+  const result: { mark: string; label: string }[] = [];
+  if (!sound) return result;
+  for (const [key, v] of Object.entries(sound.attrs)) {
+    if (key === "tempo" || key === "id" || (key === "dacapo" && v === "no")) continue;
+    const command = [...navigation].find(([, entry]) => entry.attr === key);
+    if (!command || !v) {
+      warn("Confira as instruções de execução.");
+      continue;
+    }
+    const [mark, entry] = command;
+    if (entry.token !== v) warn("Confira a referência de " + (entry.label || key) + " no salto.");
+    result.push({ mark, label: entry.label });
+  }
+  return result;
+}
+
+function tempoOf(metronome: Node | undefined, sound: Node | undefined, warn: Warn) {
+  const raw = sound?.attrs.tempo;
+  if (metronome) {
+    const type = value(metronome, "beat-unit");
+    const dots = all(metronome, "beat-unit-dot").length;
+    const unit = tempoUnits.find(item => item.xml === type && dots === Number(item.value[0] === 3))?.value;
+    const n = Number(value(metronome, "per-minute"));
+    if (unit && n >= 20 && n <= 320 && !child(metronome, "beat-unit-tied")) {
+      const bpm = Math.round(n);
+      if (raw === undefined || Math.abs(quarterRate(bpm, unit) - Number(raw)) < 0.0001) {
+        if (n !== bpm) warn("Andamento arredondado para BPM inteiro.");
+        return { bpm, unit };
+      }
+      warn("Metrônomo e som divergentes. Confira a unidade de andamento.");
+    } else warn("Metrônomo sem andamento equivalente.");
+  }
+  if (raw === undefined) return;
+  const bpm = Number(raw);
+  if (!Number.isFinite(bpm) || bpm < 20 || bpm > 320) {
+    warn("Andamento fora dos limites ou no meio do compasso.");
+    return;
+  }
+  if (!Number.isInteger(bpm)) warn("Andamento arredondado para BPM inteiro.");
+  return { bpm: Math.round(bpm), unit: quarter };
+}
+
+/** A unidade pertence ao metrônomo. sound.tempo é sempre por semínima.
+ * Só recuperar uma curva quando o par de indicações da mesma pauta e
+ * compasso tem origem, destino e limites inequívocos. */
+export function tempos(warn: Warn) {
+  let ramp: { bar: Measure; key: string; stop?: Fraction; target?: number } | undefined;
+  function begin(node: Node, bar: Measure, start: Fraction, words: string) {
+    const key = node.attrs.id?.match(/^(SMgradual-P\d+-\d+)-start$/)?.[1];
+    if (!key || start[0] || !["accel.", "rit.", "a tempo"].includes(words)) return false;
+    if (ramp) warn("Várias indicações de variação gradual na mesma barra.");
+    ramp = { bar, key };
+    return true;
+  }
+  function read(node: Node, bar: Measure, start: Fraction, metronome: Node | undefined, sound: Node | undefined) {
+    const tempo = tempoOf(metronome, sound, warn);
+    if (!tempo) return;
+    if (ramp && ramp.bar === bar && node.attrs.id === ramp.key + "-end") {
+      if (!compare(bar.tempoUnit ?? quarter, tempo.unit)) {
+        ramp.stop = start;
+        ramp.target = tempo.bpm;
+      } else warn("Mudança de unidade durante a variação de andamento.");
+      return;
+    }
+    if (start[0]) {
+      warn("Andamento fora dos limites ou no meio do compasso.");
+      return;
+    }
+    if (bar.bpm !== undefined && (bar.bpm !== tempo.bpm || compare(bar.tempoUnit ?? quarter, tempo.unit))) {
+      warn("Mais de uma indicação de andamento na pauta. Confirme o valor inicial.");
+    }
+    bar.bpm = tempo.bpm;
+    if (compare(tempo.unit, quarter)) bar.tempoUnit = tempo.unit;
+    else delete bar.tempoUnit;
+  }
+  function finish(extent: Fraction) {
+    if (!ramp) return;
+    if (ramp.target && ramp.stop && !compare(ramp.stop, extent)) ramp.bar.tempoTo = ramp.target;
+    else warn("Variação gradual sem destino compatível no fim do compasso.");
+  }
+  return { begin, read, finish };
+}

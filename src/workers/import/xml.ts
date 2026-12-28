@@ -212,6 +212,7 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
   state.nextNumber++;
   const tracks: Lane[][] = bars.map(() => []);
   const signs = directions(context);
+  const endings = new Set<string>();
   let cursor: Fraction = [0, 1];
   let extent: Fraction = cursor;
   let previous: { event: MusicEvent; lane: Lane } | undefined;
@@ -251,7 +252,12 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
       continue;
     }
     if (node.name === "barline") {
-      barline(node, bars, warn);
+      const ending = barline(node, bars, warn);
+      if (ending) endings.add(ending);
+      const closing = child(node, "ending");
+      if (closing?.attrs.number === "2" && closing.attrs.type !== "start" && !endings.has("volta2")) {
+        warn("A segunda casa ocupa várias barras. Confira a extensão gráfica.");
+      }
       continue;
     }
     const staff = staffIndex(value(node, "staff"), state);
@@ -335,7 +341,7 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
   }
 
   if (!extent[0]) invalid("Compasso vazio ou sem duração.");
-  signs.finish();
+  signs.finish(extent);
   const shorter = compare(extent, state.meter) < 0;
   const pickup = shorter && (input.attrs.implicit === "yes" || (index === 0 && input.attrs.number === "0"));
   if (shorter && !pickup) warn("Compasso incompleto. O tempo restante recebeu pausas ocultas.");
@@ -351,6 +357,7 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
       if (lane?.languages.length) voice.lyricLanguages = lane.languages;
       bar.voices.push(voice);
     }
+    if (!staff) for (const ending of endings) mark(bar.voices[0]!.events[0]!, ending);
     target.measures.push(bar);
   }
 }
@@ -460,7 +467,10 @@ function convert(root: Node, reference?: Partial<Counts>) {
       if (compare(m.pickup ?? m.meter, first.pickup ?? first.meter) !== 0) {
         invalid(location(index) + "Duração diferente nas partes.");
       }
-      if (index === 0 && m.bpm && !project.layouts.bpm) project.layouts.bpm = m.bpm;
+      if (index === 0 && m.bpm && !project.layouts.bpm) {
+        project.layouts.bpm = m.bpm;
+        if (m.tempoUnit) project.layouts.tempoUnit = m.tempoUnit;
+      }
       const print = child(input, "print");
       if (!partIndex && (!index || print?.attrs["new-system"] === "yes" || print?.attrs["new-page"] === "yes")) {
         project.layouts.breaks.push(m.id);

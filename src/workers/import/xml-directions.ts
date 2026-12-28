@@ -1,6 +1,7 @@
 import type { Measure, MusicEvent } from "../../core/model";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
 import { all, child, integer, invalid, value, type Node } from "./xml-nodes";
+import { readNavigation, tempos } from "./xml-form";
 import { readFrame } from "./xml-frame";
 import { mark, type Context } from "./xml-notes";
 import { chordKinds, dynamics, lookup, symbol, type Warn } from "./xml-values";
@@ -27,6 +28,7 @@ const key = (staff: number, voice: string | undefined, start: Fraction) =>
 /** Ancorar pela posição musical, inclusive depois de um recuo ou de um offset. */
 export function directions(context: Context) {
   const { warn, source } = context;
+  const speed = tempos(warn);
   const pending: Pending[] = [];
   const anchors = new Map<string, MusicEvent>();
   const waiting = new Map<string, Pending[]>();
@@ -66,8 +68,9 @@ export function directions(context: Context) {
       return;
     }
     const sound = node.name === "sound" ? node : child(node, "sound");
-    let bpm = Number(sound?.attrs.tempo ?? 0);
-    if (sound && Object.keys(sound.attrs).some(k => k !== "tempo")) warn("Confira as instruções de execução.");
+    const commands = readNavigation(sound, warn);
+    for (const { mark: name } of commands) attach(event => mark(event, name));
+    let metronome: Node | undefined;
     for (const group of all(node, "direction-type")) {
       for (const sign of group.children) {
         if (sign.name === "dynamics") {
@@ -77,6 +80,7 @@ export function directions(context: Context) {
             else warn("Dinâmica sem equivalente — " + dynamic.name + ".");
           }
         } else if (sign.name === "words") {
+          if (commands.some(command => command.label === sign.text.trim()) || speed.begin(node, bar, start, sign.text.trim())) continue;
           attach(event => {
             if (event.text) warn("Várias indicações de texto na mesma nota.");
             else event.text = sign.text;
@@ -87,23 +91,15 @@ export function directions(context: Context) {
           if (compare(start, [0, 1]) || bar.rehearsal) warn("Confira a posição da marca de ensaio.");
           bar.rehearsal = sign.text;
         } else if (sign.name === "metronome") {
-          if (!bpm && value(sign, "beat-unit") === "quarter" && !child(sign, "beat-unit-dot")) {
-            bpm = Number(value(sign, "per-minute"));
-          }
-          if (!bpm) warn("Metrônomo sem andamento equivalente.");
+          if (metronome) warn("Vários metrônomos na mesma direção.");
+          metronome = sign;
         } else warn("Indicação sem equivalente — " + sign.name + ".");
       }
     }
-    if (bpm || sound?.attrs.tempo !== undefined) {
-      if (!Number.isFinite(bpm) || bpm < 20 || bpm > 320 || start[0] !== 0) {
-        warn("Andamento fora dos limites ou no meio do compasso.");
-      } else {
-        if (!Number.isInteger(bpm)) warn("Andamento arredondado para BPM inteiro.");
-        bar.bpm = Math.round(bpm);
-      }
-    }
+    speed.read(node, bar, start, metronome, sound);
   }
-  function finish() {
+  function finish(extent: Fraction) {
+    speed.finish(extent);
     for (const item of pending) {
       const event = item.next ?? anchors.get(item.key);
       if (event) item.apply(event);
@@ -116,7 +112,10 @@ export function directions(context: Context) {
 export function barline(node: Node, bars: Measure[], warn: Warn) {
   const repeat = child(node, "repeat")?.attrs.direction;
   const style = value(node, "bar-style");
-  if (child(node, "ending")) warn("Confira as casas de repetição.");
+  const ending = child(node, "ending");
+  if (ending && (!["1", "2"].includes(ending.attrs.number ?? "") ||
+      !["start", "stop", "discontinue"].includes(ending.attrs.type ?? "") ||
+      (ending.attrs.type === "start" && node.attrs.location !== "left"))) warn("Confira as casas de repetição.");
   if (child(node, "repeat")?.attrs.times) warn("Confira o número de repetições.");
   for (const bar of bars) {
     if (repeat === "forward") bar.bar = bar.bar === "repeatEnd" ? "repeatBoth" : "repeatStart";
@@ -124,5 +123,8 @@ export function barline(node: Node, bars: Measure[], warn: Warn) {
     else if (style === "light-light") bar.bar = "double";
     else if (style === "light-heavy") bar.bar = "end";
     else if (style && style !== "regular") warn("Barra de compasso sem equivalente.");
+  }
+  if (ending?.attrs.type === "start" && node.attrs.location === "left" && /^[12]$/.test(ending.attrs.number ?? "")) {
+    return "volta" + ending.attrs.number;
   }
 }
