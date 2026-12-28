@@ -266,10 +266,10 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 23
 
 - **Aceite** — Enviar duas vezes a mesma operação e depois alterar a base. Só uma revisão para o mesmo pedido. Base antiga com operação nova devolve 409.
-- **Testes** — I02, I03 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória
-- **Resultado** — Repetição de operação com resposta perdida não gera revisão extra. Um pedido distinto sobre base antiga preserva a versão já confirmada.
-- **Evidências, commit e PR** — [Registro](continuidade-de-conta.md) · [CI 52291611980](https://github.com/dellanio/solanomusic/actions/runs/52291611980) · commit [439b1b0f](https://github.com/dellanio/solanomusic/commit/439b1b0f13f606256fc36daed3611ae067f90b10) · [PR #17](https://github.com/dellanio/solanomusic/pull/17)
-- **Pendências** — Faltam contas Google do piloto, domínios e Drive autorizados e dispositivos reais.
+- **Testes** — I02, I03 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória e testes de recuperação no Chromium e nos emuladores da conta.
+- **Resultado** — Repetição de operação com resposta perdida não gera revisão extra. Um pedido distinto sobre base antiga preserva a versão já confirmada. O resumo vincula cada revisão nova aos bytes recebidos. Leituras de duas cópias trocadas com título e ID iguais detectaram a inconsistência.
+- **Evidências, commit e PR** — [Registro](recuperacao-e-historico.md) · [CI 52304193586](https://github.com/dellanio/solanomusic/actions/runs/52304193586) · commit [f73fcc65](https://github.com/dellanio/solanomusic/commit/f73fcc653252032aebfed5db1f91d25c2269cab0) · [PR #30](https://github.com/dellanio/solanomusic/pull/30)
+- **Pendências** — Revisões antigas sem resumo podem deixar passar a troca entre dois arquivos válidos da mesma obra. Homologação e retenção reais pendentes.
 - **Próxima ação** — Repetir I02, I03 no ambiente de homologação, com dados de teste e consentimento.
 
 ## 25 · Recuperar rascunho
@@ -277,9 +277,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 06 24
 
 - **Aceite** — Perder a rede após editar e fechar após confirmação local. No aparelho confiável, recuperar a última edição. Reconectar grava uma vez. I02.
-- **Testes** — I02 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória
-- **Resultado** — Nota e letra da segunda voz preservadas após fechar sem rede. Reconectar consolidou edições ainda não enviadas numa única revisão 2.
-- **Evidências, commit e PR** — [Registro](continuidade-de-conta.md) · [CI 52291611980](https://github.com/dellanio/solanomusic/actions/runs/52291611980) · commit [439b1b0f](https://github.com/dellanio/solanomusic/commit/439b1b0f13f606256fc36daed3611ae067f90b10) · [PR #17](https://github.com/dellanio/solanomusic/pull/17)
+- **Testes** — I02 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória e testes de recuperação no Chromium e nos emuladores da conta.
+- **Resultado** — Nota e letra da segunda voz preservadas após fechar sem rede. Reconectar consolidou edições ainda não enviadas numa única revisão 2. Os marcos do visitante permitem recuperar a última cópia íntegra mesmo se outra falhar. Uma expiração repetida mantém o rascunho em memória restrito ao dono.
+- **Evidências, commit e PR** — [Registro](recuperacao-e-historico.md) · [CI 52304193586](https://github.com/dellanio/solanomusic/actions/runs/52304193586) · commit [f73fcc65](https://github.com/dellanio/solanomusic/commit/f73fcc653252032aebfed5db1f91d25c2269cab0) · [PR #30](https://github.com/dellanio/solanomusic/pull/30)
 - **Pendências** — Faltam contas Google do piloto, domínios e Drive autorizados e dispositivos reais.
 - **Próxima ação** — Repetir I02 no ambiente de homologação, com dados de teste e consentimento.
 
@@ -288,9 +288,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 24 25
 
 - **Aceite** — Editar a mesma base em duas abas, salvar uma após a outra. Comparação mostra ambas. Criar cópia não substitui a primeira. I03.
-- **Testes** — I03 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória
-- **Resultado** — As duas abas alteraram o mesmo compasso. Comparação, cópia e histórico preservaram as duas alturas.
-- **Evidências, commit e PR** — [Registro](continuidade-de-conta.md) · [CI 52291611980](https://github.com/dellanio/solanomusic/actions/runs/52291611980) · commit [439b1b0f](https://github.com/dellanio/solanomusic/commit/439b1b0f13f606256fc36daed3611ae067f90b10) · [PR #17](https://github.com/dellanio/solanomusic/pull/17)
+- **Testes** — I03 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória e testes de recuperação no Chromium e nos emuladores da conta.
+- **Resultado** — As duas abas alteraram o mesmo compasso. Comparação, cópia e histórico preservaram as duas alturas. A comparação identifica o editor, os horários, os autores musicais, o tamanho e as posições alteradas. Conservar ambas abre uma cópia.
+- **Evidências, commit e PR** — [Registro](recuperacao-e-historico.md) · [CI 52304193586](https://github.com/dellanio/solanomusic/actions/runs/52304193586) · commit [f73fcc65](https://github.com/dellanio/solanomusic/commit/f73fcc653252032aebfed5db1f91d25c2269cab0) · [PR #30](https://github.com/dellanio/solanomusic/pull/30)
 - **Pendências** — Faltam contas Google do piloto, domínios e Drive autorizados e dispositivos reais.
 - **Próxima ação** — Repetir I03 no ambiente de homologação, com dados de teste e consentimento.
 
@@ -299,10 +299,10 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 24
 
 - **Aceite** — Restaurar revisão 2 quando a última é 5. Cria a 6 com conteúdo da 2. A 5 permanece disponível. I11.
-- **Testes** — I11 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória
-- **Resultado** — Restaurar 2 criou a 6, a 5 continuou acessível e a sua restauração criou a 7.
-- **Evidências, commit e PR** — [Registro](continuidade-de-conta.md) · [CI 52291611980](https://github.com/dellanio/solanomusic/actions/runs/52291611980) · commit [439b1b0f](https://github.com/dellanio/solanomusic/commit/439b1b0f13f606256fc36daed3611ae067f90b10) · [PR #17](https://github.com/dellanio/solanomusic/pull/17)
-- **Pendências** — Faltam contas Google do piloto, domínios e Drive autorizados e dispositivos reais.
+- **Testes** — I11 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória e testes de recuperação no Chromium e nos emuladores da conta.
+- **Resultado** — Restaurar 2 criou a 6, a 5 continuou acessível e a sua restauração criou a 7. O diagnóstico de uma obra com r2 e r3 danificadas localizou a r1, permitiu baixar o arquivo íntegro e criou uma obra independente. A recuperação preservou o original. Marcos anteriores a mudanças de estrutura e importações.
+- **Evidências, commit e PR** — [Registro](recuperacao-e-historico.md) · [CI 52304193586](https://github.com/dellanio/solanomusic/actions/runs/52304193586) · commit [f73fcc65](https://github.com/dellanio/solanomusic/commit/f73fcc653252032aebfed5db1f91d25c2269cab0) · [PR #30](https://github.com/dellanio/solanomusic/pull/30)
+- **Pendências** — Revisões antigas sem resumo podem deixar passar a troca entre dois arquivos válidos da mesma obra. Homologação e retenção reais pendentes.
 - **Próxima ação** — Repetir I11 no ambiente de homologação, com dados de teste e consentimento.
 
 ## 28 · Sair em aparelho comum
@@ -310,9 +310,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 22 25
 
 - **Aceite** — Sair de A, entrar como B e voltar pelo histórico do navegador. Não expor rascunho, miniatura ou nomes de A. Avisar sobre pendências antes de apagar. I05.
-- **Testes** — I05 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória
-- **Resultado** — Em aparelho comum, houve aviso e oferta de cópia em memória. Sair, voltar e recarregar não restauraram a sessão ou o rascunho para B.
-- **Evidências, commit e PR** — [Registro](continuidade-de-conta.md) · [CI 52291611980](https://github.com/dellanio/solanomusic/actions/runs/52291611980) · commit [439b1b0f](https://github.com/dellanio/solanomusic/commit/439b1b0f13f606256fc36daed3611ae067f90b10) · [PR #17](https://github.com/dellanio/solanomusic/pull/17)
+- **Testes** — I05 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória e testes de recuperação no Chromium e nos emuladores da conta.
+- **Resultado** — Em aparelho comum, houve aviso e oferta de cópia em memória. Sair, voltar e recarregar não restauraram a sessão ou o rascunho para B. O encerramento inclui nova conferência de pendências após verificar a identidade. Rascunhos inválidos exigem escolha de descarte separada.
+- **Evidências, commit e PR** — [Registro](recuperacao-e-historico.md) · [CI 52304193586](https://github.com/dellanio/solanomusic/actions/runs/52304193586) · commit [f73fcc65](https://github.com/dellanio/solanomusic/commit/f73fcc653252032aebfed5db1f91d25c2269cab0) · [PR #30](https://github.com/dellanio/solanomusic/pull/30)
 - **Pendências** — Faltam contas Google do piloto, domínios e Drive autorizados e dispositivos reais.
 - **Próxima ação** — Repetir I05 no ambiente de homologação, com dados de teste e consentimento.
 
@@ -354,9 +354,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 31
 
 - **Aceite** — Expirar autorização depois do envio e antes da confirmação. Reautorizar por gesto, localizar o pedido anterior e evitar cópia duplicada. I04.
-- **Testes** — I04 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória
-- **Resultado** — Perda do recibo, reautorização por gesto e reenvio recuperaram a reserva sem arquivo duplicado. Conferência dos bytes antes de aceitar.
-- **Evidências, commit e PR** — [Registro](continuidade-de-conta.md) · [CI 52291611980](https://github.com/dellanio/solanomusic/actions/runs/52291611980) · commit [439b1b0f](https://github.com/dellanio/solanomusic/commit/439b1b0f13f606256fc36daed3611ae067f90b10) · [PR #17](https://github.com/dellanio/solanomusic/pull/17)
+- **Testes** — I04 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória e testes de recuperação no Chromium e nos emuladores da conta.
+- **Resultado** — Perda do recibo, reautorização por gesto e reenvio recuperaram a reserva sem arquivo duplicado. Conferência dos bytes antes de aceitar. O teste distingue quota, falta de escopo, limitação temporária e remoção da cópia. Não expõe a mensagem privada do provedor.
+- **Evidências, commit e PR** — [Registro](recuperacao-e-historico.md) · [CI 52304193586](https://github.com/dellanio/solanomusic/actions/runs/52304193586) · commit [f73fcc65](https://github.com/dellanio/solanomusic/commit/f73fcc653252032aebfed5db1f91d25c2269cab0) · [PR #30](https://github.com/dellanio/solanomusic/pull/30)
 - **Pendências** — Faltam contas Google do piloto, domínios e Drive autorizados e dispositivos reais.
 - **Próxima ação** — Repetir I04 no ambiente de homologação, com dados de teste e consentimento.
 
@@ -365,9 +365,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 31
 
 - **Aceite** — Modificar a cópia fora do editor antes de novo envio. Oferecer nova cópia com outro nome. Preservar o arquivo modificado e a revisão da conta.
-- **Testes** — I04 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória
-- **Resultado** — Uma nova cópia da mesma revisão recebe outro nome. A reserva tem precedência ao repetir a solicitação, mesmo se a cópia anterior mudou e a busca não a mostra.
-- **Evidências, commit e PR** — [Registro](continuidade-de-conta.md) · [CI 52291611980](https://github.com/dellanio/solanomusic/actions/runs/52291611980) · commit [439b1b0f](https://github.com/dellanio/solanomusic/commit/439b1b0f13f606256fc36daed3611ae067f90b10) · [PR #17](https://github.com/dellanio/solanomusic/pull/17)
+- **Testes** — I04 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória e testes de recuperação no Chromium e nos emuladores da conta.
+- **Resultado** — Uma nova cópia da mesma revisão recebe outro nome. A reserva tem precedência ao repetir a solicitação, mesmo se a cópia anterior mudou e a busca não a mostra. A cópia externa alterada pode ser preservada em outra obra ou recuperada como revisão da mesma conta, com confirmação.
+- **Evidências, commit e PR** — [Registro](recuperacao-e-historico.md) · [CI 52304193586](https://github.com/dellanio/solanomusic/actions/runs/52304193586) · commit [f73fcc65](https://github.com/dellanio/solanomusic/commit/f73fcc653252032aebfed5db1f91d25c2269cab0) · [PR #30](https://github.com/dellanio/solanomusic/pull/30)
 - **Pendências** — Faltam contas Google do piloto, domínios e Drive autorizados e dispositivos reais.
 - **Próxima ação** — Repetir I04 no ambiente de homologação, com dados de teste e consentimento.
 
@@ -662,11 +662,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 26 27 28 32 33 34 35
 
 - **Aceite** — Aplicar I01 a I05 e I11 com rede instável e contas distintas. Os seis casos passam sem perda, exposição ou duplicação. Restaurar um backup em ambiente isolado.
-- **Testes** — I01 a I05 e I11 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória
-- **Resultado** — Oito percursos de conta no Chromium, 11 testes nos emuladores e 14 verificações de integridade e sincronização no conjunto principal. A restauração isolada anterior está em recuperacao.md.
-- **Evidências, commit e PR** — [Registro](continuidade-de-conta.md) · [CI 52291611980](https://github.com/dellanio/solanomusic/actions/runs/52291611980) · commit [439b1b0f](https://github.com/dellanio/solanomusic/commit/439b1b0f13f606256fc36daed3611ae067f90b10) · [PR #17](https://github.com/dellanio/solanomusic/pull/17)
-- **Pendências** — Faltam contas Google do piloto, domínios e Drive autorizados e dispositivos reais. Backup e restauração de produção dependem de autorização.
-- **Próxima ação** — Repetir I01 a I05 e I11 no ambiente de homologação, com dados de teste e consentimento.
+- **Testes** — npm run test:emulators e tools/qa/recuperacao.mjs com dois pares de emuladores, tests/api/jobs/replica.test.ts e I01 a I05, I11
+- **Resultado** — A origem e o destino conferiram duas contas com os mesmos números. r1, r3 e r4 vieram juntas, r2 permaneceu ausente e recuperar r3 criou r5 uma vez. Trocar os lotes íntegros ou interromper a gravação não publicou a seleção. As entregas corrompidas foram descartadas sem reativar cópias vencidas ou canceladas.
+- **Evidências, commit e PR** — [Registro](recuperacao-operacional.md) · [CI 52308911733](https://github.com/dellanio/solanomusic/actions/runs/52308911733) · commit [3f2014e8](https://github.com/dellanio/solanomusic/commit/3f2014e845a4cbd0c72b72bbf1c3d94716e02b77) · [PR #34](https://github.com/dellanio/solanomusic/pull/34)
+- **Pendências** — São contas sintéticas. Não há comprovação de retenção, perda máxima de dados ou prazo de restauração da infraestrutura. OAuth, Drive de homologação e aparelhos reais pendentes.
+- **Próxima ação** — Repetir a recuperação com cópias autorizadas em homologação, fixar a referência por titular antes de transferir e medir perda de dados e prazo real.
 
 ## 61 · Verificar direitos
 
