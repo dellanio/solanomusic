@@ -45,7 +45,10 @@ function tempoOf(metronome: Node | undefined, sound: Node | undefined, warn: War
     const n = Number(value(metronome, "per-minute"));
     if (unit && n >= 20 && n <= 320 && !child(metronome, "beat-unit-tied")) {
       const bpm = Math.round(n);
-      if (raw === undefined || Math.abs(quarterRate(bpm, unit) - Number(raw)) < 0.0001) {
+      const tempo = Number(raw);
+      const matches = raw === undefined || Math.abs(quarterRate(bpm, unit) - tempo) < 0.0001;
+      if (matches || !Number.isFinite(tempo) || tempo < 20 || tempo > 320) {
+        if (!matches) warn("Andamento de execução sem valor utilizável. Mantido o metrônomo escrito.");
         if (n !== bpm) warn("Andamento arredondado para BPM inteiro.");
         return { bpm, unit };
       }
