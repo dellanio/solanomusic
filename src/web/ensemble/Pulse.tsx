@@ -14,7 +14,10 @@ export function pulseAt(p: Project, index: number) {
   const lines = staffs(p.score);
   const groups = lines.find(line => line.measures[index]!.groups)?.measures[index]?.groups;
   let target: number | undefined;
-  for (let i = 0; i <= index; i++) {
+  const breaks = new Set(p.layouts.breaks);
+  let first = index;
+  while (first > 0 && !breaks.has(lines[0]!.measures[first]!.id)) first--;
+  for (let i = first; i <= index; i++) {
     const mark = lines.find(line => line.measures[i]?.bpm !== undefined)?.measures[i];
     if (mark?.bpm !== undefined) {
       bpm = mark.bpm;

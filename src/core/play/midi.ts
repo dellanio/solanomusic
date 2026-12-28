@@ -1,4 +1,5 @@
 import type { Project } from "../archive";
+import { compare } from "../time";
 import { resolveMix, type PlaybackOptions } from "./mix";
 import { ppq, timeline } from "./timeline";
 
@@ -35,12 +36,28 @@ function label(name: string): MidiEvent {
 
 type MidiOptions = Pick<PlaybackOptions, "linear" | "parts" | "startMeasure" | "endMeasure">;
 
+// A pausa ocupa duas semínimas no arquivo. Sinalizar esse 2/4 apenas no
+// condutor mantém o ataque do próximo exercício no início da barra. Após
+// uma anacruse, reafirmar a fórmula mesmo que ela não tenha mudado.
+function midiMeters(time: ReturnType<typeof timeline>) {
+  const { meters, bars, gaps } = time;
+  const changes = new Map(meters.map(change => [change.at, change]));
+  let active = meters[0]!;
+  let afterPickup = false;
+  for (const bar of bars) {
+    active = changes.get(bar.at) ?? active;
+    if (bar.localTick === 0 || afterPickup) changes.set(bar.at, { ...active, at: bar.at });
+    afterPickup = compare(bar.duration, bar.meter) < 0;
+  }
+  for (const { at } of gaps) changes.set(at, { at, meter: [2, 4], clocks: 24 });
+  return changes.values();
+}
+
 /** Standard MIDI File tipo 1, uma faixa por parte, com canal independente por voz. */
 export function midiBytes(p: Project, options: MidiOptions = {}): Uint8Array<ArrayBuffer> {
   const mix = resolveMix(p, {}, "full", options.parts);
-  const { tracks, tempos, ticks, meters } = timeline(
-    p, options.startMeasure, options.linear, mix, options.endMeasure,
-  );
+  const time = timeline(p, options.startMeasure, options.linear, mix, options.endMeasure);
+  const { tracks, tempos, ticks } = time;
   const count = tracks.length + 1;
   const bytes = [77, 84, 104, 100, 0, 0, 0, 6, 0, 1, count >> 8, count & 255, ppq >> 8, ppq & 255];
   const conductor = [label(p.score.title)];
@@ -48,7 +65,7 @@ export function midiBytes(p: Project, options: MidiOptions = {}): Uint8Array<Arr
     const us = Math.round(60_000_000 / bpm);
     conductor.push({ at, data: [255, 81, 3, us >> 16, (us >> 8) & 255, us & 255] });
   }
-  for (const { at, meter: [n, d], clocks } of meters) {
+  for (const { at, meter: [n, d], clocks } of midiMeters(time)) {
     const exponent = Math.log2(d);
     if (!Number.isInteger(exponent) || n > 255)
       throw new Error("Fórmula de compasso incompatível com MIDI.");
