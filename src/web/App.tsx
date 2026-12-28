@@ -106,11 +106,13 @@ function Modal({
   close,
   children,
   submit,
+  onEdit,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   submit: (data: FormData) => void;
+  onEdit: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -146,6 +148,7 @@ function Modal({
       }}
     >
       <form
+        onInput={onEdit}
         onSubmit={(e) => {
           e.preventDefault();
           submit(new FormData(e.currentTarget));
@@ -951,6 +954,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             if (!locked.current) open(null);
           }}
           submit={submit}
+          onEdit={()=>setIssue("")}
         >
           {panel === "import" && source && <ImportPanel file={source} onAccept={load} onCancel={()=>open(null)}/>}
           {panel === "library" && (
