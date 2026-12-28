@@ -20,6 +20,7 @@ type Props = {
   voice: number;
   printing: boolean;
   onPick: StaffProps["onPick"];
+  onMoveNote?: StaffProps["onMoveNote"];
   onStaff: (id: string, measure: number) => void;
   onTitle: () => void;
   onInstrument: () => void;
@@ -75,7 +76,7 @@ function PageSlot({index,className,style,deferred,selected,rows,children}:SlotPr
 }
 
 export function ScoreSheet({
-  project:p,pages,partId,active,selected,cursor,voice,printing,onPick,onStaff,onTitle,onInstrument,
+  project:p,pages,partId,active,selected,cursor,voice,printing,onPick,onMoveNote,onStaff,onTitle,onInstrument,
 }: Props) {
   const layout = layoutFor(p,partId);
   const multi = p.score.parts.length > 1 && !partId;
@@ -167,7 +168,7 @@ export function ScoreSheet({
                     headers={index===0 ? headers.slice(row.start,row.start+row.measures.length) : []}
                     staffSize={layout.staffSize ?? 7} showTab={layout.showTab !== false}
                     selected={selected} cursor={cursor} voice={shown}
-                    offset={staff.offset} onPick={onPick}/>
+                    offset={staff.offset} onPick={onPick} onMoveNote={onMoveNote}/>
                 </div>;
               })}
             </section>;

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import type { Measure, Voice } from "../core/model";
+import { dragNote, type MoveNote } from "./input/noteDrag";
 import { compare, sum, type Fraction } from "../core/time";
 import { beatAt, pitchAt } from "./engrave";
 import type { Instrument } from "../core/instruments/profile";
@@ -20,6 +21,7 @@ export type StaffProps = {
   selected: string[];
   offset: number;
   cursor: { voiceId: string; start: Fraction } | null;
+  onMoveNote?: MoveNote | undefined;
   onPick: (
     voiceId: string,
     start: Fraction,
@@ -88,6 +90,8 @@ function location(row: Row, clientX: number, clientY: number, voice: number, off
 export function Staff(props: StaffProps) {
   const host = useRef<HTMLDivElement>(null);
   const row = useRef<Row | null>(null);
+  const endDrag=useRef<(() => void) | undefined>(undefined);
+  const ignoreClick=useRef(false);
   const current = useRef(props);
   useLayoutEffect(() => {
     current.current = props;
@@ -123,6 +127,7 @@ export function Staff(props: StaffProps) {
     observer.observe(node);
     return () => {
       active = false;
+      endDrag.current?.();
       observer.disconnect();
     };
   }, [notation]);
@@ -192,7 +197,17 @@ export function Staff(props: StaffProps) {
       tabIndex={0}
       aria-label={`Pauta, voz ${props.voice + 1}${props.label ? " · " + props.label : ""}`}
       style={{ width: "100%", minWidth: 0, cursor: "crosshair", userSelect: "none" }}
-      onClick={(e) => pick(e)}
+      onPointerDown={event=>{
+        if(!event.isPrimary) return;
+        ignoreClick.current=false;
+        endDrag.current?.();
+        const id=props.selected.length===1 ? props.selected[0] : undefined;
+        if(id && row.current && props.onMoveNote && !props.printing)
+          endDrag.current=dragNote(event,row.current,id,props.offset,props.onMoveNote,()=>{
+            ignoreClick.current=true;
+          });
+      }}
+      onClick={event=>{if(!ignoreClick.current) pick(event);}}
       onKeyDown={enter}
       onDragOver={over}
       onDragLeave={event=>{

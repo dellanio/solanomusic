@@ -72,7 +72,8 @@ import { loadKeys, originalKey, resolveKey, visibleKey } from "./input/shortcuts
 import { EventInspector } from "./input/EventInspector";
 import { EntryTools, type EntryMode } from "./input/EntryTools";
 import { addWrittenPitch, previewAnchor, suggestedPitch, writingKey } from "./input/writing";
-import { degree, PitchPreview } from "./input/PitchPreview";
+import { PitchPreview } from "./input/PitchPreview";
+import { degree } from "./input/scale";
 import { Keyboard as MidiKeyboard } from "./input/Keyboard";
 import { stepInput } from "./input/midi";
 import { Polyphony } from "./ensemble/Polyphony";
@@ -1040,6 +1041,11 @@ export function App({ account, interrupted }: { account: Account | null; interru
           </div>}
           <ScoreSheet project={display} pages={pages} partId={partId} active={staff}
             printing={printing} voice={voice} onPick={pick} onStaff={chooseStaff}
+            onMoveNote={entryMode==="write" && !player.active && !panel && !inst.percussion ?
+              (id,midi)=>{
+                if(point.e.id!==id || pos.ids[0]!==id || point.e.kind!=="note") return;
+                try {writeGesture(pos,{...input,rest:false},midi);} catch(error) {fail(error);}
+              } : undefined}
             selected={printing ? [] : sounding ? [sounding] : pos.ids}
             cursor={printing ? null : player.cursor ?? pos}
             onTitle={()=>open("rename")} onInstrument={()=>open("instruments")}/>
