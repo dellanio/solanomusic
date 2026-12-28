@@ -36,6 +36,7 @@ import { parseProject, type Project } from "../core/archive";
 import { type Fraction } from "../core/time";
 import { displayPitch } from "../core/pitch";
 import { pasteRegion, transposeProject, writePosition } from "./revision";
+import { ChordFields, applyChord } from "./lyrics/ChordFields";
 import { LyricFields, applyLyrics } from "./lyrics/LyricFields";
 import { addPickup, setPickup } from "../core/pickup";
 import { categories, commands, byId, type Command } from "./catalog";
@@ -635,7 +636,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       if (panel === "transpose") {
-        remember({ p:transposeProject(p, Number(value)), pos });
+        const result=transposeProject(p,Number(value));
+        const reviews=staffs(result.score).flatMap(s=>s.measures).flatMap(m=>m.voices)
+          .flatMap(v=>v.events).filter(e=>e.kind==="note" && e.chordReview);
+        remember({p:result,pos});
+        if (reviews.length) notify(reviews.length===1?"Uma cifra ou digitação requer revisão.":
+          reviews.length+" cifras ou digitações requerem revisão.");
         open(null);
         return;
       }
@@ -662,7 +668,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
             break;
           case "chord":
             if (e.kind !== "note") throw new Error("Escolha uma nota para a cifra.");
-            e.chord = value;
+            applyChord(e,inst,data);
+            if(e.chordReview)notify("Cifra mantida com indicação de revisão.");
             break;
           case "lyric":
             if (e.kind !== "note") throw new Error("Escolha uma nota para a letra.");
@@ -707,7 +714,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     open("addPitch");
   }
   const voiceLabel = "Voz " + (voice + 1);
-  const simpleText = panel === "text" || panel === "chord" || panel === "rename" || panel === "rehearsal";
+  const simpleText = panel === "text" || panel === "rename" || panel === "rehearsal";
   const instrumentOptions = instruments.map(([id, name]) => (
     <option key={id} value={id}>
       {name}
@@ -1148,10 +1155,11 @@ export function App({ account, interrupted }: { account: Account | null; interru
                 <input name="value" required type="number" min={-24} max={24} defaultValue={2} />
               </label>
               <p>
-                Transpõe notas, ornamentos, acordes, cifras e armaduras. A bateria e os mapas de percussão ficam inalterados.
+                Transpõe notas, ornamentos, acordes, cifras reconhecidas e armaduras. Revise as digitações após mudar o tom. Percussão e cifras livres conservam os valores originais.
               </p>
             </>
           )}
+          {panel === "chord" && <ChordFields event={point.e} instrument={inst}/>}
           {panel === "lyric" && <LyricFields score={p.score} voiceId={point.v.id} event={point.e}/>}
           {simpleText && (
             <label>
