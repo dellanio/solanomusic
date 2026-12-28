@@ -497,6 +497,17 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect((await account.history(id)).map(r => [r.revision, r.restoredFrom])).toEqual([
       [7, 5], [6, 2], [5, undefined], [4, undefined], [3, undefined], [2, undefined], [1, undefined],
     ]);
+    const previous = await account.history(id);
+    expect(previous[1]?.checkpoint).toBe("restore");
+    expect(previous[2]?.checkpoint).toBe("restore");
+    const [marked] = await Promise.all([
+      other.waitForResponse(r => r.url() === local.api + "/scores/" + id + "/checkpoint"),
+      importCopy(other, bytes),
+    ]);
+    expect(marked.status()).toBe(200);
+    await revision(other, 1);
+    expect((await account.history(id))[0]).toMatchObject({ revision: 7, checkpoint: "import", restoredFrom: 5 });
+    expect((await account.read(id, 7)).project).toEqual(version5);
   }, 90000);
 
   test("I11 isola duas revisões danificadas e recupera uma cópia sem substituir a obra", async () => {

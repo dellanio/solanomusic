@@ -146,3 +146,22 @@ test("SM-28 · uma edição feita durante a confirmação impede apagar a conta"
     expect((await drafts.get("outra-aba"))?.operation).toBeTruthy();
   } finally { dispose(); }
 });
+
+test("SM-28 · só a confirmação específica inclui um registro isolado no encerramento", async () => {
+  const { Store, login, dispose } = await session();
+  const owner = new Store("A", true);
+  const put = IDBObjectStore.prototype.put;
+  vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(function (this: IDBObjectStore, value) {
+    return put.call(this, { ...value, project: {} });
+  });
+  await owner.save("danificado", createScore("Registro reservado", "flute", 1), 1);
+  const active = login("A");
+  const close = vi.spyOn(active.api, "closeAccount").mockResolvedValue(undefined);
+  try {
+    await expect(active.closeAccount("ENCERRAR")).rejects.toThrow(/danificados/i);
+    expect(close).not.toHaveBeenCalled();
+    await active.closeAccount("ENCERRAR", true);
+    expect(close).toHaveBeenCalledOnce();
+    expect(await owner.inspect()).toEqual({ rows: [], damaged: 0 });
+  } finally { dispose(); }
+});
