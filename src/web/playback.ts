@@ -1,5 +1,6 @@
 import type { Project } from "../core/archive";
 import { audioPlan, tailSeconds, type AudioNote, type PlaybackOptions } from "../core/play/plan";
+import { prepareStudy, pulses, type StudyOptions } from "../core/play/study";
 import { lightNotes } from "./audio/light";
 
 export { audioPlan, resolveMix, tailSeconds, type AudioNote, type Mix, type PlaybackOptions } from "../core/play/plan";
@@ -51,49 +52,188 @@ function synth(
   osc.stop(stop);
 }
 
-/** Agenda apenas a janela seguinte para que interromper não deixe notas pendentes. */
+export type LiveOptions = StudyOptions & {
+  onMeasure?: (index: number) => void;
+  onIssue?: (message: string) => void;
+};
+export type Player = (() => void) & {
+  pause: () => void;
+  resume: () => void;
+  next: () => void;
+  seek: (measure: number) => void;
+};
+
+function click(ctx: AudioContext, at: number, strong: boolean, volume: number) {
+  const source = ctx.createOscillator();
+  const amp = ctx.createGain();
+  source.frequency.setValueAtTime(strong ? 1320 : 880, at);
+  amp.gain.setValueAtTime(0, at);
+  amp.gain.linearRampToValueAtTime((strong ? 0.055 : 0.035) * volume, at + 0.002);
+  amp.gain.linearRampToValueAtTime(0, at + 0.035);
+  source.connect(amp);
+  amp.connect(ctx.destination);
+  source.start(at);
+  source.stop(at + 0.035);
+}
+
+// Cada visita soma a duração exata do ciclo. Não se concatena uma segunda
+// cópia da obra nem se espera um temporizador para preparar a virada de B a A.
+function* visits<T extends { start: number }>(items: T[], from: number, period: number, loop: boolean) {
+  if (!items.length) return;
+  let base = 0;
+  do {
+    for (const item of items) {
+      const at = base + item.start;
+      if (at >= from) yield { at, item };
+    }
+    base += period;
+  } while (loop);
+}
+
+/** A chamada sem parâmetros do retorno continua sendo o comando Parar. */
 export function play(
   p: Project,
   volume: number,
   onNote: (id: string | null) => void,
   startMeasure = 0,
-  options: PlaybackOptions = {},
-): () => void {
-  const plan = audioPlan(p, { scope: "current", ...options, startMeasure });
+  options: LiveOptions = {},
+): Player {
+  const plan = prepareStudy(p, { ...options, startMeasure: options.startMeasure ?? startMeasure });
   const notes = options.light ? lightNotes(plan.notes) : plan.notes;
-  const context = new AudioContext();
-  // O relógio do Web Audio pode avançar vários blocos durante a ativação.
-  // No modo leve, antecipamos também a fila para tolerar pausas da interface.
-  // Os cursores continuam seguindo o relógio, sem herdar essa antecipação.
-  const origin = context.currentTime + (options.light ? 0.125 : 0.06);
-  const ahead = options.light ? 0.6 : 0.18;
+  const onsets = notes.filter((note, i) => !i || note.start !== notes[i - 1]!.start);
   const level = Math.min(1, Math.max(0, volume));
-  let scheduled = 0;
-  let cursor = 0;
+  const loop = !!options.loop;
+  // O relógio pode avançar vários blocos na ativação. A antecedência maior
+  // do modo leve também cobre pausas da interface, sem adiantar o cursor.
+  const lead = options.light ? 0.125 : 0.06;
+  const ahead = options.light ? 0.6 : 0.18;
+  let context: AudioContext | undefined;
+  let timer: number | undefined;
+  let origin = 0;
+  let anchor = -plan.countIn;
   let stopped = false;
+
+  function position() {
+    if (!context) return anchor;
+    const current = Math.max(anchor, context.currentTime - origin);
+    return loop && current >= plan.seconds ? current % plan.seconds : current;
+  }
+  function release() {
+    if (timer !== undefined) window.clearInterval(timer);
+    timer = undefined;
+    const previous = context;
+    context = undefined;
+    if (previous) {
+      previous.onstatechange = null;
+      if (previous.state !== "closed") void previous.close();
+    }
+  }
   function stop() {
     if (stopped) return;
     stopped = true;
-    window.clearInterval(timer);
-    void context.close();
+    release();
+    window.removeEventListener?.("pagehide", stop);
     onNote(null);
   }
-  function update() {
-    const elapsed = context.currentTime - origin;
-    if (elapsed >= plan.seconds) return stop();
-    while (scheduled < notes.length && notes[scheduled]!.start <= elapsed + ahead) {
-      const note = notes[scheduled++]!;
-      synth(context, note, origin + note.start, level, !!options.light);
+  function start(continuing = false) {
+    const ctx = new AudioContext();
+    context = ctx;
+    origin = ctx.currentTime + lead - anchor;
+    const queue = visits(notes, anchor, plan.seconds, loop);
+    const heads = visits(onsets, anchor, plan.seconds, loop);
+    const bars = visits(plan.bars, anchor, plan.seconds, loop);
+    const beats = pulses(plan, options, anchor);
+    let sound = queue.next().value;
+    let head = heads.next().value;
+    let bar = bars.next().value;
+    let beat = beats.next().value;
+    if (continuing && anchor > 0) {
+      // Só a continuação recupera a porção restante de uma nota longa.
+      // Um salto explícito encerra tudo o que começou antes do destino.
+      for (const note of notes) {
+        if (note.start >= anchor) break;
+        if (note.end <= anchor || (note.percussion && anchor >= note.start + 0.14)) continue;
+        const end = note.percussion ? Math.min(note.end, note.start + 0.14) : note.end;
+        synth(ctx, { ...note, start: anchor, end }, origin + anchor, level, !!options.light);
+      }
     }
-    while (cursor < notes.length && notes[cursor]!.start <= elapsed) {
-      const note = notes[cursor++]!;
-      if (note.start !== notes[cursor - 2]?.start) onNote(note.id);
+    function update() {
+      if (context !== ctx) return;
+      const elapsed = ctx.currentTime - origin;
+      const until = elapsed + ahead;
+      while (sound && sound.at <= until) {
+        synth(ctx, sound.item, origin + sound.at, level, !!options.light);
+        sound = queue.next().value;
+      }
+      while (beat && beat.at <= until) {
+        click(ctx, origin + beat.at, beat.strong, level);
+        beat = beats.next().value;
+      }
+      while (context === ctx) {
+        if (bar && bar.at <= elapsed && (!head || bar.at <= head.at)) {
+          options.onMeasure?.(bar.item.index);
+          bar = bars.next().value;
+        } else if (head && head.at <= elapsed) {
+          onNote(head.item.id);
+          head = heads.next().value;
+        } else break;
+      }
+      if (context === ctx && !loop && elapsed >= plan.seconds) stop();
+    }
+    function unavailable() {
+      if (context !== ctx) return;
+      stop();
+      options.onIssue?.("Ativar áudio. Confira a saída e toque em Reproduzir para tentar novamente.");
+    }
+    let activated = ctx.state === "running";
+    ctx.onstatechange = () => {
+      if (ctx.state === "running") activated = true;
+      else if (activated || ctx.state === "closed") unavailable();
+    };
+    timer = window.setInterval(update, 30);
+    if (ctx.state === "suspended") void ctx.resume().catch(unavailable);
+    update();
+  }
+  function begin(continuing = false) {
+    try { start(continuing); }
+    catch (err) { stop(); throw err; }
+  }
+  function pause() {
+    if (!context || stopped) return;
+    anchor = position();
+    release();
+  }
+  function resume() {
+    if (!stopped && !context) begin(true);
+  }
+  function move(time: number) {
+    if (stopped) return;
+    const running = !!context;
+    release();
+    anchor = time;
+    if (running) begin();
+    else {
+      const bar = plan.bars.find(b => b.start <= time && time < b.end);
+      if (bar) options.onMeasure?.(bar.index);
+      const target = onsets.find(note => note.start === time);
+      if (target) onNote(target.id);
     }
   }
-  const timer = window.setInterval(update, 30);
-  if (context.state === "suspended") void context.resume().catch(stop);
-  update();
-  return stop;
+  function seek(measure: number) {
+    const bar = plan.bars.find(item => item.index === measure);
+    if (!bar) throw new Error("Compasso fora do trecho ou da ordem de execução.");
+    move(bar.start);
+  }
+  function next() {
+    const current = position();
+    const target = onsets.find(note => note.start > current + 1e-8);
+    if (target) move(target.start);
+    else if (loop) move(onsets[0]!.start);
+    else stop();
+  }
+  window.addEventListener?.("pagehide", stop);
+  begin();
+  return Object.assign(stop, { pause, resume, seek, next });
 }
 
 /** O arquivo completo nunca herda solo, mudo ou redução de polifonia da prévia. */

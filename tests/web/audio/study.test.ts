@@ -201,7 +201,9 @@ test("pausar, continuar, avançar e buscar encerram a fila antiga sem perder a p
 
 test("uma cifra só recebe a tríade guia se o músico ativar a opção", () => {
   const p = score(1);
-  p.score.parts[0]!.measures[0]!.voices[0]!.events[0]!.chord = "Am";
+  const note = p.score.parts[0]!.measures[0]!.voices[0]!.events[0]!;
+  if (note.kind !== "note") throw new Error("Falta a nota da cifra.");
+  note.chord = "Am";
   const bare = prepare(p);
   expect(bare.device().sources).toHaveLength(1);
   bare.handle();

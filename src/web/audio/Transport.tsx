@@ -1,0 +1,141 @@
+import { useEffect, useRef, useState } from "react";
+import { Pause, Play, SkipForward, Square } from "lucide-react";
+import type { Project } from "../../core/archive";
+import { staffs } from "../../core/model";
+import type { Fraction } from "../../core/time";
+import type { Rehearsal } from "../ensemble/Mixer";
+import { play, type Player } from "../playback";
+
+type Cursor = { voiceId: string; start: Fraction };
+type Mark = { id: string; index: number; measureId: string; cursor: Cursor };
+
+// A página pode estar reservada no papel, mas ainda sem a pauta desenhada.
+// Rolamos só a partitura, sem deslocar o foco do comando acionado pelo músico.
+function follow(mark: Mark) {
+  const area = document.querySelector<HTMLElement>(".workspace");
+  if (!area) return;
+  let frame = 0;
+  let attempt = 0;
+  function reveal() {
+    if (!area) return;
+    const head = area.querySelector('[data-event-id="' + mark.id + '"]');
+    const target = head ?? area.querySelector('[data-measure-id="' + mark.measureId + '"]');
+    if (target) {
+      const bounds = area.getBoundingClientRect();
+      const box = target.getBoundingClientRect();
+      if (box.top < bounds.top || box.bottom > bounds.bottom ||
+          box.left < bounds.left || box.right > bounds.right)
+        target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return;
+    }
+    if (!attempt) {
+      const number = mark.index + 1;
+      const page = Array.from(area.querySelectorAll<HTMLElement>("article[data-first-bar]")).find(
+        el => Number(el.dataset.firstBar) <= number && number <= Number(el.dataset.lastBar),
+      );
+      page?.scrollIntoView({ block: "start", inline: "nearest" });
+    }
+    if (++attempt < 12) frame = requestAnimationFrame(reveal);
+  }
+  reveal();
+  return () => cancelAnimationFrame(frame);
+}
+
+export function usePlayer(
+  p: Project, volume: number, settings: Rehearsal, current: number,
+  notify: (text: string) => void, staffId: string,
+) {
+  const session = useRef<Player | null>(null);
+  const [mode, setMode] = useState<"stopped" | "playing" | "paused">("stopped");
+  const [mark, setMark] = useState<Mark | null>(null);
+  useEffect(() => () => { session.current?.(); }, [p.score, settings, volume, staffId]);
+  useEffect(() => {
+    if (settings.follow && mark) return follow(mark);
+  }, [mark, settings.follow]);
+
+  function stop() {
+    session.current?.();
+    session.current = null;
+    setMode("stopped");
+    setMark(null);
+  }
+  function fail(error: unknown) {
+    stop();
+    notify(error instanceof Error ? error.message : "Ative o áudio e confira a saída de som.");
+  }
+  function togglePlay() {
+    try {
+      if (session.current) {
+        if (mode === "paused") {
+          session.current.resume();
+          setMode("playing");
+        } else {
+          session.current.pause();
+          setMode("paused");
+        }
+        return;
+      }
+      if (!volume) throw new Error("Aumente o volume geral na Mixagem para ouvir.");
+      const lines = staffs(p.score);
+      const active = lines.find(staff => staff.id === staffId) ?? lines[0]!;
+      const locations = new Map<string, { index: number; start: Fraction }>();
+      for (const line of lines) line.measures.forEach((bar, index) => {
+        for (const voice of bar.voices) {
+          for (const event of voice.events) locations.set(event.id, { index, start: event.start });
+        }
+      });
+      function markAt(index: number, start: Fraction, id = "") {
+        const bar = active.measures[index]!;
+        const voice = bar.voices.find(v => v.events.some(e => e.id === id)) ?? bar.voices[0]!;
+        const same = voice.events.find(e => e.start[0] === start[0] && e.start[1] === start[1]);
+        setMark({ id: same?.id ?? id, index, measureId: bar.id, cursor: { voiceId: voice.id, start } });
+      }
+      session.current = play(p, volume, id => {
+        if (id === null) {
+          session.current = null;
+          setMark(null);
+          setMode("stopped");
+          return;
+        }
+        const point = locations.get(id);
+        if (point) markAt(point.index, point.start, id);
+      }, settings.range?.from ?? current, {
+        speed: settings.speed, loop: settings.loop, metronome: settings.metronome,
+        countIn: settings.countIn, guide: settings.guide, mix: settings.mix,
+        light: settings.light, linear: settings.linear,
+        ...(settings.range ? { endMeasure: settings.range.to } : {}),
+        onMeasure: index => markAt(index, [0,1]), onIssue: notify,
+      });
+      setMode("playing");
+    } catch (error) { fail(error); }
+  }
+  function next() {
+    try { session.current?.next(); }
+    catch (error) { fail(error); }
+  }
+
+  return {
+    active: mode !== "stopped", paused: mode === "paused", sounding: mark?.id ?? "",
+    cursor: mark?.cursor, stop, togglePlay, next,
+  };
+}
+
+export function Transport({ player }: { player: ReturnType<typeof usePlayer> }) {
+  const main = useRef<HTMLButtonElement>(null);
+  const label = !player.active ? "Reproduzir" : player.paused ? "Continuar" : "Pausar";
+  return <>
+    <button type="button" ref={main} className="transport" aria-label={label} title={label}
+      onClick={player.togglePlay}>
+      {player.active && !player.paused
+        ? <Pause fill="currentColor" size={19}/> : <Play fill="currentColor" size={19}/>}
+    </button>
+    {player.active && <>
+      <button type="button" aria-label="Parar" title="Parar" onClick={() => {
+        player.stop();
+        main.current?.focus({ preventScroll: true });
+      }}><Square fill="currentColor" size={17}/></button>
+      <button type="button" aria-label="Avançar evento" title="Avançar evento"
+        onClick={player.next}><SkipForward fill="currentColor" size={19}/></button>
+    </>}
+  </>;
+}
