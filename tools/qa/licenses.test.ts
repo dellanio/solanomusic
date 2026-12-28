@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
+import { chromium } from "playwright-core";
 import editor from "../../vite.config";
 import press from "../../vite.press";
 
@@ -35,6 +36,7 @@ const packages = [
 ];
 type Audit = {
   notices: () => string;
+  attachNotices: (html: string) => string;
   reviewModule: (id: string) => void;
   verifyTerms: (name: string, version: string, terms: string) => void;
 };
@@ -100,3 +102,38 @@ test("mudança de versão ou de termos exige nova conferência", () => {
   expect(() => audit!.verifyTerms("react", "19.3.1", "")).toThrow();
   expect(() => audit!.verifyTerms("react", "19.3.1", "GPL-3.0-only")).toThrow();
 });
+
+test.runIf(process.env.GITHUB_ACTIONS || process.env.CHROME_PATH)(
+  "SM-61 avisos offline abrem com Enter e devolvem foco à Ajuda com Escape e Fechar",
+  async () => {
+    expect(audit?.attachNotices).toBeTypeOf("function");
+    const browser = await chromium.launch(process.env.CHROME_PATH
+      ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
+    try {
+      const page = await browser.newPage({ offline: true, viewport: { width: 360, height: 740 } });
+      const calls: string[] = [];
+      page.on("request", req => calls.push(req.url()));
+      const html = '<!doctype html><html lang="pt-BR"><body><dialog id="ajuda">' +
+        '<a href="#licencas">Licenças · LAME LGPLv3</a></dialog></body></html>';
+      await page.setContent(audit!.attachNotices(html));
+      await page.evaluate(() => document.querySelector<HTMLDialogElement>("#ajuda")!.showModal());
+      const link = page.getByRole("link", { name: /licenças/i });
+      const dialog = page.getByRole("dialog", { name: /licenças/i });
+      await link.focus();
+      for (const key of ["Escape", "Enter"]) {
+        await page.keyboard.press("Enter");
+        await dialog.waitFor({ timeout: 2000 });
+        expect(await dialog.getByRole("button", { name: /fechar/i }).evaluate(el => el === document.activeElement))
+          .toBe(true);
+        expect(await dialog.locator("pre").textContent()).toContain("GNU LESSER GENERAL PUBLIC LICENSE");
+        expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        await page.keyboard.press(key);
+        await dialog.waitFor({ state: "hidden", timeout: 2000 });
+        expect(await link.evaluate(el => el === document.activeElement)).toBe(true);
+      }
+      expect(calls).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 20_000,
+);
