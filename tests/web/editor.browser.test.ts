@@ -1,3 +1,4 @@
+import { commands as commandCatalog } from "../../src/web/catalog";
 import { chromium } from "playwright-core";
 import { expect, test } from "vitest";
 import { pathToFileURL } from "node:url";
@@ -66,7 +67,7 @@ test("todas as ferramentas estão acessíveis em ambas as paletas e os favoritos
           .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-command")!)))
           available.add(value);
       }
-      expect(available.size).toBe(160);
+      expect(available).toEqual(new Set(commandCatalog.map(entry=>entry.id)));
       if (panel === a) available.forEach((k) => commands.add(k));
       else expect(available).toEqual(commands);
     }
