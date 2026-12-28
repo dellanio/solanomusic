@@ -3,6 +3,7 @@ import type { Page } from "playwright-core";
 import { expect, test } from "vitest";
 import type { Project } from "../../src/core/archive";
 import { createScore, writeAt } from "../../src/web/music";
+import { setHit } from "../../src/core/instruments/kit";
 import { makeTriplet } from "../../src/core/region";
 import { sum } from "../../src/core/time";
 import { messages } from "../core/play/sample";
@@ -64,7 +65,7 @@ async function midi(page:Page) {
   const tracks=messages(bytes);
   const notes=tracks.slice(1).map(track=>track.filter(e=>(e.status>>4)===9 && e.data[1]!>0)
     .map(e=>({midi:e.data[0]!,beat:e.tick/quarter,channel:e.status&15})));
-  return {notes,tracks};
+  return {notes,tracks,quarter};
 }
 
 test("M01 · escrever a semínima no tempo três e voltar ao compasso vazio em um único passo",()=>scene(async page=>{
@@ -105,9 +106,11 @@ test("M02 · a anacruse de 1/16 conserva o 4/4 e a posição dos ataques no comp
   // A fórmula 4/4 é desenhada com dois glifos timeSig4 da fonte SMuFL.
   const ink=await page.locator(".staff svg").first().textContent();
   expect(ink?.split("\uE084").length).toBeGreaterThanOrEqual(3);
-  const {notes,tracks}=await midi(page);
+  const {notes,tracks,quarter}=await midi(page);
   expect(notes[0]!.map(n=>n.beat)).toEqual([0.25,4.25]);
-  expect(tracks[0]!.filter(e=>e.type===0x58).map(e=>e.data.slice(0,2))).toEqual([[4,2]]);
+  // O condutor reafirma a fórmula no primeiro tempo forte após a anacruse.
+  expect(tracks[0]!.filter(e=>e.type===0x58).map(e=>[e.tick/quarter,...e.data.slice(0,2)]))
+    .toEqual([[0,4,2],[0.25,4,2]]);
 }),35000);
 
 test("M03 · Delete na voz dois apaga, oculta e reexibe uma única pausa sem deslocar a primeira voz",()=>scene(async page=>{
@@ -245,3 +248,217 @@ test("M06 · editar a parte, mover sua quebra e restaurar o layout conserva a co
   await reopen(page,restored);
   expect((await midi(page)).notes[1]!.map(n=>n.midi)).toEqual([61]);
 }),40000);
+
+test("M07 · manter som ou posição na sexta corda muda a TAB e nunca duplica o ataque",()=>scene(async page=>{
+  const p=createScore("Corda grave","guitar",1);
+  const voice=p.score.parts[0]!.measures[0]!.voices[0]!;
+  const id=writeAt(voice,[0,1],[1,4],43);
+  Object.assign(voice.events[0]!,{tab:{string:6,fret:3}});
+  await open(page,p);
+  const tab=page.locator('.staff [data-tab-event="'+id+'"]');
+  expect(await tab.allTextContents()).toEqual(["3"]);
+  const panel=dialog(page,"Afinação e TAB");
+  const pitch=panel.locator("input[name=tuning-6]");
+  const mode=panel.locator("select[name=retune]");
+  const confirm=button(page,"Confirmar");
+  await button(page,"Afinação e TAB").first().click();
+  await pitch.fill("44");
+  await confirm.click();
+  await panel.getByRole("alert").filter({hasText:/compasso 1/i}).waitFor();
+  expect(await current(page)).toEqual(p);
+  expect(await tab.allTextContents()).toEqual(["3"]);
+  await pitch.fill("38");
+  await mode.selectOption("pitch");
+  await confirm.click();
+  await panel.waitFor({state:"hidden"});
+  const same=await saved(page,p,1);
+  expect(same.score.parts[0]!.measures[0]!.voices[0]!.events[0]).toMatchObject({id,midi:43,tab:{string:6,fret:5}});
+  expect(await tab.allTextContents()).toEqual(["5"]);
+  expect((await midi(page)).notes.flat().map(n=>n.midi)).toEqual([43]);
+  await button(page,"Afinação e TAB").first().click();
+  await pitch.fill("40");
+  await mode.selectOption("position");
+  await confirm.click();
+  await panel.waitFor({state:"hidden"});
+  const position=await saved(page,p,2);
+  expect(position.score.parts[0]!.measures[0]!.voices[0]!.events[0]).toMatchObject({id,midi:45,tab:{string:6,fret:5}});
+  await reopen(page,position);
+  expect(await tab.allTextContents()).toEqual(["5"]);
+  expect((await midi(page)).notes.flat().map(n=>n.midi)).toEqual([45]);
+}),45000);
+
+test("M08 · Ré4 escrito no clarinete dá um único Dó4 em três arquivos MIDI sem alterar a revisão",()=>scene(async page=>{
+  const p=createScore("Leitura em Si bemol",["clarinet","flute"],1);
+  const id=writeAt(p.score.parts[0]!.measures[0]!.voices[0]!,[0,1],[1,4],60);
+  await open(page,p);
+  const label=page.getByRole("status").filter({hasText:/Clarinete/});
+  await label.filter({hasText:/Altura escrita Ré4.*Som real Dó4/}).first().waitFor({state:"attached"});
+  const height=async()=>Number(await head(page,id).getAttribute("y"));
+  const written=await height();
+  const group=page.getByRole("group",{name:"Grade e partes"});
+  for (const [i,view] of ["Escrita","Som real","Escrita"].entries()) {
+    const toggle=group.getByRole("button",{name:view,exact:true});
+    await toggle.waitFor();
+    if (view==="Escrita") expect(await height()).toBe(written);
+    else expect(await height()).toBeGreaterThan(written);
+    expect((await midi(page)).notes.flat().map(n=>n.midi)).toEqual([60]);
+    expect(await current(page)).toEqual(p);
+    if (i<2) await toggle.click();
+    await painted(page);
+  }
+  await reopen(page,p);
+  expect(await height()).toBe(written);
+}),45000);
+
+test("M09 · duas técnicas de chimbal na mesma linha usam os sons do mapa na prévia e no MIDI",()=>scene(async page=>{
+  const p=createScore("Duas técnicas","kit",1);
+  const voice=p.score.parts[0]!.measures[0]!.voices[0]!;
+  const ids=["closed","open"].map((hit,i)=>{
+    const id=writeAt(voice,i?[1,4]:[0,1],[1,4],i?46:42);
+    const event=voice.events.find(e=>e.id===id)!;
+    if (event.kind!=="note") throw new Error("Falta a nota de controle.");
+    setHit(p.instruments[0]!,event,hit);
+    return id;
+  });
+  await open(page,p);
+  const panel=dialog(page,"Mapa de percussão");
+  const field=(name:string)=>panel.locator('[name="'+name+'"]');
+  await button(page,"Mapa de percussão").first().click();
+  await field("hit").selectOption("open");
+  await field("hitAction").selectOption("edit");
+  await field("hitName").fill("Chimbal aberto de ensaio");
+  await field("hitMidi").fill("54");
+  await field("applyLinked").check();
+  await button(page,"Confirmar").click();
+  await panel.waitFor({state:"hidden"});
+  const after=await saved(page,p,1);
+  await reopen(page,after);
+  const kit=after.instruments.find(i=>i.id===after.score.parts[0]!.instrumentId)!.kit!;
+  expect(kit.find(k=>k.id==="closed")).toMatchObject({line:5,midi:42,head:"X"});
+  expect(kit.find(k=>k.id==="open")).toMatchObject({line:5,midi:54,head:"CX",name:"Chimbal aberto de ensaio"});
+  expect(await head(page,ids[0]!).getAttribute("y")).toBe(await head(page,ids[1]!).getAttribute("y"));
+  // Observar osciladores reais, sem trocar o áudio por um simulador.
+  await page.evaluate(()=>{
+    const osc=OscillatorNode.prototype;
+    const start=osc.start;
+    osc.start=function(when?:number) {
+      const key=Math.round(69+12*Math.log2(this.frequency.value/440));
+      document.body.dataset.audition=(document.body.dataset.audition??"")+key+" ";
+      return start.call(this,when);
+    };
+  });
+  await button(page,"Mapa de percussão").first().click();
+  for (const hit of ["closed","open"]) {
+    await field("hit").selectOption(hit);
+    await button(page,"Pré-escutar golpe").click();
+    expect(await current(page)).toEqual(after);
+  }
+  expect(await page.locator("body").getAttribute("data-audition")).toBe("42 54 ");
+  await button(page,"Cancelar").click();
+  expect((await midi(page)).notes.flat().map(n=>[n.channel,n.midi])).toEqual([[9,42],[9,54]]);
+}),45000);
+
+test("M10 · duas casas, D.S. e Coda no painel e no arquivo, depois bloquear o salto sem destino",()=>scene(async page=>{
+  const p=createScore("Roteiro de oito compassos","flute",8);
+  const bars=p.score.parts[0]!.measures;
+  const keys=[65,67,62,70,68,72,61,66];
+  const ids=bars.map((bar,i)=>writeAt(bar.voices[0]!,[0,1],[1,4],keys[i]!));
+  bars[1]!.bar="repeatStart";
+  bars[2]!.bar="repeatEnd";
+  for (const [i,mark] of [[2,"volta1"],[3,"volta2"],[4,"segno"],[5,"toCoda"],[6,"ds"],[7,"coda"]] as const)
+    bars[i]!.voices[0]!.events[0]!.marks=[mark];
+  const expected=[1,2,3,2,4,5,6,7,5,6,8];
+  await open(page,p);
+  const mixer=dialog(page,"Mixagem");
+  await button(page,"Mixagem").first().click();
+  await mixer.getByText("Ordem de execução e velocidade",{exact:true}).click();
+  expect(await mixer.locator(".route").innerText()).toBe(expected.join(" → "));
+  await button(page,"Cancelar").click();
+  expect((await midi(page)).notes.flat().map(n=>n.midi)).toEqual(expected.map(i=>keys[i-1]));
+  await head(page,ids[7]!).click();
+  await command(page,"Coda");
+  const lost=await saved(page,p,1);
+  expect(lost.score.parts[0]!.measures[7]!.voices[0]!.events[0]!.marks??[]).not.toContain("coda");
+  await page.locator(".staff").first().focus();
+  await page.keyboard.press("Space");
+  await page.locator(".notice").filter({hasText:/compasso 6.*Coda/i}).waitFor();
+  await button(page,"Mixagem").first().click();
+  await mixer.getByRole("alert").filter({hasText:/compasso 6.*Coda/i}).waitFor();
+  expect(await mixer.locator(".route").count()).toBe(0);
+  await button(page,"Ir ao compasso 6").click();
+  await page.locator(".position").filter({hasText:/Compasso 6/}).waitFor();
+  expect(await current(page)).toEqual(lost);
+  await button(page,"Desfazer").first().click();
+  expect(await saved(page,p,0)).toEqual(p);
+}),45000);
+
+async function verseInk(page:Page,ids:string[]) {
+  await painted(page);
+  const rows=await page.locator(".staff svg").evaluateAll(roots=>roots.map(root=>{
+    const text=[...root.querySelectorAll("[data-syllable],[data-hyphen],[data-verse-number]")];
+    const overlapping:string[]=[];
+    for (const [i,item] of text.entries()) {
+      const a=item.getBoundingClientRect();
+      for (const other of text.slice(i+1)) {
+        const b=other.getBoundingClientRect();
+        const across=Math.min(a.right,b.right)-Math.max(a.left,b.left);
+        const down=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+        if (across>0 && down>0) overlapping.push(item.textContent+" / "+other.textContent);
+      }
+    }
+    return {
+      overlapping,
+      anchors:text.filter(t=>t.hasAttribute("data-syllable"))
+        .map(t=>[t.getAttribute("data-syllable"),t.getAttribute("data-verse"),t.textContent]),
+      hyphens:text.flatMap(t=>t.hasAttribute("data-hyphen")?[t.getAttribute("data-hyphen")]:[]),
+      melismas:[...root.querySelectorAll("[data-melisma]")].map(t=>t.getAttribute("data-melisma")),
+    };
+  }));
+  expect(rows.flatMap(row=>row.overlapping)).toEqual([]);
+  const anchors=rows.flatMap(row=>row.anchors);
+  for (const [i,verse] of [["Pa","ta","_","sol","Li","ma","_","luz"],["Ce","do","_","ar","Tu","bo","_","som"]].entries()) {
+    expect(anchors.filter(a=>a[1]===String(i+1))).toEqual(
+      verse.flatMap((syllable,j)=>syllable==="_"?[]:[[ids[j],String(i+1),syllable]]));
+  }
+  expect(anchors).toHaveLength(12);
+  expect(rows.flatMap(r=>r.hyphens).sort()).toEqual([ids[0],ids[0],ids[4],ids[4]].sort());
+  expect(rows.flatMap(r=>r.melismas).sort()).toEqual([ids[2],ids[2],ids[6],ids[6]].sort());
+}
+
+test("M11 · as duas estrofes da segunda voz conservam hífen, melisma e âncoras ao repaginar",()=>scene(async page=>{
+  const p=createScore("Leitura coral","voice",2);
+  const bars=p.score.parts[0]!.measures;
+  const ids=bars.flatMap(bar=>{
+    writeAt(bar.voices[0]!,[0,1],[1,1],60);
+    return ([[0,1],[1,4],[1,2],[3,4]] as const).map(at=>writeAt(bar.voices[1]!,at,[1,4],72));
+  });
+  await open(page,p);
+  await head(page,ids[0]!).click();
+  expect(await page.locator(".position").innerText()).toContain("Voz 2");
+  await command(page,"Letra");
+  const form=dialog(page,"Letra");
+  await form.locator("textarea[name=value]").fill("Pa-ta _ sol Li-ma _ luz");
+  await form.locator("input[name=verse]").fill("2");
+  await form.locator("textarea[name=value]").fill("Ce-do _ ar Tu-bo _ som");
+  await button(page,"Confirmar").click();
+  await form.waitFor({state:"hidden"});
+  const sung=await saved(page,p,1);
+  const edited=sung.score.parts[0]!.measures;
+  expect(edited.map(bar=>bar.voices[0])).toEqual(bars.map(bar=>bar.voices[0]));
+  const notes=edited.flatMap(bar=>bar.voices[1]!.events.filter(e=>e.kind==="note"));
+  expect(notes.map(note=>note.id)).toEqual(ids);
+  expect(notes.map(note=>note.lyrics)).toEqual([
+    ["Pa-","Ce-"],["ta","do"],["_","_"],["sol","ar"],
+    ["Li-","Tu-"],["ma","bo"],["_","_"],["luz","som"],
+  ]);
+  expect(await page.locator("article.paper").count()).toBe(1);
+  await verseInk(page,ids);
+  await button(page,"Página").first().click();
+  await page.locator("input[name=pages]").fill("2");
+  await button(page,"Aplicar diagramação").click();
+  const split=await saved(page,p,2);
+  expect(split.score.parts).toEqual(sung.score.parts);
+  await reopen(page,split);
+  expect(await page.locator("article.paper").count()).toBe(2);
+  await verseInk(page,ids);
+}),45000);
