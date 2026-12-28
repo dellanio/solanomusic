@@ -1,4 +1,7 @@
 import { createServer, type IncomingMessage } from "node:http";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
+import { maxProjectBytes } from "../core/archive";
 import { Download, Jobs, type JobOptions } from "./jobs/start";
 import { requestLimit } from "./jobs/contracts";
 import { ApiError, type Scores } from "./scores";
@@ -58,7 +61,14 @@ async function authenticate(req: IncomingMessage, verify: VerifyToken) {
   return user.uid;
 }
 
-async function jsonBody(req: IncomingMessage, limit = 8 * 1024 * 1024 + 4096) {
+const unpack = promisify(gunzip);
+const envelopeBytes = 4096;
+async function jsonBody(
+  req: IncomingMessage, limit = 8 * 1024 * 1024 + envelopeBytes, revision = false,
+) {
+  const encoding = req.headers["content-encoding"]?.trim().toLowerCase() ?? "identity";
+  if (encoding !== "identity" && !(revision && encoding === "gzip"))
+    throw new ApiError(415, "Codificação incompatível com este recurso.");
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? ""))
     throw new ApiError(415, "Envie dados em JSON.");
   const tooBig = new ApiError(413, limit === requestLimit
@@ -72,8 +82,14 @@ async function jsonBody(req: IncomingMessage, limit = 8 * 1024 * 1024 + 4096) {
     parts.push(chunk);
   }
   try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(parts))) as unknown;
-  } catch {
+    const bytes = Buffer.concat(parts);
+    const data = encoding === "gzip"
+      ? await unpack(bytes, { maxOutputLength: maxProjectBytes + envelopeBytes })
+      : bytes;
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data)) as unknown;
+  } catch (err) {
+    if (err instanceof Error && "code" in err && err.code === "ERR_BUFFER_TOO_LARGE")
+      throw new ApiError(413, "O projeto expandido ultrapassa 16 MiB.");
     throw new ApiError(400, "JSON inválido.");
   }
 }
@@ -104,7 +120,7 @@ async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, j
       return store.load(uid, id, n ? Number(n) : undefined);
     }
     if (method === "POST" && action && !n) {
-      return store.save(uid, id, await jsonBody(req), action === "restore");
+      return store.save(uid, id, await jsonBody(req, undefined, action === "revisions"), action === "restore");
     }
   }
   throw new ApiError(404, "Recurso indisponível.");
@@ -124,7 +140,7 @@ export function createApi(store: Scores, origins: string[], verify: VerifyToken,
         res.setHeader("Access-Control-Allow-Origin", origin);
       }
       if (req.method === "OPTIONS") {
-        res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+        res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, Content-Encoding");
         res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
         res.writeHead(204).end();
         return;

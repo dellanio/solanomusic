@@ -1,3 +1,4 @@
+import { gzipSync } from "fflate";
 import { z } from "zod";
 import { parseProject, type Project } from "../../core/archive";
 import { identifier } from "../../core/model";
@@ -126,7 +127,14 @@ export class CloudApi {
     read: (response: Response) => Promise<T>, interrupt?: AbortSignal,
   ): Promise<T> {
     const session = this.controller.signal;
-    const body = payload ? JSON.stringify(payload) : null;
+    const json = payload ? JSON.stringify(payload) : null;
+    // A mesma sequência é reenviada se a autenticação precisar ser renovada.
+    let body: BodyInit | null = json;
+    if (json && endpoint.endsWith("/revisions") && json.length >= 512 * 1024) {
+      body = typeof CompressionStream === "function"
+        ? await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()
+        : new Uint8Array(gzipSync(new TextEncoder().encode(json), { level: 1 }));
+    }
     const check = () => {
       if (session.aborted) throw new ApiFailure(401);
       interrupt?.throwIfAborted();
@@ -147,6 +155,7 @@ export class CloudApi {
           headers: {
             Authorization: "Bearer " + jwt,
             ...(body ? { "Content-Type": "application/json" } : {}),
+            ...(body && typeof body !== "string" ? { "Content-Encoding": "gzip" } : {}),
           },
           body,
           cache: "no-store",

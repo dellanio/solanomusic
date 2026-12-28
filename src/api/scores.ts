@@ -123,8 +123,8 @@ export class Scores {
       .update(JSON.stringify([base, "from" in request ? request.from : project]))
       .digest("hex");
     const payload = await writeProject(project).catch((error) => {
-      if (error instanceof Error && error.message.includes("8 MiB"))
-        throw new ApiError(413, "Limite de 8 MiB por projeto.");
+      if (error instanceof Error && /ultrapassa (8|16) MiB/.test(error.message))
+        throw new ApiError(413, error.message);
       throw error;
     });
     const op = path + "/operations/o_" + operationId;
