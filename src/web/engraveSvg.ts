@@ -32,6 +32,7 @@ import type { Instrument } from "../core/instruments/profile";
 import type { Measure, MusicEvent } from "../core/model";
 import { compare, sum, type Fraction } from "../core/time";
 import { byId } from "./catalog";
+import { isSpacer } from "../layout/piano";
 import { fifths, restDurations, safeClef, safeKey, spellPitch, writtenDuration } from "./engrave";
 
 export type Head = {
@@ -369,6 +370,7 @@ function drawMeasure(
     if (event.kind === "rest" && event.hidden) {
       const group = note.getSVGElement();
       if (group) group.style.opacity = "0";
+      if (isSpacer(event)) continue;
     }
     note.noteHeads.forEach((head, i) => {
       const element = head.getSVGElement();
@@ -615,7 +617,7 @@ export function highlight(
       );
     }
     const selectedVoice = area.measure.voices.find((v) => v.id === cursor?.voiceId);
-    if (cursor && selectedVoice) {
+    if (cursor && selectedVoice && !selectedVoice.events.some(e=>isSpacer(e) && compare(e.start,cursor.start)===0)) {
       const onset = area.heads.find(
         (h) =>
           h.voiceId === selectedVoice.id &&

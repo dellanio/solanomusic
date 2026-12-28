@@ -23,7 +23,9 @@ O [núcleo](../../src/core/instruments/percussion.ts) oferece `previewKit` e `sa
 
 ## Limites da conferência
 
-A prova de navegador cobre mapas de uma e cinco linhas. O cadastro aceita até 24 linhas, mas o [desenho da percussão](../../src/web/engraveSvg.ts) ainda usa como base uma pauta de cinco linhas. Mapas com mais linhas precisam de adaptação gráfica. A legenda está no painel. Verifique separadamente a legenda em impressos, o teclado físico, o volume e a identificação de cada peça por escuta.
+O cadastro de instrumentos novos admite de uma a cinco linhas. O leitor continua aceitando os perfis anteriores com até 24 linhas. Os testes de [cadastro](../../tests/web/profile-lines.test.ts) e [formulário](../../tests/web/profile-lines.browser.test.ts) falharam com o [limite anterior](https://github.com/dellanio/solanomusic/actions/runs/52255426349/job/161596266407) e passaram na [nova execução](https://github.com/dellanio/solanomusic/actions/runs/52256481374/job/161599727381). A segunda execução também registrou uma falha de reabertura do mapa, em investigação separada.
+
+A prova do mapa cobre instrumentos de uma e cinco linhas. O [desenho da percussão](../../src/web/engraveSvg.ts) ainda usa como base uma pauta de cinco linhas. O posicionamento dos perfis legados com mais linhas requer conferência visual. A legenda está no painel. Verifique separadamente a legenda em impressos, o teclado físico, o volume e a identificação de cada peça por escuta.
 
 ## Evidência
 

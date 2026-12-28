@@ -62,6 +62,7 @@ import { PositionFields, readPosition } from "./structure/Position";
 import { Pulse, pulseAt, applyPulse } from "./ensemble/Pulse";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
 import { checkRange } from "../core/instruments/profile";
+import { canCrossStaff, setCrossStaff } from "../core/instruments/cross-staff";
 import { pagePlan, keyFor, applyOverride, layoutFor } from "../layout/part";
 import { ScoreSheet } from "./ScoreSheet";
 import { createFromPreset, modelKey, readModels } from "./library/newScore";
@@ -802,6 +803,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     setPitch(Math.min(127, point.e.midi + offset + 4));
     open("addPitch");
   }
+  const twoHands=canCrossStaff(p,staff.id);
   const voiceLabel = "Voz " + (voice + 1) + (point.v.name ? " · "+point.v.name : "");
   const simpleText = panel === "text" || panel === "rename" || panel === "rehearsal";
   const sheetButtons = [
@@ -897,7 +899,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       </header>
       <main className="workspace" ref={workspace} onScroll={onScroll} aria-label="Partitura">
         <div className="paper-area">
-          {(p.score.parts.length>1 || inst.strings || inst.percussion) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
+          {(p.score.parts.length>1 || inst.strings || inst.percussion || twoHands) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
             {p.score.parts.length>1 && <select aria-label="Vista da partitura" value={partId ?? ""} onChange={e=>{
               const id = e.target.value;
               setSingle(Boolean(id));
@@ -913,6 +915,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
               onClick={()=>setReadView(display.layouts.view==="concert"?"written":"concert")}>
               {display.layouts.view==="concert" ? "Som real" : "Escrita"}
             </button>
+            {twoHands && point.e.kind==="note" && <button type="button" onClick={()=>{
+              const event=point.e;
+              if(event.kind!=="note") return;
+              try { change(d=>setCrossStaff(d,event.id,!event.crossStaff)); }
+              catch(err) { notify(message(err)); }
+            }}>{point.e.crossStaff?"Mostrar na pauta original":"Mostrar na outra pauta"}</button>}
             {inst.strings && <button onClick={()=>open("tuning")}>Afinação e TAB</button>}
             {inst.percussion && <button onClick={()=>open("hit")}>Mapa de percussão</button>}
             <button type="button" aria-label="Editar formação" onClick={()=>open("instruments")}><Plus size={16}/><span className="mode-text">Instrumento</span></button>

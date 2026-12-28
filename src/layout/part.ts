@@ -1,6 +1,7 @@
 import { parseProject, type Project, type Override } from "../core/archive";
 import { staffs, partFor, type Measure, type Part } from "../core/model";
 import { transposeChord } from "../core/harmony";
+import { printedHands } from "./piano";
 import type { Instrument } from "../core/instruments/profile";
 
 function selected(p: Project, partId?: string): Part {
@@ -88,7 +89,7 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
       const id = part.measures[end]!.id;
       if (ids.has(main[end]!.id) || pages.has(id) || starts.has(id)) break;
     }
-    const all = lines.map(line => ({...line,measures:line.measures.slice(start,end)}));
+    const all = printedHands(lines.map(line => ({...line,measures:line.measures.slice(start,end)})));
     const visible = layout.hideEmpty ? all.filter(line => all.some(s => s.partId===line.partId &&
       s.measures.some(m=>m.voices.some(v=>v.events.some(e=>e.kind==="note" || e.marks?.length || e.text))))) : all;
     const staves = visible.length ? visible : all;

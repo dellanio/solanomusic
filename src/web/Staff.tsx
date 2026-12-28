@@ -50,11 +50,12 @@ function location(row: Row, clientX: number, clientY: number, voice: number, off
   const line = measure.voices[voice] ?? measure.voices[0]!;
   const distance = (head: { x: number; y: number }) => Math.hypot(x - head.x, y - head.y);
   const nearest = heads
-    .filter((h) => h.voiceId === line.id && Math.abs(x - h.x) <= 10 && Math.abs(y - h.y) <= 13)
+    .filter(h => (h.voiceId===line.id || (h.event.kind==="note" && h.event.crossStaff)) &&
+      Math.abs(x-h.x)<=10 && Math.abs(y-h.y)<=13)
     .sort((a, b) => distance(a) - distance(b))[0];
   if (nearest?.event.kind === "note") {
     return {
-      voiceId: line.id,
+      voiceId: nearest.voiceId,
       time: nearest.event.start,
       midi: nearest.midi ?? nearest.event.midi,
       id: nearest.event.id,
