@@ -91,6 +91,14 @@ function attributes(node: Node, bars: Measure[], index: number, state: State, co
     const offset = -(chromatic + 12 * octave);
     if (Math.abs(offset) > 48 || (index && profile.writtenOffset !== offset)) invalid("Mudança de transposição incompatível.");
     profile.writtenOffset = offset;
+    const steps = value(item, "diatonic");
+    if (steps !== undefined) {
+      const distance = -(integer(steps, -60, 60, "intervalo diatônico") + 7 * octave);
+      if (Math.abs(distance) > 32 || (index && profile.writtenDiatonic !== distance)) {
+        invalid("Intervalo diatônico incompatível.");
+      }
+      profile.writtenDiatonic = distance;
+    }
   }
   for (const item of node.children) {
     if (!["divisions", "staves", "time", "key", "clef", "staff-details", "transpose"].includes(item.name)) {
@@ -292,6 +300,26 @@ function checkLinks(staff: Staff, slurs: Context["slurs"], warn: (index: number,
   }
 }
 
+function credits(root: Node, layouts: Project["layouts"], warn: Warn) {
+  const information = child(root, "identification");
+  if (information) for (const creator of all(information, "creator")) {
+    const role = creator.attrs.type;
+    const name = creator.text.trim();
+    if (role !== "composer" && role !== "arranger") {
+      warn("Há créditos sem campo equivalente no editor. Consulte o original.");
+      continue;
+    }
+    if (!name) continue;
+    const existing = layouts[role];
+    const joined = existing ? existing + ", " + name : name;
+    if (joined.length > 120) warn("Créditos acima de 120 caracteres. Consulte o original.");
+    else layouts[role] = joined;
+  }
+  if (child(root, "defaults") || child(root, "credit")) {
+    warn("Confira a diagramação e os textos de página do original.");
+  }
+}
+
 function convert(root: Node, reference?: Partial<Counts>) {
   if (root.name !== "score-partwise" && root.name !== "score-timewise") invalid("Esperada partitura MusicXML partwise ou timewise.");
   const version = root.attrs.version ?? "1.0";
@@ -308,6 +336,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
     instruments: [],
     layouts: { view: "written", breaks: [] },
   };
+  credits(root, project.layouts, messages.add);
   let serial = 0;
   // O tamanho no disco não limita o custo da grade. Uma pauta ausente em
   // muitos compassos gera vozes e pausas mesmo sem mais elementos XML.

@@ -121,15 +121,15 @@ function settings(profile: Instrument, warn: Warn) {
     (profile.capo ? wrap("capo", profile.capo) : "");
   let result = details ? wrap("staff-details", details) : "";
   const offset = -profile.writtenOffset;
-  if (offset) {
+  if (offset || profile.writtenDiatonic !== undefined) {
     const octave = Math.trunc(offset / 12);
-    const dia = "writtenDiatonic" in profile && typeof profile.writtenDiatonic === "number"
+    const dia = profile.writtenDiatonic !== undefined
       ? wrap("diatonic", -profile.writtenDiatonic - 7 * octave) : "";
     result += wrap("transpose", dia + wrap("chromatic", offset % 12) + (octave ? wrap("octave-change", octave) : ""));
   }
   if (profile.sound === "none") warn("O editor de destino pode atribuir um timbre à pauta sem som.");
   if (profile.frets && profile.frets !== 24) warn("Confira o limite de casas da TAB no editor de destino.");
-  if ("pairs" in profile && profile.pairs) warn("Confira as ordens duplas do instrumento no destino.");
+  if (profile.pairs?.some(pair => pair !== null)) warn("Confira as ordens duplas do instrumento no destino.");
   return result;
 }
 
@@ -358,7 +358,16 @@ export function writeXml(input: Project, target: XmlFormat = "musicxml"): Export
     if (body.length + headers.length > maxXmlBytes) over();
   }
   const title = wrap("work", wrap("work-title", escaped(project.score.title)));
-  const xml = declaration + '<score-partwise version="4.0">' + title + wrap("part-list", headers) + body + "</score-partwise>";
+  const creators = (["composer", "arranger"] as const).map(role => {
+    const name = project.layouts[role];
+    return name ? '<creator type="' + role + '">' + escaped(name) + "</creator>" : "";
+  }).join("");
+  const information = creators ? wrap("identification", creators) : "";
+  if (project.layouts.overrides?.length) {
+    messages.add("Ajustes locais de diagramação não são portáveis. Confira as páginas no editor de destino.");
+  }
+  const xml = declaration + '<score-partwise version="4.0">' + title + information +
+    wrap("part-list", headers) + body + "</score-partwise>";
   const bytes = strToU8(xml);
   if (bytes.length > maxXmlBytes) over();
   return { bytes: target === "mxl" ? packageMxl(bytes) : bytes, warnings: messages.list() };
