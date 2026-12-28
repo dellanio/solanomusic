@@ -132,8 +132,15 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     const destination = page.getByRole("group", { name: "Destino no Drive" });
     const choose = action(page, "Escolher pasta");
     await destination.getByText("Meu Drive", { exact: true }).waitFor({ timeout: 3500 });
+    await page.evaluate(() => { window.driveTest.pauseFolder = true; });
     await choose.click({ timeout: 3500 });
     await button(page, "Controle ensaio").click();
+    await page.waitForFunction(() => window.driveTest.validating);
+    expect(await action(page, "Salvar cópia no Drive").isDisabled()).toBe(true);
+    await page.evaluate(() => {
+      window.driveTest.pauseFolder = false;
+      window.dispatchEvent(new Event("liberar-pasta"));
+    });
     await destination.getByText("Pasta de ensaio", { exact: true }).waitFor();
     await expect.poll(() => choose.evaluate(el => el === document.activeElement)).toBe(true);
     await choose.click();
@@ -160,6 +167,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await button(page, "Controle estudo").click();
     await destination.getByText("Pasta de estudo", { exact: true }).waitFor();
     await dialog(page).getByText(/Envio pendente.*Pasta de ensaio/).waitFor();
+    await dialog(page).getByText("Roteiro de ensaio · cópia 2 · r1.solano", { exact: true }).waitFor();
     await action(page, "Conferir envio anterior").click();
     await dialog(page).getByText(/Cópia confirmada no Drive/).waitFor();
     await choose.click();
@@ -169,8 +177,15 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await button(page, "Exportar").click();
     await action(page, "Google Drive").click();
     await destination.getByText("Pasta de ensaio", { exact: true }).waitFor();
+    await page.evaluate(() => { window.driveTest.pauseFolder = true; });
     await choose.click();
     await button(page, "Controle estudo").click();
+    await page.waitForFunction(() => window.driveTest.validating);
+    expect(await action(page, "Salvar MIDI no Drive").isDisabled()).toBe(true);
+    await page.evaluate(() => {
+      window.driveTest.pauseFolder = false;
+      window.dispatchEvent(new Event("liberar-pasta"));
+    });
     await destination.getByText("Pasta de estudo", { exact: true }).waitFor();
     await screenshots("pasta-exportar");
     await action(page, "Salvar MIDI no Drive").click();

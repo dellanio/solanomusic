@@ -18,6 +18,8 @@ type Audit = {
   saved: Record<string, number[]>;
   names: Record<string, string>;
   parents: Record<string, string[]>;
+  pauseFolder?: boolean;
+  validating?: boolean;
   omitChecksum?: boolean;
 };
 declare global {
@@ -103,6 +105,11 @@ export function localDrive() {
     }
     if (/^\/drive\/v3\/files\/(ensaio|estudo|longa)$/.test(url.pathname)) {
       const id = url.pathname.split("/").at(-1)!;
+      if (audit.pauseFolder) {
+        audit.validating = true;
+        await new Promise<void>(resolve => window.addEventListener("liberar-pasta", () => resolve(), { once: true }));
+        audit.validating = false;
+      }
       return Response.json({ id, name: id === "longa" ? "Acompanhamentos " + "A".repeat(90) : "Pasta de " + id, trashed: false,
         mimeType: "application/vnd.google-apps.folder", capabilities: { canAddChildren: true } });
     }

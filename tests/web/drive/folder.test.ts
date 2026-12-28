@@ -1,23 +1,13 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { writeProject } from "../../../src/core/archive";
-import { DriveClient, type DriveArtifact, type DriveItem } from "../../../src/web/drive";
+import { DriveClient, type DriveArtifact } from "../../../src/web/drive";
 import { createScore } from "../../../src/web/music";
 
 const mime = "application/vnd.google-apps.folder";
 const scope = "https://www.googleapis.com/auth/drive.file";
 const email = "conta@example.test";
 const config = { key: "chave-sintetica", appId: "1234567890" };
-type Folder = Readonly<{ id: string; name: string }>;
-const Client = DriveClient as unknown as new (client: string, sub: string, email: string, picker?: typeof config) => {
-  connect(): Promise<void>;
-  disconnect(): void;
-  connected: boolean;
-  folder: Folder | null;
-  pickFolder(signal?: AbortSignal): Promise<Folder | null>;
-  useRoot(): void;
-  save(p: ReturnType<typeof createScore>, n: number, op: string, previous?: DriveItem, folder?: Folder | null): Promise<DriveItem>;
-  saveArtifact(file: DriveArtifact, folder?: Folder | null): Promise<DriveItem>;
-};
+const Client = DriveClient;
 const project = createScore("Aula", "flute", 1);
 const output = (op: string): DriveArtifact => ({
   scoreId: project.score.id, name: "Aula r4.mid", revision: 4,
@@ -224,4 +214,57 @@ test("SM-29 · seleção inválida e escopo expirado não substituem o destino n
   expect(drive.folder).toBeNull();
   state.account = "outra@example.test";
   await expect(drive.connect()).rejects.toThrow(/mesma conta/i);
+});
+
+test("SM-30/56 · um seletor pendente bloqueia o envio à pasta antiga e à raiz", async () => {
+  const { drive, state, events, created } = await services();
+  state.hold = true;
+  for (const n of [1, 2]) {
+    const control = new AbortController();
+    const choosing = drive.pickFolder(control.signal);
+    try {
+      await vi.waitFor(() => expect(events.filter(item => item === "visible")).toHaveLength(n * 2 - 1));
+      await expect(drive.save(project, 4, "obra-" + n)).rejects.toThrow(/escolha|seleção/i);
+      await expect(drive.saveArtifact(output("saida-" + n))).rejects.toThrow(/escolha|seleção/i);
+    } finally {
+      control.abort();
+      await expect(choosing).rejects.toThrow();
+    }
+    state.hold = false;
+    await drive.pickFolder();
+    state.hold = true;
+  }
+  expect(created).toHaveLength(0);
+});
+
+test("SM-29 · ausência de configuração e retorno tardio do SDK conservam Meu Drive", async () => {
+  const { drive, events } = await services();
+  const without = new Client("cliente", "uid-1", email);
+  await without.connect();
+  expect(without.canPickFolder).toBe(false);
+  await expect(without.pickFolder()).rejects.toThrow(/configurado/);
+  expect(events).not.toContain("visible");
+  const provider = (globalThis as unknown as { google: { picker?: unknown } }).google;
+  const sdk = provider.picker;
+  delete provider.picker;
+  let callback: (() => void) | undefined;
+  vi.stubGlobal("document", { createElement: () => ({ remove() {} }), removeEventListener() {} });
+  vi.stubGlobal("gapi", { load(_name: string, options: { callback(): void }) { callback = options.callback; } });
+  const pending = drive.pickFolder();
+  drive.disconnect();
+  await expect(pending).rejects.toThrow();
+  provider.picker = sdk;
+  callback!();
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+  expect(events).not.toContain("visible");
+  expect(drive.folder).toBeNull();
+});
+
+test("SM-32 · um recibo que aponta para outra pasta não confirma nem projeto nem exportação", async () => {
+  const { drive, state, created } = await services();
+  await drive.pickFolder();
+  state.move = true;
+  await expect(drive.save(project, 4, "movido")).rejects.toThrow(/pasta/);
+  await expect(drive.saveArtifact(output("movida"))).rejects.toThrow(/pasta/);
+  expect(created).toHaveLength(2);
 });
