@@ -23,3 +23,9 @@ O ensaio usa [um pulso sintético de seis partes](../../tests/workers/audio/samp
 Com Node compatível, FFmpeg, FFprobe e o ambiente preparado, executar `npx tsx tools/qa/audio.ts`. O script gera o arquivo de prova e o JSON em `build/qa`. O workflow também habilita essa medição quando o assunto do commit contém `[medir-audio]`.
 
 Ainda falta comparar a escuta contínua de cinco minutos no notebook alvo e em telefone de 4 GB, verificar interrupções em troca de saída, medir o consumo de memória e revisar timbres com instrumentistas. Para calcular o custo real por minuto é preciso obter o extrato do serviço de processamento escolhido, a cobrança de armazenamento, leituras, gravações, tráfego e tempo na fila. Dividir a soma de custos atribuíveis pelo total de minutos musicais entregues no mesmo período. Sem cobrança verificada, o custo fica em aberto.
+
+## Ensaio de cinco minutos em navegador
+
+A [primeira coleta](https://github.com/dellanio/solanomusic/actions/runs/52231388389) detectou 12 inícios atrasados. Com folga inicial de 125 ms e horizonte de agendamento de 600 ms, a [repetição](https://github.com/dellanio/solanomusic/actions/runs/52233250934) terminou no relógio de áudio em 300,028 segundos. Houve 10.000 inícios, 10.000 fins, 834 atualizações do cursor, nenhum agendamento atrasado e nenhum encerramento duplicado. A menor antecedência foi 64,05 ms. O heap JavaScript começou com 4.337.292 bytes, atingiu 8.490.100 e terminou com 5.150.560. [Dados da execução](medicoes/leve-ci-52233250934.json).
+
+O ensaio conta eventos agendados no navegador automatizado e acompanha o relógio Web Audio. Não mede toda a memória nativa nem comprova ausência de cortes audíveis em alto-falantes físicos. Repetir com `npx tsx tools/qa/light.ts` e realizar a prova de escuta em equipamento identificado. Falhas em outros trabalhos do mesmo fluxo de CI permanecem registradas separadamente.
