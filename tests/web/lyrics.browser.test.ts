@@ -23,7 +23,8 @@ async function fresh(page:Page, instrument:string) {
   },parseProject(project));
   page.setDefaultTimeout(5000);
   await page.goto(pathToFileURL(resolve("dist/index.html")).href);
-  await page.getByText(project.score.title,{exact:true}).first().waitFor();
+  await page.locator(".staff svg").first().waitFor();
+  expect((await current(page)).score.id).toBe(project.score.id);
   return project;
 }
 async function open(page:Page,name:string) {

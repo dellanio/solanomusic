@@ -99,3 +99,22 @@ test("o formulário está associado à nota selecionada e aplica a mesma distrib
   data.set("value","Há mais sí-la-bas");
   expect(() => edit.applyLyrics(score,"v1","a",data)).toThrow(/excedentes/i);
 });
+
+test("SM-18 a confirmação inclui os rascunhos das outras estrofes e recusa sobra em uma delas",()=>{
+  const initial=duet(), before=structuredClone(initial);
+  const data=new FormData();
+  data.set("verse","2"); data.set("value","Um som _"); data.set("language","pt");
+  data.set("verseValue-1","Chu-va _"); data.set("verseLanguage-1","pt-BR");
+  const both=edit.applyLyrics(initial,"v1","a",data);
+  expect(line(both)[0]).toMatchObject({lyricLanguages:["pt-BR","pt"]});
+  expect(line(both)[0]!.events[0]).toMatchObject({lyric:"Chu-",lyrics:["Chu-","Um"]});
+  expect(line(both)[1]!.events[1]).toMatchObject({lyrics:["_","_"]});
+  const patch=new FormData();
+  patch.set("verse","1"); patch.set("value","var");
+  const revised=edit.applyLyrics(both,"v1","b",patch);
+  expect(line(revised)[0]!.events[2]).toMatchObject({lyric:"var",lyrics:["var","som"]});
+  expect(line(revised)[1]).toEqual(line(both)[1]);
+  data.set("verseValue-1","A chu-va não cai");
+  expect(()=>edit.applyLyrics(initial,"v1","a",data)).toThrow(/estrofe 1.*excedente/i);
+  expect(initial).toEqual(before);
+});
