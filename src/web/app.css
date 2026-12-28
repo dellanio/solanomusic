@@ -822,6 +822,10 @@ dialog dd {
   .brand-zone .brand span, .primary.export svg { display:none; }
 }
 @media screen and (max-height:600px) and (min-width:480px) and (max-width:539px) {
+  /* Parar e Avançar substituem o andamento durante a reprodução. */
+  .topbar { gap:0; padding-inline:3px; }
+  .toolbar .rule { display:none; }
+  .primary.export { padding-inline:5px; }
   .toolbar .bpm svg { display:none; }
   .rail button { font-size:12px; }
 }
