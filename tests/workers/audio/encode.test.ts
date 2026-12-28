@@ -1,15 +1,11 @@
 import { expect, test } from "vitest";
 import type { Project } from "../../../src/core/archive";
-import { audioPlan } from "../../../src/core/play/plan";
+import type { PlaybackOptions } from "../../../src/core/play/plan";
 import { reference } from "./sample";
+import { renderMp3 } from "../../../src/workers/audio/encode";
 
-const encoders = import.meta.glob<{ renderMp3: (p: Project) => Uint8Array }>(
-  "../../../src/**/audio/encode.ts",
-);
-async function mp3(p: Project) {
-  const load = Object.values(encoders)[0];
-  if (load) return (await load()).renderMp3(p);
-  return audioPlan(p) as unknown as Uint8Array;
+async function mp3(p: Project, options: PlaybackOptions = {}) {
+  return renderMp3(p, options);
 }
 
 test("cada quadro MP3 é MPEG-1 camada III, 192 kbit/s, estéreo a 44,1 kHz", async () => {
@@ -31,3 +27,8 @@ test("cada quadro MP3 é MPEG-1 camada III, 192 kbit/s, estéreo a 44,1 kHz", as
   expect(offset).toBe(data.length);
   expect(Math.abs(frames * 1152 / 44100 - 5.25)).toBeLessThan(0.1);
 }, 30000);
+
+test("a entrega avisa se o ganho resulta em amostras digitais silenciosas", async () => {
+  const mix = { p1: { solo: true, volume: 1e-12 } };
+  await expect(mp3(reference(1), { mix, scope: "current" })).rejects.toThrow(/silên/i);
+});
