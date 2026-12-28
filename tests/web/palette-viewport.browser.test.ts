@@ -133,3 +133,44 @@ test("SM-12 · redimensionar com foco na paleta adicional recupera a aba, a busc
   await page.screenshot({path:"build/qa/duas-paletas-1440.png",scale:"css"});
   expect(await current(page)).toEqual(p);
 },true),60000);
+
+test("SM-12 · trocar bandeja acima ou abaixo com uma mão conserva a colcheia pontuada",()=>scene(async page=>{
+  const project=createScore("Mão livre","flute",1);
+  await openStored(page,project);
+  const panel=primary(page);
+  await panel.locator('[data-command="duration-8"]').tap();
+  await panel.locator('[data-command="dots-1"]').tap();
+  const active=async()=>{
+    for (const tool of ["duration-8","dots-1"])
+      expect(await panel.locator('[data-command="'+tool+'"]').getAttribute("aria-pressed")).toBe("true");
+    expect(await current(page)).toEqual(project);
+  };
+  const position=panel.getByRole("button",{name:"Posição da paleta"});
+  await position.tap();
+  const above=button(page,"Acima da pauta");
+  expect(await above.count(),"Oferecer a disposição para as duas mãos").toBe(1);
+  await above.tap();
+  await active();
+  const paper=await area(page.locator(".workspace"));
+  const top=await area(panel);
+  expect(top.y).toBeGreaterThanOrEqual((await area(page.locator(".topbar"))).height-1);
+  expect(top.y+top.height).toBeLessThanOrEqual(paper.y+1);
+  expect(await position.evaluate(el=>el===document.activeElement)).toBe(true);
+  await check(page,"bandeja-acima");
+  await mkdir("build/qa",{recursive:true});
+  await page.screenshot({path:"build/qa/bandeja-acima-360.png",scale:"css"});
+  await button(page,"Fechar paleta").tap();
+  await button(page,"Escrita").tap();
+  await active();
+  await position.tap();
+  await button(page,"Abaixo da pauta").tap();
+  const middle=await area(page.locator(".workspace"));
+  expect((await area(panel)).y).toBeGreaterThanOrEqual(middle.y+middle.height);
+  await active();
+  await position.tap();
+  await button(page,"Acima da pauta").tap();
+  await position.tap();
+  await button(page,"Restaurar espaço de trabalho").tap();
+  expect((await area(panel)).y).toBeGreaterThanOrEqual(middle.y+middle.height);
+  await active();
+},true),50000);
