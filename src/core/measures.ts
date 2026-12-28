@@ -1,6 +1,7 @@
 import { maxProjectBytes, parseProject, type Project } from "./archive";
 import { mapStaffs, staffs, type Measure, type MusicEvent, type Score, type Staff, type Voice } from "./model";
 import { joinPlayerSpans, splitPlayerSpans } from "./instruments/player-data";
+import { checkJoinedSigns, splitSigns } from "./measure-signs";
 import { addPickup, setPickup } from "./pickup";
 import { playbackRoute } from "./play/route";
 import { exercises } from "./exercises";
@@ -217,6 +218,7 @@ function cutVoice(voice: Voice, at: Fraction, outgoing: Map<string, string>): [V
       }
     }
   }
+  splitSigns(before, after);
   const pair: [Voice, Voice] = [{ ...voice, events: before }, { ...voice, id: id(), events: after }];
   for (const v of pair) checkTuplets(v);
   return pair;
@@ -272,6 +274,7 @@ function joinVoice(a: Voice | undefined, b: Voice | undefined, first: Fraction, 
 }
 
 function join(a: Measure, b: Measure): Measure {
+  checkJoinedSigns(a, b);
   if (a.pickup || b.pickup) throw new Error("Complete a anacruse antes de unir os compassos.");
   if (a.tempoTo !== undefined || b.tempoTo !== undefined) {
     throw new Error("A união deslocaria o destino de uma variação de andamento.");
