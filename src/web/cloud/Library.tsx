@@ -30,7 +30,7 @@ import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
 import { patchSummary, type Revision } from "./client";
 import { checkpoints, saveCheckpoint, restoreCheckpoint, copyOf } from "./checkpoints";
-import { lesson } from "./lesson";
+import { lesson, LessonSessionError } from "./lesson";
 
 const tabs = [
   ["Biblioteca", Library],
@@ -103,6 +103,10 @@ export function LibraryView({
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState("");
+  const [expiredLesson, setExpiredLesson] = useState(false);
+  const preparation = useRef<AbortController | null>(null);
+  useEffect(() => () => { preparation.current?.abort(); }, [account]);
   const [fetching, setFetching] = useState(false);
   const [acceptLoss, setAcceptLoss] = useState(false);
   const [remember, setRemember] = useState(false);
@@ -215,6 +219,31 @@ export function LibraryView({
   function rescue() {
     return work(async () => download(project.score.title, "solano", await writeProject(project)));
   }
+  function prepare() {
+    return work(async () => {
+      const controller = new AbortController();
+      preparation.current = controller;
+      setExpiredLesson(false);
+      setPreparing("Preparando aula…");
+      const revision = project.score.revision;
+      try {
+        await lesson(project, { account, signal: controller.signal, stage: setPreparing });
+        if (!controller.signal.aborted) {
+          setNote("ZIP preparado para a edição r" + revision + ". Confira o download, extraia a pasta e abra Partitura.pdf sem rede antes da aula.");
+        }
+      } catch (error) {
+        if (controller.signal.aborted) {
+          setError("Preparo cancelado. Nenhum pacote foi baixado.");
+          return;
+        }
+        if (error instanceof LessonSessionError) setExpiredLesson(true);
+        throw error;
+      } finally {
+        preparation.current = null;
+        setPreparing("");
+      }
+    });
+  }
   function send(newFile: boolean) {
     return work(async () => {
       if (newFile) setChanged(false);
@@ -250,7 +279,10 @@ export function LibraryView({
         )}
         {error && <p role="alert">{error}</p>}
         {sync?.error && <p role="alert">{sync.error}</p>}
-        {busy && <p role="status">Aguarde…</p>}
+        {busy && <p role="status">{preparing || "Aguarde…"}</p>}
+        {preparing && (
+          <Action run={() => preparation.current?.abort()}>Cancelar preparo</Action>
+        )}
         {fetching && !busy && <p role="status">Atualizando…</p>}
         <fieldset disabled={busy}>
           {(sync?.conflict || sync?.localError) && account && (
@@ -506,6 +538,7 @@ export function LibraryView({
                         <p role="alert">
                           Sessão interrompida com alterações pendentes. Entre na mesma conta sem fechar a aba
                           para retomar a edição. Se usava um aparelho pessoal, marque a opção abaixo.
+                          Para dar a aula sem login, abra Partitura.pdf do pacote que já baixou.
                         </p>
                       )}
                       {unsavedGuest && (
@@ -699,21 +732,24 @@ export function LibraryView({
           )}
           {tab === "Biblioteca" && location.protocol !== "file:" && (
             <div className="lesson">
-              <Action
-                run={() =>
-                  void work(async () => {
-                    await lesson(project);
-                    setNote("Pacote gerado. Confira o download e extraia os arquivos antes da aula.");
-                  })
-                }
-              >
+              <Action run={() => void prepare()}>
                 <Download size={19} />
                 Preparar aula offline
               </Action>
               <small>
-                O ZIP inclui o editor e a partitura sem login. Guarde-o em um aparelho pessoal. Para uma cópia
-                de leitura, use Exportar e salve como PDF.
+                Edição em tela · r{project.score.revision}. O ZIP inclui o editor, o projeto .solano, o PDF e as instruções.
+                Esses arquivos abrem sem login. Guarde o pacote em um aparelho pessoal.
               </small>
+              {account && !account.trusted && (
+                <small>Em aparelho compartilhado, leve o ZIP e remova os arquivos locais ao sair.</small>
+              )}
+              {expiredLesson && account && configured && (
+                <>
+                  {unsaved && <p role="alert">Baixe sua edição em memória antes de entrar novamente.</p>}
+                  {unsaved && account.trusted && <Action run={rescue}>Baixar edição em memória</Action>}
+                  <Action run={() => void work(() => login(account.trusted))}>Entrar novamente</Action>
+                </>
+              )}
             </div>
           )}
         </fieldset>
