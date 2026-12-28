@@ -1151,6 +1151,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
               <Tool name="Compassos" cls="outline" click={()=>open("measures")}>
                 <Plus size={17}/> Compassos
               </Tool>
+              {mobile && <Tool name="Entrada MIDI" cls="outline" click={()=>open("midi")}>
+                <KeyboardMusic size={18}/>Entrada MIDI
+              </Tool>}
               <Tool name="Região" cls="outline" click={()=>open("region")}>Região</Tool>
               <Tool name="Filtrar e fundir vozes" cls="outline" click={()=>open("polyphony")}>
                 Filtrar e fundir vozes

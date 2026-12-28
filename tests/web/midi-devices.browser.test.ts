@@ -10,6 +10,10 @@ async function setup(page: Page) {
   const p = createScore("Escala do teclado", "flute", 1);
   await openStored(page, p);
   await page.locator(".staff svg").first().waitFor();
+  if (!(await button(page, "Entrada MIDI").isVisible())) {
+    await button(page, "Página").click();
+    await dialog(page, "Página e exercícios").waitFor();
+  }
   await button(page, "Entrada MIDI").click();
   const panel = dialog(page, "Entrada MIDI");
   await panel.waitFor();
