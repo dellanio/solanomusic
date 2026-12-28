@@ -30,7 +30,7 @@ export class ApiError extends Error {
 
 const natural = z.number().int().nonnegative().safe();
 const base = { base: natural, operationId: identifier };
-const append = z.object({ ...base, project: z.unknown() }).strict();
+const append = z.object({ ...base, project: z.unknown(), origin: z.literal("drive").optional() }).strict();
 const restore = z.object({ ...base, from: natural.positive() }).strict();
 const windowMs = 30 * 86_400_000;
 const label = z.string().max(80).regex(/^[^\u0000-\u001f\u007f]*$/);
@@ -42,7 +42,7 @@ const summary = z.object({
 });
 const row = summary.extend({
   title: z.string(), name: label.min(1).optional(),
-  checkpoint: z.enum(["structure", "restore"]).optional(),
+  checkpoint: z.enum(["structure", "restore", "drive"]).optional(),
 });
 export const scoreItem = row.extend({ id: identifier });
 const deleted = z.object({
@@ -293,6 +293,8 @@ export class Scores {
     if (!body.success) badRequest();
     const request = body.data;
     const { base, operationId } = request;
+    const external = "origin" in request && request.origin === "drive";
+    if (external && !base) badRequest();
     let project: Project;
     if ("from" in request) {
       project = (await this.load(uid, id, request.from)).project;
@@ -307,7 +309,7 @@ export class Scores {
     // O arquivo ZIP pode ter horário diferente a cada tentativa. A identidade
     // do pedido usa o JSON já validado e a intenção de salvar ou restaurar.
     const digest = createHash("sha256")
-      .update(JSON.stringify([base, "from" in request ? request.from : project]))
+      .update(JSON.stringify(external ? [base, "drive", project] : [base, "from" in request ? request.from : project]))
       .digest("hex");
     const payload = await writeProject(project).catch((error) => {
       if (error instanceof Error && /ultrapassa (8|16) MiB/.test(error.message))
@@ -349,7 +351,7 @@ export class Scores {
           const shape = previous.data.structureHash;
           const changed = shape ? shape !== structureHash :
             stored?.card && stored.card.bars !== project.score.parts[0]!.measures.length;
-          const checkpoint = isRestore ? "restore" : changed ? "structure" : undefined;
+          const checkpoint = isRestore ? "restore" : external ? "drive" : changed ? "structure" : undefined;
           if (checkpoint) tx.write(before, { ...previous.data, checkpoint });
         }
       }

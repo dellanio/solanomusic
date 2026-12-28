@@ -28,7 +28,7 @@ import { NameRevision } from "./NameRevision";
 import type { Draft } from "../drafts";
 import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
-import { credits, DamagedRevision, patchSummary, type Remote, type Revision } from "./client";
+import { ApiFailure, credits, DamagedRevision, patchSummary, type Remote, type Revision } from "./client";
 import { checkpoints, saveCheckpoint, restoreCheckpoint, copyOf } from "./checkpoints";
 import { lesson, LessonSessionError } from "./lesson";
 
@@ -127,6 +127,9 @@ export function LibraryView({
   const [cache, setCache] = useState<Draft[]>([]);
   const [files, setFiles] = useState<DriveItem[]>([]);
   const [changed, setChanged] = useState(false);
+  const [comparison, compareFile] = useState<{
+    owner: Account; file: DriveItem; external: Project; current: Remote; operationId: string; confirm: boolean;
+  } | null>(null);
   const [chooseRestore, setRestore] = useState<number | null>(null);
   const lock = useRef(false);
   const sync = useStatus(account);
@@ -148,6 +151,7 @@ export function LibraryView({
     setLeave(false);
     setRestore(null);
     setRecovery(null);
+    compareFile(null);
   }
   const again = () => refresh((n) => n + 1);
   async function work(action: () => Promise<void> | void) {
@@ -264,6 +268,22 @@ export function LibraryView({
       }
     });
   }
+  async function inspectDrive(file: DriveItem) {
+    if (!account || !drive) return;
+    account.sync.assertSwitchable();
+    compareFile(null);
+    const external = await drive.open(file);
+    const current = await account.api.read(file.scoreId).catch(error => {
+      // Só a ausência confirmada permite tratar a obra como nova.
+      if (error instanceof ApiFailure && error.status === 404) return null;
+      throw error;
+    });
+    account.sync.assertSwitchable();
+    if (current && (current.revision !== file.revision ||
+        JSON.stringify(current.project) !== JSON.stringify(external))) {
+      compareFile({ owner: account, external, file, current, operationId: uid(), confirm: false });
+    } else load(copyOf(external));
+  }
   function send(newFile: boolean) {
     return work(async () => {
       if (newFile) setChanged(false);
@@ -276,6 +296,7 @@ export function LibraryView({
   const unsaved = sync?.pending || sync?.sending || drafts.length > 0;
   const damaged = recovery?.owner === account ? recovery : null;
   const good = damaged?.good;
+  const choice = comparison?.owner === account && drive?.connected ? comparison : null;
   return (
     <div className="library-panel">
       <nav aria-label="Seções da biblioteca" className="lib-tabs">
@@ -510,6 +531,7 @@ export function LibraryView({
                             {it.restoredFrom && " · Restaurada da revisão " + it.restoredFrom}
                             {it.checkpoint === "structure" && " · Antes de alterar a estrutura"}
                             {it.checkpoint === "restore" && " · Antes de restaurar"}
+                            {it.checkpoint === "drive" && " · Antes de restaurar do Drive"}
                           </small>
                         </span>
                         <NameRevision item={it} disabled={!confirmed} save={label =>
@@ -755,24 +777,48 @@ export function LibraryView({
                         <Save size={18} />
                         {changed ? "Criar outra cópia" : "Salvar cópia no Drive"}
                       </Action>
+                      {choice && account && (
+                        <section className="lib-section conflict" aria-label="Comparar cópias">
+                          <strong>A cópia do Drive difere da obra na conta</strong>
+                          <p>Drive · revisão {choice.file.revision} · {choice.external.score.title}
+                            <small>{credits(choice.external)}</small></p>
+                          <p>Conta · revisão {choice.current.revision} · {choice.current.project.score.title}
+                            <small>{credits(choice.current.project)}</small></p>
+                          <p>{patchSummary(choice.external, choice.current.project, "no Drive")}</p>
+                          <Action accent run={() => void work(() => {
+                            account.sync.assertSwitchable();
+                            load(copyOf(choice.external));
+                          })}>Abrir como nova obra</Action>
+                          {choice.confirm ? (
+                            <>
+                              <p>A versão conferida será uma nova revisão da obra. As anteriores ficam no histórico.
+                                O arquivo no Drive permanece como está.</p>
+                              <Action run={() => void work(async () => {
+                                account.sync.assertSwitchable();
+                                const receipt = await account.api.restoreDrive({
+                                  base: choice.current.revision, project: choice.external, operationId: choice.operationId,
+                                });
+                                compareFile(null);
+                                await openRemote(choice.file.scoreId, receipt.revision);
+                              })}>Confirmar nova revisão na conta</Action>
+                            </>
+                          ) : <Action run={() => compareFile({ ...choice, confirm: true })}>Restaurar como nova revisão</Action>}
+                          <Action run={() => compareFile(null)}>Cancelar comparação</Action>
+                        </section>
+                      )}
                       <h3>Cópias do SolanoMusic</h3>
                       {files.map((file) => (
                         <Item
                           key={file.id}
                           text={file.name}
                           label="Abrir como nova partitura"
-                          run={() =>
-                            void work(async () => {
-                              account!.sync.assertSwitchable();
-                              const copy = copyOf(await drive.open(file.id));
-                              load(copy);
-                            })
-                          }
+                          run={() => void work(() => inspectDrive(file))}
                         />
                       ))}
                       <Action
                         run={() => {
                           account?.disconnect();
+                          compareFile(null);
                           setFiles([]);
                           setNote("Acesso encerrado neste aparelho. Os arquivos permanecem no Drive.");
                         }}

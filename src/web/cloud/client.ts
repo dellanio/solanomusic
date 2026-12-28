@@ -45,7 +45,7 @@ const receipt = z.object({ revision: z.number().int().positive(), updated: z.num
 const revision = receipt.extend({
   title: z.string(),
   name: z.string().min(1).max(80).optional(),
-  checkpoint: z.enum(["structure", "restore"]).optional(),
+  checkpoint: z.enum(["structure", "restore", "drive"]).optional(),
   restoredFrom: z.number().int().positive().optional(),
 });
 const item = revision.extend({ id: identifier });
@@ -342,6 +342,13 @@ export class CloudApi {
       await this.request(path(project.score.id) + "/revisions", { project, base, operationId }),
     );
   }
+  async restoreDrive({ project, base, operationId }: Write) {
+    const result = receipt.parse(await this.request(path(project.score.id) + "/revisions", {
+      project, base, operationId, origin: "drive",
+    }));
+    if (result.revision !== base + 1) throw new ApiFailure(502);
+    return result;
+  }
   async restore(id: string, from: number, base: number, operationId: string) {
     return receipt.parse(await this.request(path(id) + "/restore", { from, base, operationId }));
   }
@@ -358,14 +365,14 @@ export function credits(project: Project) {
     (arranger?.trim() ? " · Arranjo " + arranger : "");
 }
 
-export function patchSummary(a: Project, b: Project) {
+export function patchSummary(a: Project, b: Project, source = "no aparelho") {
   const changes = [];
   if (a.score.title !== b.score.title) changes.push("título");
   if (JSON.stringify(a.instruments) !== JSON.stringify(b.instruments)) changes.push("instrumento");
   const { composer: ca, arranger: aa, ...la } = a.layouts;
   const { composer: cb, arranger: ab, ...lb } = b.layouts;
   if (ca !== cb || aa !== ab) changes.push("autoria");
-  if (barCount(a) !== barCount(b)) changes.push(barCount(a) + " no aparelho e " + barCount(b) + " na conta");
+  if (barCount(a) !== barCount(b)) changes.push(barCount(a) + " " + source + " e " + barCount(b) + " na conta");
   if (JSON.stringify(la) !== JSON.stringify(lb)) changes.push("página ou andamento");
   const parts = new Set([...a.score.parts, ...b.score.parts].map(p=>p.id));
   for (const id of parts) {
