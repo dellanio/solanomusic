@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { button, check, current, scene, tab } from "./accessible";
 import { hands } from "../workers/import/review-midi";
 import { drumMap } from "../workers/import/review-drums";
-import { bundle, ornament } from "../workers/xml/samples";
+import { attributes, bundle, measure, ornament, rest, score } from "../workers/xml/samples";
 
 const saved = (page: Page) => page.evaluate(() => Object.entries(localStorage)
   .filter(([key]) => key.startsWith("solano:obra:") || key === "solano:atual").sort());
@@ -171,7 +171,7 @@ test("SM-47 · abrir o mapa na pauta e barra do conflito com o som preservado", 
   expect(await map.getByRole("listitem").count()).toBe(2);
   expect(await map.innerText()).toMatch(/Caixa.*MIDI 38[\s\S]*linha 3/i);
   expect(await map.innerText()).toMatch(/Chimbal.*MIDI 42[\s\S]*sem vínculo/i);
-  await map.evaluate(el => el.scrollIntoView({ block: "center" }));
+  await page.locator(".import-listen").evaluate(el => el.scrollIntoView({ block: "start" }));
   await check(page, "importacao-mapa");
   await capture(page, "importacao-mapa-360");
   const data = await report(page);
@@ -182,3 +182,16 @@ test("SM-47 · abrir o mapa na pauta e barra do conflito com o som preservado", 
   expect(await saved(page)).toEqual(before);
   expect(external).toEqual([]);
 }, true), 30000);
+
+test("SM-47 · o atalho de um aviso isolado mostra a barra mesmo sem perda de contagem", () => scene(async page => {
+  const data = score(measure(attributes + rest) + measure(rest.replace("<note>", '<note attack="2">'), 2));
+  const external = await choose(page, "aviso.musicxml", data);
+  await page.getByText("Comparar contagens", { exact: true }).click();
+  await button(page, "Próximo aviso · parte 1, compasso 2").click();
+  await page.getByText("Avisos do compasso 2", { exact: true }).waitFor();
+  expect(await page.locator(".import-comparison .import-hints").innerText()).toMatch(/ataque/i);
+  await button(page, "Mostrar compasso 2 na prévia").click();
+  await page.getByText("Compasso 2 de 2", { exact: true }).waitFor();
+  await button(page, "Cancelar").click();
+  expect(external).toEqual([]);
+}, true), 20000);

@@ -223,6 +223,7 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
   state.nextNumber++;
   const tracks: Lane[][] = bars.map(() => []);
   const proof = reviewMeasure(review, index, context);
+  context.resolveHit = proof.resolveHit;
   const signs = directions(context, proof.direction);
   const endings = new Set<string>();
   let cursor: Fraction = [0, 1];
@@ -518,7 +519,15 @@ function convert(root: Node, reference?: Partial<Counts>) {
     if (count > 1) part.staves = staves.slice(1).map(staff => ({ id: id(), measures: staff.measures }));
     project.score.parts.push(part);
     const location = (index: number) => profile.name + ", c. " + (index + 1) + " — ";
-    const alert = (index: number, message: string) => messages.add(location(index) + message);
+    const alert = (index: number, message: string) => {
+      messages.add(location(index) + message);
+      // Os avisos locais permitem navegar até uma barra mesmo depois de
+      // esgotar a lista global. Limitar também o tamanho da amostra local.
+      const notices = review.measures[index]!.notices ??= [];
+      const sample = message.length > 320 ? message.slice(0, 319) + "…" : message;
+      if (notices.length < 4 && !notices.includes(sample)) notices.push(sample);
+      else if (notices.length === 4 && !notices.includes(sample)) notices.push("Há outros avisos neste compasso.");
+    };
     if (!attrs || !child(attrs, "divisions")) alert(0, "Divisões ausentes. Adotada uma por semínima.");
     if (!attrs || !child(attrs, "time")) alert(0, "Fórmula ausente. Adotado 4/4.");
     if (!profile.percussion && all(meta, "midi-instrument").length > 1) alert(0, "Confira as mudanças de timbre.");

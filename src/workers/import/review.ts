@@ -1,17 +1,23 @@
 import { emptyCounts, type Counts } from "./diff";
 
 export type Check = "anchors" | "durations" | "pitches" | "directions" | "measureLengths" | "links";
-type LinkField = "chords" | "lyrics" | "dynamics" | "tabs" | "ties" | "tieStops" | "slurs" | "slurStops";
+type LinkField = "chords" | "lyrics" | "dynamics" | "tabs" | "ties" | "tieStops" | "slurs" | "slurStops" | "hits";
 type Counter = { checked: number; changed: number };
 export type Difference = {
   kind: Check; field?: LinkField; measure: number; staff: number; voice?: number;
   source: string; result: string; sourceMeasure?: number;
 };
 export type Attacks = { source: number; result: number };
+export type PercussionEntry = {
+  staff: number; voice: number; name: string; midi: number; result: number | null;
+  count: number; linked: boolean; line?: number; head?: string;
+};
 type Comparison = { source: Counts; result: Counts; attacks?: Attacks };
 export type PartReview = Comparison & {
   name: string;
-  measures: (Comparison & { measure: number; differences: number })[];
+  measures: (Comparison & {
+    measure: number; differences: number; notices?: string[]; percussionMap?: PercussionEntry[];
+  })[];
   checks: Record<Check, Counter>;
   issues: Difference[];
   omitted: number;

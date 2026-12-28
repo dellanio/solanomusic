@@ -48,3 +48,11 @@ test("SM-46 · quando o arquivo não identifica o som, bloquear a cópia e indic
   expect(() => readXml(original)).toThrow(expect.objectContaining({ status: 422, message: expect.stringMatching(/c\. 2.*destino MIDI/i) }));
   expect(original).toEqual(drumMap("missing"));
 });
+
+test("SM-47 · a amostra de avisos de uma barra não depende da cota global", () => {
+  const warned = rest.replace("<note>", '<note attack="2">');
+  const bars = Array.from({ length: 145 }, (_, i) => measure((i ? "" : attributes) + warned, i + 1));
+  const { report } = readXml(score(bars.join("")));
+  expect(report.warnings).toHaveLength(129);
+  expect(report.parts[0]!.measures[144]).toMatchObject({ notices: [expect.stringMatching(/ataque/i)] });
+});

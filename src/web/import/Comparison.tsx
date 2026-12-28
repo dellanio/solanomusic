@@ -15,11 +15,12 @@ const fields: Record<keyof Counts, string> = {
 const kinds: Record<Difference["kind"], string> = {
   anchors: "Âncoras", durations: "Durações", pitches: "Alturas reais em MIDI",
   directions: "Apoios das indicações", measureLengths: "Durações de compasso",
-  links: "Cifras, letra, TAB, dinâmicas e ligaduras",
+  links: "Cifras, letra, TAB, dinâmicas, ligaduras e percussão",
 };
 
 const signs: Record<NonNullable<Difference["field"]>, string> = {
   chords: fields.chords, lyrics: fields.lyrics, tabs: fields.tabs, dynamics: fields.dynamics,
+  hits: "Vínculos com o mapa de percussão",
   ties: "Ligaduras de duração", tieStops: "Fins de ligadura de duração",
   slurs: "Ligaduras de expressão", slurStops: "Fins de ligadura de expressão",
 };
@@ -78,7 +79,8 @@ export function Comparison({ preview, jump }: { preview: Preview; jump: Jump }) 
   const midi = preview.format === "midi";
   const attacks = sample?.attacks ?? (midi ? preview.report.attacks : undefined);
   const changes = useMemo(() => parts.flatMap((p, i) =>
-    p.measures.filter(differs).map(m => ({ part: i + 1, measure: m.measure }))), [parts]);
+    p.measures.filter(m => m.notices?.length || differs(m))
+      .map(m => ({ part: i + 1, measure: m.measure, changed: differs(m) }))), [parts]);
   const next = changes.find(c => c.part > selected || (c.part === selected && c.measure > measure)) ?? changes[0];
   function review(i: number, issue: Location) {
     setSelected(i + 1);
@@ -90,7 +92,8 @@ export function Comparison({ preview, jump }: { preview: Preview; jump: Jump }) 
     {next && (next.part !== selected || next.measure !== measure) && <button type="button" className="outline" onClick={() => {
       setSelected(next.part);
       setMeasure(next.measure);
-    }}>Próxima diferença · parte {next.part}, compasso {next.measure}</button>}
+      if (changes.length === 1) requestAnimationFrame(() => document.getElementById("compare-measure")?.focus());
+    }}>{next.changed ? "Próxima diferença" : "Próximo aviso"} · parte {next.part}, compasso {next.measure}</button>}
     <label htmlFor="compare-part">Parte da comparação</label>
     <select id="compare-part" value={selected} onChange={event => {
       setSelected(+event.target.value);
@@ -105,7 +108,7 @@ export function Comparison({ preview, jump }: { preview: Preview; jump: Jump }) 
         <select id="compare-measure" value={measure} onChange={e => setMeasure(+e.target.value)}>
           <option value={0}>Todos os compassos</option>
           {part.measures.map(item => <option key={item.measure} value={item.measure}>
-            Compasso {item.measure}{differs(item) ? " · revisar" : ""}
+            Compasso {item.measure}{differs(item) ? " · revisar" : item.notices?.length ? " · aviso" : ""}
           </option>)}
         </select>
       ) : <>
@@ -117,8 +120,13 @@ export function Comparison({ preview, jump }: { preview: Preview; jump: Jump }) 
         <p>Escolha de 1 a {part.measures.length} ou use 0 para todos os compassos.</p>
       </>}
       {bar && <button type="button" className="outline" onClick={() => jump(selected - 1, {
-        staff: part.issues.find(i => i.measure === bar.measure)?.staff ?? 1, measure,
+        staff: part.issues.find(i => i.measure === bar.measure)?.staff ??
+          bar.percussionMap?.find(entry => !entry.linked)?.staff ?? 1, measure,
       })}>Mostrar compasso {measure} na prévia</button>}
+      {bar?.notices?.length && <div className="import-hints">
+        <strong>Avisos do compasso {bar.measure}</strong>
+        <ul>{bar.notices.map((warning, i) => <li key={i}>{warning}</li>)}</ul>
+      </div>}
       {(!bar || !!bar.differences) && <Checks part={part} number={selected} bar={bar} jump={review} />}
     </> : <p>Escolha uma parte para conferir alturas, posições e durações.</p>}
     <table aria-label="Comparação da importação">

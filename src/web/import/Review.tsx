@@ -11,6 +11,7 @@ import type { MidiGrid, MidiPreview } from "../../workers/import/midi";
 import { instrumentFor } from "../music";
 import { Staff } from "../Staff";
 import type { Preview } from "./reader.worker";
+import type { PercussionEntry } from "../../workers/import/review";
 
 const grids: Record<MidiGrid, string> = {
   8: "Colcheias", 12: "Tercinas de colcheias", 16: "Semicolcheias", 24: "Tercinas de semicolcheias", 32: "Fusas",
@@ -73,6 +74,24 @@ function keyName(key: string) {
   return tone + accidental + (key.endsWith("m") ? " menor" : " maior");
 }
 
+function PercussionMap({ entries, bar }: { entries: PercussionEntry[]; bar: number }) {
+  return <details className="import-map">
+    <summary>Mapa de percussão · compasso {bar + 1}</summary>
+    <ul aria-label="Destinos dos golpes">
+      {entries.map((entry, i) => (
+        <li key={i}>
+          <strong>{entry.name} · MIDI {entry.midi}</strong>
+          <span>Voz {entry.voice} · {amount(entry.count, "golpe", "golpes")}</span>
+          {entry.linked ? <span>Linha {entry.line} · cabeça {entry.head}</span> :
+            <span className="import-unmapped">{entry.result === null ? "Ausente na cópia." :
+              "Sem vínculo gráfico. " + (entry.midi === entry.result ? "Som preservado." : "Cópia em MIDI " + entry.result + ".")}
+            </span>}
+        </li>
+      ))}
+    </ul>
+  </details>;
+}
+
 type Cursor = { index: number; bar: number };
 function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor; onMove: (next: Cursor) => void }) {
   const { project } = preview;
@@ -84,6 +103,9 @@ function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor;
   const profile = instrumentFor(project, line.id);
   const part = partFor(project.score, line.id);
   const offset = project.layouts.view === "written" ? profile.writtenOffset : 0;
+  const partIndex = project.score.parts.indexOf(part);
+  const staffNumber = part.id === line.id ? 1 : part.staves!.findIndex(staff => staff.id === line.id) + 2;
+  const map = preview.report.parts[partIndex]!.measures[bar]!.percussionMap?.filter(hit => hit.staff === staffNumber);
   // Desenhar só a coluna escolhida. A pauta impressa pode receber notas da
   // outra mão, mas as vozes originais continuam intocadas na cópia.
   const pair = part.staves?.length === 1 ? [part, part.staves[0]!] : [line];
@@ -143,6 +165,7 @@ function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor;
       </div>
     ) : <p>Compasso denso demais para esta prévia. Primeiros eventos — {description}.</p>}
     <Listen project={project} part={part} bar={bar} key={line.id + ":" + bar} />
+    {map?.length ? <PercussionMap entries={map} bar={bar} /> : null}
   </figure>;
 }
 

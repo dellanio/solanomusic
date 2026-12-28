@@ -6,6 +6,10 @@ Use **Minhas partituras** e **Importar MusicXML, MXL ou MIDI**. O editor lê o a
 
 Em **Comparar contagens**, escolha uma parte e um compasso ou use **Próxima diferença**. A tabela mostra a quantidade lida e a obtida. **Mostrar compasso** abre a primeira pauta afetada quando há um exemplo detalhado. Se mais de uma pauta tiver diferenças, cada exemplo tem seu próprio atalho de revisão.
 
+O atalho **Próximo aviso** inclui barras com diferenças de interpretação que preservam as contagens. Cada barra guarda em `notices` até quatro mensagens distintas, com até 320 caracteres cada, e indica quando há mais. A amostra local continua disponível depois de a lista geral atingir o limite.
+
+Em **Mapa de percussão**, confira as teclas e a posição gráfica dos golpes na pauta selecionada. Se duas teclas disputam uma linha e cabeça, a cópia pode manter o som sem associar o segundo golpe a essa posição. O relatório registra o nome, a tecla de origem, a tecla obtida e o vínculo em `percussionMap`, inclusive nas apojaturas. O mapa é de consulta. Se o arquivo omitir o destino MIDI, a leitura para com 422 e identifica o compasso. Corrija a atribuição no arquivo de origem.
+
 Em MusicXML e MXL, conte as notas do acorde individualmente e as apojaturas em **Ornamentos**. A ligadura de duração conta na barra em que começa, inclusive quando termina na barra seguinte. O editor pode criar vozes com pausas ocultas para completar o compasso. Os valores de início e duração são frações de uma semibreve. As alturas estão em som real, pelo número MIDI.
 
 O relatório JSON preserva as contagens de cada barra em `parts[].measures[]`. Os campos `checks` e `differences` registram verificações musicais, como a posição de um ornamento ou o fim de uma ligadura. Também se podem comparar diretamente `source` e `result`. Cada parte tem até 16 exemplos em `issues`. O campo `omitted` conta os detalhes que excederam esse limite. A comparação e a navegação continuam abrangendo as outras barras. O número de compasso é a posição na sequência, começando por 1, mesmo quando a edição impressa usa outra numeração.
@@ -69,9 +73,9 @@ O botão **Baixar relatório** também fica disponível quando a leitura é inte
 
 ## Capturas e evidências
 
-O ensaio em Chromium grava seis imagens adicionais em `build/qa`. São `importacao-grades-360.png`, `importacao-maos-360.png`, `importacao-audicao-360.png`, `importacao-divergencias-360.png`, `importacao-interrompida-360.png` e `importacao-comparacao-desktop.png`. As cinco primeiras usam 360 × 800 e a última usa 1366 × 1080.
+O ensaio em Chromium grava sete imagens adicionais em `build/qa`. São `importacao-grades-360.png`, `importacao-maos-360.png`, `importacao-audicao-360.png`, `importacao-divergencias-360.png`, `importacao-interrompida-360.png`, `importacao-mapa-360.png` e `importacao-comparacao-desktop.png`. As seis primeiras usam 360 × 800 e a última usa 1366 × 1080.
 
-Na [prova inicial da revisão](https://github.com/dellanio/solanomusic/actions/runs/52294070016/job/161724449785), os 12 casos novos falharam antes da implementação de contagens locais e divisão de mãos. A [conferência externa dos arquivos gerados](https://github.com/dellanio/solanomusic/actions/runs/52295778452/job/161730100133) passou na revisão com a interface. Os avisos da TAB no Verovio permanecem documentados na [comparação em leitores externos](musicxml.md).
+Na [prova inicial da revisão](https://github.com/dellanio/solanomusic/actions/runs/52294070016/job/161724449785), os 12 casos novos falharam antes da implementação de contagens locais e divisão de mãos. A [execução com a interface](https://github.com/dellanio/solanomusic/actions/runs/52295778452/job/161730099568) confirmou a revisão, a audição e a restauração do foco após a troca de grade. A [conferência externa dos arquivos gerados](https://github.com/dellanio/solanomusic/actions/runs/52295778452/job/161730100133) passou na revisão com a interface. Os avisos da TAB no Verovio permanecem documentados na [comparação em leitores externos](musicxml.md).
 
 Na [primeira execução](https://github.com/dellanio/solanomusic/actions/runs/52279310484/job/161675342970), as cinco provas de cota e os dois percursos válidos de I09 passaram. Seis estruturas incorretas de XML ainda permitiam criar uma cópia. O navegador ofereceu abrir o MXL mesmo após omitir uma pausa solta. Nos dois tipos de MIDI, a conversão deixou de avisar sobre mudanças na pausa final e indicações conflitantes.
 

@@ -311,3 +311,28 @@ dialog:has(.import-panel) form {
 .import-comparison .outline {
   margin-top: 8px;
 }
+
+.import-comparison .import-hints {
+  margin-top: 12px;
+}
+.import-map {
+  border-top: 1px solid var(--edge);
+  padding: 0 12px;
+}
+.import-map ul {
+  list-style: none;
+  max-height: 18rem;
+  overflow: auto;
+  padding: 0;
+  margin: 0 0 10px;
+}
+.import-map li {
+  display: grid;
+  font-size: 14px;
+  padding: 8px;
+  border-top: 1px solid var(--edge);
+}
+.import-map .import-unmapped {
+  color: #842e19;
+  font-weight: 600;
+}

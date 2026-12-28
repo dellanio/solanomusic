@@ -14,6 +14,7 @@ export type Context = {
   profile: Instrument;
   sounds: Map<string, { midi: number; name: string }>;
   source: Counts;
+  resolveHit?: (node: Node, id: string | undefined) => void;
   verses: Verses;
   slurs: Map<string, { start?: string; stop?: string }>;
   ties: Map<string, Set<number>>;
@@ -144,6 +145,7 @@ export function readPitch(node: Node, context: Context): Pick<Note, "midi" | "hi
   const drum = child(node, "unpitched");
   if (drum) {
     const hit = hitFor(node, drum, partial.head ?? "normal", context);
+    context.resolveHit?.(node, hit.id);
     if (hit.id) partial.hit = hit.id;
     return { ...partial, midi: hit.midi };
   }
