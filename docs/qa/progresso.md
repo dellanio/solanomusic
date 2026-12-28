@@ -563,11 +563,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 23 24
 
 - **Aceite** — Solicitar r18, editar para r19 e cancelar outro pedido. Aceitar com 202. Entregar r18. Cancelamento bloqueia publicação tardia e acesso por outro UID. I05.
-- **Testes** — tests/api/jobs/start, tests/web/cloudExports, sync, emuladores e fluxo de conta no Chrome
-- **Resultado** — 20 testes de fila e 30 de cliente. A revisão solicitada foi preservada no avanço, no cancelamento e na tentativa de outro titular. Exportação da conta e alternativa local exercitadas no navegador.
-- **Evidências, commit e PR** — [Registro](../fila.md) · [CI 52236446823](https://github.com/dellanio/solanomusic/actions/runs/52236446823) · commit [1bd3ccd7](https://github.com/dellanio/solanomusic/commit/1bd3ccd70ec455b0571552fb51b96b75737fd8ea) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
-- **Pendências** — Dimensionamento e continuidade da fila no serviço gerenciado.
-- **Próxima ação** — Testar o executável do contêiner e os limites da prova.
+- **Testes** — Operação da fila, 20 rotas de API, duas instâncias e dois processos Node, emulador Firestore e cliente
+- **Resultado** — A revisão fica fixa. Cancelamento entre processos, devolução de vaga, retomada limitada e nova autorização antes de entregar. 13 casos da operação passaram. Na coleta não sobraram documentos temporários das três escalas.
+- **Evidências, commit e PR** — [Registro](fila-operacao.md) · [CI 52295282616](https://github.com/dellanio/solanomusic/actions/runs/52295282616) · commit [5ef4ea44](https://github.com/dellanio/solanomusic/commit/5ef4ea44b1e4c391ce4f6cab277ffbeef248404d) · [PR #20](https://github.com/dellanio/solanomusic/pull/20)
+- **Pendências** — Os processos de teste usaram emuladores. A varredura exige CPU disponível e um processo ativo. O prazo da reserva e a parada física dos processos devem ser revistos no ambiente contratado.
+- **Próxima ação** — Repetir desligamento, expiração e retomada no serviço de homologação.
 
 ## 52 · Gerar PDF
 
@@ -651,11 +651,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 55 58
 
 - **Aceite** — Tocar por cinco minutos. Medir 30 renderizações de três minutos. Sem cortes audíveis no modo leve. MP3 em até 90 s no p95 fora da fila. Anotar custo por minuto.
-- **Testes** — tests/workers/audio, tools/qa/audio.ts e FFmpeg 6.1.1
-- **Resultado** — 30 renderizações com p95 de 6,822 s. MP3 decodificado a 44.100 Hz e 192 kbit/s, estéreo, erro de 47,14 ms. Cinco minutos no relógio de áudio, 10.000 ataques e 10.000 finais sem agendamentos atrasados.
-- **Evidências, commit e PR** — [Registro](audio.md) · [CI 52236446823](https://github.com/dellanio/solanomusic/actions/runs/52236446823) · commit [4bfb1c36](https://github.com/dellanio/solanomusic/commit/4bfb1c36306bcae693c0ddf5c8f25b75e1f1f8d1) · [PR #5](https://github.com/dellanio/solanomusic/pull/5)
-- **Pendências** — Custo de produção, escuta e dispositivos reais.
-- **Próxima ação** — Aferir o consumo de CPU e confrontar com o extrato do serviço autorizado.
+- **Testes** — Medição local de volume das três escalas e testes de controle, além da prova de áudio de audio.md
+- **Resultado** — A soma das duas revisões de cada controle foi 121.410, 1.696.012 e 5.383.429 bytes. Três repetições idênticas. Nenhuma cópia temporária permaneceu após expiração.
+- **Evidências, commit e PR** — [Registro](fila-operacao.md) · [CI 52295282616](https://github.com/dellanio/solanomusic/actions/runs/52295282616) · commit [5ef4ea44](https://github.com/dellanio/solanomusic/commit/5ef4ea44b1e4c391ce4f6cab277ffbeef248404d) · [PR #20](https://github.com/dellanio/solanomusic/pull/20)
+- **Pendências** — Medição local. Tarifas não aplicadas, índices, tráfego e infraestrutura externos pendentes.
+- **Próxima ação** — Usar dados do ambiente contratado para calcular fatura e aferir áudio físico.
 
 ## 60 · Auditar a recuperação
 
