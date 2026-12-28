@@ -82,3 +82,43 @@ test.each([
   expect(messages(midiBytes(p,linear))[1]!.filter(e=>e.status===144).map(e=>e.data[0])).toEqual([60,61,62,63,64,65,66]);
   expect(p).toEqual(original);
 });
+
+test("M10 · ir para uma Coda escondida na primeira casa não pode jogar o cursor na segunda",()=>{
+  const { p, m } = twoEndings();
+  signs(m[0]!, "segno");
+  signs(m[1]!, "toCoda");
+  signs(m[2]!, "volta1", "coda");
+  signs(m[4]!, "ds");
+  expect(()=>expandRoute(p.score)).toThrow(/compasso 3.*Coda.*primeira casa/i);
+  expect(()=>midiBytes(p)).toThrow(/compasso 3.*Coda.*primeira casa/i);
+  expect(studyBars(p,{ linear:true })).toHaveLength(7);
+});
+
+test("M10 · um Segno no meio de uma primeira casa extensa não inicia a volta no trecho omitido",()=>{
+  const { p, m } = twoEndings();
+  signs(m[1]!, "volta1");
+  signs(m[2]!, "segno");
+  signs(m[3]!, "volta2","toCoda");
+  signs(m[4]!, "ds");
+  signs(m[6]!, "coda");
+  expect(()=>prepareStudy(p,{})).toThrow(/compasso 3.*Segno.*primeira casa/i);
+  expect(prepareStudy(p,{ linear:true }).notes.map(n=>n.midi)).toEqual([60,61,62,63,64,65,66]);
+});
+
+test("M10 · recortar uma casa não incorpora avisos, tempo ou programa de outro exercício",()=>{
+  const { p, measures:m } = example(6);
+  p.layouts.breaks=[m[2]!.id];
+  signs(m[0]!, "toCoda", "ff", "program:44");
+  m[0]!.bpm=40;
+  signs(m[2]!, "p", "program:24");
+  m[2]!.bpm=120;
+  signs(m[3]!, "volta1", "ff", "program:72");
+  m[3]!.bar="repeatEnd";
+  m[3]!.bpm=60;
+  signs(m[4]!, "volta2");
+  expect(()=>prepareStudy(p,{})).toThrow(/Compasso 1.*Coda/i);
+  const range = prepareStudy(p,{ startMeasure:4, endMeasure:4, countIn:true });
+  expect(range.notes).toMatchObject([{ midi:64, start:0, end:2, velocity:47, program:24 }]);
+  expect(range.countIn).toBe(2);
+  expect(range.bars.map(b=>b.index)).toEqual([4]);
+});
