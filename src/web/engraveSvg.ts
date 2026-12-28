@@ -25,6 +25,7 @@ import {
   type RenderContext,
 } from "vexflow/bravura";
 import { barLabels, diagramOnStaff, versesOnStaff, type BarLabel } from "./scoreLabels";
+import { positionKey, type LabelPosition } from "../core/indications";
 import { beamRuns } from "../core/beaming";
 import { transposeChord } from "../core/harmony";
 import { tabForHeads } from "./ensemble/tablature";
@@ -122,6 +123,7 @@ function makeItem(
   state: Map<string, string>,
   centered: boolean,
   instrument?: Instrument,
+  positions?:Map<string,LabelPosition>,
 ): Item {
   const duration = event.ratio
     ? writtenDuration([1, event.ratio.unit])
@@ -171,7 +173,8 @@ function makeItem(
     note.addModifier(new GraceNoteGroup(graces, true), 0);
   }
   const labels = (event.marks ?? []).filter(
-    (id) => id !== "volta1" && id !== "volta2" && !spans.has(id) && !addMark(note, id),
+    (id) => id !== "volta1" && id !== "volta2" && !spans.has(id) &&
+      (positions?.has(event.id+"/mark:"+id) || !addMark(note, id)),
   );
   return { note, event, voiceId, labels };
 }
@@ -228,7 +231,7 @@ function shape<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<strin
   return node;
 }
 
-function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area, offset: number) {
+function annotate(svg:SVGSVGElement,item:Item,x:number,area:Area,offset:number,positions?:Map<string,LabelPosition>) {
   const { event, labels } = item;
   const { bottom, gap } = area;
   let above = Math.min(bottom - 4 * gap - 15, ...item.note.getYs().map((y) => y - 14));
@@ -238,11 +241,17 @@ function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area, offset:
     above = Math.min(above, stem.topY - 12);
     below = Math.max(below, stem.topY + 19);
   }
-  const label = (value: string, low: boolean, music = false, strong = false) => {
-    if (!value) return;
+  const label = (feature:string,value:string,low:boolean,music=false,strong=false) => {
+    const rule=positions?.get(event.id+"/"+feature);
+    if (!value || rule?.visible===false) return;
+    if (rule && rule.side!=="auto") low=rule.side==="below";
+    const px=x+(rule?.dx??0)*gap;
+    const py=(low?below:above)+(rule?.dy??0)*gap;
     const text = shape("text", {
-      x,
-      y: low ? below : above,
+      "data-annotation":feature,
+      "data-owner":event.id,
+      ...(rule?{"data-position":"custom"}:{}),
+      x:px, y:py,
       "text-anchor": "middle",
       "font-family": music ? "Bravura" : "Inter, sans-serif",
       "font-size": music ? 30 : 14,
@@ -258,21 +267,21 @@ function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area, offset:
       text.setAttribute("textLength", String(room));
       text.setAttribute("lengthAdjust", "spacingAndGlyphs");
     }
-    if (low) below += music ? 24 : 17;
-    else above -= music ? 24 : 17;
+    if (low) below=Math.max(below,py)+(music?24:17);
+    else above=Math.min(above,py)-(music?24:17);
   };
   if (event.kind === "note") {
-    if (event.chord) label(transposeChord(event.chord,offset), false, false, true);
+    if (event.chord) label("chord",transposeChord(event.chord,offset), false, false, true);
     if (event.diagram) above = diagramOnStaff(svg, event.diagram, event.id, x, above, area.left, area.right);
   }
-  if (event.text) label(event.text, false);
+  if (event.text) label("text",event.text,false);
   for (const id of labels) {
     const command = byId.get(id);
     if (!command) continue;
     const glyph = command.glyph || command.label;
     const music = /^[\uE000-\uF8FF]/.test(glyph);
     const low = /^(p{1,4}|f{1,4}|mp|mf|sfz|fp|pedal|pedalUp|softPedal|treCorde|ottavaBassa)$/.test(id);
-    label(glyph, low, music);
+    label("mark:"+id,glyph,low,music);
   }
   return { top: above - 5, bottom: below + 5 };
 }
@@ -299,6 +308,7 @@ function drawMeasure(
   offset: number,
   lines: Map<number, Item[]>,
   instrument?: Instrument,
+  positions?:Map<string,LabelPosition>,
 ) {
   const { measure, clef, key } = area;
   const occupied = measure.voices.map(
@@ -325,7 +335,7 @@ function drawMeasure(
         multiple ? (index % 2 ? -1 : 1) : 0,
         state,
         centered,
-        instrument,
+        instrument,positions,
       );
       items.push(item);
       const line = lines.get(index) ?? [];
@@ -483,7 +493,9 @@ export function drawRow(
   showTab = true,
   headers?: BarLabel[],
   restCounts?:number[],
+  positions?:LabelPosition[],
 ) {
+  const exceptions=positions?.length?new Map(positions.map(e=>[positionKey(e),e])):undefined;
   const plan = measurePlan(measures).map((bar,i)=>({...bar,...metrics?.[i]}));
   const totalWeight = plan.reduce((sum, m) => sum + m.weight, 0);
   const margins = plan.reduce((sum, m) => sum + m.margin, 0);
@@ -551,7 +563,7 @@ export function drawRow(
     if (printing && rests>1) {
       drawMultiRest(svg,area,rests);
     } else {
-      for (const item of drawMeasure(context, stave, area, voice, offset, lines, instrument))
+      for (const item of drawMeasure(context, stave, area, voice, offset, lines, instrument, exceptions))
         annotations.push({ area, item });
     }
     x += w;
@@ -565,7 +577,7 @@ export function drawRow(
   for (const { area, item } of annotations) {
     const head = area.heads.find((h) => h.event === item.event);
     if (!head) continue;
-    const bounds = annotate(svg, item, head.x, area, offset);
+    const bounds = annotate(svg, item, head.x, area, offset, exceptions);
     top = Math.min(top, bounds.top);
     bottom = Math.max(bottom, bounds.bottom);
   }

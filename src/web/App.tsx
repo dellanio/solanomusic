@@ -59,6 +59,8 @@ import { TupletFields } from "./structure/Tuplet";
 import { Region } from "./structure/Region";
 import { PositionFields, readPosition } from "./structure/Position";
 import { Pulse, pulseAt, applyPulse } from "./ensemble/Pulse";
+import { Indication } from "./ensemble/Indication";
+import { placeIndication } from "../layout/positions";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
 import { checkRange } from "../core/instruments/profile";
 import { canCrossStaff, setCrossStaff } from "../core/instruments/cross-staff";
@@ -1312,6 +1314,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
               <Tool name="Filtrar e fundir vozes" cls="outline" click={()=>open("polyphony")}>
                 Filtrar e fundir vozes
               </Tool>
+              <Indication project={p} partId={partId} event={point.e} onPlace={rule=>{
+                try {change(d=>placeIndication(d,partId,rule));open(null);}
+                catch(err){fail(err);}
+              }}/>
               <LayoutSettings p={p} partId={partId}
                 onApply={form=>{try{change(d=>updateLayout(d,partId,form));open(null);}catch(err){fail(err);}}}
                 onReset={()=>{try{change(d=>applyOverride(d,partId,null));open(null);}catch(err){fail(err);}}}/>

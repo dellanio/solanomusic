@@ -4,6 +4,7 @@ import { staffs, type Staff } from "../core/model";
 import { endingSpans } from "../core/play/route";
 import { quarter } from "../core/play/tempo";
 import type { Fraction } from "../core/time";
+import { effectivePositions } from "../layout/positions";
 import { layoutFor, type SystemRow } from "../layout/part";
 import { Staff as MusicStaff, type StaffProps } from "./Staff";
 import { rowMetrics } from "./engraveSvg";
@@ -80,6 +81,12 @@ export function ScoreSheet({
 }: Props) {
   const layout = layoutFor(p,partId);
   const multi = p.score.parts.length > 1 && !partId;
+  const positions=effectivePositions(p,partId);
+  const byEvent=new Map<string,typeof positions>();
+  for (const a of positions) {
+    const list=byEvent.get(a.eventId)??[];
+    list.push(a);byEvent.set(a.eventId,list);
+  }
   const instrument = instrumentFor(p,active.id);
   const bars=p.score.parts[0]!.measures;
   let currentNumber:number | undefined;
@@ -166,6 +173,8 @@ export function ScoreSheet({
                   <MusicStaff measures={staff.measures} printing={printing}
                     label={title} metrics={metrics} instrument={staff.instrument}
                     restCounts={row.slots?.map(s=>s.length)}
+                    positions={byEvent.size?staff.measures.flatMap(m=>m.voices.flatMap(v=>
+                      v.events.flatMap(e=>byEvent.get(e.id)??[]))):undefined}
                     headers={index===0 ? row.slots?.map(s=>headers[s.index]!) ??
                       headers.slice(row.start,row.start+row.measures.length) : []}
                     staffSize={layout.staffSize ?? 7} showTab={layout.showTab !== false}
