@@ -1,0 +1,63 @@
+import { mkdir } from "node:fs/promises";
+import { expect,test } from "vitest";
+import { createScore, writeAt } from "../../src/web/music";
+import { button, check, current, scene } from "./accessible";
+import { openStored } from "./stored-project";
+
+test("SM-13 · acentuar por clique ou por arraste produz a mesma revisão e soltar fora não altera o trecho",()=>scene(async page=>{
+  await page.setViewportSize({width:1440,height:940});
+  const p=createScore("Quatro tempos","flute",1);
+  const voice=p.score.parts[0]!.measures[0]!.voices[0]!;
+  const ids=[0,1,2,3].map(n=>writeAt(voice,[n,4],[1,4],60+n));
+  await openStored(page,p);
+  await button(page,"Selecionar").click();
+  const head=(i:number)=>page.locator('[data-event-id="'+ids[i]+'"]').first();
+  await head(0).click();
+  await head(3).click({modifiers:["Shift"]});
+  const a=page.locator('[data-palette="primary"]');
+  await a.getByRole("tab",{name:"Sinais",exact:true}).click();
+  const accent=a.locator('[data-command="accent"]');
+  await accent.dragTo(button(page,"Minhas partituras"));
+  expect(await current(page)).toEqual(p);
+  await accent.click();
+  const expected=await current(page);
+  expect(expected.score.revision).toBe(1);
+  expect(expected.score.parts[0]!.measures[0]!.voices[0]!.events.map(e=>e.marks))
+    .toEqual(ids.map(()=>["accent"]));
+  await button(page,"Desfazer").click();
+  expect(await current(page)).toEqual(p);
+  await accent.dragTo(head(1));
+  expect(await current(page)).toEqual(expected);
+  await button(page,"Desfazer").click();
+  expect(await current(page)).toEqual(p);
+}),45000);
+
+test("SM-14 · as duas paletas compartilham recentes da sessão sem duplicação ou metadados privados",()=>scene(async page=>{
+  await page.setViewportSize({width:1440,height:925});
+  const p=createScore("Sem histórico na obra","clarinet",1);
+  await openStored(page,p);
+  await button(page,"Abrir segunda paleta").click();
+  const first=page.locator('[data-palette="primary"]');
+  const other=page.locator('[data-palette="secondary"]');
+  for(const id of ["duration-4","duration-2","duration-4"])await first.locator('[data-command="'+id+'"]').click();
+  await other.getByRole("button",{name:"Buscar símbolos"}).click();
+  const recent=other.getByRole("group",{name:"Usados agora"});
+  expect(await recent.count(),"A busca deve abrir com os símbolos recentes desta sessão").toBe(1);
+  const ids=()=>recent.locator('[data-command]').evaluateAll(list=>list.map(n=>n.getAttribute("data-command")));
+  expect(await ids()).toEqual(["duration-4","duration-2"]);
+  expect(await other.locator('[data-command="duration-4"]').count()).toBe(1);
+  expect(await current(page)).toEqual(p);
+  await check(page,"busca-recentes");
+  await mkdir("build/qa",{recursive:true});
+  await page.screenshot({path:"build/qa/recentes-1440.png",scale:"css"});
+  const search=other.getByRole("searchbox");
+  await search.fill("anacruze");
+  expect(await recent.count()).toBe(0);
+  const pickup=other.getByRole("button",{name:"Anacruse",exact:true});
+  expect(await pickup.innerText()).toContain("Partitura");
+  await search.fill("");
+  await other.getByRole("button",{name:"Limpar recentes"}).click();
+  expect(await recent.count()).toBe(0);
+  expect(await search.evaluate(el=>el===document.activeElement)).toBe(true);
+  expect(await current(page)).toEqual(p);
+}),45000);
