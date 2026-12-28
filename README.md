@@ -2,7 +2,7 @@
 
 Projeto de um editor de partituras online em português brasileiro para professores, músicos e arranjadores. O primeiro fluxo de uso reúne quatro exercícios em uma folha A4. Para o ensaio, o músico poderá adaptar partes, conferir a transposição e preparar arquivos para impressão e estudo.
 
-## Editor web · 0.2.0
+## Editor web · 0.3.0
 
 ![Editor com escrita à esquerda, sinais à direita e folha A4 ao centro](docs/qa/editor-desktop.png)
 
@@ -10,6 +10,10 @@ Abra o exemplo **Estudos de ritmo** e escolha **Outra paleta**. Experimente mant
 
 Com Node.js 22.22.0 e npm, execute `npm ci --ignore-scripts` e `npm run dev`. Para obter um HTML portátil, use `npm run build` e abra `dist/index.html` no navegador. O editor salva as mudanças no armazenamento local do navegador. Antes de trocar de navegador, aparelho ou endereço, exporte uma cópia em **Projeto editável (.solano)**.
 
+Clique em **SolanoMusic → Histórico** para guardar uma versão e restaurá-la como cópia. A opção **Preparar aula offline** na biblioteca da versão web compilada baixa o editor e a partitura em um ZIP. O ícone de nuvem abre a situação da conta e do Drive.
+
+- [Biblioteca, histórico, cópia offline e configuração do Firebase](docs/conta.md)
+- [Testes da fase 3 e pendências de homologação](docs/qa/fase-3.md)
 - [Guia das duas paletas, das oito abas e dos atalhos](docs/editor.md)
 - [Validação do editor e limites da fase 2](docs/qa/fase-2.md)
 - [Prova do núcleo e comparação entre motores](docs/qa/fase-1.md)
@@ -29,7 +33,7 @@ Com Node.js 22.22.0 e npm, execute `npm ci --ignore-scripts` e `npm run dev`. Pa
 
 ## Estado do projeto
 
-A versão 2.0 se refere à documentação. O editor 0.2.0 já permite escrever uma parte com até quatro vozes, ouvir uma prévia sintetizada, gerar MIDI e imprimir ou salvar em PDF pelo navegador. Preparação de conjuntos, MP3, autenticação Google via Firebase e cópias no Drive permanecem no plano.
+A versão 2.0 se refere à documentação. O editor 0.3.0 já permite escrever uma parte com até quatro vozes, ouvir uma prévia sintetizada, gerar MIDI e imprimir ou salvar em PDF pelo navegador. O login Google e o histórico da conta foram testados com os emuladores do Firebase. O cliente Drive foi testado com respostas simuladas. A ativação em um projeto real está pendente. Preparação de conjuntos e MP3 permanecem no plano.
 
 A migração inicial prevê MusicXML. O suporte direto a arquivos do Encore e do Finale depende de testes de fidelidade por formato e versão.
 

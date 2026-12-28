@@ -2,6 +2,8 @@
 
 O editor abre um estudo rítmico de clarinete. Para iniciar outra obra, escolha **Nova partitura** no topo ou clique na marca **SolanoMusic** para abrir a biblioteca. A nova partitura começa em 4/4 a 96 bpm e tem oito compassos por padrão. O título e o instrumento na folha também são botões.
 
+Para recuperar versões ou levar o editor a uma aula sem internet, consulte [Biblioteca, histórico e cópias](conta.md).
+
 ## Duas paletas independentes
 
 A paleta **Escrita** fica à esquerda. Escolha **Outra paleta** para abrir **Símbolos**. Ambas oferecem o mesmo catálogo e permitem manter abas diferentes visíveis. Cada coluna tem rolagem própria. A folha se ajusta quando a segunda paleta ocupa a direita. O cabeçalho com seis pontos move a paleta. O alfinete permite encaixar, soltar ou restaurar. Para reposicionar pelo teclado, foque o cabeçalho e use as setas. Shift amplia o passo. Enter confirma e Esc cancela.

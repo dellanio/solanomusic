@@ -1,7 +1,7 @@
 name: Editor e núcleo musical
 on:
   pull_request:
-    branches: [main, feat/fase-1-nucleo-musical]
+    branches: [main, feat/fase-1-nucleo-musical, feat/fase-2-editor]
   push:
     branches: [main]
 permissions:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   core:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -25,6 +25,11 @@ jobs:
       - run: npm run test:web
       - run: npm run test:layout
       - run: npm run test:reference
+      - name: Validar a conta no Firebase local
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          npx --yes firebase-tools@15.40.0 emulators:exec --project demo-solano --only auth,firestore 'npm run test:emulators'
       - name: Conferir a árvore após os testes
         if: always()
         run: |

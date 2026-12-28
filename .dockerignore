@@ -1,0 +1,9 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!src/
+!src/api/
+!src/api/**/*.ts
+!src/core/
+!src/core/**/*.ts

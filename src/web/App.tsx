@@ -1,14 +1,14 @@
+import { LibraryView, type LibraryPage, useStatus } from "./cloud/Library";
+import type { Account } from "./cloud/session";
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import {
-  BookOpen,
+  Cloud,
   ChevronDown,
   CircleHelp,
   Download,
-  FileMusic,
   FilePlus2,
   FileText,
-  FolderOpen,
   Guitar,
   KeyboardMusic,
   Library,
@@ -43,7 +43,7 @@ import { copyRegion } from "../core/region";
 import { categories, commands, byId, type Command } from "./catalog";
 import { Palette } from "./Palette";
 import { Staff, type StaffProps } from "./Staff";
-import { initial, library, loadScore, save, download, prefix } from "./storage";
+import { initial, library, save, download, prefix } from "./storage";
 import {
   allEvents,
   blank,
@@ -109,7 +109,10 @@ function Modal({
     <dialog
       ref={ref}
       aria-label={title}
-      onCancel={close}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) close();
       }}
@@ -159,14 +162,7 @@ function Tool({
   cls?: string;
 }) {
   return (
-    <button
-      type="button"
-      className={cls}
-      aria-label={name}
-      title={name}
-      onClick={click}
-      disabled={disabled}
-    >
+    <button type="button" className={cls} aria-label={name} title={name} onClick={click} disabled={disabled}>
       {children}
     </button>
   );
@@ -177,15 +173,23 @@ const message = (error: unknown) =>
     ? error.message
     : "Confira o formato e os valores informados.";
 
-export function App() {
+export function App({ account, interrupted }: { account: Account | null; interrupted: boolean }) {
+  const sync = useStatus(account);
+  const locked = useRef(false);
+  const [libraryPage, setLibraryPage] = useState<LibraryPage>(interrupted ? "Conta" : "Biblioteca");
+  function shelf(page: LibraryPage = "Biblioteca") {
+    setLibraryPage(page);
+    open("library");
+  }
   const [state, setState] = useState<Snapshot>(() => {
-    const p = initial();
+    const p = account ? demo() : initial();
+    if (account) p.score.id = uid();
     return { p, pos: cursorAt(p) };
   });
   const { p, pos } = state;
   const past = useRef<Snapshot[]>([]),
     future = useRef<Snapshot[]>([]);
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(account || interrupted ? "library" : null);
   const [issue, setIssue] = useState("");
   const [toast, setToast] = useState("");
   const timer = useRef(0);
@@ -201,7 +205,8 @@ export function App() {
   const [volume, setVolume] = useState(0.55);
   const [playing, setPlaying] = useState(false);
   const [sounding, setSounding] = useState("");
-  const [saved, setSaved] = useState(() => library().some((item) => item.id === p.score.id));
+  const dirtyGuest = useRef(false);
+  const [saved, setSaved] = useState(() => !account && library().some((item) => item.id === p.score.id));
   const stopPlay = useRef<(() => void) | null>(null);
   const openFile = useRef<HTMLInputElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
@@ -253,11 +258,28 @@ export function App() {
     setPanel(which);
   }
   function persist(project: Project, manual = false) {
+    if (account) {
+      void account.sync
+        .edit(project, manual)
+        .then(async () => {
+          if (!manual) return;
+          await account.sync.flush();
+          const current = account.sync.snapshot();
+          notify(
+            current.error ||
+              (current.pending ? "Alterações pendentes." : "Salvo na conta · revisão " + current.base),
+          );
+        })
+        .catch(fail);
+      return;
+    }
     try {
       save(project);
+      dirtyGuest.current = false;
       setSaved(true);
       if (manual) notify("Salvo neste navegador.");
     } catch {
+      dirtyGuest.current = true;
       setSaved(false);
       notify("Sem espaço local. Exporte uma cópia .solano.");
     }
@@ -288,7 +310,15 @@ export function App() {
       notify(message(e));
     }
   }
-  function load(project: Project) {
+  function load(project: Project, attached = false) {
+    if (!attached) {
+      try {
+        account?.sync.assertSwitchable();
+      } catch (e) {
+        fail(e);
+        return;
+      }
+    }
     stop();
     past.current = [];
     future.current = [];
@@ -299,7 +329,7 @@ export function App() {
     setZoom(100);
     workspace.current?.scrollTo(0, 0);
     setPage(1);
-    persist(project);
+    if (!attached) persist(project);
   }
   function change(fn: (project: Project) => Position | void) {
     const copy = structuredClone(p);
@@ -370,9 +400,7 @@ export function App() {
       return;
     }
     if (extend) {
-      const ids = pos.ids.includes(eventId)
-        ? pos.ids.filter((id) => id !== eventId)
-        : [...pos.ids, eventId];
+      const ids = pos.ids.includes(eventId) ? pos.ids.filter((id) => id !== eventId) : [...pos.ids, eventId];
       select({ ...dest, ids });
       return;
     }
@@ -483,12 +511,14 @@ export function App() {
     return () => document.removeEventListener("keydown", key);
   });
   useEffect(() => {
+    if (account) return;
     function conflict(ev: StorageEvent) {
       if (ev.key !== prefix + p.score.id) return;
       setState((prev) => ({
         ...prev,
         p: { ...prev.p, score: { ...prev.p.score, id: uid(), title: prev.p.score.title + " (cópia)" } },
       }));
+      dirtyGuest.current = true;
       setSaved(false);
       notify("Alteração em outra aba. Esta edição virou uma cópia. Salve para mantê-la.");
       past.current = [];
@@ -496,7 +526,28 @@ export function App() {
     }
     window.addEventListener("storage", conflict);
     return () => window.removeEventListener("storage", conflict);
-  }, [p.score.id]);
+  }, [p.score.id, account]);
+  useEffect(() => {
+    const beforeLeave = (e: BeforeUnloadEvent) => {
+      const status = account?.sync.snapshot();
+      if (
+        dirtyGuest.current ||
+        interrupted ||
+        (status?.pending && (!account?.trusted || !status.localTime || status.localError))
+      ) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    if (account) window.addEventListener("online", account.sync.flush);
+    window.addEventListener("beforeunload", beforeLeave);
+    return () => {
+      stopPlay.current?.();
+      clearTimeout(timer.current);
+      if (account) window.removeEventListener("online", account.sync.flush);
+      window.removeEventListener("beforeunload", beforeLeave);
+    };
+  }, [account, interrupted]);
 
   async function importScore(file: File) {
     try {
@@ -546,8 +597,7 @@ export function App() {
         const { m, v, e } = locate(d, pos.voiceId, pos.start);
         switch (panel) {
           case "pitch":
-            if (pitch - offset < 0 || pitch - offset > 127)
-              throw new Error("Altura fora do intervalo MIDI.");
+            if (pitch - offset < 0 || pitch - offset > 127) throw new Error("Altura fora do intervalo MIDI.");
             return put(d, pos, { ...input, rest: false }, pitch - offset);
           case "addPitch":
             if (e.kind !== "note") throw new Error("Escolha uma nota.");
@@ -688,7 +738,7 @@ export function App() {
     >
       <header className="topbar">
         <div className="brand-zone">
-          <Tool name="Minhas partituras" click={() => open("library")} cls="brand">
+          <Tool name="Minhas partituras" click={() => shelf()} cls="brand">
             <Logo />
             <span>SolanoMusic</span>
           </Tool>
@@ -698,7 +748,7 @@ export function App() {
             <ChevronDown size={16} />
           </Tool>
           <Tool
-            name={saved ? "Salvo neste navegador" : "Salvar agora"}
+            name={sync ? "Salvar na biblioteca" : saved ? "Salvo neste navegador" : "Salvar agora"}
             cls="save-state"
             click={() => persist(p, true)}
           >
@@ -716,6 +766,22 @@ export function App() {
           </Tool>
           <Tool name="Exportar" cls="primary export" click={() => open("export")}>
             <Download size={18} /> Exportar <ChevronDown size={15} />
+          </Tool>
+          <Tool
+            name="Conta e sincronização"
+            cls={"cloud-trigger" + (sync?.error ? " attention" : sync?.pending ? " pending" : "")}
+            click={() => shelf("Conta")}
+          >
+            <Cloud size={21} />
+            <span aria-live="polite">
+              {sync?.error
+                ? "Revisar"
+                : sync?.pending
+                  ? "Pendente"
+                  : sync?.base
+                    ? "Rev. " + sync.base
+                    : "Conta"}
+            </span>
           </Tool>
         </div>
       </header>
@@ -776,7 +842,7 @@ export function App() {
           </Tool>
         ))}
         <div className="extra-tools">
-          <Tool name="Abrir biblioteca" click={() => open("library")}>
+          <Tool name="Abrir biblioteca" click={() => shelf()}>
             <Library />
             Biblioteca
           </Tool>
@@ -865,57 +931,30 @@ export function App() {
         </div>
       )}
       {panel && (
-        <Modal key={panel} title={titles[panel]} close={() => open(null)} submit={submit}>
+        <Modal
+          key={panel}
+          title={titles[panel]}
+          close={() => {
+            if (!locked.current) open(null);
+          }}
+          submit={submit}
+        >
           {panel === "library" && (
-            <>
-              <div className="pair">
-                <Tool name="Nova partitura" cls="primary" click={() => open("create")}>
-                  <Plus />
-                  Nova partitura
-                </Tool>
-                <Tool name="Abrir .solano" cls="outline" click={() => openFile.current?.click()}>
-                  <FolderOpen />
-                  Abrir .solano
-                </Tool>
-              </div>
-              <p>Salvas neste navegador</p>
-              <div className="works">
-                {library().map((item) => (
-                  <Tool
-                    name={item.title}
-                    key={item.id}
-                    click={() => {
-                      try {
-                        load(loadScore(item.id));
-                      } catch (e) {
-                        fail(e);
-                      }
-                    }}
-                  >
-                    <FileMusic />
-                    {item.title} <small>{new Date(item.updated).toLocaleDateString("pt-BR")}</small>
-                  </Tool>
-                ))}
-                {library().length === 0 && (
-                  <p>Ainda não há arquivos salvos. Crie uma partitura ou abra um projeto.</p>
-                )}
-                <Tool
-                  name="Abrir exemplo"
-                  click={() => {
-                    const d = demo();
-                    d.score.id = uid();
-                    load(d);
-                  }}
-                >
-                  <BookOpen />
-                  Abrir exemplo de ritmo
-                </Tool>
-              </div>
-              <Tool name="Ver atalhos" click={() => open("help")}>
-                <Keyboard />
-                Atalhos e ajuda
-              </Tool>
-            </>
+            <LibraryView
+              start={libraryPage}
+              account={account}
+              project={p}
+              localSaved={saved}
+              unsavedGuest={dirtyGuest.current}
+              interrupted={interrupted}
+              load={load}
+              create={() => open("create")}
+              importFile={() => openFile.current?.click()}
+              help={() => open("help")}
+              onLock={(value) => {
+                locked.current = value;
+              }}
+            />
           )}
           {panel === "create" && (
             <>
@@ -949,11 +988,7 @@ export function App() {
                 <summary>Configurar instrumento personalizado</summary>
                 <label>
                   Nome
-                  <input
-                    name="custom"
-                    maxLength={80}
-                    defaultValue={inst.id === "custom" ? inst.name : ""}
-                  />
+                  <input name="custom" maxLength={80} defaultValue={inst.id === "custom" ? inst.name : ""} />
                 </label>
                 <label>
                   Semitons acima do som real
@@ -1035,7 +1070,7 @@ export function App() {
                 <KeyboardMusic />
                 Formar acorde na seleção
               </Tool>
-              <Tool name="Minhas partituras" click={() => open("library")}>
+              <Tool name="Minhas partituras" click={() => shelf()}>
                 <Library />
                 Minhas partituras
               </Tool>
@@ -1047,6 +1082,10 @@ export function App() {
                 <Download />
                 Projeto editável (.solano)
               </Tool>
+              <Tool name="Google Drive" click={() => shelf("Drive")}>
+                <Cloud />
+                Google Drive
+              </Tool>
               <Tool name="Baixar MIDI" click={() => void deliver("mid")}>
                 <ListMusic />
                 Arquivo MIDI (.mid)
@@ -1056,8 +1095,8 @@ export function App() {
                 Imprimir ou salvar em PDF
               </Tool>
               <p>
-                Para gerar o PDF, escolha “Salvar como PDF” na janela de impressão e desative os cabeçalhos
-                do navegador.
+                Para gerar o PDF, escolha “Salvar como PDF” na janela de impressão e desative os cabeçalhos do
+                navegador.
               </p>
             </div>
           )}

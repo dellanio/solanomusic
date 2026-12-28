@@ -1,0 +1,6 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "solanoChunks", "fieldPath": "bytes", "indexes": [] }
+  ]
+}

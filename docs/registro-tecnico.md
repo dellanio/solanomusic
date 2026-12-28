@@ -52,6 +52,8 @@ A [fase 1](qa/fase-1.md) trouxe o núcleo musical e a prova de desenho das taref
 
 A tarefa 01 tem [roteiro de entrevistas](research/segmentos.md) e aguarda os 12 relatos. A direção visual foi aprovada com a condição de ampliar o acesso a símbolos profissionais. A [fase 2](qa/fase-2.md) implementa as duas paletas, as oito abas e a edição local em uma pauta. React mantém a interface e o histórico, o núcleo TypeScript define o estado musical e VexFlow gera o SVG. Uma posição musical é dada pela voz e pela fração exata do compasso, independente do zoom.
 
-O próximo ciclo prevê validar os casos de escrita com professores, testar conjuntos e iniciar a tarefa 22 de identidade. A aplicação ainda não envia partituras a um servidor. Para migrar as cópias locais, será preciso preservar identificadores, revisões e autorização do proprietário.
+A [fase 3](qa/fase-3.md) reúne o histórico local, o pacote de aula, o cliente de login Google via Firebase Authentication, a API de revisões e o cliente Google Drive. O modo local funciona sem variáveis. A [configuração da conta](conta.md) é opcional e a migração exige a ação de importar uma cópia. Os testes de conta e banco usaram emuladores. O Drive teve respostas simuladas.
+
+O próximo ciclo pede homologação em projeto dedicado, validação com professores e prova de conjuntos. Continuam em aberto o ensaio em dois aparelhos com o Drive real, a política de retenção e os testes operacionais do serviço.
 
 Consulte as [instruções de geração e conferência](../tools/documentacao/README.md) para editar o material de origem ou preparar o plano para execução.

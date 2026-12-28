@@ -27,3 +27,10 @@ coverage/
 *.log
 /test-results/
 /playwright-report/
+
+# Estado local dos emuladores
+.firebase/
+.firebase-*/
+.firebaserc
+*service-account*.json
+*firebase-adminsdk*.json

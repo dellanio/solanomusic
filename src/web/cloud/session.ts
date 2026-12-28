@@ -1,0 +1,170 @@
+import { SuspendedDrafts } from "./recovery";
+import { initializeApp } from "firebase/app";
+import {
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  connectAuthEmulator,
+  GoogleAuthProvider,
+  initializeAuth,
+  inMemoryPersistence,
+  onAuthStateChanged,
+  setPersistence,
+  signInWithPopup,
+  signOut,
+  type User,
+} from "firebase/auth";
+import { DraftStore } from "../drafts";
+import { DriveClient, type DriveItem } from "../drive";
+import { uid } from "../music";
+import { CloudApi, ApiFailure, configFrom } from "./client";
+import { Sync } from "./sync";
+import type { Project } from "../../core/archive";
+
+const config = globalThis.location?.protocol === "file:" ? null : configFrom(import.meta.env);
+const trustKey = "solano:dispositivo-confiavel";
+function remembered() {
+  try {
+    return localStorage.getItem(trustKey) === "sim";
+  } catch {
+    return false;
+  }
+}
+const auth = config
+  ? initializeAuth(initializeApp(config.firebase), {
+      persistence: remembered() ? browserLocalPersistence : inMemoryPersistence,
+      popupRedirectResolver: browserPopupRedirectResolver,
+    })
+  : null;
+if (auth && config?.emulator)
+  connectAuthEmulator(auth, "http://" + config.emulator, { disableWarnings: true });
+export const configured = Boolean(auth);
+let trusted = remembered();
+let exiting = false;
+export async function login(remember: boolean) {
+  if (!auth) throw new Error("O login ainda não está configurado neste endereço.");
+  try {
+    trusted = remember;
+    await setPersistence(auth, remember ? browserLocalPersistence : inMemoryPersistence);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    await signInWithPopup(auth, provider);
+    if (remember) localStorage.setItem(trustKey, "sim");
+    else {
+      try {
+        localStorage.removeItem(trustKey);
+      } catch {
+        /* O modo compartilhado não depende de disco. */
+      }
+    }
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request")
+      throw new Error("Entrada cancelada. Sua partitura continua aqui.");
+    if (code === "auth/popup-blocked")
+      throw new Error("Permita a janela de login do Google neste navegador e tente novamente.");
+    if (code === "auth/unauthorized-domain")
+      throw new Error("Este endereço ainda não está autorizado no Firebase.");
+    throw new Error("Não foi possível entrar. Confira a conexão e tente novamente.");
+  }
+}
+export async function logout() {
+  if (!auth) return;
+  exiting = true;
+  try {
+    await signOut(auth);
+  } finally {
+    exiting = false;
+  }
+  trusted = false;
+  try {
+    localStorage.removeItem(trustKey);
+  } catch {
+    /* Sessão em memória. */
+  }
+  await setPersistence(auth, inMemoryPersistence);
+}
+
+export class Account {
+  readonly sync: Sync;
+  readonly api: CloudApi;
+  readonly drive: DriveClient | null;
+  readonly email: string;
+  readonly id: string;
+  private closed = false;
+  private driveCopies = new Map<string, DriveItem>();
+  private requests = new Map<string, string>();
+  readonly trusted: boolean;
+  constructor(user: User, personal: boolean, recovered?: DraftStore) {
+    this.trusted = recovered ? false : personal;
+    this.id = user.uid;
+    const google = user.providerData.find((d) => d.providerId === "google.com");
+    this.email = google?.email ?? user.email ?? "Conta Google";
+    this.api = new CloudApi(config!.url, async (renew) => {
+      if (this.closed || auth?.currentUser !== user) throw new ApiFailure(401);
+      try {
+        return await user.getIdToken(renew);
+      } catch {
+        throw new ApiFailure(navigator.onLine ? 401 : 0);
+      }
+    });
+    this.sync = new Sync(recovered ?? new DraftStore(user.uid, this.trusted), this.api);
+    this.drive = config?.driveId && google ? new DriveClient(config.driveId, google.uid, this.email) : null;
+  }
+  async restore(id: string, from: number, base: number) {
+    const key = JSON.stringify([id, from, base]);
+    if (!this.requests.has(key)) this.requests.set(key, uid());
+    return this.api.restore(id, from, base, this.requests.get(key)!);
+  }
+  lastDrive(id: string) {
+    return this.driveCopies.get(id);
+  }
+  async saveDrive(p: Project, forceNew = false) {
+    const { pending, base, sending } = this.sync.snapshot();
+    if (!this.drive || !base || pending || sending)
+      throw new Error("Sincronize a revisão com a conta antes de enviar ao Drive.");
+    const score = p.score.id;
+    const key = score + ":" + base;
+    if (forceNew || !this.requests.has(key)) this.requests.set(key, uid());
+    const copy = await this.drive.save(
+      p,
+      base,
+      this.requests.get(key)!,
+      forceNew ? undefined : this.lastDrive(score),
+    );
+    if (this.closed) throw new ApiFailure(401);
+    this.driveCopies.set(score, copy);
+    return copy;
+  }
+  disconnect() {
+    this.drive?.disconnect();
+    this.driveCopies.clear();
+  }
+  dispose() {
+    this.closed = true;
+    this.sync.dispose();
+    this.api.dispose();
+    this.disconnect();
+    this.requests.clear();
+  }
+}
+export function observe(callback: (session: Account | null, interrupted: boolean) => void) {
+  if (!auth) {
+    callback(null, false);
+    return () => {};
+  }
+  let session: Account | null = null;
+  const suspended = new SuspendedDrafts();
+  const stop = onAuthStateChanged(auth, (user) => {
+    const interrupted = !!session && !exiting && session.sync.snapshot().pending;
+    if (session) {
+      if (interrupted) suspended.hold(session.sync.store, exiting);
+      session.dispose();
+    }
+    session = user ? new Account(user, trusted, suspended.take(user.uid)) : null;
+    callback(session, !user && interrupted);
+  });
+  return () => {
+    session?.dispose();
+    stop();
+  };
+}

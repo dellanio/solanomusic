@@ -1,0 +1,212 @@
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { deleteApp, initializeApp } from "firebase-admin/app";
+import { chromium } from "playwright-core";
+import { build } from "vite";
+import { expect, onTestFinished, test } from "vitest";
+import { firebaseApi } from "../../src/api/firebase";
+import { configuration } from "../../src/api/http";
+
+async function listen(server: Server) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  onTestFinished(async () => {
+    server.close();
+    server.closeAllConnections();
+    await once(server, "close");
+  });
+  return "http://127.0.0.1:" + (server.address() as AddressInfo).port;
+}
+
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+
+test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
+  "Conta Google simulada salva, reabre a revisão após recarregar e encerra a sessão",
+  async () => {
+    let html = "";
+    const origin = await listen(
+      createServer((req, res) => {
+        if (req.url !== "/") return res.writeHead(404).end();
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.end(html);
+      }),
+    );
+    const config = configuration({ ...process.env, ALLOWED_ORIGINS: origin });
+    expect(config.host).toBe("127.0.0.1");
+    const app = initializeApp({ projectId: config.projectId }, randomUUID());
+    onTestFinished(() => deleteApp(app));
+    const api = await listen(firebaseApi(app, config.origins));
+
+    // Um build por teste evita credenciais de .env e preserva o dist distribuído.
+    const outDir = await mkdtemp(join(tmpdir(), "solano-conta-"));
+    onTestFinished(() => rm(outDir, { recursive: true, force: true }));
+    const env = {
+      VITE_API_URL: api,
+      VITE_FIREBASE_PROJECT_ID: config.projectId,
+      VITE_FIREBASE_API_KEY: "demo-solano",
+      VITE_FIREBASE_APP_ID: "1:1234567890:web:demo",
+      VITE_FIREBASE_AUTH_DOMAIN: config.projectId + ".firebaseapp.com",
+      VITE_FIREBASE_AUTH_EMULATOR_HOST: authHost,
+      VITE_GOOGLE_DRIVE_CLIENT_ID: "",
+    };
+    await build({
+      logLevel: "error",
+      envFile: false,
+      envPrefix: "SOLANO_INTEGRATION_",
+      define: Object.fromEntries(
+        Object.entries(env).map(([key, value]) => ["import.meta.env." + key, JSON.stringify(value)]),
+      ),
+      build: { outDir },
+    });
+    html = await readFile(join(outDir, "index.html"), "utf8");
+
+    const browser = await chromium.launch(
+      process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" },
+    );
+    onTestFinished(() => browser.close());
+    const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    // O próprio emulador usa o carregador gapi.iframes. Só esses scripts públicos
+    // são externos, sem repassar cabeçalhos, dados da sessão ou cookies.
+    await context.route("**/*", async (route) => {
+      const url = new URL(route.request().url());
+      if ([origin, api, "http://" + authHost].includes(url.origin)) return route.continue();
+      if (url.origin === "https://apis.google.com" && route.request().resourceType() === "script") {
+        const response = await fetch(url, { redirect: "error" });
+        return route.fulfill({
+          status: response.status,
+          body: await response.text(),
+          contentType: "application/javascript",
+        });
+      }
+      return route.abort();
+    });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    context.setDefaultTimeout(20000);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const panel = page.locator("dialog");
+    const tab = (name: string) => panel.getByRole("button", { name, exact: true });
+    const email = randomUUID() + "@example.com";
+
+    await page.goto(origin);
+    await button("Conta e sincronização").click();
+    await panel.getByRole("checkbox", { name: /Este aparelho é pessoal/ }).check();
+    const [popup] = await Promise.all([page.waitForEvent("popup"), button("Entrar com Google").click()]);
+    await popup.waitForURL("http://" + authHost + "/emulator/auth/handler**");
+    expect(new URL(popup.url()).searchParams.get("providerId")).toBe("google.com");
+    await popup.getByRole("button", { name: "Add new account" }).click();
+    await popup.locator("#email-input").fill(email);
+    await popup.locator("#sign-in").click();
+    await panel.getByText("Salvas na conta").waitFor();
+    await tab("Conta").click();
+    await panel.getByText(email, { exact: true }).waitFor();
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().startsWith(api + "/scores/") &&
+          r.url().endsWith("/revisions") &&
+          r.request().method() === "POST",
+      ),
+      tab("Salvar na conta").click(),
+    ]);
+    expect(saved.status()).toBe(200);
+    expect(await saved.json()).toMatchObject({ revision: 1 });
+    await panel.getByText("Revisão confirmada na conta.").waitFor();
+
+    await page.reload();
+    const scoreUrl = saved.url().slice(0, -"/revisions".length);
+    const [opened] = await Promise.all([
+      page.waitForResponse((r) => r.url() === scoreUrl && r.request().method() === "GET"),
+      panel.getByRole("button", { name: /Revisão 1 ·/ }).click(),
+    ]);
+    expect(opened.status()).toBe(200);
+    expect(await opened.json()).toMatchObject({
+      revision: 1,
+      project: { score: { id: scoreUrl.split("/").at(-1) } },
+    });
+    await panel.waitFor({ state: "hidden" });
+    await button("Conta e sincronização").click();
+    await panel.getByText("Revisão 1", { exact: true }).waitFor();
+    // Na escola o editor permanece aberto, mas a API deixa de responder.
+    await tab("Fechar").click();
+    await page.route(api + "/**", (route) => route.abort());
+    await button("Renomear partitura").click();
+    await panel.locator("input[name=value]").fill("Arranjo a recuperar");
+    await tab("Confirmar").click();
+    await page.locator(".cloud-trigger.attention").waitFor();
+    await page.reload();
+    await panel.getByRole("button", { name: /Arranjo a recuperar.*Retomar/ }).waitFor();
+    await page.unroute(api + "/**");
+    const [resume] = await Promise.all([
+      page.waitForResponse((r) => r.url() === saved.url() && r.request().method() === "POST"),
+      panel.getByRole("button", { name: /Arranjo a recuperar.*Retomar/ }).click(),
+    ]);
+    expect(await resume.json()).toMatchObject({ revision: 2 });
+    await page.locator(".cloud-trigger").getByText("Rev. 2").waitFor();
+    const parallel = await context.newPage();
+    await parallel.goto(origin);
+    await parallel.getByRole("button", { name: /Arranjo a recuperar.*Revisão 2/ }).click();
+    await parallel.getByRole("button", { name: "Renomear partitura" }).click();
+    await parallel.locator("input[name=value]").fill("Segunda aba");
+    await parallel.getByRole("button", { name: "Confirmar", exact: true }).click();
+    await parallel.locator(".cloud-trigger").getByText("Rev. 3").waitFor();
+    await button("Renomear partitura").click();
+    await panel.locator("input[name=value]").fill("Primeira aba");
+    await tab("Confirmar").click();
+    await page.locator(".cloud-trigger.attention").waitFor();
+    await button("Conta e sincronização").click();
+    await panel.getByText(/Na conta · Segunda aba/).waitFor();
+    await panel.getByText(/Neste aparelho · Primeira aba/).waitFor();
+    await tab("Manter as duas versões").click();
+    await page.locator(".cloud-trigger").getByText("Rev. 1").waitFor();
+    await button("Minhas partituras").click();
+    await panel.getByRole("button", { name: /Primeira aba .cópia.*Revisão 1/ }).waitFor();
+    await panel.getByRole("button", { name: /Segunda aba.*Revisão 3/ }).click();
+    await button("Minhas partituras").click();
+    await tab("Histórico").click();
+    await panel
+      .locator(".revision")
+      .filter({ hasText: "Revisão 2" })
+      .getByRole("button", { name: "Restaurar" })
+      .click();
+    // Simular a perda de resposta logo após confirmar a gravação no servidor.
+    await page.route(
+      scoreUrl + "/restore",
+      async (route) => {
+        const response = await route.fetch();
+        expect(response.status()).toBe(200);
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await tab("Confirmar restauração da revisão 2").click();
+    await panel
+      .getByRole("alert")
+      .filter({ hasText: /Sem resposta/ })
+      .waitFor();
+    await tab("Confirmar restauração da revisão 2").click();
+    await panel.waitFor({ state: "hidden" });
+    await page.locator(".piece").filter({ hasText: "Arranjo a recuperar" }).waitFor();
+    await page.locator(".cloud-trigger").getByText("Rev. 4").waitFor();
+    await button("Conta e sincronização").click();
+    await tab("Sair da conta").click();
+    await tab("Confirmar saída").click();
+    await panel.waitFor({ state: "hidden" });
+    await page.reload();
+    await button("Conta e sincronização").click();
+    await tab("Entrar com Google").waitFor();
+    expect(await page.getByText(email).count()).toBe(0);
+    expect(await page.getByText("Arranjo a recuperar").count()).toBe(0);
+    await parallel.getByRole("button", { name: "Conta e sincronização" }).click();
+    await parallel.getByRole("button", { name: "Entrar com Google" }).waitFor();
+    expect(await parallel.getByText("Segunda aba").count()).toBe(0);
+    expect(errors).toEqual([]);
+  },
+  120000,
+);

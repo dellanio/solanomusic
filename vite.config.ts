@@ -19,7 +19,14 @@ function licenses() {
     ...names.map((name) => name + "/LICENSE"),
     ...readdirSync("node_modules/vexflow/licenses").map((name) => "vexflow/licenses/" + name),
   ];
-  return paths.map((path) => path + "\n" + readFileSync("node_modules/" + path, "utf8")).join("\n\n");
+  const firebase =
+    "Firebase JS SDK (app, auth) · Copyright Google LLC · Apache License 2.0\n" +
+    readFileSync("node_modules/firebase-admin/LICENSE", "utf8");
+  return (
+    firebase +
+    "\n\n" +
+    paths.map((path) => path + "\n" + readFileSync("node_modules/" + path, "utf8")).join("\n\n")
+  );
 }
 
 export default defineConfig({

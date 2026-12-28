@@ -1,0 +1,358 @@
+import { z } from "zod";
+import { readProject, writeProject, type Project } from "../../core/archive";
+import { identifier } from "../../core/model";
+import { authorize, type Grant } from "./oauth";
+export { preloadDrive } from "./oauth";
+
+export type DriveItem = {
+  id: string;
+  name: string;
+  version: string;
+  revision: number;
+  scoreId: string;
+  requestId: string;
+};
+
+export class DriveChangedError extends Error {
+  constructor() {
+    super("A cópia do Drive mudou ou foi removida. Salve uma nova cópia para preservar a anterior.");
+    this.name = "DriveChangedError";
+  }
+}
+class Missing extends Error {}
+class AlreadyExists extends Error {}
+
+const origin = "https://www.googleapis.com";
+const base = origin + "/drive/v3";
+const uploadPath = "/upload/drive/v3/files";
+const mime = "application/octet-stream";
+const fields = "id,name,version,size,mimeType,trashed,appProperties,sha256Checksum";
+const query = "trashed = false and appProperties has { key='solano' and value='1' }";
+const fileId = z.string().regex(/^[\w-]+$/);
+const requestKey = identifier.max(100);
+const version = z.string().regex(/^\d+$/);
+const file = z.object({
+  id: fileId,
+  name: z.string().min(1),
+  version,
+  mimeType: z.literal(mime),
+  size: z.coerce.number().int().nonnegative(),
+  trashed: z.literal(false).optional(),
+  sha256Checksum: z.string().optional(),
+  appProperties: z.object({
+    solano: z.literal("1"),
+    checksum: z.string().length(64),
+    scoreId: identifier,
+    scoreEnd: z.string().default(""),
+    revision: z.coerce.number().int().positive().safe(),
+    requestId: requestKey,
+  }),
+});
+
+async function checksum(bytes: Uint8Array) {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)));
+  return Array.from(hash, (n) => n.toString(16).padStart(2, "0")).join("");
+}
+
+function toItem(f: z.infer<typeof file>, confirmUpload = false): DriveItem {
+  // Uma edição no Drive continua disponível para importação, mas não pode ser
+  // confundida com a confirmação de um envio que ficou sem resposta.
+  if (confirmUpload && f.sha256Checksum && f.appProperties.checksum !== f.sha256Checksum.toLowerCase())
+    throw new DriveChangedError();
+  const {
+    id,
+    name,
+    version,
+    appProperties: { scoreId, scoreEnd, revision, requestId },
+  } = f;
+  return { id, name, version, revision, requestId, scoreId: identifier.parse(scoreId + scoreEnd) };
+}
+
+const expired = () => new Error("A autorização do Drive expirou. Conecte novamente.");
+const incomplete = () => new Error("Não foi possível confirmar a cópia. Tente novamente.");
+const tooBig = () => new Error("O arquivo do Drive ultrapassa o limite de 8 MiB.");
+
+async function readBytes(response: Response, signal: AbortSignal) {
+  const reader = response.body?.getReader();
+  if (!reader) throw incomplete();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    signal.throwIfAborted();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 8 * 1024 * 1024) {
+      await reader.cancel();
+      throw tooBig();
+    }
+    chunks.push(value);
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
+}
+
+type Reservation = { scoreId: string; revision: number; id?: string; writing?: Promise<DriveItem> };
+
+export class DriveClient {
+  #grant: Grant | undefined;
+  #session = new AbortController();
+  #reservations = new Map<string, Reservation>();
+
+  readonly #clientId: string;
+  readonly #googleId: string;
+  readonly #email: string;
+  constructor(clientId: string, googleId: string, email: string) {
+    this.#clientId = clientId;
+    this.#googleId = googleId;
+    this.#email = email;
+  }
+
+  get connected() {
+    return !!this.#grant && Date.now() < this.#grant.expires;
+  }
+
+  async connect() {
+    if (this.connected) return;
+    if (!this.#clientId || !this.#email || !this.#googleId)
+      throw new Error("Conecte a conta Google pelo SolanoMusic primeiro.");
+    this.#session.abort();
+    this.#session = new AbortController();
+    const grant = await authorize(this.#clientId, this.#googleId, this.#session.signal);
+    const response = await this.request(grant, base + "/about?fields=user(emailAddress)");
+    const identity = (await response.json()) as { user?: { emailAddress?: string } };
+    grant.signal.throwIfAborted();
+    if (identity.user?.emailAddress?.trim().toLowerCase() !== this.#email.trim().toLowerCase()) {
+      throw new Error("Selecione a mesma conta Google usada para entrar no SolanoMusic.");
+    }
+    this.#grant = grant;
+  }
+
+  // Interrompe o uso local. O revoke do GIS revogaria todas as permissões do app.
+  disconnect() {
+    this.#session.abort();
+    this.#grant = undefined;
+    this.#reservations.clear();
+  }
+
+  private session() {
+    if (!this.#grant) throw new Error("Conecte o Drive para continuar.");
+    if (!this.connected) throw expired();
+    return this.#grant;
+  }
+
+  private async request(grant: Grant, url: string, init: RequestInit = {}): Promise<Response> {
+    grant.signal.throwIfAborted();
+    if (Date.now() >= grant.expires) throw expired();
+    if (new URL(url).origin !== origin) throw incomplete();
+    const headers = new Headers(init.headers);
+    headers.set("Authorization", "Bearer " + grant.token);
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        ...init,
+        headers,
+        signal: grant.signal,
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+      });
+    } catch {
+      throw new Error("Conexão com o Drive interrompida. Tente novamente.");
+    }
+    grant.signal.throwIfAborted();
+    if (response.ok) return response;
+    if (response.status === 401) {
+      if (this.#grant === grant) this.#grant = undefined;
+      throw expired();
+    }
+    if (response.status === 404) throw new Missing("Arquivo do Drive removido ou indisponível.");
+    if (response.status === 409) throw new AlreadyExists("O Drive já recebeu este pedido.");
+    if (response.status === 403) {
+      const body = await response.json().catch(() => undefined);
+      const reason = body?.error?.errors?.[0]?.reason;
+      if (reason === "storageQuotaExceeded")
+        throw new Error("O Google Drive está sem espaço. Baixe uma cópia local.");
+      if (reason === "rateLimitExceeded" || reason === "userRateLimitExceeded")
+        throw new Error("O Drive está ocupado. Tente mais tarde.");
+      throw new Error("O Google Drive negou o acesso. Verifique as permissões.");
+    }
+    throw new Error("O Drive não confirmou a operação. Tente novamente.");
+  }
+
+  private async find(grant: Grant, requestId?: string): Promise<DriveItem[]> {
+    const filter = requestId
+      ? query + " and appProperties has { key='requestId' and value='" + requestKey.parse(requestId) + "' }"
+      : query;
+    const params = new URLSearchParams({
+      q: filter,
+      fields: "nextPageToken,incompleteSearch,files(" + fields + ")",
+      spaces: "drive",
+      orderBy: "modifiedTime desc",
+      pageSize: "100",
+    });
+    const result: DriveItem[] = [];
+    const seen = new Set<string>();
+    while (true) {
+      const response = await this.request(grant, base + "/files?" + params);
+      const page = z
+        .object({
+          files: z.array(z.unknown()),
+          nextPageToken: z.string().optional(),
+          incompleteSearch: z.boolean().optional(),
+        })
+        .parse(await response.json());
+      grant.signal.throwIfAborted();
+      if (page.incompleteSearch) throw incomplete();
+      for (const raw of page.files) {
+        const parsed = file.safeParse(raw);
+        if (!parsed.success) {
+          if (requestId) throw new DriveChangedError();
+          continue;
+        }
+        const item = toItem(parsed.data, !!requestId);
+        if (!requestId || item.requestId === requestId) result.push(item);
+      }
+      if (!page.nextPageToken) return result;
+      if (seen.has(page.nextPageToken)) throw incomplete();
+      seen.add(page.nextPageToken);
+      params.set("pageToken", page.nextPageToken);
+    }
+  }
+
+  async list() {
+    return this.find(this.session());
+  }
+
+  private async info(grant: Grant, id: string) {
+    const response = await this.request(grant, base + "/files/" + fileId.parse(id) + "?fields=" + fields);
+    const metadata = file.safeParse(await response.json());
+    grant.signal.throwIfAborted();
+    if (!metadata.success) throw new DriveChangedError();
+    return metadata.data;
+  }
+
+  async open(id: string): Promise<Project> {
+    const grant = this.session();
+    const metadata = await this.info(grant, id);
+    if (metadata.size > 8 * 1024 * 1024) throw tooBig();
+    const response = await this.request(grant, base + "/files/" + metadata.id + "?alt=media");
+    const data = await readBytes(response, grant.signal);
+    if (data.byteLength !== metadata.size) throw new DriveChangedError();
+    const result = await readProject(data);
+    grant.signal.throwIfAborted();
+    if (result.status !== "ok") throw new Error(result.message);
+    return result.project;
+  }
+
+  async save(
+    project: Project,
+    revision: number,
+    requestId: string,
+    previous?: DriveItem,
+  ): Promise<DriveItem> {
+    const grant = this.session();
+    if (!Number.isSafeInteger(revision) || revision < 1 || !requestKey.safeParse(requestId).success) {
+      throw new Error("Confirme uma revisão na conta antes de salvar no Drive.");
+    }
+    const scoreId = project.score.id;
+    const slot = this.#reservations.get(requestId) ?? { scoreId, revision };
+    if (slot.scoreId !== scoreId || slot.revision !== revision) throw incomplete();
+    if (slot.writing) return slot.writing;
+    this.#reservations.set(requestId, slot);
+    slot.writing = this.upload(grant, structuredClone(project), revision, requestId, slot, previous);
+    try {
+      const item = await slot.writing;
+      grant.signal.throwIfAborted();
+      return item;
+    } finally {
+      delete slot.writing;
+    }
+  }
+
+  private async upload(
+    grant: Grant,
+    project: Project,
+    revision: number,
+    requestId: string,
+    slot: Reservation,
+    previous?: DriveItem,
+  ) {
+    const { id: scoreId, title } = project.score;
+    const confirm = (item: DriveItem) => {
+      if (item.scoreId !== scoreId || item.revision !== revision || item.requestId !== requestId)
+        throw incomplete();
+      return item;
+    };
+    if (previous) {
+      try {
+        const current = toItem(await this.info(grant, previous.id));
+        if (current.version !== previous.version || current.scoreId !== scoreId)
+          throw new DriveChangedError();
+      } catch (error) {
+        if (error instanceof Missing) throw new DriveChangedError();
+        throw error;
+      }
+    }
+
+    const matches = await this.find(grant, requestId);
+    if (matches.length > 1) throw incomplete();
+    if (matches[0]) return confirm(matches[0]);
+
+    const data = await writeProject(project);
+    // Uma busca vazia pode ocorrer antes de o Drive indexar o arquivo. Reutilizar o
+    // ID reservado também nessa janela impede uma segunda criação após falha de rede.
+    if (!slot.id) {
+      const ids = await this.request(grant, base + "/files/generateIds?count=1&space=drive&type=files");
+      slot.id = z.object({ ids: z.tuple([fileId]) }).parse(await ids.json()).ids[0];
+    }
+    const name =
+      (title
+        .replace(/[\\/\p{Cc}]/gu, " ")
+        .trim()
+        .slice(0, 150) || "Partitura") +
+      " · r" +
+      revision +
+      ".solano";
+    // Cada propriedade admite 124 bytes incluindo a chave. IDs do modelo têm até 128 caracteres ASCII.
+    const appProperties = {
+      solano: "1",
+      checksum: await checksum(data),
+      requestId,
+      scoreId: scoreId.slice(0, 100),
+      revision: String(revision),
+      ...(scoreId.length > 100 ? { scoreEnd: scoreId.slice(100) } : {}),
+    };
+    try {
+      const start = await this.request(
+        grant,
+        origin + uploadPath + "?uploadType=resumable&fields=" + fields,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Type": mime,
+            "X-Upload-Content-Length": String(data.byteLength),
+          },
+          body: JSON.stringify({ id: slot.id, name, mimeType: mime, appProperties }),
+        },
+      );
+      const location = start.headers.get("Location");
+      if (!location) throw incomplete();
+      const url = new URL(location);
+      if (url.origin !== origin || url.pathname !== uploadPath || !url.searchParams.has("upload_id"))
+        throw incomplete();
+      const uploaded = await this.request(grant, url.href, {
+        method: "PUT",
+        headers: { "Content-Type": mime },
+        body: new Uint8Array(data),
+      });
+      const item = toItem(file.parse(await uploaded.json()), true);
+      if (item.id !== slot.id) throw incomplete();
+      return confirm(item);
+    } catch (error) {
+      if (!(error instanceof AlreadyExists)) throw error;
+      return confirm(toItem(await this.info(grant, slot.id), true));
+    }
+  }
+}

@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Somente o serviço com identidade IAM autorizada acessa as obras.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

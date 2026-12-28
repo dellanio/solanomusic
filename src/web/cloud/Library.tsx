@@ -1,0 +1,707 @@
+import { useEffect, useState, useRef, useSyncExternalStore, type ReactNode } from "react";
+import {
+  BookOpen,
+  Check,
+  ChevronRight,
+  Cloud,
+  CloudOff,
+  Download,
+  FileMusic,
+  FolderOpen,
+  HardDrive,
+  History,
+  Library,
+  LogOut,
+  Plus,
+  RefreshCw,
+  Save,
+  UserRound,
+} from "lucide-react";
+import { type Project, writeProject } from "../../core/archive";
+import { download, library, loadScore } from "../storage";
+import { demo, uid } from "../music";
+import type { Draft } from "../drafts";
+import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
+import { configured, login, logout, type Account } from "./session";
+import { patchSummary, type Revision, type ScoreItem } from "./client";
+import { checkpoints, saveCheckpoint, restoreCheckpoint, copyOf } from "./checkpoints";
+import { lesson } from "./lesson";
+
+const tabs = [
+  ["Biblioteca", Library],
+  ["Histórico", History],
+  ["Conta", UserRound],
+  ["Drive", HardDrive],
+] as const;
+export type LibraryPage = (typeof tabs)[number][0];
+const date = (t: number) => new Date(t).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const nothing = () => null;
+const noEvents = () => () => {};
+export function useStatus(account: Account | null) {
+  return useSyncExternalStore(account?.sync.subscribe ?? noEvents, account?.sync.snapshot ?? nothing);
+}
+function Action({
+  children,
+  run,
+  accent = false,
+  disabled = false,
+}: {
+  children: ReactNode;
+  run: () => void;
+  accent?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button type="button" className={accent ? "primary" : "outline"} disabled={disabled} onClick={run}>
+      {children}
+    </button>
+  );
+}
+function Item({ text, label, run }: { text: string; label: string; run: () => void }) {
+  return (
+    <button className="score-link" type="button" onClick={run}>
+      <FileMusic size={22} />
+      <span>
+        {text}
+        <small>{label}</small>
+      </span>
+      <ChevronRight size={17} />
+    </button>
+  );
+}
+export function LibraryView({
+  start,
+  account,
+  project,
+  localSaved,
+  unsavedGuest,
+  interrupted,
+  load,
+  create,
+  importFile,
+  help,
+  onLock,
+}: {
+  start: LibraryPage;
+  account: Account | null;
+  project: Project;
+  localSaved: boolean;
+  unsavedGuest: boolean;
+  interrupted: boolean;
+  load: (p: Project, attached?: boolean) => void;
+  create: () => void;
+  importFile: () => void;
+  help: () => void;
+  onLock: (locked: boolean) => void;
+}) {
+  const [tab, setTab] = useState(start);
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [fetching, setFetching] = useState(false);
+  const [acceptLoss, setAcceptLoss] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const [leave, setLeave] = useState(false);
+  const [reload, refresh] = useState(0);
+  const [scores, setScores] = useState<ScoreItem[]>([]);
+  const [versions, setVersions] = useState<Revision[]>([]);
+  const [local, setLocal] = useState<ReturnType<typeof checkpoints>>([]);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [cache, setCache] = useState<Draft[]>([]);
+  const [files, setFiles] = useState<DriveItem[]>([]);
+  const [changed, setChanged] = useState(false);
+  const [chooseRestore, setRestore] = useState<number | null>(null);
+  const lock = useRef(false);
+  const sync = useStatus(account);
+  const id = project.score.id;
+  const drive = account?.drive;
+  const previous = account?.lastDrive(id);
+  const confirmed = !!sync?.base && !sync.pending && !sync.sending;
+  const guestItems = account ? [] : library();
+  const unavailable = (err: unknown) =>
+    err instanceof Error && err.name !== "ZodError" && err.name !== "TypeError"
+      ? err.message
+      : "Não foi possível concluir. Confira a conexão e tente novamente.";
+  function to(next: LibraryPage) {
+    setTab(next);
+    setError("");
+    setNote("");
+    setLeave(false);
+    setRestore(null);
+  }
+  const again = () => refresh((n) => n + 1);
+  async function work(action: () => Promise<void> | void) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    onLock(true);
+    setError("");
+    setNote("");
+    try {
+      await action();
+    } catch (e) {
+      setError(unavailable(e));
+      if (e instanceof DriveChangedError) setChanged(true);
+    } finally {
+      lock.current = false;
+      setBusy(false);
+      onLock(false);
+    }
+  }
+  useEffect(() => {
+    let stop = false;
+    setFetching(true);
+    async function read() {
+      if (tab === "Biblioteca" && account) {
+        const saved = await account.sync.store.list();
+        if (!stop) {
+          setDrafts(saved.filter((d) => !!d.operation));
+          const recent = new Map<string, Draft>();
+          for (const d of saved)
+            if (!d.operation && d.base > (recent.get(d.project.score.id)?.base ?? 0))
+              recent.set(d.project.score.id, d);
+          setCache(Array.from(recent.values()));
+        }
+        try {
+          const list = await account.api.list();
+          if (!stop) {
+            setScores(list);
+            setCache([]);
+          }
+        } catch (err) {
+          if (!stop) setScores([]);
+          throw err;
+        }
+      }
+      if (tab === "Histórico") {
+        if (!account) setLocal(checkpoints(id));
+        else if (sync?.base) {
+          const h = await account.api.history(id);
+          if (!stop) setVersions(h);
+        }
+      }
+      if (tab === "Drive" && drive) {
+        if (!drive.connected) await preloadDrive();
+        else {
+          const list = await drive.list();
+          if (!stop) setFiles(list);
+        }
+      }
+    }
+    void read()
+      .catch((e) => {
+        if (!stop) setError(unavailable(e));
+      })
+      .finally(() => {
+        if (!stop) setFetching(false);
+      });
+    return () => {
+      stop = true;
+    };
+  }, [account, tab, reload, id, sync?.base, drive]);
+  async function openRemote(score: string, revision?: number) {
+    if (!account) return;
+    account.sync.assertSwitchable();
+    const r = await account.api.read(score, revision);
+    await account.sync.attach(r);
+    load(r.project, true);
+  }
+  function rescue() {
+    return work(async () => download(project.score.title, "solano", await writeProject(project)));
+  }
+  function send(newFile: boolean) {
+    return work(async () => {
+      if (newFile) setChanged(false);
+      const file = await account!.saveDrive(project, newFile);
+      setNote("Cópia confirmada no Drive · " + file.name);
+      setChanged(false);
+      again();
+    });
+  }
+  const unsaved = sync?.pending || sync?.sending || drafts.length > 0;
+  return (
+    <div className="library-panel">
+      <nav aria-label="Seções da biblioteca" className="lib-tabs">
+        {tabs.map(([name, Icon]) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={name === tab}
+            onClick={() => to(name)}
+            disabled={busy}
+          >
+            <Icon size={19} />
+            {name}
+          </button>
+        ))}
+      </nav>
+      <div className="lib-body" aria-busy={fetching || busy}>
+        {note && (
+          <div className="success-message" role="status">
+            <Check size={18} />
+            {note}
+          </div>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {sync?.error && <p role="alert">{sync.error}</p>}
+        {busy && <p role="status">Aguarde…</p>}
+        {fetching && !busy && <p role="status">Atualizando…</p>}
+        <fieldset disabled={busy}>
+          {(sync?.conflict || sync?.localError) && account && (
+            <div className="lib-section conflict">
+              <strong>Preserve sua edição</strong>
+              {sync.conflict && (
+                <>
+                  <p>
+                    Neste aparelho · {project.score.title} · {date(sync.localTime)}
+                  </p>
+                  <p>
+                    Na conta · {sync.conflict.project.score.title} · revisão {sync.conflict.revision} ·{" "}
+                    {date(sync.conflict.updated)}
+                  </p>
+                  <p>{patchSummary(project, sync.conflict.project)}</p>
+                </>
+              )}
+              <Action accent run={() => void work(async () => load(await account.sync.fork(project), true))}>
+                Manter as duas versões
+              </Action>
+              <Action run={rescue}>
+                <Download />
+                Baixar minha edição
+              </Action>
+            </div>
+          )}
+          {tab === "Biblioteca" && (
+            <>
+              <div className="pair">
+                <Action accent run={create}>
+                  <Plus />
+                  Nova partitura
+                </Action>
+                <Action run={importFile}>
+                  <FolderOpen />
+                  Abrir .solano
+                </Action>
+              </div>
+              {drafts.length > 0 && account && (
+                <section className="lib-section">
+                  <h3>Alterações pendentes</h3>
+                  {drafts.map((d) => (
+                    <Item
+                      key={d.copyId}
+                      text={d.project.score.title}
+                      label={"Retomar · " + date(d.updated)}
+                      run={() => void work(async () => load(await account.sync.resume(d.copyId), true))}
+                    />
+                  ))}
+                </section>
+              )}
+              {cache.length > 0 && account && (
+                <section className="lib-section">
+                  <h3>Disponíveis neste aparelho</h3>
+                  {cache.map((d) => (
+                    <Item
+                      key={d.copyId}
+                      text={d.project.score.title}
+                      label={"Abrir cópia local · revisão " + d.base}
+                      run={() =>
+                        void work(async () => {
+                          await account.sync.attach({
+                            project: d.project,
+                            revision: d.base,
+                            updated: d.updated,
+                          });
+                          load(d.project, true);
+                        })
+                      }
+                    />
+                  ))}
+                </section>
+              )}
+              <section className="lib-section">
+                <div className="lib-head">
+                  <h3>{account ? "Salvas na conta" : "Salvas neste navegador"}</h3>
+                  {account && (
+                    <button
+                      type="button"
+                      aria-label="Atualizar biblioteca"
+                      onClick={() => {
+                        setError("");
+                        again();
+                      }}
+                    >
+                      <RefreshCw size={19} />
+                    </button>
+                  )}
+                </div>
+                {account
+                  ? scores.map((it) => (
+                      <Item
+                        key={it.id}
+                        text={it.title}
+                        label={"Revisão " + it.revision + " · " + date(it.updated)}
+                        run={() => void work(() => openRemote(it.id))}
+                      />
+                    ))
+                  : guestItems.map((it) => (
+                      <Item
+                        key={it.id}
+                        text={it.title}
+                        label={date(it.updated)}
+                        run={() => void work(() => load(loadScore(it.id)))}
+                      />
+                    ))}
+                {!fetching && !error && !(account ? scores : guestItems).length && (
+                  <p>Crie sua primeira partitura ou abra um arquivo .solano.</p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const d = demo();
+                    d.score.id = uid();
+                    load(d);
+                  }}
+                >
+                  <BookOpen size={19} />
+                  Abrir exemplo de ritmo
+                </button>
+              </section>
+              <button type="button" className="help-link" onClick={help}>
+                Atalhos e ajuda
+              </button>
+            </>
+          )}
+          {tab === "Histórico" && (
+            <>
+              <section className="lib-section">
+                <h3>{project.score.title}</h3>
+                {!account ? (
+                  <>
+                    <p>
+                      Guarde até dez versões neste navegador. Restaurar abre uma cópia e preserva a partitura
+                      atual.
+                    </p>
+                    <Action
+                      accent
+                      run={() =>
+                        void work(() => {
+                          saveCheckpoint(project);
+                          again();
+                          setNote("Versão guardada neste navegador.");
+                        })
+                      }
+                    >
+                      <History size={19} />
+                      Guardar versão
+                    </Action>
+                    {local.map((it) => (
+                      <Item
+                        key={it.id}
+                        text={"Restaurar como cópia · " + date(it.updated)}
+                        label={it.project.score.title + " · edição " + it.project.score.revision}
+                        run={() => void work(() => load(restoreCheckpoint(id, it.id)))}
+                      />
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      {sync?.base
+                        ? "A restauração cria uma nova revisão. As anteriores permanecem disponíveis."
+                        : "Salve esta obra na conta para iniciar o histórico."}
+                    </p>
+                    {versions.map((it) => (
+                      <div key={it.revision} className="revision">
+                        <span>
+                          {it.title}
+                          <small>
+                            Revisão {it.revision} · {date(it.updated)}
+                          </small>
+                        </span>
+                        {it.revision === sync?.base ? (
+                          <strong>Atual</strong>
+                        ) : chooseRestore === it.revision ? (
+                          <Action
+                            accent
+                            disabled={!confirmed}
+                            run={() =>
+                              void work(async () => {
+                                const receipt = await account.restore(id, it.revision, sync!.base);
+                                await openRemote(id, receipt.revision);
+                              })
+                            }
+                          >
+                            Confirmar restauração da revisão {it.revision}
+                          </Action>
+                        ) : (
+                          <Action disabled={!confirmed} run={() => setRestore(it.revision)}>
+                            Restaurar
+                          </Action>
+                        )}
+                      </div>
+                    ))}
+                  </>
+                )}
+              </section>
+            </>
+          )}
+          {tab === "Conta" && (
+            <>
+              {account ? (
+                <section className="lib-section">
+                  <h3>{account.email}</h3>
+                  <p>
+                    {account.trusted
+                      ? "Aparelho pessoal. Seus rascunhos são guardados para recuperação."
+                      : "Aparelho compartilhado. Rascunhos ficam apenas nesta sessão."}
+                  </p>
+                  {!leave ? (
+                    <Action run={() => setLeave(true)}>
+                      <LogOut size={18} />
+                      Sair da conta
+                    </Action>
+                  ) : (
+                    <>
+                      <p>
+                        {unsaved
+                          ? account.trusted && sync?.localTime && !sync.localError
+                            ? "Há alterações pendentes. Para retomá-las, entre novamente nesta conta e marque a opção de aparelho pessoal."
+                            : "Há alterações pendentes. Sair agora pode apagar sua edição. Baixe uma cópia antes de sair."
+                          : "Encerrar a sessão e fechar esta partitura?"}
+                      </p>
+                      {unsaved && <Action run={rescue}>Baixar minha edição</Action>}
+                      <div className="pair">
+                        <Action run={() => setLeave(false)}>Cancelar</Action>
+                        <Action accent run={() => void work(logout)}>
+                          Confirmar saída
+                        </Action>
+                      </div>
+                    </>
+                  )}
+                </section>
+              ) : (
+                <section className="lib-section">
+                  <h3>{configured ? "Sua biblioteca particular" : "Modo local"}</h3>
+                  {configured ? (
+                    <>
+                      <p>
+                        Entre para salvar na sua conta. As partituras locais continuam neste navegador. Para
+                        levar uma obra para a conta, baixe o arquivo .solano e abra-o após entrar.
+                      </p>
+                      {interrupted && (
+                        <p role="alert">
+                          Sessão interrompida com alterações pendentes. Entre na mesma conta sem fechar a aba
+                          para retomar a edição. Se usava um aparelho pessoal, marque a opção abaixo.
+                        </p>
+                      )}
+                      {unsavedGuest && (
+                        <>
+                          <p role="alert">
+                            Esta edição ainda não foi salva. Baixe uma cópia antes de entrar.
+                          </p>
+                          <label className="remember">
+                            <input
+                              type="checkbox"
+                              checked={acceptLoss}
+                              onChange={(e) => setAcceptLoss(e.target.checked)}
+                            />
+                            Entendo que entrar fechará a edição local.
+                          </label>
+                        </>
+                      )}
+                      <label className="remember">
+                        <input
+                          type="checkbox"
+                          checked={remember}
+                          onChange={(e) => setRemember(e.target.checked)}
+                        />
+                        Este aparelho é pessoal. Manter sessão e rascunhos.
+                      </label>
+                      <Action
+                        accent
+                        disabled={unsavedGuest && !acceptLoss}
+                        run={() => void work(() => login(remember))}
+                      >
+                        <UserRound size={18} />
+                        Entrar com Google
+                      </Action>
+                      <small>O Drive só pedirá permissão se você escolher conectá-lo.</small>
+                    </>
+                  ) : (
+                    <p>
+                      O login Google ainda não está ativo neste endereço. Você pode editar, guardar versões e
+                      levar o arquivo para outro aparelho.
+                    </p>
+                  )}
+                </section>
+              )}
+              <section className="lib-section status-list">
+                <h3>Salvamento</h3>
+                <p>
+                  <HardDrive />
+                  Neste aparelho{" "}
+                  <strong>
+                    {account
+                      ? sync?.localTime
+                        ? account.trusted
+                          ? date(sync.localTime)
+                          : "Em memória"
+                        : "Sem cópia"
+                      : localSaved
+                        ? "Salvo"
+                        : "Ainda não salvo"}
+                  </strong>
+                </p>
+                <p>
+                  <Cloud />
+                  Na conta{" "}
+                  <strong>
+                    {sync?.base ? "Revisão " + sync.base : account ? "Sem revisão" : "Desconectada"}
+                  </strong>
+                </p>
+                <p>
+                  <CloudOff />
+                  Drive{" "}
+                  <strong>
+                    {previous
+                      ? "Revisão " + previous.revision
+                      : drive?.connected
+                        ? "Sem cópia nesta sessão"
+                        : "Desconectado"}
+                  </strong>
+                </p>
+                {account && (
+                  <Action
+                    disabled={sync?.sending || !!sync?.conflict}
+                    run={() =>
+                      void work(async () => {
+                        await account.sync.edit(project, true);
+                        await account.sync.flush();
+                        if (!account.sync.snapshot().pending) setNote("Revisão confirmada na conta.");
+                      })
+                    }
+                  >
+                    <RefreshCw size={18} />
+                    {sync?.sending
+                      ? "Sincronizando…"
+                      : sync?.pending
+                        ? "Tentar sincronizar"
+                        : "Salvar na conta"}
+                  </Action>
+                )}
+                <Action run={rescue}>
+                  <Download size={18} />
+                  Baixar projeto editável
+                </Action>
+              </section>
+            </>
+          )}
+          {tab === "Drive" && (
+            <section className="lib-section">
+              <h3>Google Drive</h3>
+              {!drive ? (
+                <>
+                  <p>
+                    {account
+                      ? "Este projeto ainda não tem um cliente do Drive configurado."
+                      : "Para enviar uma cópia ao Drive, entre na conta e autorize o acesso aos arquivos do SolanoMusic."}
+                  </p>
+                  {!account && configured && (
+                    <Action accent run={() => to("Conta")}>
+                      Ir para a conta
+                    </Action>
+                  )}
+                  <Action run={rescue}>
+                    <Download size={17} />
+                    Baixar projeto editável
+                  </Action>
+                </>
+              ) : (
+                <>
+                  <p>{account?.email} · Meu Drive</p>
+                  {!drive.connected ? (
+                    <>
+                      <p>
+                        O SolanoMusic pede acesso apenas aos arquivos criados ou selecionados para ele. Você
+                        pode recusar e continuar editando.
+                      </p>
+                      <Action
+                        accent
+                        disabled={fetching}
+                        run={() =>
+                          void work(async () => {
+                            await drive.connect();
+                            again();
+                          })
+                        }
+                      >
+                        Conectar Google Drive
+                      </Action>
+                    </>
+                  ) : (
+                    <>
+                      <p>
+                        {confirmed
+                          ? project.score.title + " · r" + sync.base + ".solano"
+                          : "Confirme uma revisão na conta antes de enviar a cópia."}
+                      </p>
+                      <Action accent disabled={!confirmed} run={() => void send(changed)}>
+                        <Save size={18} />
+                        {changed ? "Criar outra cópia" : "Salvar cópia no Drive"}
+                      </Action>
+                      <h3>Cópias do SolanoMusic</h3>
+                      {files.map((file) => (
+                        <Item
+                          key={file.id}
+                          text={file.name}
+                          label="Abrir como nova partitura"
+                          run={() =>
+                            void work(async () => {
+                              account!.sync.assertSwitchable();
+                              const copy = copyOf(await drive.open(file.id));
+                              if (copy.score.parts.length !== 1)
+                                throw new Error("A edição de conjuntos ainda não está disponível.");
+                              load(copy);
+                            })
+                          }
+                        />
+                      ))}
+                      <Action
+                        run={() => {
+                          account?.disconnect();
+                          setFiles([]);
+                          setNote("Acesso encerrado neste aparelho. Os arquivos permanecem no Drive.");
+                        }}
+                      >
+                        Desconectar neste aparelho
+                      </Action>
+                    </>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+          {tab === "Biblioteca" && location.protocol !== "file:" && (
+            <div className="lesson">
+              <Action
+                run={() =>
+                  void work(async () => {
+                    await lesson(project);
+                    setNote("Pacote gerado. Confira o download e extraia os arquivos antes da aula.");
+                  })
+                }
+              >
+                <Download size={19} />
+                Preparar aula offline
+              </Action>
+              <small>
+                O ZIP inclui o editor e a partitura sem login. Guarde-o em um aparelho pessoal. Para uma cópia
+                de leitura, use Exportar e salve como PDF.
+              </small>
+            </div>
+          )}
+        </fieldset>
+      </div>
+    </div>
+  );
+}
