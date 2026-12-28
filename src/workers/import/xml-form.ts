@@ -17,6 +17,11 @@ export const navigation = new Map([
 export function readNavigation(sound: Node | undefined, warn: Warn) {
   const result: { mark: string; label: string }[] = [];
   if (!sound) return result;
+  for (const item of sound.children) {
+    if (item.name === "midi-instrument" || item.name === "midi-device") {
+      warn("Mudança local de timbre ou dispositivo MIDI. A cópia mantém o instrumento inicial.");
+    } else warn("Indicação de execução sem equivalente — " + item.name + ".");
+  }
   for (const [key, v] of Object.entries(sound.attrs)) {
     if (key === "tempo" || key === "id" || (key === "dacapo" && v === "no")) continue;
     const command = [...navigation].find(([, entry]) => entry.attr === key);

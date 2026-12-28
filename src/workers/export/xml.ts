@@ -144,6 +144,9 @@ function settings(profile: Instrument, warn: Warn) {
       ? wrap("diatonic", -profile.writtenDiatonic - 7 * octave) : "";
     result += wrap("transpose", dia + wrap("chromatic", offset % 12) + (octave ? wrap("octave-change", octave) : ""));
   }
+  if (profile.kit?.some(hit => (hit.input !== undefined && hit.input !== hit.midi) || hit.voice || hit.stem)) {
+    warn("O mapa de entrada do kit, as vozes e as hastes padrão ficam no projeto. Os golpes escritos foram mantidos.");
+  }
   if (profile.sound === "none") warn("O editor de destino pode atribuir um timbre à pauta sem som.");
   if (profile.strings && (profile.capo || offset)) {
     const effects = [];
@@ -331,6 +334,7 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
   // origem quando o trecho inteiro usa a outra pauta.
   function note(body: string) {
     if (!crossing) return wrap("note", body);
+    if (!part.crossing) warn("Confira a troca de pauta se outro editor mudar os identificadores das notas ou os números de voz.");
     const id = "SMcross-" + part.partId + "-S" + staff + "-V" + voice + "-N" + ++part.crossing;
     return '<note id="' + id + '">' + body + "</note>";
   }
@@ -403,6 +407,7 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
   let speed = project.layouts.bpm ?? 96;
   let unit: Fraction = project.layouts.tempoUnit ?? quarter;
   const words = new Map<number, boolean[]>();
+  const named = new Set<number>();
   let xml = "";
   const { profile } = output;
   for (const [i, primary] of part.measures.entries()) {
@@ -454,6 +459,10 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
       }
       for (const [v, voice] of bar.voices.entries()) {
         const number = s * 4 + v + 1;
+        if (voice.name && !named.has(number)) {
+          named.add(number);
+          warn("O nome da voz " + (v + 1) + " da pauta " + (s + 1) + " fica no projeto. A cópia usa o número da voz.");
+        }
         if (v || s) body += wrap("backup", ticks(primary.pickup ?? primary.meter, divisions));
         if (!v && bar.rehearsal) body += direction(wrap("rehearsal", escaped(bar.rehearsal)), number, s + 1);
         const openWords = words.get(number) ?? [];

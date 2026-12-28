@@ -15,13 +15,19 @@ export type Context = {
   source: Counts;
   slurs: Map<string, { start?: string; stop?: string }>;
   ties: Map<string, Set<number>>;
+  stops: Map<string, Set<number>>;
   id: () => string;
   warn: Warn;
 };
 
-export function readInstrument(meta: Node, id: string) {
+export function readInstrument(meta: Node, id: string, warn: Warn) {
   const name = value(meta, "part-name") || "Instrumento";
   const profile: Instrument = { id, name, writtenOffset: 0 };
+  const abbreviation = value(meta, "part-abbreviation");
+  if (abbreviation) {
+    if (abbreviation.length <= 40) profile.abbr = abbreviation;
+    else warn(name + " — abreviação acima de 40 caracteres. Consulte o original.");
+  }
   const sounds: Context["sounds"] = new Map();
   const labels = new Map(all(meta, "score-instrument").map(item => [
     item.attrs.id, value(item, "instrument-name") || name,
@@ -47,7 +53,15 @@ export function readTuning(node: Node, context: Context) {
   const total = lines === undefined ? undefined : integer(lines, 1, 24, "linhas");
   if (total !== undefined) profile.lines = total;
   const tuning = all(node, "staff-tuning");
-  if (!tuning.length) return;
+  // O capotraste faz parte do perfil inteiro. Alterá-lo depois da primeira
+  // digitação invalidaria as posições anteriores e poderia trocar sua altura.
+  const capoValue = value(node, "capo");
+  const capo = capoValue === undefined ? profile.capo ?? 0 : integer(capoValue, 0, 48, "capotraste");
+  if (profile.strings && capo !== (profile.capo ?? 0)) invalid("Mudança de capotraste incompatível com a afinação da parte.");
+  if (!tuning.length) {
+    if (capoValue !== undefined && !profile.strings) context.warn("Capotraste sem afinação de cordas. Confira a TAB.");
+    return;
+  }
   if (tuning.length > 24) invalid("Mais de 24 cordas na TAB.");
   // Aceitar também a convenção anterior de numerar a partir da linha 1,
   // mesmo quando há mais linhas de pauta do que cordas.
@@ -71,9 +85,8 @@ export function readTuning(node: Node, context: Context) {
   }
   if (profile.strings && profile.strings.join() !== strings.join()) invalid("Mudança de afinação incompatível.");
   profile.strings = strings;
-  profile.frets = 24;
-  profile.capo = integer(value(node, "capo") ?? "0", 0, 48, "capotraste");
-  profile.frets = Math.max(profile.frets, profile.capo);
+  profile.capo = capo;
+  profile.frets = Math.max(profile.frets ?? 24, capo);
 }
 
 function hitFor(node: Node, unpitched: Node, head: Hit["head"], context: Context): { midi: number; id?: string } {
@@ -115,12 +128,17 @@ export function readPitch(node: Node, context: Context): Pick<Note, "midi" | "hi
   }
   const accidental = value(node, "accidental");
   if (accidental) {
+    const attributes = child(node, "accidental")!.attrs;
+    if (["parentheses", "bracket", "cautionary", "editorial"].some(key => attributes[key] === "yes")) {
+      context.warn("Acidente com apresentação especial. Confira a grafia.");
+    }
     const name = lookup(accidentalNames, accidental);
     if (name) partial.accidental = name;
     else context.warn("Acidente gráfico sem equivalente.");
   }
   const stem = value(node, "stem");
   if (stem === "up" || stem === "down") partial.stem = stem;
+  else if (stem) context.warn("Haste sem equivalente. Confira a direção e a visibilidade.");
   const drum = child(node, "unpitched");
   if (drum) {
     const hit = hitFor(node, drum, partial.head ?? "normal", context);
@@ -168,10 +186,26 @@ function startsTie(node: Node) {
 }
 
 function rememberTie(node: Node, tone: Note, context: Context) {
-  if (!startsTie(node)) return;
-  const pitches = context.ties.get(tone.id) ?? new Set<number>();
-  pitches.add(tone.midi);
-  context.ties.set(tone.id, pitches);
+  const played = all(node, "tie");
+  const printed = all(node, "notations").flatMap(group => all(group, "tied"));
+  if (!played.length && !printed.length) return;
+  if (played.some(item => item.attrs["time-only"])) {
+    context.warn("Ligadura restrita a certas passagens. Confira o ataque em cada repetição.");
+  }
+  if (printed.some(item => item.attrs.type === "let-ring")) {
+    context.warn("Ressonância livre sem equivalente de execução. Confira a duração.");
+  }
+  if (!played.length && printed.some(item => item.attrs.type !== "let-ring")) {
+    context.warn("Ligadura indicada apenas na grafia. Confira os ataques na cópia.");
+  }
+  const stop = played.some(item => item.attrs.type === "stop") ||
+    printed.some(item => item.attrs.type === "stop" || item.attrs.type === "continue");
+  for (const map of [startsTie(node) && context.ties, stop && context.stops]) {
+    if (!map) continue;
+    const pitches = map.get(tone.id) ?? new Set<number>();
+    pitches.add(tone.midi);
+    map.set(tone.id, pitches);
+  }
 }
 
 export function chordTone(node: Node, base: Note, context: Context) {

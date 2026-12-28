@@ -393,7 +393,7 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
   proof.finish(bars, extent);
 }
 
-function checkLinks(staff: Staff, { slurs, ties }: Pick<Context, "slurs" | "ties">, warn: (index: number, message: string) => void) {
+function checkLinks(staff: Staff, { slurs, ties, stops }: Pick<Context, "slurs" | "ties" | "stops">, warn: (index: number, message: string) => void) {
   for (const [index, bar] of staff.measures.entries()) {
     for (const [v, voice] of bar.voices.entries()) {
       for (const [j, event] of voice.events.entries()) {
@@ -408,6 +408,10 @@ function checkLinks(staff: Staff, { slurs, ties }: Pick<Context, "slurs" | "ties
         if (endpoints?.stop && (!previous || slurs.get(previous.id)?.start !== endpoints.stop)) {
           warn(index, "Fim de ligadura sem início na nota anterior.");
         }
+        const ends = stops.get(event.id);
+        if (ends && [...ends].some(midi => !previous || !ties.get(previous.id)?.has(midi))) {
+          warn(index, "Fim de ligadura de duração sem início na nota anterior.");
+        }
         const tied = ties.get(event.id);
         if (!tied || event.kind !== "note") continue;
         const target = next?.kind === "note" ? [next.midi, ...(next.extra ?? [])] : [];
@@ -417,6 +421,8 @@ function checkLinks(staff: Staff, { slurs, ties }: Pick<Context, "slurs" | "ties
         if (!common.length) warn(index, "Ligadura sem destino compatível na mesma voz.");
         else if (common.length !== tied.size || common.some(midi => !tied.has(midi))) {
           warn(index, "Ligadura parcial de acorde sem equivalente. Confira os ataques.");
+        } else if (!next || common.some(midi => !stops.get(next.id)?.has(midi))) {
+          warn(index, "Ligadura de duração sem fim na nota seguinte. O ataque foi mantido.");
         } else mark(event, "tie");
       }
     }
@@ -452,6 +458,9 @@ function convert(root: Node, reference?: Partial<Counts>) {
   const reviews: PartReview[] = [];
   source.measures = sourceParts[0]!.measures.length;
   const messages = warnings();
+  if (child(required(root, "part-list"), "part-group")) {
+    messages.add("Confira os grupos de partes, as chaves e os colchetes na grade.");
+  }
   const work = child(root, "work");
   const title = (work && value(work, "work-title")) || value(root, "movement-title") || "Partitura importada";
   const project: Project = {
@@ -468,7 +477,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
     return "xml-" + serial;
   };
   for (const [partIndex, { meta, measures }] of sourceParts.entries()) {
-    const instrument = readInstrument(meta, id());
+    const instrument = readInstrument(meta, id(), messages.add);
     const { profile } = instrument;
     const review = partReview(profile.name, measures.length);
     reviews.push(review);
@@ -477,7 +486,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
     const count = integer((attrs && value(attrs, "staves")) ?? "1", 1, 4, "pautas");
     const staves: Staff[] = Array.from({ length: count }, () => ({ measures: [], voices: new Map() }));
     const state: State = { meter: [4, 4], nextNumber: 1, divisions: 1, staves };
-    const links: Pick<Context, "slurs" | "ties"> = { slurs: new Map(), ties: new Map() };
+    const links: Pick<Context, "slurs" | "ties" | "stops"> = { slurs: new Map(), ties: new Map(), stops: new Map() };
     if (count === 2) profile.grand = true;
     const part: Part = { id: id(), instrumentId: profile.id, measures: staves[0]!.measures };
     if (count > 1) part.staves = staves.slice(1).map(staff => ({ id: id(), measures: staff.measures }));
