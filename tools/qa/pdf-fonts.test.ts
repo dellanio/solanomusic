@@ -75,16 +75,16 @@ test("SM-61 a página A4 usa as três fontes TTF inteiras e mantém Bravura em c
 });
 
 test("SM-61 rejeita uma TTF trocada mesmo que contenha os caracteres pedidos", async () => {
-  await expect(writePdf("Controle", [sample()], { ...resources, title: resources.subtitle }))
+  await expect(writePdf("Controle", [sample()], { ...resources, title: resources.subtitle }).then(file => file.length))
     .rejects.toThrow(/fonte|integridade/i);
 });
 
 test("SM-61 recusa Bravura divergente e conserva o diagnóstico de glifo ausente", async () => {
   const altered = resources.music.slice();
   altered[altered.length - 1] ^= 1;
-  await expect(writePdf("Controle", [sample()], { ...resources, music: altered }))
+  await expect(writePdf("Controle", [sample()], { ...resources, music: altered }).then(file => file.length))
     .rejects.toThrow(/fonte|integridade|Bravura/i);
   const page = sample();
   page.items.push({ type: "text", font: "music", x: 40, y: 380, size: 15, value: "\u0378" });
-  await expect(writePdf("Controle", [sample(), page], resources)).rejects.toThrow(/0378.*página 2/i);
+  await expect(writePdf("Controle", [sample(), page], resources).then(file => file.length)).rejects.toThrow(/0378.*página 2/i);
 });
