@@ -347,6 +347,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const { stop, togglePlay, sounding } = player;
   const delivery=useDelivery(account,notify);
   function open(which: Panel | null) {
+    // O sistema que abriu o diálogo pode ser substituído ao girar a tela.
+    if (which && document.activeElement?.matches(".staff")) focusCursor.current=true;
     setIssue("");
     if (which !== "import") setSource(null);
     if (which!=="span") setSpan(null);
@@ -622,11 +624,20 @@ export function App({ account, interrupted }: { account: Account | null; interru
   // diálogo antes de devolver o teclado ao ponto de leitura.
   useLayoutEffect(()=>{
     if (!focusCursor.current || panel || printing) return;
-    focusCursor.current=false;
-    const line=workspace.current?.querySelector(".staff-selection line");
-    line?.closest<HTMLElement>(".staff")?.focus({preventScroll:true});
-    line?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
-  },[pos,panel,printing,palette,second]);
+    let disposed=false;
+    const origin=document.activeElement;
+    const restore=()=>{
+      if (disposed) return;
+      focusCursor.current=false;
+      if (document.activeElement!==origin && document.activeElement!==document.body) return;
+      const line=workspace.current?.querySelector(".staff-selection line");
+      line?.closest<HTMLElement>(".staff")?.focus({preventScroll:true});
+      line?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+    };
+    if (document.fonts.status==="loaded") restore();
+    else void document.fonts.ready.then(restore);
+    return ()=>{disposed=true;};
+  },[pos,panel,printing,palette,second,width]);
   useEffect(() => {
     const beginPrint = () => flushSync(() => setPrinting(true));
     const endPrint = () => setPrinting(false);
@@ -634,6 +645,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
     window.addEventListener("afterprint", endPrint);
     const size = () => {
       const active=document.activeElement;
+      if (innerWidth!==width && active?.matches(".staff") && active.querySelector(".staff-selection line"))
+        focusCursor.current=true;
       const other=active?.closest<HTMLElement>('[data-palette="secondary"]');
       if (innerWidth<=920 && other && !other.hidden) {
         const tab=other.dataset.tab ?? "Notas";
@@ -649,7 +662,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       window.removeEventListener("beforeprint", beginPrint);
       window.removeEventListener("afterprint", endPrint);
     };
-  }, []);
+  }, [width]);
   useLayoutEffect(() => {
     const space=workspace.current;
     if(printing || !space) return;
@@ -1143,7 +1156,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
           recent={recent}
           onClearRecent={() => setRecent([])}
           onCommand={(cmd) => choose(cmd)}
-          onClose={() => setSecond(false)}
+          onClose={() => {
+            setSecond(false);
+            workspace.current?.parentElement?.querySelector<HTMLButtonElement>(".more-palette")?.focus();
+          }}
           searchRequest={0}
         />
       )}
