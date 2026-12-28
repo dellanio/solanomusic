@@ -27,8 +27,10 @@ export function ChangePreview({p,id,current,next,keep}:Props) {
       {r.sampleChord && <p>Cifras ajustadas · {r.chords}. {r.sampleChord.before} → {r.sampleChord.after}</p>}
       {r.reviews>0 && <p>Confira cifras ou diagramas em {r.reviews} {r.reviews===1 ? "nota" : "notas"}. O texto livre é preservado.</p>}
       {r.linkedPlayers+r.ties>0 && <p>Vínculos preservados · músicos {r.linkedPlayers} · ligaduras {r.ties}.</p>}
-      {r.firstRange && <p>Fora da extensão sugerida · {r.warning}. Fora da extensão absoluta · {r.outside}.
-        {" "}Confira {displayPitch(r.firstRange.pitch,next,"concert")} no compasso {r.firstRange.measure}.</p>}
+      {r.firstRange && <p>
+        {r.warning>0 && <>Fora da extensão sugerida, dentro da absoluta · {r.warning}. </>}
+        {r.outside>0 && <>Fora da extensão absoluta · {r.outside}. </>}
+        Confira {displayPitch(r.firstRange.pitch,next,"concert")} no compasso {r.firstRange.measure}.</p>}
       {r.tabs>0 && <p>Posições disponíveis na nova TAB · {r.tabs}.</p>}
       {r.firstMissing && <p>Alturas sem posição na TAB · {r.missingTabs}. Confira
         {" "}{displayPitch(r.firstMissing.pitch,next,"concert")} no compasso {r.firstMissing.measure}.</p>}

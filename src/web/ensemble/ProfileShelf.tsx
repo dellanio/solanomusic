@@ -52,9 +52,16 @@ export function ProfileShelf({owner,current,profiles,update}:Props) {
     {!profileStoreKey(owner) ? <p>Use um aparelho de confiança para guardar perfis pessoais.</p> :
       profiles.error ? <p role="alert">{profiles.error}</p> : <>
       <p className="helper">Salve uma cópia de {current.name}, com a afinação e o mapa atuais.
-        {owner ? " Disponível nesta conta e neste aparelho." : " Disponível na edição local deste navegador."}</p>
+        {owner ? " A cópia fica neste navegador para esta conta, mesmo após sair." :
+          " Quem usar a edição local neste navegador poderá ver os perfis."}
+        {" "}Limpar os dados do site apaga o cadastro.</p>
       <label>Nome do perfil<input maxLength={80} autoComplete="off" value={name}
-        onChange={e=>{clear();setName(e.target.value);}}/></label>
+        onChange={e=>{clear();setName(e.target.value);}}
+        onKeyDown={e=>{
+          if (e.key!=="Enter" || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          if (!e.repeat) save();
+        }}/></label>
       <button type="button" className="outline" onClick={save}>Salvar perfil atual</button>
       {item && <>
         <label>Perfis salvos<select value={item.id} onChange={e=>{clear();setSelected(e.target.value);}}>

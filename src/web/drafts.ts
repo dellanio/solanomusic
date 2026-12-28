@@ -268,16 +268,21 @@ export class DraftStore {
   }
 
   private eraseModels() {
-    try {
-      globalThis.localStorage?.removeItem("solano:formacoes:conta:" + this.uid);
-      return true;
-    } catch {
-      return false;
+    let removed = true;
+    // Remover pelas chaves do dono, sem abrir nem interpretar dados locais.
+    // Uma falha em uma coleção não deve poupar a outra.
+    for (const name of ["formacoes", "perfis"]) {
+      try {
+        globalThis.localStorage?.removeItem("solano:" + name + ":conta:" + this.uid);
+      } catch {
+        removed = false;
+      }
     }
+    return removed;
   }
 
   releaseSharedModels() {
-    if (!this.trusted) this.eraseModels();
+    return this.trusted || this.eraseModels();
   }
 
   // Uso exclusivo do encerramento confirmado. O índice inclui também uma
@@ -288,7 +293,7 @@ export class DraftStore {
       this.observed.clear();
       const modelsRemoved = this.eraseModels();
       const checkModels = () => {
-        if (!modelsRemoved) throw new Error("Limpe os dados deste site para remover os modelos locais.");
+        if (!modelsRemoved) throw new Error("Limpe os dados deste site para remover os perfis e modelos locais.");
       };
       if (!globalThis.indexedDB) return checkModels();
       const db = await openDatabase();
