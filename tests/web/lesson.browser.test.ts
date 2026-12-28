@@ -48,6 +48,12 @@ test("SM-35 · interrompe a transferência do editor, recusa sessão injetada e 
       for (const [width, height] of [[360, 800], [1440, 900]] as const) {
         await page.setViewportSize({ width, height });
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        if (state === "preparo") {
+          expect(await anchor.evaluate(el => el === document.activeElement)).toBe(true);
+          const bottom = await anchor.evaluate(el => el.getBoundingClientRect().bottom);
+          const top = await page.locator(".lib-body fieldset").first().evaluate(el => el.getBoundingClientRect().top);
+          expect(top - bottom).toBeGreaterThanOrEqual(8);
+        }
         await anchor.scrollIntoViewIfNeeded();
         const dimensions = await page.locator("dialog, .library-panel, .lib-body")
           .evaluateAll(elements => elements.map(el => el.scrollWidth <= el.clientWidth + 1));
@@ -65,9 +71,10 @@ test("SM-35 · interrompe a transferência do editor, recusa sessão injetada e 
     expect(downloads).toEqual([]);
     expect(await page.locator(".lib-body .success-message").count()).toBe(0);
     await capture("preparo");
-    await button("Cancelar preparo").click();
+    await page.keyboard.press("Enter");
     release();
     await page.getByText(/preparo cancelado/i).waitFor();
+    await expect.poll(() => prepare.evaluate(el => el === document.activeElement)).toBe(true);
     await prepare.click();
     await page.locator(".lib-body [role=alert]").filter({ hasText: /editor|rede/i }).first().waitFor();
     expect(downloads).toEqual([]);
