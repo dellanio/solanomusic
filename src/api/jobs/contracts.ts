@@ -15,6 +15,8 @@ export type ExportRequest = {
   parts: string[];
   options: {
     linear?: boolean;
+    startMeasure?: number;
+    endMeasure?: number;
     view?: "concert" | "written";
     allowSubstitutes?: boolean;
     mix?: Mix;
@@ -61,6 +63,8 @@ const input = z.object({
   parts: z.array(identifier).max(64).default([]),
   options: z.object({
     linear: z.boolean().optional(),
+    startMeasure: z.number().int().nonnegative().safe().optional(),
+    endMeasure: z.number().int().nonnegative().safe().optional(),
     view: z.enum(["concert", "written"]).optional(),
     allowSubstitutes: z.boolean().optional(),
     mix: z.record(identifier.refine(key => key !== "__proto__"), strip).optional(),
@@ -95,6 +99,16 @@ export function validateScope(project: Project, request: ExportRequest) {
       throw new ApiError(422, "A mistura contém uma parte ou um instrumento ausente na revisão.");
     }
   }
+  const { startMeasure, endMeasure } = request.options;
+  if (startMeasure !== undefined || endMeasure !== undefined) {
+    const last = project.score.parts[0]!.measures.length - 1;
+    if (request.format !== "midi" && request.format !== "mp3") {
+      throw new ApiError(422, "A seleção de compassos exige MIDI ou MP3.");
+    }
+    if ((startMeasure ?? 0) > (endMeasure ?? last) || (endMeasure ?? last) > last) {
+      throw new ApiError(422, "Confira o primeiro e o último compasso do trecho nesta revisão.");
+    }
+  }
   if (request.format === "solano" && request.parts.length) {
     throw new ApiError(422, "O projeto editável reúne todas as partes da revisão.");
   }
@@ -103,7 +117,12 @@ export function validateScope(project: Project, request: ExportRequest) {
 export const defaults: Partial<Record<Format, Renderer>> = {
   solano: project => writeProject(project),
   midi(project, request) {
-    const options = { linear: request.options.linear ?? false, parts: request.parts };
+    const { startMeasure, endMeasure, linear = false } = request.options;
+    const options = {
+      linear, parts: request.parts,
+      ...(startMeasure === undefined ? {} : { startMeasure }),
+      ...(endMeasure === undefined ? {} : { endMeasure }),
+    };
     return midiBytes(project, options);
   },
 };
