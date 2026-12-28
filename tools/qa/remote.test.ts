@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { summarizeRemote } from "./remote-stats";
 
 const raw = () => Array.from({ length: 30 }, (_, i) => ({
   run: i + 1, scenario: "auto-cold", base: 1, sentBase: 1, receipt: 2, confirmed: 2, recovered: 2,
@@ -6,11 +7,7 @@ const raw = () => Array.from({ length: 30 }, (_, i) => ({
   posts: 1, status: 200, requestBytes: 56000, networkApplied: true, sameContent: true, draftAck: true,
 }));
 
-// Tempos brutos não distinguem uma confirmação de uma edição ainda pendente.
-const measurement = import.meta.glob<{ summarizeRemote: (samples: ReturnType<typeof raw>, scenario: string) => unknown }>(
-  "./remote-stats.ts", { eager: true },
-)["./remote-stats.ts"];
-const summary = (rows: ReturnType<typeof raw>) => measurement?.summarizeRemote(rows, "auto-cold") ?? { rows };
+const summary = (rows: ReturnType<typeof raw>) => summarizeRemote(rows, "auto-cold");
 
 test("SM-58 cronometra da edição à confirmação, separando envio, recibo e leitura posterior", () => {
   const rows = raw();
