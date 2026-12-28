@@ -1,4 +1,5 @@
 import { type Project, parseProject } from "./archive";
+import { exercises } from "./exercises";
 import { type ChordSpelling, transposeChord, transposeHarmony } from "./harmony";
 import { checkRange, type Instrument } from "./instruments/profile";
 import { chordTabs } from "./instruments/tab";
@@ -114,10 +115,17 @@ function tracks(p: Project, partId?: string) {
   return { pitched, skipped: parts.length - pitched.length };
 }
 
-function activeKey(staff: Staff, index: number) {
+// Os IDs das divisões da folha pertencem à primeira pauta. Todas as demais
+// pautas, inclusive as de uma parte isolada, usam os mesmos índices de coluna.
+function keyStarts(p: Project) {
+  return new Set(exercises(p).map(block => block.first));
+}
+
+function activeKey(staff: Staff, index: number, starts: Set<number>) {
   for (let i = index; i >= 0; i--) {
     const key = staff.measures[i]?.key;
     if (key) return key;
+    if (starts.has(i)) break;
   }
   return "C";
 }
@@ -127,7 +135,7 @@ export function transposeReference(p: Project, partId?: string, start = 0) {
   const part = tracks(p, partId).pitched[0]!.part;
   if (!Number.isInteger(start) || start < 0 || start >= part.measures.length)
     throw new Error("Confira o compasso inicial.");
-  return activeKey(part, start);
+  return activeKey(part, start, keyStarts(p));
 }
 
 function checkBoundary(staff: Staff, index: number) {
@@ -210,7 +218,8 @@ function processScore(p: Project, options: Transposition, apply: boolean): Trans
     throw new Error("Confira os compassos inicial e final do trecho.");
   const spelling = options.spelling ?? "auto";
   if (!["auto", "sharp", "flat"].includes(spelling)) throw new Error("Escolha a grafia das notas.");
-  const sourceKey = activeKey(staff, start);
+  const starts = keyStarts(p);
+  const sourceKey = activeKey(staff, start, starts);
   const semitones = interval(sourceKey, options);
   function nextKey(key: string) {
     if (options.keys === false) return key;
@@ -226,12 +235,13 @@ function processScore(p: Project, options: Transposition, apply: boolean): Trans
     for (const line of [part, ...(part.staves ?? [])]) {
       checkBoundary(line, start);
       checkBoundary(line, end + 1);
-      let before = activeKey(line, start);
+      let before = activeKey(line, start, starts);
       let after = nextKey(before);
       for (let i = start; i <= end; i++) {
         const bar = line.measures[i]!;
-        if (i === start || bar.key) {
-          before = bar.key ?? before;
+        const first = starts.has(i);
+        if (i === start || first || bar.key) {
+          before = bar.key ?? (first ? "C" : before);
           after = nextKey(before);
           if (after !== before) {
             summary.keys++;
@@ -248,7 +258,7 @@ function processScore(p: Project, options: Transposition, apply: boolean): Trans
       }
       // Um trecho pode encerrar no meio da vigência de uma armadura.
       const next = line.measures[end + 1];
-      if (apply && after !== before && next && !next.key) next.key = before;
+      if (apply && after !== before && next && !next.key && !starts.has(end + 1)) next.key = before;
     }
   }
   if (!summary.notes && !summary.keys) throw new Error("O trecho não contém notas ou armaduras a transpor.");
