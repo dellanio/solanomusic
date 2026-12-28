@@ -3,6 +3,7 @@ import type { Locator, Page } from "playwright-core";
 import { expect, test } from "vitest";
 import { createScore, writeAt } from "../../src/web/music";
 import { button, current, scene } from "./accessible";
+import { openStored, reloadStored } from "./stored-project";
 
 async function revision(page:Page,id:string,value:number) {
   await page.waitForFunction(({id,value})=>{
@@ -30,13 +31,7 @@ test("SM-50 · a cabeça do piano na outra pauta seleciona a nota original pelo 
   const right=upper.measures[0]!.voices[0]!, left=lower.measures[0]!.voices[0]!;
   const id=writeAt(right,[0,1],[1,4],60);
   const other=writeAt(left,[0,1],[1,4],43);
-  await page.addInitScript(project=>{
-    const key="solano:obra:"+project.score.id;
-    if (localStorage.getItem(key)) return;
-    localStorage.setItem(key,JSON.stringify({project,updated:Date.now()}));
-    localStorage.setItem("solano:atual",project.score.id);
-  },p);
-  await page.reload();
+  await openStored(page,p);
   const row=(staff:string)=>page.locator('[data-staff="'+staff+'"]');
   const event=(key:string)=>'[data-event-id="'+key+'"]';
   const origin=row(upper.id).locator(event(id));
@@ -84,4 +79,10 @@ test("SM-50 · a cabeça do piano na outra pauta seleciona a nota original pelo 
   expect(await revision(page,before.score.id,before.score.revision+1)).toEqual(changed);
   await target.waitFor();
   expect(await page.locator(event(id)).count()).toBe(1);
+  await reloadStored(page,before.score.id);
+  await target.waitFor();
+  expect(await current(page)).toEqual(changed);
+  expect(await page.locator(event(id)).count()).toBe(1);
+  expect(await origin.count()).toBe(0);
+  expect(await step(target)).toBeCloseTo(10,2);
 }),40000);

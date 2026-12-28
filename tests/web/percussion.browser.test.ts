@@ -5,15 +5,10 @@ import { type Project } from "../../src/core/archive";
 import { setHit } from "../../src/core/instruments/kit";
 import { createScore, writeAt } from "../../src/web/music";
 import { button, check, current, dialog, scene } from "./accessible";
+import { openStored, reloadStored } from "./stored-project";
 
 async function open(page: Page, project: Project) {
-  await page.addInitScript(p=>{
-    const key="solano:obra:"+p.score.id;
-    if (localStorage.getItem(key)) return;
-    localStorage.setItem(key,JSON.stringify({project:p,updated:Date.now()}));
-    localStorage.setItem("solano:atual",p.score.id);
-  },project);
-  await page.reload();
+  await openStored(page,project);
   await page.locator(".staff svg").first().waitFor();
   const before=await current(page);
   expect(before.score.id).toBe(project.score.id);
@@ -83,7 +78,7 @@ test("SM-38 · legenda, pré-escuta e edição isolada da bateria em 360 px",()=
   });
   const event=part.measures[0]!.voices[0]!.events[0]!;
   expect(event).toEqual({...before.score.parts[0]!.measures[0]!.voices[0]!.events[0],head:"SQ",midi:55});
-  await page.reload();
+  await reloadStored(page,after.score.id);
   await page.locator('.staff [data-event-id="'+event.id+'"]').first().waitFor({state:"attached"});
   await button(page,"Mapa de percussão").click();
   expect(await legend.innerText()).toContain("Chimbal de ensaio");
@@ -125,4 +120,7 @@ test("M09 · cria a primeira técnica de uma linha sem escrever e depois insere 
   expect(voices.flatMap(v=>v.events.filter(e=>e.kind==="note"))).toHaveLength(1);
   await page.keyboard.press("Control+z");
   expect(await saved(page,before,1)).toEqual(savedMap);
+  await reloadStored(page,before.score.id);
+  await page.locator(".staff svg").first().waitFor();
+  expect(await current(page)).toEqual(savedMap);
 }),35000);

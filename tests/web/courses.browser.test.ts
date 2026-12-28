@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect, test } from "vitest";
 import { createScore, writeAt } from "../../src/web/music";
 import { button, check, current, dialog, scene } from "./accessible";
+import { openStored, reloadStored } from "./stored-project";
 
 test("SM-37 · um par em oitavas conserva a nota e uma única linha de TAB por ordem em 360 px",()=>scene(async page=>{
   const p=createScore("Ordens","guitar",1);
@@ -10,13 +11,7 @@ test("SM-37 · um par em oitavas conserva a nota e uma única linha de TAB por o
   const note=voice.events[0]!;
   if (note.kind!=="note") throw new Error("A amostra precisa de uma nota.");
   note.tab={string:6,fret:3};
-  await page.addInitScript(p=>{
-    const key="solano:obra:"+p.score.id;
-    if (localStorage.getItem(key)) return;
-    localStorage.setItem(key,JSON.stringify({project:p,updated:Date.now()}));
-    localStorage.setItem("solano:atual",p.score.id);
-  },p);
-  await page.reload();
+  await openStored(page,p);
   const tab=page.locator('.staff [data-tab-event="'+note.id+'"]');
   await tab.first().waitFor({state:"attached"});
   const before=await current(page);
@@ -41,7 +36,7 @@ test("SM-37 · um par em oitavas conserva a nota e uma única linha de TAB por o
   const after=await current(page);
   expect(after.score.parts[0]!.measures).toEqual(before.score.parts[0]!.measures);
   expect(after.instruments[0]!.pairs).toEqual([null,null,null,null,null,12]);
-  await page.reload();
+  await reloadStored(page,after.score.id);
   await tab.first().waitFor({state:"attached"});
   expect(await tab.allTextContents()).toEqual(["3"]);
   await button(page,"Afinação e TAB").click();
