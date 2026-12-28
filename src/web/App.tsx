@@ -1142,7 +1142,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             onOpen={open}/>}
           {panel==="tuning" && <CourseTuning p={p} id={part.id} pos={pos}/>}
           {panel==="hit" && <Percussion p={p} partId={part.id} onSound={previewTone}/>}
-          {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids}
+          {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids} onIsolate={player.pause}
             onJump={index=>{open(null);jump(staff.id,index,voice,[0,1]);}}/>}
           {panel==="tuplet" && <TupletFields bar={printedNumber} voice={voice+1}/>}
           {panel==="events" && <EventInspector p={p} pos={pos} go={(target,edit)=>{
