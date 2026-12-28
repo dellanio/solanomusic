@@ -180,6 +180,77 @@ def timeline(doc):
     return parts
 
 
+def part_review(name, doc, samples, expected):
+    require({r["filename"] for r in samples} == {name + ".musicxml", name + ".mxl"}, "Falta um dos formatos")
+    reference = samples[0]["report"]["parts"]
+    require(len(reference) == len(expected), "Número de fichas por parte")
+    for sample in samples:
+        require(sample["report"]["parts"] == reference, "Relatórios diferentes em XML e MXL")
+        warnings = " ".join(sample["warnings"]).lower()
+        if name in {"cordas", "diagrama"}:
+            require("capotraste" in warnings and "transposição" in warnings, "Sem aviso da TAB")
+        if name == "andamento":
+            require("gradual" in warnings and "de uma vez" in warnings, "Sem aviso da curva de andamento")
+        if name == "cruzamento":
+            require("troca de pauta" in warnings and "identificadores" in warnings, "Sem aviso da mão de origem")
+
+    for number, (part, bars, report) in enumerate(zip(doc.findall("part"), expected, reference), 1):
+        events = [event for bar in bars for event in bar]
+        counts = {
+            "parts": 1, "measures": len(bars), "voices": len({e[0] for e in events}),
+            "notes": sum(e[2] > 0 and e[3] is not None for e in events),
+            "rests": sum(e[3] is None for e in events),
+            "grace": sum(e[2] == 0 for e in events),
+            "tabs": len(part.xpath(".//technical[string and fret]")),
+            "percussion": len(part.xpath(".//note[unpitched and not(grace)]")),
+            "chords": len(part.xpath(".//harmony")), "lyrics": len(part.xpath(".//lyric")),
+            "dynamics": len(part.xpath(".//dynamics/*")), "ties": len(part.xpath('.//tie[@type="start"]')),
+        }
+        require(counts == report["source"] == report["result"], f"Contagens da parte {number}")
+        require(not report["issues"] and not report["omitted"], f"Alterações na parte {number}")
+        checked = {
+            "anchors": len(events), "durations": len(events) - counts["grace"],
+            "pitches": len(events) - counts["rests"], "measureLengths": len(bars),
+        }
+        for label, target in checked.items():
+            require(report["checks"][label] == {"checked": target, "changed": 0},
+                    f"{label} na parte {number}")
+        directions = report["checks"]["directions"]
+        require(not directions["changed"] and directions["checked"] >= counts["chords"] + counts["dynamics"],
+                f"Âncoras de indicação na parte {number}")
+    print("SM_XML PARTES", name, len(reference), "XML e MXL", flush=True)
+
+
+def negative_controls(schemas):
+    reports = json.loads((OUT / "diferencas.json").read_text(encoding="utf-8"))
+    results = {}
+    for name in ("deslocamento", "ligadura"):
+        raw, packed = ((OUT / (name + "." + ext)).read_bytes() for ext in ("musicxml", "mxl"))
+        doc = parse(raw)
+        schemas["musicxml"].assertValid(doc)
+        check_package(packed, raw, schemas["container"])
+        samples = [item for item in reports if item["filename"].startswith(name + ".")]
+        require({item["filename"] for item in samples} == {name + ".musicxml", name + ".mxl"}, "Formato ausente")
+        require(len(samples) == 2 and samples[0]["report"] == samples[1]["report"], "Divergência no relatório")
+        report = samples[0]["report"]
+        if name == "deslocamento":
+            require(report["source"] == report["result"] and not report["losses"], "Contagem mudou no deslocamento")
+            issues = report["parts"][0]["issues"]
+            require(issues == [{"kind": "anchors", "staff": 1, "voice": 1, "measure": 2,
+                                "source": "0/1", "result": "1/4"}], "Faltou localizar a âncora deslocada")
+        if name == "ligadura":
+            require(report["source"]["ties"] == 1 and report["result"]["ties"] == 0 and report["losses"],
+                    "A ligadura sem fim suprimiu um ataque ou ficou sem alerta")
+        require(any("c. 2" in text for text in report["warnings"]), "Faltou identificar o compasso")
+        for sample in samples:
+            reopened = sample["reopened"]
+            require(report["result"] == reopened["result"] and not reopened["losses"] and
+                    not reopened["parts"][0]["issues"], "Nova alteração após reexportar")
+        results[name] = [item["filename"] for item in samples]
+        print("SM_XML DIFERENÇA", name, results[name], flush=True)
+    return results
+
+
 def notation(name, doc):
     q = doc.xpath
     if name == "forma":
@@ -425,6 +496,7 @@ def audit():
         if name in ("forma", "andamento"):
             check("nativeMidi", lambda: record.update(midi=check_native_midi(name)))
         samples = [r for r in reloaded if r["filename"] in (xml.name, mxl.name)]
+        check("partReview", lambda: part_review(name, doc, samples, expected))
         check("roundTrip", lambda: require(len(samples) == 2 and all(
             not r["report"]["losses"] and r["report"]["result"] == r["expected"] for r in samples
         ), "Perdas na reabertura"))
@@ -465,6 +537,13 @@ def audit():
                         and data["tempos"] == [[0, 500000], [4 * data["ppq"], 750000]])
                 require(tab or step, "Diferença inesperada no Verovio")
         check("reader", reader)
+
+    try:
+        result["negativeControls"] = negative_controls(schemas)
+    except Exception as exc:
+        failures.append(str(exc))
+        result["negativeError"] = str(exc)
+        print("SM_XML ERRO CONTROLES", exc, flush=True)
 
     def compare_tab():
         probes = tab_probes(schemas)

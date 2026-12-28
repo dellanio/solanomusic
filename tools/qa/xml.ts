@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { strToU8, zipSync } from "fflate";
+import { attributes, manifest, measure, rest, score } from "../../tests/workers/xml/samples";
 import { midiBytes } from "../../src/core/play/midi";
 import { timing } from "../../src/core/play/timeline";
 import { countProject } from "../../src/workers/import/diff";
@@ -82,6 +84,33 @@ for (const [name, create] of Object.entries({ ...controls, diagrama: diagram, qu
   }
 }
 writeFileSync(directory + "/reabertura.json", JSON.stringify(checks, null, 2) + "\n");
+
+// Controles negativos separados dos onze percursos compatíveis. O primeiro
+// conserva as contagens, o segundo elimina uma ligação incompleta.
+const head = "<pitch><step>C</step><octave>4</octave></pitch>";
+const half = "<note>" + head + "<duration>12</duration>";
+const anomalous = {
+  deslocamento: "<note><grace/>" + head + "</note><forward><duration>6</duration></forward>" +
+    "<note>" + head + "<duration>18</duration></note>",
+  ligadura: half + '<tie type="start"/></note>' + half + "</note>",
+};
+const deviations = [];
+for (const [name, body] of Object.entries(anomalous)) {
+  const raw = score(measure(attributes + rest) + measure(body, 2));
+  const packed = zipSync({
+    mimetype: [strToU8("application/vnd.recordare.musicxml"), { level: 0 }],
+    "META-INF/container.xml": manifest("score.musicxml"),
+    "score.musicxml": raw,
+  }, { mtime: new Date(2000, 0, 1) });
+  for (const bytes of [raw, packed]) {
+    const { format, project, report } = readXml(bytes);
+    const copy = readXml(writeXml(project, format).bytes);
+    const filename = name + "." + format;
+    writeFileSync(directory + "/" + filename, bytes);
+    deviations.push({ filename, report, reopened: copy.report });
+  }
+}
+writeFileSync(directory + "/diferencas.json", JSON.stringify(deviations, null, 2) + "\n");
 
 // Variar somente o capotraste e o intervalo escrito da mesma digitação.
 // São outros três controles locais, independentes da leitura do Verovio.
