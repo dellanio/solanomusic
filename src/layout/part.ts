@@ -63,7 +63,11 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
     const offset = p.layouts.view === "written" ? instrument.writtenOffset : 0;
     let clef: Measure["clef"] = instrument.clef ?? "treble";
     let key = "C";
-    const measures = staff.measures.map(m => {
+    const measures = staff.measures.map((m,index) => {
+      if (ids.has(main[index]!.id)) {
+        clef=staff.id===owner.id ? instrument.clef??"treble" : "bass";
+        key="C";
+      }
       clef = m.clef ?? clef;
       key = m.key ?? key;
       const written = instrument.percussion ? "C" : keyFor(key,offset);

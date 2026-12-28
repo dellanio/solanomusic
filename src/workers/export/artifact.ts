@@ -1,6 +1,6 @@
 import { zipSync } from "fflate";
 import { writeProject, type Project } from "../../core/archive";
-import { mapStaffs } from "../../core/model";
+import { exercises, isolateExercise } from "../../core/exercises";
 import { midiBytes } from "../../core/play/midi";
 import { playbackRoute } from "../../core/play/route";
 import { playbackWarnings } from "../../core/play/indications";
@@ -13,23 +13,9 @@ import { artifact, type Artifact, type Frozen } from "./frozen";
 export * from "./frozen";
 
 function splitExercises(p: Project):Project[] {
-  const bars=p.score.parts[0]!.measures;
-  const starts=bars.flatMap((bar,i)=>!i || p.layouts.breaks.includes(bar.id)?[i]:[]);
-  if (starts.length>128) throw new Error("Divida a folha em até 128 exercícios por envio.");
-  return starts.map((start,i)=>{
-    const parts=mapStaffs(p.score,staff=>{
-      const first = {...staff.measures[start]!};
-      for (let j=start-1;j>=0 && (!first.clef || !first.key);j--) {
-        const earlier=staff.measures[j]!;
-        if (!first.clef && earlier.clef) first.clef=earlier.clef;
-        if (!first.key && earlier.key) first.key=earlier.key;
-      }
-      return [first,...staff.measures.slice(start+1,starts[i+1]??bars.length)];
-    });
-    const layouts={...p.layouts,breaks:[parts[0]!.measures[0]!.id]};
-    delete layouts.overrides;
-    return {score:{...p.score,parts},instruments:p.instruments,layouts};
-  });
+  const list=exercises(p);
+  if (list.length>128) throw new Error("Divida a folha em até 128 exercícios por envio.");
+  return list.map((_,i)=>isolateExercise(p,i));
 }
 
 export function soundNotes(p:Project,options:PlaybackOptions,mp3=false) {
@@ -61,7 +47,7 @@ export async function renderArtifact(f:Frozen): Promise<Artifact> {
     case "musicxml":
     case "mxl": {
       const current=o.partId?partView(p,o.partId):p;
-      if (current.layouts.breaks.length<2) {
+      if (exercises(current).length<2) {
         const {bytes,warnings}=writeXml(current,o.format);
         return artifact(f,bytes,warnings);
       }

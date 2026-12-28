@@ -1,5 +1,6 @@
 import type { Measure, MusicEvent, Voice } from "../core/model";
 import type { Project } from "../core/archive";
+import { freshMeasures, materializeBlocks } from "../core/exercises";
 import { compare, fraction, subtract, sum, type Fraction } from "../core/time";
 import { insert } from "../core/insert";
 import { partFor, staffs, validateGrid, validateScore, type Staff, type Part } from "../core/model";
@@ -168,6 +169,9 @@ function setGroups(p: Project, staff: Staff, groups: Measure[][]) {
 }
 
 export function reorder(p: Project, from: number, to: number) {
+  const blocks=materializeBlocks(p);
+  if (!blocks[from] || !blocks[to]) throw new Error("Posição inválida.");
+  blocks.splice(to,0,...blocks.splice(from,1));
   for (const {staff,groups} of grouped(p)) {
     if (!groups[from] || !groups[to]) throw new Error("Posição inválida.");
     groups.splice(to, 0, ...groups.splice(from, 1));
@@ -175,31 +179,33 @@ export function reorder(p: Project, from: number, to: number) {
   }
 }
 export function duplicate(p: Project, index: number) {
+  const blocks=materializeBlocks(p);
+  if (!blocks[index]) throw new Error("Exercício inexistente.");
+  if (blocks.length>=128) throw new Error("A folha aceita até 128 exercícios.");
+  blocks.splice(index+1,0,{...blocks[index]!,id:uid()});
   for (const {staff,groups} of grouped(p)) {
-    if (!groups[index]) throw new Error("Exercício inexistente.");
-    const copy = structuredClone(groups[index]);
-    const tuplets = new Map<string, string>();
-    for (const m of copy) {
-      m.id = uid();
-      for (const v of m.voices) {
-        v.id = uid();
-        for (const e of v.events) {
-          e.id = uid();
-          if (e.tuplet) {
-            if (!tuplets.has(e.tuplet)) tuplets.set(e.tuplet, uid());
-            e.tuplet = tuplets.get(e.tuplet)!;
-          }
-        }
-      }
-    }
-    groups.splice(index + 1, 0, copy);
+    groups.splice(index + 1, 0, freshMeasures(groups[index]!));
     setGroups(p, staff, groups);
   }
 }
 
 export function appendExercise(p: Project, activeId: string) {
   const parts = staffs(p.score);
-  for (const staff of parts) staff.measures.push(blank(), blank());
+  const blocks=materializeBlocks(p);
+  if (blocks.length>=128) throw new Error("A folha aceita até 128 exercícios.");
+  if (!parts.some(line=>line.id===activeId)) throw new Error("Pauta indisponível.");
+  const initial=parts[0]!.measures[0]!.id;
+  if (!p.layouts.breaks.includes(initial)) p.layouts.breaks.unshift(initial);
+  for (const staff of parts) {
+    const sample=staff.measures[0]!;
+    for(let i=0;i<2;i++) {
+      const bar=blank([4,4],sample.voices.length);
+      if (i===0) bar.clef=sample.clef??instrumentFor(p,staff.id).clef??"treble";
+      sample.voices.forEach((v,j)=>{if(v.name) bar.voices[j]!.name=v.name;});
+      staff.measures.push(bar);
+    }
+  }
+  blocks.push({id:uid(),title:""});
   p.layouts.breaks.push(parts[0]!.measures.at(-2)!.id);
   return parts.find(s => s.id === activeId)!.measures.at(-2)!.voices[0]!.id;
 }

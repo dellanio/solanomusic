@@ -1,7 +1,8 @@
 import { maxProjectBytes, parseProject, type Project } from "./archive";
 import { mapStaffs, staffs, type Measure, type MusicEvent, type Score, type Staff, type Voice } from "./model";
 import { addPickup, setPickup } from "./pickup";
-import { expandRoute } from "./play/route";
+import { playbackRoute } from "./play/route";
+import { exercises } from "./exercises";
 import { invalidTies } from "./ties";
 import { compare, fraction, subtract, sum, type Fraction } from "./time";
 
@@ -409,6 +410,12 @@ export function previewMeasures(
   const warnings: string[] = [];
   let focus = position;
   let amount = 1;
+  const groups=exercises(p);
+  const owner=groups.find(g=>g.first<=position && g.end>position)!;
+  if (action.kind==="delete" && owner.end-owner.first===1 && groups.length>1)
+    throw new Error("Mantenha ao menos um compasso em cada exercício.");
+  if (action.kind==="move" && (action.to<owner.first || action.to>=owner.end))
+    throw new Error("Não mova um compasso entre exercícios. Copie o trecho como outro exercício.");
 
   if (action.kind === "delete") {
     if (count === 1) throw new Error("Mantenha ao menos um compasso na obra.");
@@ -450,7 +457,7 @@ export function previewMeasures(
     switch (action.kind) {
       case "insert": {
         const extra = Array.from({ length: amount }, () => blank(m));
-        if (!focus) {
+        if (focus===owner.first) {
           if (m.clef) extra[0]!.clef = m.clef;
           if (m.key) extra[0]!.key = m.key;
         }
@@ -505,7 +512,11 @@ export function previewMeasures(
 
   const project = { ...p, score, layouts: adjustLayout(p, score) };
   checkLinks(p.score, score, outgoing);
-  const route = expandRoute(score);
+  if (groups.length>1) {
+    const delta=score.parts[0]!.measures.length-count;
+    project.layouts.breaks=groups.map(g=>score.parts[0]!.measures[g.first+(g.first>owner.first?delta:0)]!.id);
+  }
+  const route = playbackRoute(project,0,false).map(bar=>bar.index);
   parseProject(project);
   const width = score.parts[0]!.measures.length;
   const quantity = (n: number, noun: string) => n + " " + noun + (n === 1 ? "" : "s");
