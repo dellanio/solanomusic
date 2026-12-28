@@ -76,7 +76,10 @@ jobs:
           from pathlib import Path
           from PIL import Image
           for path in sorted(Path("build/qa").glob("*.png")):
-              if path.stem.startswith(("casas-1440","forma-360","ordens-360","percussao-360","pulso-720","regiao-1440","transpor-360","variacao-1440","andamento-", "cifra-", "compassos-", "corda-voz-", "diagrama-", "divisao-", "estrofes-", "letra-", "quintina-", "regiao-1024", "regiao-360", "regiao-768", "clarinete-", "grade-", "flauta-", "folha-", "biblioteca-","privacidade-")) or path.stem in ("exportar", "tab-acorde", "mixer","dueto-768","dueto-1024","dueto-1440","conjunto","importacao-partitura","importacao-midi-360"):
+              # As imagens de todas as provas continuam no artefato. Só emitir no
+              # log as capturas novas ou que ainda precisam de revisão visual.
+              published = Path("docs/qa/telas") / (path.stem + ".jpg")
+              if published.is_file() and path.stem not in ("dueto-360", "dueto-1440"):
                   continue
               with Image.open(path) as source:
                   buf = BytesIO()
