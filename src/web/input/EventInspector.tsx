@@ -106,12 +106,12 @@ export function EventInspector({p,pos,go}:{
   return <div className="event-reader">
     <div className="reader-filters">
       <label>Pauta para leitura
-        <select value={line.id} onChange={a=>navigate(lines.find(s=>s.id===a.target.value)!,index,voice)}>
+        <select aria-label="Pauta para leitura" value={line.id} onChange={a=>navigate(lines.find(s=>s.id===a.target.value)!,index,voice)}>
           {lines.map((s,i)=><option key={s.id} value={s.id}>{i+1}. {staffLabel(p,s)}</option>)}
         </select>
       </label>
       <label>Voz
-        <select value={voice} onChange={a=>navigate(line,index,Number(a.target.value))}>
+        <select aria-label="Voz" value={voice} onChange={a=>navigate(line,index,Number(a.target.value))}>
           {bar.voices.map((v,i)=><option key={v.id} value={i}>{i+1}{v.name?" · "+v.name:""}</option>)}
         </select>
       </label>
