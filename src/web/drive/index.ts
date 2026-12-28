@@ -120,12 +120,13 @@ type Reservation = {
   id?: string; writing?: Promise<DriveItem>;
 };
 
+type ProjectReservation = Reservation & { ordinal: number };
 type ArtifactReservation = Reservation & { name: string; mime: string };
 
 export class DriveClient {
   #grant: Grant | undefined;
   #session = new AbortController();
-  #reservations = new Map<string, Reservation>();
+  #reservations = new Map<string, ProjectReservation>();
   #artifacts = new Map<string, ArtifactReservation>();
 
   readonly #clientId: string;
@@ -441,7 +442,13 @@ export class DriveClient {
     const data = await writeProject(project);
     const digest = await checksum(data);
     grant.signal.throwIfAborted();
-    const slot: Reservation = this.#reservations.get(requestId) ?? { scoreId, revision, checksum: digest };
+    // Um pedido novo para a mesma revisão ganha outro nome. Repetir o pedido
+    // que ficou sem recibo conserva o nome e a reserva da primeira tentativa.
+    const slot: ProjectReservation = this.#reservations.get(requestId) ?? {
+      scoreId, revision, checksum: digest,
+      ordinal: 1 + [...this.#reservations.values()]
+        .filter(other => other.scoreId === scoreId && other.revision === revision).length,
+    };
     if (slot.scoreId !== scoreId || slot.revision !== revision) throw incomplete();
     if (slot.checksum !== digest) throw new DriveChangedError();
     if (slot.writing) return slot.writing;
@@ -461,7 +468,7 @@ export class DriveClient {
     data: Uint8Array,
     title: string,
     requestId: string,
-    slot: Reservation,
+    slot: ProjectReservation,
     previous?: DriveItem,
   ) {
     const { scoreId, revision } = slot;
@@ -502,6 +509,7 @@ export class DriveClient {
         .replace(/[\\/\p{Cc}]/gu, " ")
         .trim()
         .slice(0, 150) || "Partitura") +
+      (slot.ordinal > 1 ? " · cópia " + slot.ordinal : "") +
       " · r" +
       revision +
       ".solano";
