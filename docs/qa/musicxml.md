@@ -78,3 +78,7 @@ Na quintina cada evento ocupa 1/20 da semibreve, com entradas sucessivas nos pul
 A letra usa `xml:lang` em cada trecho de texto. A elisão separa dois trechos da mesma sílaba cantada. Se o idioma da mesma estrofe mudar dentro de uma voz no compasso, a importação preserva o primeiro e registra o conflito.
 
 O diagrama usa a afinação e o capotraste da pauta. A [pestana](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/barre/) começa na corda grave e termina na aguda. Não há novos ataques derivados de casas ou nomes de cifra. Uma afinação independente ou uma pestana sem dedos identificáveis nas extremidades exige revisão. Nesses casos o aviso descreve o que foi omitido.
+
+## Nova conferência dos oito casos em dois formatos
+
+Na [primeira prova](https://github.com/dellanio/solanomusic/actions/runs/52242558805/job/161555165152) o diagrama não sobreviveu e a barra posterior à quintina começou no pulso 690. A [repetição com a correção](https://github.com/dellanio/solanomusic/actions/runs/52243158768/job/161557068675) conferiu oito exemplos em XML e MXL. Há 16 [registros de reabertura](medicoes/xml-52243158768/reabertura.json) e um [relatório de esquema, execução e comparação](medicoes/xml-52243158768/auditoria.json). A quintina voltou a deixar o próximo início em 480. A divergência de reprodução de TAB com capotraste e transposição de oitava no Verovio 6.5.0 continua documentada. O controle avalia os deslocamentos em separado e conserva os quatro pares esperado e observado.
