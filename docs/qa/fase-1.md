@@ -14,7 +14,7 @@ O núcleo executa sem navegador, login e banco. A interface posterior está docu
 
 ## Reproduzir
 
-Com Node.js 22.22.0 e npm 10.9.4, na raiz do projeto, executar `npm ci --ignore-scripts` e `npm run check`. O segundo comando verifica o TypeScript e executa os testes sem navegador.
+Com Node.js 24.24.0 e npm, na raiz do projeto, executar `npm ci --ignore-scripts` e `npm run check`. O segundo comando verifica o TypeScript e executa os testes sem navegador.
 
 Para acompanhar uma edição de ponta a ponta, executar `npx vitest run tests/core/cycle.test.ts`. A primeira prova combina M01, M03 e a alternância de M08 sem depender de desenho. A segunda modifica o documento durante a gravação e verifica se o arquivo conservou a revisão escolhida.
 

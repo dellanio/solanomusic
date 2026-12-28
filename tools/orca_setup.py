@@ -24,7 +24,7 @@ def main():
     node = shutil.which("node")
     npm = shutil.which("npm")
     if not node or not npm:
-        sys.exit("Instale Node.js 22.22.0 com npm para preparar o núcleo musical.")
+        sys.exit("Instale Node.js 24.24.0 com npm para preparar o núcleo musical.")
     modules = ROOT / "node_modules"
     if modules.is_symlink() or modules.resolve() != modules:
         sys.exit("A pasta node_modules deve pertencer a esta worktree.")

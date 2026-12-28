@@ -27,7 +27,7 @@ A aba **Conta** distingue o que existe no aparelho, a revisão aceita pela conta
 
 ## Ambiente de desenvolvimento
 
-O editor local dispensa credenciais. Para testar o fluxo completo com identidades fictícias, instale Node.js 22.22.0, JDK 21 e Chrome. O comando de emuladores abaixo sobe Authentication e Firestore apenas na interface local. A primeira execução baixa a CLI e o emulador. O popup do provedor simulado ainda carrega scripts públicos de `apis.google.com`.
+O editor local dispensa credenciais. As dependências travadas do Firebase exigem Node.js 24.12.0 ou superior, inclusive em worktrees do Orca. Para testar o fluxo completo com identidades fictícias, instale Node.js 24.24.0, JDK 21 e Chrome. O comando de emuladores abaixo sobe Authentication e Firestore apenas na interface local. A primeira execução baixa a CLI e o emulador. O popup do provedor simulado ainda carrega scripts públicos de `apis.google.com`.
 
 ```sh
 npm ci --ignore-scripts --engine-strict

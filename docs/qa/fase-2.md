@@ -4,7 +4,7 @@ O piloto cobre a edição local de uma parte de até quatro vozes. As [capturas 
 
 ## Como verificar
 
-No ambiente de desenvolvimento, use Node.js 22.22.0 com npm e Google Chrome. Para outro Chromium instalado, indique o executável na variável opcional `CHROME_PATH`.
+No ambiente de desenvolvimento, use Node.js 24.24.0 com npm e Google Chrome. Para outro Chromium instalado, indique o executável na variável opcional `CHROME_PATH`.
 
 ```sh
 npm ci --ignore-scripts --engine-strict
