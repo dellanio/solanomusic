@@ -51,7 +51,8 @@ export async function local() {
         assert.equal(read.current, written.id);
         assert.equal(read.revision, revision);
         assert.deepEqual(read.items, [written.title]);
-        return { ...read.result, writeMs: written.saveMs, openMs: read.openMs };
+        assert.ok(written.storedChars > 0, "O registro local não foi encontrado.");
+        return { ...read.result, storedChars: written.storedChars, writeMs: written.saveMs, openMs: read.openMs };
       } finally {
         await context.close();
       }

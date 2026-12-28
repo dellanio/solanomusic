@@ -1,4 +1,4 @@
-import { initial, library, loadScore, save } from "../../src/web/storage";
+import { initial, library, loadScore, prefix, save } from "../../src/web/storage";
 import { inspect, specimen, type Size } from "./scale-project";
 
 // Na página de prova só entram a obra sintética e o módulo de armazenamento.
@@ -9,7 +9,8 @@ export async function store(size: Size, revision: number) {
   const start = performance.now();
   await save(p);
   const saveMs = performance.now() - start;
-  return { expected, saveMs, id: p.score.id, title: p.score.title };
+  const storedChars = localStorage.getItem(prefix + p.score.id)?.length ?? 0;
+  return { expected, saveMs, storedChars, id: p.score.id, title: p.score.title };
 }
 
 export async function reopen(id: string) {

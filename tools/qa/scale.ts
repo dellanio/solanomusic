@@ -57,6 +57,7 @@ try {
         method: {
           solano: "writeProject e readProject em Node. Verificação integral após medir.",
           browser: "save e loadScore em páginas distintas do mesmo contexto offline do Chrome. Nova sessão a cada revisão.",
+          storedChars: "Comprimento UTF-16 do valor efetivamente salvo na chave da obra, lido após medir. Sem a chave ou o seletor de obra ativa.",
           integrity: "SHA-256 de todo o projeto normalizado, contagem de eventos, tipo de papel, vínculos e revisão.",
           scope: "Serialização e persistência isoladas do desenho. Sem o tempo de gerar a obra ou verificar a leitura.",
         }, results,

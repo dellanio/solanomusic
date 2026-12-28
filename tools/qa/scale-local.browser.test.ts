@@ -11,5 +11,8 @@ for (const size of ["small", "large"] as const) {
     const result = await probe.measure(size, 17);
     expect(result.size).toEqual(sizes[size]);
     expect(result.revision).toBe(17);
+    if (size === "large") expect(result.storedChars).toBeLessThan(5 * 1024 * 1024);
+    console.log("SM-58 " + size + " · JSON " + result.bytes + " bytes · registro local " +
+      result.storedChars + " unidades UTF-16");
   }, 30000);
 }
