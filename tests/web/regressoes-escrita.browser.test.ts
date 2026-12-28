@@ -305,10 +305,10 @@ test("M08 · Ré4 escrito no clarinete dá um único Dó4 em três arquivos MIDI
   const height=async()=>Number(await head(page,id).getAttribute("y"));
   const written=await height();
   const group=page.getByRole("group",{name:"Grade e partes"});
-  for (const [i,view] of ["Escrita","Som real","Escrita"].entries()) {
+  for (const [i,view] of ["Altura escrita","Som real","Altura escrita"].entries()) {
     const toggle=group.getByRole("button",{name:view,exact:true});
     await toggle.waitFor();
-    if (view==="Escrita") expect(await height()).toBe(written);
+    if (view==="Altura escrita") expect(await height()).toBe(written);
     else expect(await height()).toBeGreaterThan(written);
     expect((await midi(page)).notes.flat().map(n=>n.midi)).toEqual([60]);
     expect(await current(page)).toEqual(p);
