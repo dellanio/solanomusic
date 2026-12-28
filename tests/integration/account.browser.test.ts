@@ -133,8 +133,34 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await panel.waitFor({ state: "hidden" });
     await button("Conta e sincronização").click();
     await panel.getByText("Revisão 1", { exact: true }).waitFor();
-    // Na escola o editor permanece aberto, mas a API deixa de responder.
     await tab("Fechar").click();
+    await button("Exportar").click();
+    const remote = panel.getByRole("checkbox", { name: /Processar na conta/ });
+    expect(await remote.count()).toBe(1);
+    expect(await remote.isChecked()).toBe(true);
+    const [queued, delivery] = await Promise.all([
+      page.waitForResponse(r => r.url() === api + "/exports" && r.request().method() === "POST"),
+      page.waitForEvent("download"), tab("Baixar MIDI").click(),
+    ]);
+    expect(queued.status()).toBe(202);
+    expect(queued.request().postDataJSON()).toMatchObject({ revisionId: 1, format: "midi" });
+    expect(queued.request().postDataJSON()).not.toHaveProperty("project");
+    expect(delivery.suggestedFilename()).toMatch(/r1\.mid$/);
+    expect((await readFile(await delivery.path())).toString("ascii", 0, 4)).toBe("MThd");
+    // Uma falha da fila oferece a mesma revisão no aparelho, sem novo envio à API.
+    await page.route(api + "/exports", route => route.fulfill({
+      status: 503, headers: { "Access-Control-Allow-Origin": origin },
+    }), { times: 1 });
+    await button("Exportar").click();
+    await tab("Baixar .solano").click();
+    await page.locator(".notice").filter({ hasText: /Sem resposta/ }).waitFor();
+    await button("Exportar").click();
+    const [local] = await Promise.all([
+      page.waitForEvent("download"), tab("Gerar neste aparelho").click(),
+    ]);
+    expect(local.suggestedFilename()).toMatch(/r1\.solano$/);
+    if (await panel.isVisible()) await tab("Fechar").click();
+    // Na escola o editor permanece aberto, mas a API deixa de responder.
     await page.route(api + "/**", (route) => route.abort());
     await button("Renomear partitura").click();
     await panel.locator("input[name=value]").fill("Arranjo a recuperar");

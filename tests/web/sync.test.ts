@@ -104,3 +104,24 @@ test("Uma resposta de rede anterior jamais confirma a edição que falhou por fa
   expect(api.append).toHaveBeenCalledTimes(1);
   sync.dispose();
 });
+
+test("SM-51 só oferece a fila para a revisão confirmada da obra ativa", async () => {
+  const p = createScore("Estudo da fila", "flute", 2);
+  const sync = new Sync(new DraftStore("teste-fila", false), {
+    append: vi.fn().mockResolvedValue({ revision: 19, updated: 20 }),
+    read: vi.fn(),
+  });
+  const confirmed = Reflect.get(sync, "confirmedRevision");
+  expect(confirmed).toBeTypeOf("function");
+  const revision = (id = p.score.id) => confirmed.call(sync, id);
+  expect(revision()).toBeUndefined();
+  await sync.attach({ project: p, revision: 18, updated: 15 });
+  expect(revision()).toBe(18);
+  expect(revision("outra-obra")).toBeUndefined();
+  await sync.edit({ ...p, score: { ...p.score, title: "Outra edição" } });
+  expect(revision()).toBeUndefined();
+  await sync.flush();
+  expect(revision()).toBe(19);
+  sync.dispose();
+  expect(revision()).toBeUndefined();
+});
