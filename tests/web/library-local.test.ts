@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as storage from "../../src/web/storage";
+import * as codec from "../../src/web/storage-codec";
+import { specimen } from "../../tools/qa/scale-project";
 import { createScore } from "../../src/web/music";
 import { saveCheckpoint } from "../../src/web/cloud/checkpoints";
 
@@ -18,16 +20,20 @@ const shelf = storage as typeof storage & Partial<{
 
 const rows = new Map<string, string>();
 let refuse = false;
+let quota: "normal" | "compact" | "minimal" = "normal";
 beforeEach(() => {
   rows.clear();
   refuse = false;
+  quota = "normal";
   vi.useFakeTimers();
   vi.stubGlobal("localStorage", {
     get length() { return rows.size; },
     key: (n: number) => [...rows.keys()][n] ?? null,
     getItem: (k: string) => rows.get(k) ?? null,
     setItem: (k: string, v: string) => {
-      if (refuse) throw new DOMException("Cota", "QuotaExceededError");
+      if (refuse || (quota !== "normal" && k.startsWith(storage.prefix) &&
+        (JSON.parse(v).project || (quota === "minimal" && JSON.parse(v).preview))))
+        throw new DOMException("Cota", "QuotaExceededError");
       rows.set(k,v);
     },
     removeItem: (k: string) => rows.delete(k),
@@ -93,4 +99,31 @@ test("a lixeira local preserva os bytes sem duplicá-los e remove só a obra e s
   expect(shelf.localTrash!()).toEqual([]);
   expect(rows.has(key)).toBe(false);
   expect(rows.has("solano:marcos:" + a.score.id)).toBe(false);
+});
+
+test("a ficha compacta é lida sem abrir o projeto e cede espaço à música sob cota", () => {
+  const project = specimen("small", 8);
+  project.layouts.composer = "Compositora de controle";
+  const key = storage.prefix + project.score.id;
+  quota = "compact";
+  storage.save(project);
+  const packed = JSON.parse(rows.get(key)!);
+  expect(packed.preview).toMatchObject({
+    revision: 8, card: { composer: project.layouts.composer, bars: 32 },
+  });
+  const read = vi.spyOn(codec, "restore");
+  try {
+    const [item] = storage.localCatalog();
+    expect(item?.card.composer).toBe(project.layouts.composer);
+    expect(read).not.toHaveBeenCalled();
+  } finally {
+    read.mockRestore();
+  }
+  expect(storage.loadScore(project.score.id)).toEqual(project);
+  project.score.revision++;
+  quota = "minimal";
+  storage.save(project);
+  expect(JSON.parse(rows.get(key)!).preview).toBeUndefined();
+  expect(storage.initial()).toEqual(project);
+  expect(storage.localCatalog()[0]?.card.composer).toBe(project.layouts.composer);
 });
