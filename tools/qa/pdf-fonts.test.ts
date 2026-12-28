@@ -62,6 +62,7 @@ test("SM-61 a página A4 usa as três fontes TTF inteiras e mantém Bravura em c
   writeFileSync("build/qa/fontes/ensaio.pdf", bytes);
   const input = Object.fromEntries(names.map(name => [name, hash(resources[name])]));
   console.log("SM61-FONTES", JSON.stringify({ input, bytes: bytes.length }));
+  expect(input).toEqual(JSON.parse(read("tools/qa/pdf-reference.json")).input);
   const doc = await PDFDocument.load(bytes);
   const actual: string[] = [];
   for (const [, entry] of doc.context.enumerateIndirectObjects()) {
