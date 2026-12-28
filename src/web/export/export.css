@@ -5,10 +5,11 @@ dialog:has(.export-panel) .modal-heading {
   border-bottom:1px solid #d5e5e3;
 }
 dialog:has(.export-panel) { scroll-padding-block:64px 24px; }
-.export-panel,.export-panel section { display:grid; gap:12px; min-width:0; }
+/* A prova contém suas próprias seções, uma por sistema musical. */
+.export-panel,.export-panel > section { display:grid; gap:12px; min-width:0; }
 .export-panel { font-size:15px; }
-.export-panel section { gap:8px; border-top:1px solid #dae7e4; padding:7px 0; }
-.export-panel section:first-of-type { border-top:0; }
+.export-panel > section { gap:8px; border-top:1px solid #dae7e4; padding:7px 0; }
+.export-panel > section:first-of-type { border-top:0; }
 .export-panel h3 { font-size:17px; margin:0; font-weight:680; }
 .export-panel p,.export-panel small { font-size:14px; font-weight:440; line-height:1.45; color:#395b58; overflow-wrap:anywhere; }
 .export-panel select { font-size:15px; text-overflow:ellipsis; }
@@ -43,6 +44,7 @@ dialog:has(.export-panel) { scroll-padding-block:64px 24px; }
 .receipt p[role=alert] { color:#8e281c; }
 .export-preview { background:#dfebe9; border-radius:12px; padding:12px; max-height:42dvh; overflow:auto; }
 .proof-scale { width:max-content; margin:auto; zoom:0.56; }
+.proof-scale [data-syllable] { text-rendering:geometricPrecision; }
 .proof-scale .paper + .paper { margin-top:14px; }
 @media(max-width:550px) {
   .export-panel { gap:9px; }
