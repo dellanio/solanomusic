@@ -40,6 +40,19 @@ A obra de 60 mil eventos excedia a cota padrão. A edição agora conserva o for
 
 O salvamento da obra grande no Chrome supera a referência de 250 ms. Exige nova medição após otimização. A prova de 60 mil eventos na API verificou identidade após reabertura e repetição idempotente. O tempo do teste inteiro inclui preparação, verificações e leitura e não mede o prazo de confirmação em rede.
 
+## Conta autenticada com rede controlada
+
+O [ensaio de confirmação](https://github.com/dellanio/solanomusic/actions/runs/52237502822/job/161539111804) executou Chrome 158.0.8127.88, Node 24.24.0 e emuladores de Auth e Firestore. A aplicação usou o armazenamento em IndexedDB, a fila de sincronização e a API do projeto. A regra de 10 Mbit/s nos dois sentidos e latência de 80 ms foi conferida em cada envio. Para cada modo foram feitas 30 edições na obra de 12 pautas, 120 compassos e 10.000 eventos, com 847.270 bytes antes de editar.
+
+| Confirmação | n | Local p50 / p95 em ms | Conta p50 / p95 em ms |
+| --- | ---: | ---: | ---: |
+| Automática · primeiro envio | 30 | 208,7 / 231,1 | 1.639,5 / 1.742,1 |
+| Automática · conexão aquecida | 30 | 172,3 / 180,5 | 1.577,5 / 1.685,9 |
+| Manual · primeiro envio | 30 | 207,2 / 225,2 | 795,9 / 849,5 |
+| Manual · conexão aquecida | 30 | 172,1 / 178,1 | 726,0 / 757,9 |
+
+Os 120 casos confirmaram a revisão 2 com um único envio e leitura íntegra. A confirmação inclui a espera do salvamento automático, quando habilitado. Os quatro p95 ficaram abaixo de 250 ms para rascunho e 5 s para confirmação. Uma gravação local manual a frio levou 316,4 ms. O [registro bruto](medicoes/remoto-52237502822/remote.json) contém as definições de cada tempo. A medição é própria do executor e exclui a infraestrutura real do provedor.
+
 ## Pendências
 
-Conferir notebook de 8 GB, telefone de 4 GB e versões estável e anterior dos navegadores previstos. Medir também confirmação remota com perfil de 10 Mbit/s e 80 ms e em rede estável no ambiente autorizado. A meta de 90 segundos até a primeira nota pertence ao piloto de uso. Nenhuma medição automatizada substitui a observação das pessoas.
+Conferir notebook de 8 GB, telefone de 4 GB e versões estável e anterior dos navegadores previstos. Repetir a confirmação em rede estável no ambiente autorizado. A meta de 90 segundos até a primeira nota pertence ao piloto de uso. Nenhuma medição automatizada substitui a observação das pessoas.
