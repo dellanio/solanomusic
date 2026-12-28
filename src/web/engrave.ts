@@ -59,6 +59,10 @@ function signature(letter: string, key: string) {
 
 export function pitchAt(y: number, bottom: number, gap: number, clef: string, key: string) {
   const step = lowerLine[safeClef(clef)]! + Math.round(((bottom - y) * 2) / gap);
+  return pitchFromStep(step,key);
+}
+
+export function pitchFromStep(step: number, key: string) {
   const scaleDegree = mod(step, 7);
   return 12 * (Math.floor(step / 7) + 1) + natural[scaleDegree]! + signature(letters[scaleDegree]!, key);
 }

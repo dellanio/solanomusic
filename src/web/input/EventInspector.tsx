@@ -12,7 +12,7 @@ import { instrumentFor, locate, staffOf } from "../music";
 import "./inspector.css";
 
 type Spot = { line: Staff; index: number; voice: number; event: number };
-type Edit = "chord" | "lyric" | "text";
+type Edit = "chord" | "lyric" | "text" | "pitch";
 
 function here(p: Project, pos: Position): Spot {
   const line = staffOf(p,pos.voiceId);
@@ -123,6 +123,9 @@ export function EventInspector({p,pos,go}:{
         <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
     </section>
     <div className="reader-edit">
+      {!instrumentFor(p,line.id).percussion && <button type="button" onClick={()=>go(target,"pitch")}>
+        {e.kind==="note" ? "Editar altura" : "Inserir nota"}
+      </button>}
       {e.kind==="note" && <>
         <button type="button" onClick={()=>go(target,"lyric")}>Editar letra</button>
         <button type="button" onClick={()=>go(target,"chord")}>Cifra</button>

@@ -22,8 +22,6 @@ import {
   SlidersVertical,
   Undo2,
   X,
-  ArrowDown,
-  ArrowUp,
   PenLine,
   MonitorCheck,
   Keyboard,
@@ -72,7 +70,8 @@ import { KeySettings } from "./input/KeySettings";
 import { loadKeys, originalKey, resolveKey, visibleKey } from "./input/shortcuts";
 import { EventInspector } from "./input/EventInspector";
 import { EntryTools, type EntryMode } from "./input/EntryTools";
-import { addWrittenPitch, suggestedPitch, writingKey } from "./input/writing";
+import { addWrittenPitch, previewAnchor, suggestedPitch, writingKey } from "./input/writing";
+import { degree, PitchPreview } from "./input/PitchPreview";
 import { Keyboard as MidiKeyboard } from "./input/Keyboard";
 import { stepInput } from "./input/midi";
 import { Polyphony } from "./ensemble/Polyphony";
@@ -122,7 +121,6 @@ const titles = {
 };
 type Panel = keyof typeof titles;
 type Snapshot = { p: Project; pos: Position };
-const noOffset = { writtenOffset: 0 };
 
 function Modal({
   title,
@@ -274,6 +272,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [width, setWidth] = useState(window.innerWidth);
   const [zoom, setZoom] = useState(100);
   const [pitch, setPitch] = useState(60);
+  const [byDegree, setByDegree] = useState(false);
   const [volume, setVolume] = useState(0.55);
   const [rehearsal,setRehearsal] = useState(defaultRehearsal);
   const dirtyGuest = useRef(false);
@@ -675,7 +674,11 @@ export function App({ account, interrupted }: { account: Account | null; interru
         },input) : k==="escape"?writingKey(e,input):undefined;
         if (command?.kind==="pitch") {
           if (command.chord) change(d=>addWrittenPitch(d,pos,command.letter,offset));
-          else {setPitch(suggestedPitch(p,pos,command.letter,offset)); open("pitch");}
+          else {
+            setByDegree(false);
+            setPitch(suggestedPitch(p,pos,command.letter,offset));
+            open("pitch");
+          }
         } else if (command?.kind==="figure") {
           mode("write");
           setInput(command.input);
@@ -700,6 +703,19 @@ export function App({ account, interrupted }: { account: Account | null; interru
         else if (k === " " && !(e.target instanceof HTMLButtonElement)) togglePlay();
         else if (k === "arrowleft" || k === "arrowright") move(k === "arrowleft" ? -1 : 1, e.shiftKey);
         else if (k === "arrowup" || k === "arrowdown") {
+          const delta = k === "arrowup" ? 1 : -1;
+          if (entryMode === "write" && !inst.percussion && (point.e.kind === "rest" || !pos.ids.length)) {
+            e.preventDefault();
+            const from = previewAnchor(p,pos,offset);
+            const next = e.shiftKey ? from + 12*delta : degree(from,attributes.key,delta);
+            if (next < Math.max(0,offset) || next > Math.min(127,127+offset))
+              throw new Error("Altura fora da extensão MIDI.");
+            setByDegree(true);
+            setPitch(next);
+            open("pitch");
+            return;
+          }
+          if (!pos.ids.length || !allEvents(p).some(ev=>ev.kind==="note" && pos.ids.includes(ev.id))) return;
           change((d) => {
             for (const ev of allEvents(d))
               if (ev.kind === "note" && pos.ids.includes(ev.id)) {
@@ -873,7 +889,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
       notify("Escolha uma nota para formar um acorde.");
       return;
     }
-    setPitch(Math.min(127, point.e.midi + offset + 4));
+    setByDegree(false);
+    setPitch(Math.max(0,offset,Math.min(127,127+offset,point.e.midi + offset + 4)));
     open("addPitch");
   }
   const twoHands=canCrossStaff(p,staff.id);
@@ -1178,6 +1195,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
           {panel==="tuplet" && <TupletFields bar={printedNumber} voice={voice+1}/>}
           {panel==="events" && <EventInspector p={p} pos={pos} go={(target,edit)=>{
             mode("select");
+            if (edit==="pitch") {
+              const instrument=instrumentFor(p,staffOf(p,target.voiceId).id);
+              const shift=display.layouts.view==="written" ? instrument.writtenOffset : 0;
+              setByDegree(true);
+              setPitch(Math.min(127,Math.max(0,previewAnchor(p,target,shift))));
+            }
             select(target);
             open(edit??null);
             if (!edit) requestAnimationFrame(()=>{
@@ -1292,7 +1315,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
                   ["Ctrl / ⌘ + clique", "Alternar um evento da seleção"],
                   ["← →", "Percorrer eventos"],
                   ["Enter", "Propriedades do evento selecionado na pauta"],
-                  ["↑ ↓", "Semitom · Shift para oitava"],
+                  ["↑ ↓", "Na pausa em Escrever, prévia por grau. Na seleção de notas, semitom. Shift muda a oitava."],
                   ["Shift + clique", "Marcar os extremos da seleção"],
                   ["Ctrl / ⌘ C, V", "Copiar e colar na pausa"],
                   ["Delete", "Apagar ou ocultar pausa"],
@@ -1351,39 +1374,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
             </label>
           )}
           {(panel === "pitch" || panel === "addPitch") && (
-            <div
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && e.target === e.currentTarget) {
-                  e.preventDefault();
-                  e.currentTarget.closest("form")?.requestSubmit();
-                } else if (["ArrowUp", "ArrowDown"].includes(e.key)) {
-                  e.preventDefault();
-                  setPitch((n) => Math.max(0, Math.min(127, n + (e.key === "ArrowUp" ? 12 : -12))));
-                }
-              }}
-              tabIndex={0}
-              autoFocus
-              className="pitch-preview"
-            >
-              <div className="row-controls">
-                <Tool name="Descer oitava" disabled={pitch < 12} click={() => setPitch(pitch - 12)}>
-                  <ArrowDown />
-                </Tool>
-                <strong>{displayPitch(pitch, noOffset, "concert")}</strong>
-                <Tool name="Subir oitava" disabled={pitch > 115} click={() => setPitch(pitch + 12)}>
-                  <ArrowUp />
-                </Tool>
-              </div>
-              <input
-                aria-label="Altura"
-                type="range"
-                min={0}
-                max={127}
-                value={pitch}
-                onChange={(e) => setPitch(+e.target.value)}
-              />
-              <p>Use ↑ e ↓ para mudar a oitava. Enter confirma e Esc cancela.</p>
-            </div>
+            <PitchPreview pitch={pitch} setPitch={setPitch} offset={offset} tonal={attributes.key}
+              concertKey={preceding.find(m=>m.key)?.key ?? "C"} byDegree={byDegree}/>
           )}
           {issue && <p role="alert">{issue}</p>}
           {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region", "polyphony", "events"].includes(panel) && (

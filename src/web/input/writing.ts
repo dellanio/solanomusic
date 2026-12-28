@@ -53,7 +53,17 @@ function context(p: Project, pos: Position, letter: string, offset: number) {
 /** Altura na vista atual. O painel usa 0..127 e só converte para som real
  * quando o músico confirma a inserção. Empates de oitava preferem subir. */
 export function suggestedPitch(p: Project, pos: Position, letter: string, offset: number): number {
-  const { staff, first, index, ordinal, v, e, written } = context(p, pos, letter, offset);
+  const scope = context(p, pos, letter, offset);
+  const { written } = scope;
+  const anchor = lastPitch(scope, offset);
+  const min = Math.max(0, offset), max = Math.min(127, 127 + offset);
+  let pitch = anchor === undefined ? written : written + 12 * Math.round((anchor - written) / 12);
+  while (pitch < min) pitch += 12;
+  while (pitch > max) pitch -= 12;
+  return pitch;
+}
+
+function lastPitch({staff,first,index,ordinal,v,e}:ReturnType<typeof context>,offset:number) {
   let anchor: number | undefined;
   for (let i = index; i >= first && anchor === undefined; i--) {
     const line = staff.measures[i]!.voices[ordinal];
@@ -63,11 +73,12 @@ export function suggestedPitch(p: Project, pos: Position, letter: string, offset
       if (note.kind === "note") { anchor = note.midi + offset; break; }
     }
   }
-  const min = Math.max(0, offset), max = Math.min(127, 127 + offset);
-  let pitch = anchor === undefined ? written : written + 12 * Math.round((anchor - written) / 12);
-  while (pitch < min) pitch += 12;
-  while (pitch > max) pitch -= 12;
-  return pitch;
+  return anchor;
+}
+
+export function previewAnchor(p: Project, pos: Position, offset: number) {
+  const scope = context(p, pos, "c", offset);
+  return lastPitch(scope, offset) ?? scope.written;
 }
 
 /** Shift com uma letra acrescenta a altura acima da nota principal, na
