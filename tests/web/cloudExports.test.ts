@@ -114,14 +114,30 @@ test("folha de exercícios em MXL admite um ZIP por blocos e preserva o aviso", 
   await expect(deliver(f)).resolves.toMatchObject(bundle);
 });
 
-test("recusa revisão local zero, escopo incompatível ou pedido maior que 16 KiB antes da rede", async () => {
+test("recusa revisão local zero, parte inexistente e opções incompatíveis antes da rede", async () => {
   const { request, deliver } = client();
   await expect(deliver({ ...frozen, revision: 0 })).rejects.toThrow();
   await expect(deliver({ ...frozen, options: { format: "pdf", allParts: true, partId } })).rejects.toThrow();
   await expect(deliver({ ...frozen, options: { format: "midi", endMeasure: 3 } })).rejects.toThrow();
-  const mix = Object.fromEntries(Array.from({ length: 64 }, (_, i) =>
-    ["p".repeat(120) + i, { instrument: "x".repeat(125), volume: 0.8 }]));
-  await expect(deliver({ ...frozen, options: { format: "midi", scope: "current", mix } })).rejects.toThrow();
+  await expect(deliver({ ...frozen, options: { format: "midi", partId: "ausente" } })).rejects.toThrow();
+  await expect(deliver({ ...frozen, options: { format: "mp3" } })).rejects.toThrow(/timbres/i);
+  await expect(deliver({ ...frozen, options: { format: "midi", scope: "current", mix: { ausente: {} } } }))
+    .rejects.toThrow(/mistura/i);
+  expect(request).not.toHaveBeenCalled();
+});
+
+test("recusa um pedido maior que 16 KiB mesmo quando os 64 canais estão na revisão", async () => {
+  const { request, deliver } = client();
+  const score = createScore("Muitos canais", Array(64).fill("flute"), 1);
+  const instrument = "f".repeat(125);
+  score.instruments[0]!.id = instrument;
+  const mix = Object.fromEntries(score.score.parts.map((part, i) => {
+    part.id = "p".repeat(120) + i;
+    part.instrumentId = instrument;
+    return [part.id, { instrument, volume: 0.8 }];
+  }));
+  const f = freezeExport(score, { format: "midi", scope: "current", mix }, 18);
+  await expect(deliver(f)).rejects.toThrow(/16 KiB/);
   expect(request).not.toHaveBeenCalled();
 });
 
@@ -200,4 +216,43 @@ test("recusa MIME, nome e tamanho incompatíveis mesmo após autorização", asy
     await expect(deliver()).rejects.toThrow();
   }
   expect(request).toHaveBeenCalledTimes(12);
+});
+
+test("estados de falha e cancelamento encerram a consulta sem obter a entrega", async () => {
+  const { request, deliver } = client();
+  const noFile = { name: undefined, mime: undefined, download: undefined };
+  request.mockResolvedValueOnce(status({ ...noFile, status: "failed", warnings: ["Tempo esgotado."] }));
+  await expect(deliver()).rejects.toThrow(/tempo esgotado/i);
+  request.mockResolvedValueOnce(status({ ...noFile, status: "cancelled" }));
+  await expect(deliver()).rejects.toMatchObject({ name: "AbortError" });
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+test("o cancelamento durante a espera interrompe o relógio e exclui somente o pedido aceito", async () => {
+  const { request, api, cancel } = client();
+  request.mockResolvedValueOnce(waiting()).mockResolvedValueOnce(status({ status: "cancelled" }, 200));
+  await expect(run(api, frozen, cancel.signal, stage => {
+    if (stage === "Na fila") cancel.abort();
+  })).rejects.toMatchObject({ name: "AbortError" });
+  await expect.poll(() => request.mock.calls[1]?.[1].method).toBe("DELETE");
+  expect(request.mock.calls[1]![0]).toBe(origin + path);
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+test("uma resposta grande ou HTTP 200 no POST não confirma a entrada na fila", async () => {
+  const { request, deliver } = client();
+  request.mockResolvedValueOnce(status({}, 200));
+  await expect(deliver()).rejects.toMatchObject({ status: 502 });
+  request.mockResolvedValueOnce(Response.json({ payload: "x".repeat(32 * 1024) }, { status: 202 }));
+  await expect(deliver()).rejects.toMatchObject({ status: 502 });
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+test("um 401 no download só repete a leitura autenticada sem reenfileirar", async () => {
+  const { request, deliver } = client();
+  request.mockResolvedValueOnce(status()).mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(file());
+  await expect(deliver()).resolves.toMatchObject({ revision: 18 });
+  expect(request.mock.calls.map(([url]) => url)).toEqual([origin + "/exports", origin + download, origin + download]);
+  expect(request.mock.calls[2]![1].headers.Authorization).toBe("Bearer renovado");
 });
