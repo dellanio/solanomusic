@@ -187,10 +187,15 @@ def part_review(name, doc, samples, expected):
     for sample in samples:
         require(sample["report"]["parts"] == reference, "Relatórios diferentes em XML e MXL")
         warnings = " ".join(sample["warnings"]).lower()
+        reopened = " ".join(sample["report"]["warnings"]).lower()
         if name in {"cordas", "diagrama"}:
-            require("capotraste" in warnings and "transposição" in warnings, "Sem aviso da TAB")
+            for message in (warnings, reopened):
+                require(all(term in message for term in ["c. 1", "tab", "verovio", "capotraste", "transposição"]),
+                        "Sem aviso localizado da TAB na escrita ou reabertura")
         if name == "andamento":
-            require("gradual" in warnings and "de uma vez" in warnings, "Sem aviso da curva de andamento")
+            for message in (warnings, reopened):
+                require(all(term in message for term in ["c. 2", "gradual", "verovio", "de uma vez"]),
+                        "Sem aviso da curva na escrita ou reabertura")
         if name == "cruzamento":
             require("troca de pauta" in warnings and "identificadores" in warnings, "Sem aviso da mão de origem")
 
@@ -373,6 +378,11 @@ def inspect_reader(source):
         )},
         "grace": len(mei.xpath("//*[local-name()='note'][@grace]")),
         "lyrics": [e.text for e in mei.xpath("//*[local-name()='syl']") if e.text],
+        "verses": [
+            {"text": e.text, "number": e.getparent().get("n"), "word": e.get("wordpos"),
+             "lang": e.get("{http://www.w3.org/XML/1998/namespace}lang"), "connection": e.get("con")}
+            for e in mei.xpath("//*[local-name()='verse']/*[local-name()='syl']") if e.text
+        ],
         "chords": ["".join(e.itertext()).strip() for e in mei.xpath("//*[local-name()='harm']")],
         "tablature": [[e.get("tab.course"), e.get("tab.fret")] for e in mei.xpath("//*[@tab.fret]")],
         "ppq": played.ticks_per_beat,
@@ -401,6 +411,17 @@ def reader_differences(name, data):
         compare("grace", data["grace"], 1)
     if name == "conjunto":
         compare("chords", sorted(data["chords"]), ["A/E", "C", "D/A"])
+    if name in {"versos", "quintina"}:
+        verses = {v["text"]: v for v in data["verses"]}
+        expected_verses = {"ve": "1", "a": "2", "zul": "2", "Luz": "1"}
+        expected_verses.update({"Ne": "1", "Sol": "2"} if name == "versos" else {"A": "1", "e": "1", "Un": "2"})
+        compare("verseNumbers", {key: v["number"] for key, v in verses.items()}, expected_verses)
+        compare("melisma", verses.get("Luz", {}).get("connection"), "u")
+        if name == "quintina":
+            compare("elision", verses.get("A", {}).get("connection"), "b")
+            compare("languages", [verses.get(k, {}).get("lang") for k in ("A", "e", "Un")], ["pt-BR", "pt-BR", "fr"])
+        else:
+            compare("syllabic", [verses.get(k, {}).get("word") for k in ("Ne", "ve", "a", "zul")], ["i", "t", "i", "t"])
     if name == "versos":
         compare("pulses", starts, [n * ppq for n in (0, 0, 2, 3, 4, 4, 5, 7)])
         compare("slur", mei["slur"], 2)
@@ -537,6 +558,8 @@ def audit():
             if name == "versos":
                 require(mei["layer"] == 4, "Vozes no destino")
             record["readerDifferences"] = reader_differences(name, data)
+            if name in {"versos", "quintina"}:
+                print("SM_XML ESTROFES", name, json.dumps(data["verses"], ensure_ascii=False), flush=True)
             print("SM_XML LEITOR", name, json.dumps(data, ensure_ascii=False), flush=True)
             for item in record["readerDifferences"]:
                 print("SM_XML REVISAR", name, json.dumps(item, ensure_ascii=False), flush=True)
