@@ -1,24 +1,12 @@
 import { expect, test } from "vitest";
-import { parseProject, readProject, type Project } from "../../../src/core/archive";
+import { parseProject } from "../../../src/core/archive";
+import { readMidi, type MidiGrid } from "../../../src/workers/import/midi";
 import { midiBytes } from "../../../src/web/playback";
 import ensemble from "../../fixtures/ensemble.json";
 import { example, messages } from "../../core/play/sample";
 
-type Preview = {
-  project: Project;
-  tracks: { name: string; notes: number; channels: number[] }[];
-  report: { warnings: string[]; losses: string[] };
-  alternatives: { grid: number; changed: number; errorTicks: number }[];
-};
-
-// Antes do leitor especializado, o aplicativo só dispõe da abertura nativa.
-const readers = import.meta.glob<{ readMidi: (data: Uint8Array, grid: number) => Preview }>(
-  "../../../src/**/import/midi.ts",
-);
-async function preview(data: Uint8Array, grid = 16): Promise<Preview> {
-  const load = Object.values(readers)[0];
-  if (load) return (await load()).readMidi(data, grid);
-  return await readProject(data) as unknown as Preview;
+async function preview(data: Uint8Array, grid: MidiGrid = 16) {
+  return readMidi(data, grid);
 }
 
 function file(...body: number[]) {
