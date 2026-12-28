@@ -1,19 +1,12 @@
-import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import { beforeAll, expect, test } from "vitest";
+import { queueVolume, volumeSummary } from "./queue-volume";
 
-// O modo curto percorre o mesmo caminho do ensaio das três escalas.
-// Nenhum número de volume depende de dados de uma conta externa.
+// Testar a soma e a minimização com um único controle pequeno.
+// A coleta das três escalas fica no comando explícito de terminal.
 let raw = "";
-beforeAll(() => {
-  const proof = "tools/qa/queue-volume.ts";
-  if (!existsSync(proof)) return;
-  const run = spawnSync(process.execPath, ["--import", "tsx", proof, "--quick"], {
-    encoding: "utf8", timeout: 12000,
-  });
-  if (run.status !== 0) throw new Error(run.stderr || String(run.error));
-  raw = run.stdout.trim();
-}, 15000);
+beforeAll(async () => {
+  raw = volumeSummary(await queueVolume(["small"]));
+});
 
 test("SM-59 · bytes por obra somam os dois arquivos de revisão e separam a cópia temporária", () => {
   expect(raw).toMatch(/^SM59_VOLUME \{/);
