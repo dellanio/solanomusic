@@ -1,0 +1,66 @@
+import { useEffect, useRef, useState } from "react";
+import { Cable, CircleStop } from "lucide-react";
+import { connectMidi } from "./midi";
+import { displayPitch } from "../../core/pitch";
+import type { Input } from "../edit";
+
+type Props = { input:Input; onMessage:(value:Uint8Array)=>void; position:string };
+
+export function Keyboard({input,onMessage,position}: Props) {
+  const [octave,setOctave] = useState(4);
+  const [status,setStatus] = useState("");
+  const [waiting,setWaiting] = useState(false);
+  const callback = useRef(onMessage);
+  const close = useRef<(()=>void)|null>(null);
+  const active = useRef(false);
+  useEffect(()=>{callback.current = onMessage;});
+  useEffect(()=>{
+    active.current=true;
+    return ()=>{ active.current=false; close.current?.(); close.current=null; };
+  },[]);
+  async function toggle() {
+    if (close.current) {
+      close.current(); close.current=null;
+      setStatus("Entrada MIDI desconectada.");
+      return;
+    }
+    setWaiting(true);
+    try {
+      const stop = await connectMidi(navigator.requestMIDIAccess?.bind(navigator),msg=>callback.current(msg));
+      if (!active.current) { stop(); return; }
+      close.current = stop;
+      setStatus("Entrada MIDI conectada. A janela aberta recebe as notas.");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Use o teclado virtual ou digite as notas.");
+    } finally { setWaiting(false); }
+  }
+  return <>
+    <div className="row-controls">
+      <strong>Teclado virtual</strong>
+      <button type="button" className="outline" disabled={waiting} onClick={()=>void toggle()}>
+        {close.current ? <CircleStop size={17}/> : <Cable size={17}/>}
+        {waiting ? "Conectando…" : close.current ? "Desconectar MIDI" : "Conectar MIDI"}
+      </button>
+    </div>
+    {status && <p role="status">{status}</p>}
+    <p>Som real · 1/{input.unit}{input.dots>0?" com "+input.dots+" ponto(s)":""}. Cada tecla insere uma nota e avança o cursor.</p>
+    <div className="row-controls">
+      <button type="button" className="outline" disabled={octave<=-1} onClick={()=>setOctave(o=>o-1)}>− Oitava</button>
+      <strong>{octave}</strong>
+      <button type="button" className="outline" disabled={octave>=8} onClick={()=>setOctave(o=>o+1)}>+ Oitava</button>
+    </div>
+    <div className="piano-keys" role="group" aria-label="Notas em som real">
+      {Array.from({length:12},(_,i)=>{
+        const midi=(octave+1)*12+i;
+        const name=displayPitch(midi,{writtenOffset:0},"concert");
+        const dark = [1,3,6,8,10].includes(i);
+        const col = [1,1,2,2,3,4,4,5,5,6,6,7][i]!;
+        return <button type="button" key={i} aria-label={name} title={name}
+          className={dark?"acc-key":""} style={{gridColumn:col}}
+          onClick={()=>onMessage(Uint8Array.of(144,midi,96))}>{dark?"":name.replace(/-?\d+$/,"")}</button>;
+      })}
+    </div>
+    <output aria-live="polite">{position}</output>
+    <p>Feche para voltar à pauta. O teclado do computador continua disponível no editor.</p>
+  </>;
+}

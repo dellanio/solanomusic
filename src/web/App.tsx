@@ -46,6 +46,8 @@ import type { StaffProps } from "./Staff";
 import { staffs, partFor } from "../core/model";
 import { pagePlan, keyFor } from "../layout/part";
 import { ScoreSheet } from "./ScoreSheet";
+import { Keyboard as MidiKeyboard } from "./input/Keyboard";
+import { stepInput } from "./input/midi";
 import { instrumentFor, staffOf, appendExercise } from "./music";
 import { initial, library, save, download, prefix } from "./storage";
 import {
@@ -70,6 +72,7 @@ const titles = {
   create: "Nova partitura",
   instruments: "Instrumentos",
   mixer: "Mixagem",
+  midi: "Entrada MIDI",
   settings: "Página e exercícios",
   rename: "Título da partitura",
   tempo: "Andamento",
@@ -845,6 +848,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
           </Tool>
         ))}
         <div className="extra-tools">
+          <Tool name="Entrada MIDI" click={()=>open("midi")}>
+            <Keyboard/> MIDI
+          </Tool>
           <Tool name="Abrir biblioteca" click={() => shelf()}>
             <Library />
             Biblioteca
@@ -959,6 +965,14 @@ export function App({ account, interrupted }: { account: Account | null; interru
               }}
             />
           )}
+          {panel === "midi" && <MidiKeyboard input={input} position={inst.name+" · Compasso "+count+" · Tempo "+beat.toLocaleString("pt-BR")+" · "+voiceLabel}
+            onMessage={msg=>{
+              if (msg.length!==3 || (msg[0]!>>4)!==9 || !msg[2]) return;
+              try {
+                setIssue("");
+                flushSync(()=>change(d=>stepInput(d,pos,msg,input)));
+              } catch (err) { fail(err); }
+            }}/>}
           {panel === "create" && (
             <>
               <label>
@@ -1247,7 +1261,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             </div>
           )}
           {issue && <p role="alert">{issue}</p>}
-          {!["export", "settings", "library", "help"].includes(panel) && (
+          {!["export", "settings", "library", "help", "midi"].includes(panel) && (
             <div className="modal-actions">
               <button type="button" onClick={() => open(null)}>
                 Cancelar

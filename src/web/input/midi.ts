@@ -12,11 +12,13 @@ export function stepInput(p: Project, pos: Position, message: ArrayLike<number>,
       key < 0 || key > 127 || velocity < 1 || velocity > 127) return;
   const staff = staffOf(p,pos.voiceId);
   const instrument = instrumentFor(p,staff.id);
-  const hit = instrument.kit?.find(item => item.midi === key);
+  const hit = instrument.kit?.find(item => (item.input ?? item.midi) === key);
   if (instrument.kit && !hit) throw new Error("A tecla não está no mapa deste instrumento.");
-  const {m,v,e} = locate(p,pos.voiceId,pos.start);
+  const cursor = locate(p,pos.voiceId,pos.start);
+  const voiceId = hit?.voice ? cursor.m.voices[hit.voice-1]?.id ?? pos.voiceId : pos.voiceId;
+  const {m,v,e} = locate(p,voiceId,pos.start);
   if (e.kind === "note") throw new Error("Posição ocupada. Selecione uma pausa ou use Formar acorde.");
-  const result = put(p,pos,{...input,rest:false},hit?.midi ?? key);
+  const result = put(p,{...pos,voiceId},{...input,rest:false},hit?.midi ?? key);
   const event = locate(p,result.voiceId,result.start).e;
   if (hit && event.kind === "note") setHit(instrument,event,hit.id);
   const start = sum([event.start, event.tuplet ? event.duration : duration(input)]);
