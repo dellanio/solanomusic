@@ -1,6 +1,8 @@
 import { strFromU8 } from "fflate";
 import { expect, test } from "vitest";
 import { timing } from "../../../src/core/play/timeline";
+import { partView } from "../../../src/layout/part";
+import { createScore } from "../../../src/web/music";
 import { writeXml } from "../../../src/workers/export/xml";
 import { readXml } from "../../../src/workers/import/xml";
 import { attributes, measure, rest, score } from "./samples";
@@ -29,4 +31,31 @@ test("SM-20 · duas quebras de tipos diferentes viajam de forma independente pel
   const [first, second, third] = reopened.score.parts[0]!.measures;
   expect(reopened.layouts.breaks).toEqual([first!.id]);
   expect(reopened.layouts.overrides).toContainEqual({ systemBreaks: [second!.id], pageBreaks: [third!.id] });
+});
+
+test("na grade as quebras ficam alinhadas e a parte avulsa conserva sua própria distribuição", () => {
+  const p = createScore("Controle", ["clarinet", "piano"], 3);
+  const [first, second] = p.score.parts;
+  p.layouts.overrides = [
+    { systemBreaks: [first!.measures[1]!.id] },
+    { partId: second!.id, pageBreaks: [second!.measures[2]!.id] },
+  ];
+  const full = writeXml(p);
+  const xml = strFromU8(full.bytes);
+  expect(xml.split(print("system"))).toHaveLength(3);
+  expect(xml).not.toContain(print("page"));
+  expect(full.warnings.join(" ")).toMatch(/diagramação/i);
+  const isolated = partView(p, second!.id);
+  const output = strFromU8(writeXml(isolated).bytes);
+  expect(output).toContain(print("page"));
+  expect(output).not.toContain(print("system"));
+  const again = readXml(full.bytes).project;
+  const next = again.score.parts[1]!;
+  expect(again.layouts.overrides).toContainEqual({ partId: next.id, systemBreaks: [next.measures[1]!.id] });
+});
+
+test("o XML da folha avisa quando as divisões de exercício viram apenas quebras gráficas", () => {
+  const p = createScore("Folha", "clarinet", 2);
+  p.layouts.breaks.push(p.score.parts[0]!.measures[1]!.id);
+  expect(writeXml(p).warnings.join(" ")).toMatch(/exercício.*pausa/i);
 });

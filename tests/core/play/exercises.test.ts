@@ -62,7 +62,7 @@ test("a última ligação, o programa e a dinâmica do exercício ficam dentro d
   expect(audioPlan(p, { startMeasure: 3 }).notes[0]).toMatchObject({ start: 0, program: 0, velocity: 77 });
 });
 
-test.each([50, 200])("o estudo a %i%% mantém um segundo real de silêncio e recoloca o clique no ataque", speed => {
+test.each([50, 200])("o estudo a %i por cento mantém um segundo real de silêncio e recoloca o clique no ataque", speed => {
   const { p } = sheet();
   const options = { speed, metronome: true };
   const heard = prepareStudy(p, options);
