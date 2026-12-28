@@ -3,6 +3,7 @@ import { parseProject, type Project, type Override } from "../core/archive";
 import { staffs, partFor, type Measure, type Part } from "../core/model";
 import { transposeChord } from "../core/harmony";
 import { printedHands } from "./piano";
+import { guideWords, type GuideWord } from "./lyric-guides";
 import { containsCue, printSlots, type PrintSlot } from "./rests";
 import type { Instrument } from "../core/instruments/profile";
 
@@ -24,7 +25,11 @@ export function partView(p: Project, partId: string): Project {
   };
   const score={...p.score,parts:[part]};
   if (layouts.overrides) {
-    const scoped=layouts.overrides.filter(item=>item.partId===partId);
+    const scoped=layouts.overrides.filter(item=>item.partId===partId).map(item=>{
+      // Uma parte extraída não possui as pautas de origem da referência.
+      const {lyricGuides,...own}=item;
+      return own;
+    });
     const positions=layoutFor(p).positions;
     if (positions?.length) scoped.push({positions});
     layouts.overrides=checkPositions(score,{overrides:scoped},true).overrides
@@ -56,6 +61,7 @@ export type StaffRow = {
 export type SystemRow = {
   group: number; first: boolean; start: number; measures: Measure[]; staves: StaffRow[];
   slots?:PrintSlot[];
+  guides?:GuideWord[][];
 };
 
 /** O editor conserva alvos por compasso. A prova pode agrupar as pausas de uma parte. */
@@ -83,7 +89,9 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
     return ids.has(main[index]!.id) || pages.has(id) || starts.has(id);
   }
   const collapsed=printing && layout.multiRest && (partId!==undefined || p.score.parts.length===1);
-  const places=collapsed ? printSlots(selectedStaves,staffs(p.score),boundary) : undefined;
+  const cues=guideWords(p,layout.lyricGuides);
+  const places=collapsed ? printSlots(selectedStaves,staffs(p.score),i=>
+    boundary(i)||cues.has(i)||cues.has(i-1)) : undefined;
   const lines = selectedStaves.map(staff => {
     const owner = partFor(p.score,staff.id);
     const instrument = p.instruments.find(i => i.id===owner.instrumentId)!;
@@ -125,12 +133,15 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
     )).map(s=>s.partId) : []);
     const visible = layout.hideEmpty ? all.filter(s=>sounding.has(s.partId)) : all;
     const staves = visible.length ? visible : all;
+    const guides=cues.size ? (slots?.map(s=>s.index) ?? Array.from({length:end-start},(_,j)=>start+j))
+      .map(col=>cues.get(col)??[]) : undefined;
+    const extraLanes=guides ? new Set(guides.flat().map(g=>g.lane)).size : 0;
     const h = staves.reduce((height,s)=>{
       const verses = Math.max(0,...s.measures.flatMap(m=>m.voices.flatMap(v=>v.events.map(e=>e.kind==="note"?e.lyrics?.length??0:0))));
       const diagrams = s.measures.some(m=>m.voices.some(v=>v.events.some(e=>e.kind==="note" && e.diagram)));
       const tab = layout.showTab === false ? 0 : (s.instrument.strings?.length ?? 0)*2.2;
       return height + (layout.staffSize ?? 7)*3.4 + (layout.staffGap ?? 2) + tab + verses*3.5 + (diagrams?16:0);
-    },0) + (layout.systemGap ?? 4) +
+    },0) + extraLanes*3.5 + (layout.systemGap ?? 4) +
       (first && p.layouts.blocks?.[group]?.title ? 8 : 0);
     let page = result.at(-1)!;
     if (page.length && (pages.has(part.measures[start]!.id) || used+h>maxHeight || page.length === 4)) {
@@ -138,7 +149,7 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
       result.push(page);
       used = 0;
     }
-    page.push({first,group,start,measures:part.measures.slice(start,end),staves,...(slots?{slots}:{})});
+    page.push({first,group,start,measures:part.measures.slice(start,end),staves,...(slots?{slots}:{}),...(extraLanes?{guides:guides!}:{})});
     used+=h;
     i=next;
   }

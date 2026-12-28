@@ -1,3 +1,4 @@
+import type { GuideWord } from "../layout/lyric-guides";
 import {
   Accidental,
   Articulation,
@@ -515,6 +516,7 @@ export function drawRow(
   headers?: BarLabel[],
   restCounts?:number[],
   positions?:LabelPosition[],
+  guides?:GuideWord[][],
 ) {
   const exceptions=positions?.length?new Map(positions.map(e=>[positionKey(e),e])):undefined;
   const plan = measurePlan(measures).map((bar,i)=>({...bar,...metrics?.[i]}));
@@ -619,7 +621,17 @@ export function drawRow(
       anchors.push({event, voice:area.measure.voices.findIndex(v=>v.id===head.voiceId), x:head.x});
     }
   }
-  if (anchors.length) bottom = versesOnStaff(svg, anchors, areas[0]!.start, width-3, bottom);
+  const support=(guides??[]).flatMap((words,i)=>{
+    const area=areas[i]!;
+    const [n,d]=area.measure.pickup??area.measure.meter;
+    return words.map(word=>{
+      const matching=area.heads.find(h=>compare(h.event.start,word.start)===0);
+      const ratio=word.start[0]*d/(word.start[1]*n);
+      return {...word,x:matching?.x??area.start+(area.end-area.start)*ratio};
+    });
+  });
+  if (anchors.length||support.length)
+    bottom = versesOnStaff(svg, anchors, areas[0]!.start, width-3, bottom, support);
   top = barLabels(svg, headers, areas.map(a=>a.left), top, width-3);
   if (showTab && instrument?.strings?.length) bottom = tablature(svg,areas,instrument,bottom + 6);
   svg.setAttribute("viewBox", `0 ${top} ${width} ${bottom - top}`);

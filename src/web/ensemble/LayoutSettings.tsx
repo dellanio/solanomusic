@@ -1,6 +1,7 @@
 import { applyOverride, layoutFor } from "../../layout/part";
 import type { Project } from "../../core/archive";
 import { instrumentFor } from "../music";
+import { guideChoices,guideKey } from "../../layout/lyric-guides";
 
 function barIds(p:Project,partId?:string) {
   return (partId?p.score.parts.find(part=>part.id===partId)!:p.score.parts[0]!).measures.map(m=>m.id);
@@ -19,9 +20,15 @@ export function updateLayout(p:Project,partId:string|undefined,form:FormData) {
   const subset=!partId && form.has("chooseStudy");
   const study=subset?form.getAll("studyParts").map(String):undefined;
   if(study && !study.length) throw new Error("Escolha pelo menos um instrumento para a grade de estudo.");
+  const wanted=new Set(form.getAll("lyricGuides").map(String));
+  const guides=partId && form.has("chooseGuides")?guideChoices(p,partId,layoutFor(p,partId).lyricGuides)
+    .map(option=>option.item).filter(line=>wanted.has(guideKey(line))):undefined;
+  if(guides && (guides.length!==wanted.size || guides.length>16))
+    throw new Error("Escolha até 16 linhas de referência disponíveis.");
   p.layouts.composer=get("composer");
   p.layouts.arranger=get("arranger");
   applyOverride(p,partId,{
+    ...(guides?{lyricGuides:guides.length?guides:undefined}:{}),
     ...(study?{studyParts:study.length===p.score.parts.length?undefined:study}:{}),
     columns:Number(get("columns")),margin:Number(get("margin")),staffSize:Number(get("staffSize")),
     staffGap:Number(get("staffGap")),systemGap:Number(get("systemGap")),landscape:form.has("landscape"),
@@ -39,6 +46,8 @@ export function LayoutSettings({p,partId,onApply,onReset}:{
   onReset:()=>void;
 }) {
   const settings=layoutFor(p,partId);
+  const lines=partId?guideChoices(p,partId,settings.lyricGuides):[];
+  const selected=new Set(settings.lyricGuides?.map(guideKey));
   const ids=barIds(p,partId);
   const numbers=(list?:string[])=>list?.map(id=>ids.indexOf(id)+1).join(", ")??"";
   return <fieldset className="channel">
@@ -49,6 +58,15 @@ export function LayoutSettings({p,partId,onApply,onReset}:{
       <label>Nova linha antes de<input name="systems" placeholder="Ex. 3, 7" defaultValue={numbers(settings.systemBreaks)}/></label>
       <label>Nova página antes de<input name="pages" placeholder="Ex. 5" defaultValue={numbers(settings.pageBreaks)}/></label>
     </div>
+    {lines.length>0 && <details>
+      <summary>Letras de referência</summary>
+      <p>Mostre a entrada de outra voz abaixo da sua pauta. A letra segue a origem, sem acrescentar notas nem mudar o som.</p>
+      <input type="hidden" name="chooseGuides" value="1"/>
+      {lines.map(({item,label})=><label className="flag" key={guideKey(item)}>
+        <input type="checkbox" name="lyricGuides" value={guideKey(item)} defaultChecked={selected.has(guideKey(item))}/>
+        {label}
+      </label>)}
+    </details>}
     {!partId && p.score.parts.length>1 && <details className="study-parts">
       <summary>Instrumentos da grade de estudo</summary>
       <p>Escolha o que imprimir no PDF da grade. O editor, as partes avulsas e o áudio conservam todos os instrumentos.</p>

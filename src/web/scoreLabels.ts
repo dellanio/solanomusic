@@ -1,3 +1,4 @@
+import type { GuideWord } from "../layout/lyric-guides";
 import type { EndingSpan } from "../core/play/route";
 import { quarter, tempoUnits } from "../core/play/tempo";
 import type { Fraction } from "../core/time";
@@ -68,11 +69,12 @@ export function diagramOnStaff(svg:SVGSVGElement, data:ChordDiagramData, id:stri
 
 type Anchor = {event:MusicEvent; voice:number; x:number};
 type Syllable = {id:string; value:string; x:number};
-type Lane = {voice:number; number:number; syllables:Syllable[]};
+type Lane = {voice:number; number:number; syllables:Syllable[]; guide?:{tag:string; source:string}};
 
 /** Uma linha de base por voz e estrofe. Um melisma que começa antes da
  * quebra volta à margem útil e prossegue até o centro da última nota. */
-export function versesOnStaff(svg:SVGSVGElement, anchors:Anchor[], left:number, right:number, bottom:number) {
+export function versesOnStaff(svg:SVGSVGElement, anchors:Anchor[], left:number, right:number, bottom:number,
+                              support:(GuideWord&{x:number})[]=[]) {
   const lanes=new Map<string,Lane>();
   for (const {voice,event,x} of anchors) {
     if (event.kind!=="note") continue;
@@ -88,12 +90,32 @@ export function versesOnStaff(svg:SVGSVGElement, anchors:Anchor[], left:number, 
       lane.syllables.push({id:event.id,value,x});
     });
   }
+  for(const word of support) {
+    const key="ref-"+word.lane;
+    let lane=lanes.get(key);
+    if(!lane) {
+      lane={voice:8+word.lane,number:word.verse,syllables:[],guide:{tag:word.tag,source:word.source}};
+      lanes.set(key,lane);
+    }
+    lane.syllables.push({id:word.eventId,value:word.value,x:word.x});
+  }
   if (!lanes.size) return bottom;
   let y=bottom+6;
   for (const lane of [...lanes.values()].sort((a,b)=>a.voice-b.voice || a.number-b.number)) {
     const first=lane.syllables[0]!;
-    const start=Math.max(19,Math.min(left-7,first.x-24));
-    label(svg,start-6,y,lane.number+".",{"font-size":12,"text-anchor":"end","data-verse-number":lane.number});
+    const start=Math.max(lane.guide?58:19,Math.min(left-7,first.x-24));
+    const prefix=label(svg,start-6,y,lane.guide?.tag??lane.number+".",{
+      "font-size":lane.guide?11:12,"text-anchor":"end",
+      ...(lane.guide?{"data-guide-label":lane.guide.source,"aria-label":"Referência de "+lane.guide.source}
+          :{"data-verse-number":lane.number})
+    });
+    const available=start-8;
+    const length=prefix.getComputedTextLength();
+    if(length>available) {
+      prefix.setAttribute("textLength",String(available));
+      prefix.setAttribute("lengthAdjust","spacingAndGlyphs");
+      prefix.setAttribute("data-stretch",String(available/length));
+    }
     let previous=start, lastLine:SVGLineElement|undefined;
     for (const [i,entry] of lane.syllables.entries()) {
       const next=lane.syllables[i+1];
@@ -108,7 +130,10 @@ export function versesOnStaff(svg:SVGSVGElement, anchors:Anchor[], left:number, 
       lastLine=undefined;
       const hyphen=entry.value.endsWith("-");
       const content=hyphen ? entry.value.slice(0,-1) : entry.value;
-      const t=label(svg,entry.x,y,content,{"data-syllable":entry.id,"data-verse":lane.number});
+      const t=label(svg,entry.x,y,content,{
+        ...(lane.guide?{"data-lyric-guide":entry.id,"data-owner":entry.id}:{"data-syllable":entry.id}),
+        "data-verse":lane.number
+      });
       const measured=t.getComputedTextLength();
       const from=previous+3;
       const to=next ? (entry.x+next.x)/2 - (hyphen ? 5 : 1) : right-2;
