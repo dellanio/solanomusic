@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import { parseProject } from "../../src/core/archive";
 import { profile, type Instrument } from "../../src/core/instruments/profile";
 import type { Owner } from "../../src/web/library/newScore";
+import { DraftStore } from "../../src/web/drafts";
 import { updatePlayers } from "../../src/web/ensemble/Players";
 import { createScore } from "../../src/web/music";
 
@@ -99,4 +100,46 @@ test("SM-36 · dados corrompidos não são aceitos nem sobrescritos e a remoçã
     remove(a,custom.id,store);
     expect(parseProject(p)).toEqual(after);
   } finally {vi.unstubAllGlobals();}
+});
+
+test("SM-36 · encerrar remove perfis e formações da conta, até corrompidos, sem ler nem alcançar outras áreas",async()=>{
+  const {store,values}=memory();
+  const read=vi.spyOn(store,"getItem");
+  vi.stubGlobal("localStorage",store);
+  vi.stubGlobal("indexedDB",undefined);
+  try {
+    for (const scope of ["conta:"+a.id,"conta:"+b.id,"local"]) {
+      for (const name of ["formacoes","perfis"]) values.set("solano:"+name+":"+scope,"{");
+    }
+    const trusted=new DraftStore(a.id,true);
+    trusted.releaseSharedModels();
+    expect(values.size).toBe(6);
+    await trusted.eraseOwner();
+    expect(values.size).toBe(4);
+    expect([...values.keys()].some(key=>key.endsWith(":"+a.id))).toBe(false);
+    const shared=new DraftStore(b.id,false);
+    expect(shared.releaseSharedModels()).toBe(true);
+    expect([...values.keys()]).toEqual(["solano:formacoes:local","solano:perfis:local"]);
+    expect(read).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test("SM-36 · falha real em uma remoção não impede tentar a outra e o encerramento recebe um aviso",async()=>{
+  vi.stubGlobal("indexedDB",undefined);
+  try {
+    for (const blocked of ["formacoes","perfis"]) {
+      const remove=vi.fn((key:string)=>{
+        if (key==="solano:"+blocked+":conta:"+a.id) throw new Error("Armazenamento indisponível.");
+      });
+      vi.stubGlobal("localStorage",{removeItem:remove});
+      const shared=new DraftStore(a.id,false);
+      expect(shared.releaseSharedModels()).toBe(false);
+      await expect(shared.eraseOwner()).rejects.toThrow(/limpe os dados/i);
+      for (const name of ["formacoes","perfis"]) {
+        const key="solano:"+name+":conta:"+a.id;
+        expect(remove.mock.calls.filter(([removed])=>removed===key)).toHaveLength(2);
+      }
+      expect(remove).toHaveBeenCalledTimes(4);
+    }
+  } finally { vi.unstubAllGlobals(); }
 });

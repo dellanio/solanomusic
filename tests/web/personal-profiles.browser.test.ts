@@ -1,6 +1,7 @@
+import { mkdir } from "node:fs/promises";
 import { expect,test } from "vitest";
 import { createScore } from "../../src/web/music";
-import { button,current,dialog,scene } from "./accessible";
+import { button,check,current,dialog,scene,tab } from "./accessible";
 import { openStored,reloadStored } from "./stored-project";
 
 test("SM-36 · salvar o instrumento ativo, pesquisar a variante, reutilizar e excluir só a cópia pessoal",()=>scene(async page=>{
@@ -48,3 +49,37 @@ test("SM-36 · salvar o instrumento ativo, pesquisar a variante, reutilizar e ex
   await page.locator(".staff svg").first().waitFor();
   expect(await current(page)).toEqual(after);
 }),35000);
+
+test("SM-36 · local em 360 px avisa sobre privacidade e Enter salva o perfil sem fechar a partitura",()=>scene(async page=>{
+  const p=createScore("Instrumento local","flute",1);
+  await openStored(page,p);
+  await page.locator(".staff svg").first().waitFor();
+  await button(page,"Instrumentos").first().click();
+  const form=dialog(page,"Instrumentos");
+  const summary=form.getByText("Perfis pessoais",{exact:true});
+  await summary.click();
+  const name=form.getByLabel("Nome do perfil",{exact:true});
+  await tab(page,name);
+  await name.fill("Perfil do ensaio");
+  await page.keyboard.press("Enter");
+  expect(await form.isVisible(),"Enter no cadastro não deve confirmar a troca").toBe(true);
+  await form.getByText(/Perfil salvo neste aparelho/).waitFor();
+  const section=summary.locator("..");
+  const notice=await section.innerText();
+  expect(notice).toMatch(/neste navegador/i);
+  expect(notice).toMatch(/quem usar|outras pessoas/i);
+  expect(notice).toMatch(/limpar os dados/i);
+  expect(await current(page)).toEqual(p);
+  expect(await form.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  await check(page,"perfil-local-360");
+  await section.scrollIntoViewIfNeeded();
+  await mkdir("build/qa",{recursive:true});
+  await page.screenshot({path:"build/qa/perfil-local-360.png",scale:"css"});
+  await button(page,"Remover perfil pessoal").click();
+  await button(page,"Manter perfil").click();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("solano:perfis:local")!).length)).toBe(1);
+  await button(page,"Remover perfil pessoal").click();
+  await button(page,"Confirmar remoção do perfil").click();
+  expect(await page.evaluate(()=>localStorage.getItem("solano:perfis:local"))).toBeNull();
+  expect(await current(page)).toEqual(p);
+},true),35000);

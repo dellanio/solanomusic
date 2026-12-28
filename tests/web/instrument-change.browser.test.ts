@@ -67,6 +67,7 @@ test("SM-36 · conferir som e escrita, mudar a escolha e gravar em um passo reve
 test("SM-36 · a troca de violão para flauta em 360 px avisa sobre extensão e perda da TAB",()=>scene(async page=>{
   const {p,panel,preview,consent}=await setup(page,"guitar");
   expect(await preview.innerText()).toMatch(/extensão.*absolut/i);
+  expect(await preview.innerText()).not.toMatch(/extensão sugerida · 0/i);
   expect(await preview.innerText()).toMatch(/TAB/);
   expect(await consent.isChecked()).toBe(false);
   await preview.scrollIntoViewIfNeeded();
