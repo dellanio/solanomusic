@@ -42,7 +42,10 @@ test("SM-58 rejeita a alteração de uma altura ligada a partir do compasso ante
   expect(ops?.writePosition).toBeTypeOf("function");
   const p=createScore("Entre barras","flute",2);
   const [a,b]=p.score.parts[0]!.measures.map(m=>m.voices[0]!) as [Voice,Voice];
-  a.events[0]=connect(note(a,60),note(b,60),"tie");
+  const source=note(a,60);
+  const destination=note(b,60);
+  a.events[0]=connect(source,destination,"tie");
+  expect(a.events[0]!.marks).toContain("tie");
   const before=structuredClone(p);
   expect(()=>ops!.writePosition(p,at(b),defaults,61)).toThrow(/ligadura/i);
   expect(p).toEqual(before);
