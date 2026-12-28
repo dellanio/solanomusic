@@ -191,3 +191,34 @@ test("SM-47 · comparar por parte leva à pauta e ao compasso com âncora desloc
   await button(page, "Cancelar").click();
   expect(await saved(page)).toEqual(before);
 }), 35000);
+
+test("SM-47 · revisar uma ligadura incompleta abre a mão correta e mantém o original", () => offline(async page => {
+  const before = await saved(page);
+  const pitch = "<pitch><step>C</step><octave>4</octave></pitch>";
+  const lower = "<voice>5</voice><staff>2</staff></note>";
+  const pause = "<note><rest/><duration>4</duration>";
+  const upper = pause + "</note><backup><duration>4</duration></backup>";
+  const half = "<note>" + pitch + "<duration>2</duration>";
+  const source = strToU8('<score-partwise version="4.0"><part-list><score-part id="P">' +
+    '<part-name>Piano</part-name></score-part></part-list><part id="P"><measure number="1">' +
+    '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>' +
+    '<staves>2</staves></attributes>' + upper + pause + lower + '</measure><measure number="2">' +
+    upper + half + '<tie type="start"/>' + lower + half + lower + "</measure></part></score-partwise>");
+  await open(page, "piano.musicxml", source);
+  const panel = preview(page);
+  await panel.getByText("Comparar contagens", { exact: true }).click();
+  await panel.getByLabel("Parte da comparação", { exact: true }).selectOption("1");
+  await panel.getByText("Ligaduras de duração · compasso 2", { exact: true }).waitFor();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await button(page, "Revisar compasso 2 da parte 1").click();
+  expect(await panel.getByLabel("Pauta da prévia").inputValue()).toBe("1");
+  await panel.getByText("Compasso 2 de 2", { exact: true }).waitFor();
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  const [download] = await Promise.all([page.waitForEvent("download"), button(page, "Baixar relatório").click()]);
+  const report = JSON.parse(await readFile(await download.path(), "utf8"));
+  expect(report.parts[0].issues[0]).toMatchObject({
+    kind: "links", field: "ties", measure: 2, staff: 2, voice: 1, source: "1", result: "0",
+  });
+  await button(page, "Cancelar").click();
+  expect(await saved(page)).toEqual(before);
+}), 35000);

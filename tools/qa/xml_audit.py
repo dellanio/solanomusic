@@ -215,6 +215,7 @@ def part_review(name, doc, samples, expected):
         for label, target in checked.items():
             require(report["checks"][label] == {"checked": target, "changed": 0},
                     f"{label} na parte {number}")
+        require(not report["checks"]["links"]["changed"], f"Vínculos de sinais na parte {number}")
         directions = report["checks"]["directions"]
         require(not directions["changed"] and directions["checked"] >= counts["chords"] + counts["dynamics"],
                 f"Âncoras de indicação na parte {number}")
@@ -241,6 +242,9 @@ def negative_controls(schemas):
         if name == "ligadura":
             require(report["source"]["ties"] == 1 and report["result"]["ties"] == 0 and report["losses"],
                     "A ligadura sem fim suprimiu um ataque ou ficou sem alerta")
+            require(report["parts"][0]["issues"] == [
+                {"kind": "links", "field": "ties", "measure": 2, "staff": 1, "voice": 1,
+                 "source": "1", "result": "0"}], "Faltou indicar o local da ligadura perdida")
         require(any("c. 2" in text for text in report["warnings"]), "Faltou identificar o compasso")
         for sample in samples:
             reopened = sample["reopened"]
