@@ -360,6 +360,9 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
   if (e.gate !== undefined) {
     warn("Duração de execução de " + e.gate + "% sem equivalente portátil. A figura escrita foi mantida.");
   }
+  if (part.profile.strings && e.grace?.length) {
+    warn("Ornamentos na TAB sem digitação própria. Confira as alturas no destino.");
+  }
   for (const midi of e.grace ?? []) {
     const slash = has(e, "acciaccatura") ? "yes" : "no";
     const grace = part.profile.percussion ? unpitched(midi, undefined, context) : pitched(midi, context);

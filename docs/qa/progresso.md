@@ -508,10 +508,10 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 17 43
 
 - **Aceite** — Abrir ornamento antes de tercina em XML e MXL equivalentes. Mesma sequência e próximo compasso intacto. Falha estrutural bloqueia criação normal. I09.
-- **Testes** — I09, MusicXML, MXL, navegador, mapa de percussão e limites estruturais.
-- **Resultado** — Ornamento e tercina em arquivos equivalentes preservam a barra seguinte. Quando o vínculo gráfico é ambíguo, a prévia avisa e conserva o som. Golpe sem destino sonoro retorna 422.
-- **Evidências, commit e PR** — [Registro](integridade-importacao.md) · [CI 52297283231](https://github.com/dellanio/solanomusic/actions/runs/52297283231) · commit [9a312677](https://github.com/dellanio/solanomusic/commit/9a3126777b97a045012beb3edb590deb6c375285) · [PR #22](https://github.com/dellanio/solanomusic/pull/22)
-- **Pendências** — O conjunto de teste não cobre todos os dialetos MusicXML, nem garante o desenho da origem.
+- **Testes** — I09, 211 testes focados de importação e MusicXML. XSD 3.1 e 4.0, partwise e timewise, empacotamento MXL.
+- **Resultado** — Ornamento e tercina em arquivos equivalentes preservam a barra seguinte. Quando o vínculo gráfico é ambíguo, a prévia avisa e conserva o som. Golpe sem destino sonoro retorna 422. Atributos separados respeitam a transposição. Nove entradas adicionais e suas reexportações 4.0 passaram nos esquemas. Recuos e saltos usam o destino sonoro declarado.
+- **Evidências, commit e PR** — [Registro](musicxml-integridade.md) · [CI 52299885045](https://github.com/dellanio/solanomusic/actions/runs/52299885045) · commit [0d582c2b](https://github.com/dellanio/solanomusic/commit/0d582c2bbb72f5777b11f3e4e24483775afd4bda) · [PR #27](https://github.com/dellanio/solanomusic/pull/27)
+- **Pendências** — Esquemas complementares conferidos localmente. Arquivos legados de usuários ainda requerem conferência consentida.
 - **Próxima ação** — Testar variantes de transposição, TAB e andamentos e conferir amostras autorizadas em outros leitores.
 
 ## 47 · Relatar ausências
@@ -541,11 +541,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 37 38 46
 
 - **Aceite** — Reimportar arquivo com duas vozes, TAB e percussão. Comparar eventos e âncoras. Sinalizar recursos não portáveis. Folha gera um arquivo por bloco.
-- **Testes** — tools/qa/xml_audit.py, esquemas, MEI, Verovio, testes de exportação e reabertura
-- **Resultado** — Comparação externa de onze controles, com 16 partes, nos formatos XML e MXL. Cifras transpostas e o posicionamento das estrofes foram conferidos. A folha permite saída por bloco.
-- **Evidências, commit e PR** — [Registro](musicxml.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [d4054c5b](https://github.com/dellanio/solanomusic/commit/d4054c5b85f44572d756b64e9bdfe3ab296b79f1) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
-- **Pendências** — Há avisos de TAB e curva de andamento. Edição externa e retorno requerem revisão.
-- **Próxima ação** — Reimportar arquivos de referência com licença em outras versões de leitores.
+- **Testes** — 40 casos adicionais de leitura e retorno. 11 controles em XML e MXL com XSD, MEI e Verovio, nove reexportações no esquema.
+- **Resultado** — Distingue a posição impressa e a de execução. Em vez de estender automaticamente a rampa de andamento, preserva o limite verificável. Avisa quando faltar a descrição original da TAB.
+- **Evidências, commit e PR** — [Registro](musicxml-integridade.md) · [CI 52299885045](https://github.com/dellanio/solanomusic/actions/runs/52299885045) · commit [0d582c2b](https://github.com/dellanio/solanomusic/commit/0d582c2bbb72f5777b11f3e4e24483775afd4bda) · [PR #27](https://github.com/dellanio/solanomusic/pull/27)
+- **Pendências** — Verovio 6.5.0 toca 48/52/55 em uma TAB cuja execução de referência é 62/66/69. Uma curva de 7,433 s dura 8,000 s no leitor. Os dois avisos são explícitos.
+- **Próxima ação** — Conferir a volta em outros editores com o acervo autorizado. Manter os avisos de TAB e andamentos.
 
 ## 50 · Vincular parte e grade
 

@@ -4,6 +4,7 @@ import { keyFor } from "../../layout/part";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
 import { countPart, countProject, diff, emptyCounts, type Counts, type XmlReport } from "./diff";
 import { partReview, type PartReview } from "./review";
+import { checkStructure } from "./xml-structure";
 import { reviewLink, reviewMeasure } from "./xml-review";
 import { inspectArchive, type XmlFormat } from "./limits";
 import { barline, directions } from "./xml-directions";
@@ -23,9 +24,7 @@ type State = { meter: Fraction; groups?: number[]; nextNumber: number; divisions
 // Normalizar as duas organizações sem duplicar a árvore de notas.
 function parts(root: Node) {
   const timewise = root.name === "score-timewise";
-  if (child(root, timewise ? "part" : "measure") || child(root, "note")) {
-    invalid("Partes, compassos ou notas fora da organização declarada em " + root.name + ".");
-  }
+  checkStructure(root, timewise);
   const list = new Map<string, SourcePart>();
   for (const meta of all(required(root, "part-list"), "score-part")) {
     if (!meta.attrs.id || list.has(meta.attrs.id)) invalid("Identificação de parte ausente ou repetida.");
@@ -66,6 +65,29 @@ function staffIndex(input: string | undefined, state: State) {
   return integer(input ?? "1", 1, state.staves.length, "pauta") - 1;
 }
 
+// A transposição vale desde o início da barra, mesmo quando o arquivo
+// distribui as indicações iniciais em mais de um grupo de atributos.
+function transpose(input: Node, bars: Measure[], index: number, { profile }: Context) {
+  const values = all(input, "attributes").flatMap(attrs => all(attrs, "transpose"));
+  if (values.length > 1) invalid("Transposição por pauta ou repetida incompatível.");
+  const item = values[0];
+  if (!item) return;
+  if ((item.attrs.number && bars.length > 1) || child(item, "double")) invalid("Transposição por pauta incompatível.");
+  const chromatic = integer(value(item, "chromatic"), -48, 48, "transposição");
+  const octave = integer(value(item, "octave-change") ?? "0", -4, 4, "transposição de oitava");
+  const offset = -(chromatic + 12 * octave);
+  if (Math.abs(offset) > 48 || (index && profile.writtenOffset !== offset)) invalid("Mudança de transposição incompatível.");
+  profile.writtenOffset = offset;
+  const steps = value(item, "diatonic");
+  if (steps !== undefined) {
+    const distance = -(integer(steps, -60, 60, "intervalo diatônico") + 7 * octave);
+    if (Math.abs(distance) > 32 || (index && profile.writtenDiatonic !== distance)) {
+      invalid("Intervalo diatônico incompatível.");
+    }
+    profile.writtenDiatonic = distance;
+  }
+}
+
 function attributes(node: Node, bars: Measure[], index: number, state: State, context: Context) {
   const { profile, warn } = context;
   const divisions = value(node, "divisions");
@@ -91,23 +113,6 @@ function attributes(node: Node, bars: Measure[], index: number, state: State, co
     if (i === 0 && index === 0) profile.clef = code;
   }
   for (const details of all(node, "staff-details")) readTuning(details, context);
-  if (child(node, "transpose")) {
-    const item = required(node, "transpose");
-    if ((item.attrs.number && bars.length > 1) || child(item, "double")) invalid("Transposição por pauta incompatível.");
-    const chromatic = integer(value(item, "chromatic"), -48, 48, "transposição");
-    const octave = integer(value(item, "octave-change") ?? "0", -4, 4, "transposição de oitava");
-    const offset = -(chromatic + 12 * octave);
-    if (Math.abs(offset) > 48 || (index && profile.writtenOffset !== offset)) invalid("Mudança de transposição incompatível.");
-    profile.writtenOffset = offset;
-    const steps = value(item, "diatonic");
-    if (steps !== undefined) {
-      const distance = -(integer(steps, -60, 60, "intervalo diatônico") + 7 * octave);
-      if (Math.abs(distance) > 32 || (index && profile.writtenDiatonic !== distance)) {
-        invalid("Intervalo diatônico incompatível.");
-      }
-      profile.writtenDiatonic = distance;
-    }
-  }
   // A armadura vem antes de transpose no XML. Aplicar o intervalo já conhecido.
   for (const item of all(node, "key")) {
     const mode = value(item, "mode") ?? "major";
@@ -212,6 +217,7 @@ function tuplet(node: Node, lane: Lane, event: MusicEvent, { warn, id }: Context
 function convertBar(input: Node, index: number, state: State, context: Context, review: PartReview) {
   const { id, source, warn } = context;
   const bars: Measure[] = state.staves.map(() => ({ id: id(), meter: state.meter, voices: [] }));
+  transpose(input, bars, index, context);
   const printed = input.attrs.number;
   if (printed !== undefined && printed !== String(state.nextNumber)) {
     if (/^(0|[1-9][0-9]{0,5})$/.test(printed)) {
@@ -279,7 +285,6 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
       continue;
     }
     if (node.name !== "note") {
-      if (node.name === "part" || node.name === "measure") invalid("Parte ou compasso aninhado na sequência de notas.");
       if (node.name !== "print") warn("Elemento sem equivalente — " + node.name + ".");
       continue;
     }
@@ -386,9 +391,10 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
   }
 
   if (!extent[0]) invalid("Compasso vazio ou sem duração.");
-  signs.finish(extent);
   const shorter = compare(extent, state.meter) < 0;
   const pickup = shorter && (input.attrs.implicit === "yes" || (index === 0 && input.attrs.number === "0"));
+  // A curva não pode se alongar sobre uma pausa criada para completar a barra.
+  signs.finish(pickup ? extent : state.meter);
   if (shorter && !pickup) warn("Compasso incompleto. O tempo restante recebeu pausas ocultas.");
   for (const [staff, bar] of bars.entries()) {
     if (pickup) bar.pickup = extent;
@@ -507,8 +513,9 @@ function convert(root: Node, reference?: Partial<Counts>) {
     const review = partReview(profile.name, measures.length);
     reviews.push(review);
     project.instruments.push(profile);
-    const attrs = child(measures[0]!, "attributes");
-    const count = integer((attrs && value(attrs, "staves")) ?? "1", 1, 4, "pautas");
+    const attrs = all(measures[0]!, "attributes");
+    const stavesNode = attrs.find(a => child(a, "staves"));
+    const count = integer((stavesNode && value(stavesNode, "staves")) ?? "1", 1, 4, "pautas");
     const staves: Staff[] = Array.from({ length: count }, () => ({ measures: [], voices: new Map() }));
     const state: State = { meter: [4, 4], nextNumber: 1, divisions: 1, staves };
     const links: Links = {
@@ -528,17 +535,27 @@ function convert(root: Node, reference?: Partial<Counts>) {
       if (notices.length < 4 && !notices.includes(sample)) notices.push(sample);
       else if (notices.length === 4 && !notices.includes(sample)) notices.push("Há outros avisos neste compasso.");
     };
-    if (!attrs || !child(attrs, "divisions")) alert(0, "Divisões ausentes. Adotada uma por semínima.");
-    if (!attrs || !child(attrs, "time")) alert(0, "Fórmula ausente. Adotado 4/4.");
+    if (!attrs.some(a => child(a, "divisions"))) alert(0, "Divisões ausentes. Adotada uma por semínima.");
+    if (!attrs.some(a => child(a, "time"))) alert(0, "Fórmula ausente. Adotado 4/4.");
     if (!profile.percussion && all(meta, "midi-instrument").length > 1) alert(0, "Confira as mudanças de timbre.");
+    let tabChecked = false;
     const systemBreaks: string[] = [];
     const pageBreaks: string[] = [];
     for (const [index, input] of measures.entries()) {
       const warn: Warn = message => alert(index, message);
       try {
-        const firstTab = !review.source.tabs;
         convertBar(input, index, state, { ...instrument, id, warn, source: review.source, ...links }, review);
-        if (firstTab && review.source.tabs && profile.strings) tabPlayback(profile, warn);
+        const local = review.measures[index]!.source;
+        if (!profile.strings && all(input, "attributes").some(a =>
+          all(a, "clef").some(clef => value(clef, "sign") === "TAB"))) {
+          warn("Clave TAB sem afinação de cordas. Confira as alturas na clave de Sol.");
+        }
+        if (profile.strings && (local.notes || local.grace)) {
+          if (!tabChecked) tabPlayback(profile, warn);
+          tabChecked = true;
+          if (local.tabs < local.notes) warn("TAB incompleta. Confira as notas sem posição de corda e casa.");
+          if (local.grace) warn("Ornamentos na TAB sem digitação própria. Confira as alturas no destino.");
+        }
       } catch (error) {
         const message = error instanceof XmlError ? error.message : "Tempo musical inválido.";
         throw new XmlError(error instanceof XmlError ? error.status : 422, location(index) + message);
