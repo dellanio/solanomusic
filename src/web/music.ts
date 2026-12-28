@@ -41,7 +41,7 @@ export function blank(meter: Fraction = [4, 4], count = 4): Measure {
     })),
   };
 }
-function blankStaff(reference: Measure[], clef: Measure["clef"]): Staff {
+export function blankStaff(reference: Measure[], clef: Measure["clef"]): Staff {
   const measures = reference.map((m, index) => {
     const result = blank(m.meter, 4);
     if (m.pickup) {
