@@ -70,7 +70,7 @@ export function localDrive() {
     build() {
       const panel = document.createElement("section");
       panel.style.cssText = "position:fixed;inset:15% 8%;z-index:99999;background:white;";
-      for (const id of ["ensaio", "estudo", "cancelar"]) {
+      for (const id of ["ensaio", "estudo", "longa", "cancelar"]) {
         const button = document.createElement("button");
         button.textContent = "Controle " + id;
         button.onclick = () => this.callback(id === "cancelar" ? { action: "cancel" } :
@@ -101,9 +101,9 @@ export function localDrive() {
       const sub = sessionStorage.getItem("solano-teste");
       return Response.json({ user: { emailAddress: sub + "@example.test" } });
     }
-    if (/^\/drive\/v3\/files\/(ensaio|estudo)$/.test(url.pathname)) {
+    if (/^\/drive\/v3\/files\/(ensaio|estudo|longa)$/.test(url.pathname)) {
       const id = url.pathname.split("/").at(-1)!;
-      return Response.json({ id, name: "Pasta de " + id, trashed: false,
+      return Response.json({ id, name: id === "longa" ? "Acompanhamentos " + "A".repeat(90) : "Pasta de " + id, trashed: false,
         mimeType: "application/vnd.google-apps.folder", capabilities: { canAddChildren: true } });
     }
     if (url.pathname === "/drive/v3/files") {
