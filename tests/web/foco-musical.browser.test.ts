@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Page } from "playwright-core";
 import { createScore, writeAt } from "../../src/web/music";
-import { button, current, dialog, enter, focus, scene, tab } from "./accessible";
+import { button, current, dialog, duet, enter, focus, scene, tab } from "./accessible";
 import { openStored } from "./stored-project";
 
 async function fixture(page:Page,count=8) {
@@ -274,3 +274,17 @@ test("SM-57 · a pauta mantém texto, contexto tonal e leitura de eventos sem an
   expect.soft(await staff.ariaSnapshot()).not.toMatch(privateCode);
   expect(await current(page)).toEqual(p);
 }),40000);
+
+for (const system of [0,1]) {
+  test("SM-57 · Tab e Enter leem a pausa de uma nova obra no sistema "+(system+1),()=>scene(async page=>{
+    await page.setViewportSize({width:512,height:384});
+    await duet(page);
+    const p=await current(page);
+    const row=page.locator(".system").nth(system);
+    const bar=Number(await row.getAttribute("data-bar"));
+    await tab(page,row.locator(".staff").first());
+    await inspect(page,bar,"Pausa");
+    await at(page,bar);
+    expect(await current(page)).toEqual(p);
+  }),35000);
+}
