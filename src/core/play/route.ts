@@ -129,6 +129,10 @@ function repeats(bars: Bar[]) {
 function ordered(bars: Bar[], limit: number): number[] {
   const { startAt, endings } = repeats(bars);
   const positions = (key: string) => bars.flatMap((b, i) => b.signs.has(key) ? [i] : []);
+  function inFirstEnding(index: number) {
+    for (const [first, last] of endings) if (first <= index && index <= last) return true;
+    return false;
+  }
   const jumps = [...positions("dc"), ...positions("ds")];
   if (jumps.length > 1) invalid(jumps[1]!, "mais de um retorno D.C. ou D.S.");
   const jump = jumps[0];
@@ -138,6 +142,9 @@ function ordered(bars: Bar[], limit: number): number[] {
       const segnos = positions("segno");
       if (segnos.length !== 1 || segnos[0]! >= jump) invalid(jump, "indique um único Segno anterior ao D.S.");
       back = segnos[0]!;
+      if (inFirstEnding(back)) {
+        invalid(back, "o Segno está na primeira casa, omitida na volta. Mova-o para um compasso alcançável pelo D.S.");
+      }
     } else if (jump === 0) invalid(jump, "D.C. sem trecho anterior.");
   }
   const codas = positions("coda");
@@ -147,11 +154,15 @@ function ordered(bars: Bar[], limit: number): number[] {
     if (bars[at]!.signs.has("fine")) invalid(at, "Fine e salto para a Coda no mesmo ponto.");
     if (jump !== undefined && (at < back || at > jump)) invalid(at, "salto para a Coda fora do trecho de retorno.");
     if (codas.length !== 1 || codas[0]! <= at) invalid(at, "indique uma única Coda após o salto.");
+    if (jump !== undefined && inFirstEnding(codas[0]!)) {
+      invalid(codas[0]!, "a Coda está na primeira casa, omitida na volta. Indique um destino fora dessa casa.");
+    }
   }
 
   const result: number[] = [];
   const secondPass = new Set<number>();
   let returned = false;
+  let transferred = false;
   let i = 0;
   while (i < bars.length) {
     const end = endings.get(i);
@@ -174,10 +185,23 @@ function ordered(bars: Bar[], limit: number): number[] {
     } else if ((returned || jump === undefined) && signs.has("fine")) {
       break;
     } else if ((returned || jump === undefined) && signs.has("toCoda")) {
+      transferred = true;
       i = codas[0]!;
     } else {
       i++;
     }
+  }
+  // Um sinal visível pode não ter sido executado. A barra de repetição tem
+  // precedência na primeira visita e o retorno pula a primeira casa inteira.
+  if (jump !== undefined && !returned) {
+    const mark = bars[jump]!.signs.has("ds") ? "D.S." : "D.C.";
+    invalid(jump, "o ritornelo impede o salto " + mark + " na primeira casa. Mova-o para um compasso da segunda passagem.");
+  }
+  const transfer = transfers[0];
+  if (transfer !== undefined && !transferred) {
+    invalid(transfer, inFirstEnding(transfer)
+      ? "o salto para a Coda fica na primeira casa, omitida na volta. Mova o sinal para o trecho de retorno."
+      : "a execução termina antes do salto para a Coda. Confira a posição do Fine e do salto.");
   }
   return result;
 }
