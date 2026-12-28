@@ -213,6 +213,7 @@ add("Pauta", "Armadura de clave", "key", [
 ]);
 
 add("Forma", "Compassos", "action", [
+  ["region", "Editar região", "Região", "copiar colar voz pauta filtro remover tempo"],
   ["measures", "Estrutura dos compassos", "Estrutura", "renumerar dividir unir mover duplicar antes depois"],
   ["addMeasure", "Adicionar compasso", "+ Compasso", "inserir novo"],
   ["pickup", "Anacruse", "Anacruse", "anacruze compasso parcial incompleto levare"],

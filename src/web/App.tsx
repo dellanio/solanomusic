@@ -54,6 +54,7 @@ import { measureNumber } from "../core/measures";
 import { ensureVoice } from "../core/voices";
 import { setTuplet } from "../core/groups";
 import { TupletFields } from "./structure/Tuplet";
+import { Region } from "./structure/Region";
 import { PositionFields, readPosition } from "./structure/Position";
 import { Pulse, pulseAt, applyPulse } from "./ensemble/Pulse";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
@@ -90,6 +91,7 @@ const titles = {
   tuning: "Afinação e TAB",
   hit: "Mapa de percussão",
   measures: "Estrutura dos compassos",
+  region: "Editar região",
   position: "Posição na partitura",
   span: "Conferir duração",
   tuplet: "Quiáltera personalizada",
@@ -505,7 +507,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           change((d) => edit(d, dest, cmd, offset, next));
         return;
       }
-      if (kind === "text" || value === "pickup" || value === "transpose" || value === "measures" || value === "tuplet") {
+      if (kind === "text" || value === "pickup" || value === "transpose" || value === "measures" || value === "tuplet" || value === "region") {
         select(dest);
         open(value as Panel);
         return;
@@ -701,7 +703,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       if (panel==="settings" || panel==="import" || panel==="export") return;
-      if (panel==="midi" || panel==="measures" || panel==="span") return;
+      if (panel==="midi" || panel==="measures" || panel==="span" || panel==="region") return;
       if (panel === "mixer") {
         setRehearsal(readRehearsal(p,data));
         setVolume(Number(value) / 100);
@@ -1111,6 +1113,17 @@ export function App({ account, interrupted }: { account: Account | null; interru
           {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids}/>}
           {panel==="tuplet" && <TupletFields bar={printedNumber} voice={voice+1}/>}
           {panel==="position" && <PositionFields bars={ms} index={count-1} voice={voice} at={pos.start} instrument={inst.name}/>}
+          {panel==="region" && <Region p={p} staffId={staff.id} index={count-1} voice={voice}
+            start={pos.start} onCancel={()=>open(null)} onApply={({project,voiceId,start,ids})=>{
+              try {
+                change(d=>{
+                  d.score=structuredClone(project.score);
+                  d.score.revision=p.score.revision;
+                  return {voiceId,start,ids};
+                });
+                open(null);
+              } catch(err) { fail(err); }
+            }}/>}
           {panel==="measures" && <Measures p={p} index={count-1} staffId={staff.id} onCancel={()=>open(null)}
             onApply={({project,index})=>{
               try {
@@ -1143,6 +1156,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
               <Tool name="Compassos" cls="outline" click={()=>open("measures")}>
                 <Plus size={17}/> Compassos
               </Tool>
+              <Tool name="Região" cls="outline" click={()=>open("region")}>Região</Tool>
               <LayoutSettings p={p} partId={partId}
                 onApply={form=>{try{change(d=>updateLayout(d,partId,form));open(null);}catch(err){fail(err);}}}
                 onReset={()=>{try{change(d=>applyOverride(d,partId,null));open(null);}catch(err){fail(err);}}}/>
@@ -1310,7 +1324,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             </div>
           )}
           {issue && <p role="alert">{issue}</p>}
-          {!["export", "import", "settings", "library", "help", "midi", "measures", "span"].includes(panel) && (
+          {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region"].includes(panel) && (
             <div className="modal-actions">
               <button type="button" onClick={() => open(null)}>
                 Cancelar
