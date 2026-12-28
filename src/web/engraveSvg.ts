@@ -474,9 +474,13 @@ export function drawRow(
   const zoom = window.matchMedia("print").matches
     ? 1
     : Number(getComputedStyle(host).getPropertyValue("--zoom")) || 1;
-  // A área útil de 170 mm em A4 corresponde a 7 mm entre as linhas extremas da pauta.
+  // As quatro distâncias da pauta somam 40 unidades SVG. Usar a largura
+  // livre depois de margens, nomes e parênteses também em Carta e paisagem.
+  // clientWidth permanece em pixels CSS quando a prova é reduzida na tela.
+  const requested=printing ? host.clientWidth*25.4/96*40/staffSize :
+    Math.round(host.clientWidth / zoom * 7 / staffSize);
   const width = Math.max(
-    printing ? Math.round((170 * 40) / staffSize) : Math.round(host.clientWidth / zoom * 7 / staffSize),
+    requested,
     32 * totalWeight + margins + 6,
     240,
   );
