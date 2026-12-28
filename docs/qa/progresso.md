@@ -651,11 +651,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 55 58
 
 - **Aceite** — Tocar por cinco minutos. Medir 30 renderizações de três minutos. Sem cortes audíveis no modo leve. MP3 em até 90 s no p95 fora da fila. Anotar custo por minuto.
-- **Testes** — tests/workers/audio, tools/qa/audio.ts e FFmpeg 6.1.1
-- **Resultado** — 30 renderizações com p95 de 6,822 s. MP3 decodificado a 44.100 Hz e 192 kbit/s, estéreo, erro de 47,14 ms. Cinco minutos no relógio de áudio, 10.000 ataques e 10.000 finais sem agendamentos atrasados.
-- **Evidências, commit e PR** — [Registro](audio.md) · [CI 52236446823](https://github.com/dellanio/solanomusic/actions/runs/52236446823) · commit [4bfb1c36](https://github.com/dellanio/solanomusic/commit/4bfb1c36306bcae693c0ddf5c8f25b75e1f1f8d1) · [PR #5](https://github.com/dellanio/solanomusic/pull/5)
-- **Pendências** — Custo de produção, escuta e dispositivos reais.
-- **Próxima ação** — Aferir o consumo de CPU e confrontar com o extrato do serviço autorizado.
+- **Testes** — tools/qa/audio-service.sh, tests/workers/audio, FFmpeg, medição de processo e 13 controles no LibreOffice
+- **Resultado** — 30 MP3 de três minutos com 6 partes em Docker offline com 1 vCPU e 2 GiB. Serviço p50 de 11,611 s e p95 de 12,172 s. Fila local p95 de 0,163 ms. CPU de 3,843 s por minuto de música e máximo de 288,031 MiB de RSS. Planilha recalculável.
+- **Evidências, commit e PR** — [Registro](audio.md) · [CI 52276892453](https://github.com/dellanio/solanomusic/actions/runs/52276892453) · commit [3a8a5d4d](https://github.com/dellanio/solanomusic/commit/3a8a5d4d1cdbe37663161f6817b9122a939cd41e) · [PR #12](https://github.com/dellanio/solanomusic/pull/12)
+- **Pendências** — Tarifas e fatura do serviço gerenciado indisponíveis. A fila local usa dados de referência em memória. Não houve escuta humana em equipamento físico.
+- **Próxima ação** — Aplicar tarifas verificadas do ambiente contratado, validar armazenamento e confirmar escuta contínua com músico.
 
 ## 60 · Auditar a recuperação
 
@@ -673,11 +673,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 36 44 45 55
 
 - **Aceite** — Associar código, fontes, timbres e conversores às respectivas licenças. Nenhum ativo sem autorização na distribuição. Remover leitor ou amostra pendente e testar o substituto.
-- **Testes** — tools/qa/licenca-fontes.test.ts, licenses.test.ts, imagem e avisos de distribuição
-- **Resultado** — 27 entradas web no inventário. Recompilação dos componentes de áudio e PDF sem rede gerou módulos idênticos. A prova do fontkit recusou divergência de versão no manifesto.
-- **Evidências, commit e PR** — [Registro](licencas.md) · [CI 52238983767](https://github.com/dellanio/solanomusic/actions/runs/52238983767) · commit [63a9a7ed](https://github.com/dellanio/solanomusic/commit/63a9a7ed637c985bfeac8839bbfc8da6987d5692) · [PR #5](https://github.com/dellanio/solanomusic/pull/5)
-- **Pendências** — Manifesto 1.1.0 do fontkit frente à publicação 1.1.1. Atribuição e revisão de distribuição pendentes.
-- **Próxima ação** — Verificar dados de publicação e condições de distribuição com o responsável.
+- **Testes** — tools/qa/pdf-fonts.test, licenses.test, tests/web/licenses.browser, reconstrução de fontes, Docker e leituras de PDF
+- **Resultado** — LAME recompilado byte a byte. O pacote de análise de fontes com manifesto divergente ficou restrito à compilação. O Docker de produção não o inclui. Os dois leitores mantiveram texto e imagem da página de controle em 144 dpi e os avisos abriram offline.
+- **Evidências, commit e PR** — [Registro](fontkit.md) · [CI 52274236725](https://github.com/dellanio/solanomusic/actions/runs/52274236725) · commit [71b0fa17](https://github.com/dellanio/solanomusic/commit/71b0fa178f53984c08d64da05253c66815f75512) · [PR #9](https://github.com/dellanio/solanomusic/pull/9)
+- **Pendências** — Revisão de distribuição e atribuição de terceiros pelos responsáveis. A ferramenta usada em desenvolvimento ainda tem divergência de metadados na publicação.
+- **Próxima ação** — Repetir a auditoria dos HTMLs, vetores e imagem na compilação integrada e confirmar os termos antes de distribuir.
 
 ## 62 · Conduzir piloto docente
 
