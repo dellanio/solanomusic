@@ -1,4 +1,5 @@
 import type { Project } from "../archive";
+import { chordNotation } from "../harmony";
 import { clock, performancePlan, type AudioNote, type PlaybackOptions } from "./plan";
 import { staffMeasures } from "./route";
 import { regularPulse, tick, timing } from "./timeline";
@@ -85,10 +86,23 @@ export function studyBars(p: Project, options: StudyOptions) {
 // de gerar uma harmonia diferente da anotada.
 const voicings = new Map<string, number[]>([
   ["", [0,4,7]], ["m", [0,3,7]], ["7", [0,4,7,10]], ["maj7", [0,4,7,11]],
-  ["7M", [0,4,7,11]], ["m7", [0,3,7,10]], ["6", [0,4,7,9]], ["m6", [0,3,7,9]],
-  ["dim", [0,3,6]], ["°", [0,3,6]], ["aug", [0,4,8]], ["+", [0,4,8]],
+  ["m7", [0,3,7,10]], ["6", [0,4,7,9]], ["m6", [0,3,7,9]],
+  ["dim", [0,3,6]], ["aug", [0,4,8]],
   ["sus2", [0,2,7]], ["sus4", [0,5,7]],
 ]);
+
+function accompaniment(label:string) {
+  const parsed = chordNotation(label);
+  const shape = parsed && voicings.get(parsed.quality);
+  if (!parsed || !shape) throw new Error("Cifra sem guia: " + label + ". Revise a cifra ou desligue o guia.");
+  const root = (parsed.root.pitch + 12) % 12;
+  const bass = parsed.bass ? (parsed.bass.pitch + 12) % 12 : root;
+  const upper = shape.map(interval=>48 + root + interval);
+  // Mover o grau indicado para o grave. Um baixo alheio ao acorde se soma
+  // à realização. Uma inversão conserva a quantidade de notas.
+  const pitches = bass === root ? upper : [36 + bass, ...upper.filter(pitch=>pitch % 12 !== bass)];
+  return { pitches, key:[root, parsed.quality, bass].join("/") };
+}
 
 function harmony(p: Project, notes: AudioNote[]) {
   const labels = new Map<string, string>();
@@ -104,21 +118,17 @@ function harmony(p: Project, notes: AudioNote[]) {
     if (note.ornament) continue;
     const label = labels.get(note.id);
     if (!label) continue;
+    const { pitches, key } = accompaniment(label);
     if (at === note.start) {
-      if (symbol !== label) throw new Error("Cifras simultâneas diferentes. Revise a grade ou desligue o guia.");
+      if (symbol !== key) throw new Error("Cifras simultâneas diferentes. Revise a grade ou desligue o guia.");
       continue;
     }
-    const match = /^([A-G])([#b♯♭]?)(.*)$/.exec(label);
-    const shape = match && voicings.get(match[3]!);
-    if (!match || !shape) throw new Error("Cifra sem guia: " + label + ". Revise a cifra ou desligue o guia.");
-    const pitch = [0,2,4,5,7,9,11]["CDEFGAB".indexOf(match[1]!)]!;
-    const accidental = match[2] ? ("#♯".includes(match[2]) ? 1 : -1) : 0;
-    for (const interval of shape) {
+    for (const midi of pitches) {
       guides.push({ ...note, partId: "#guia", instrument: "piano", percussion: false, program: 0,
-        velocity: 60, gain: 0.025, pan: 0, midi: 48 + pitch + accidental + interval });
+        velocity: 60, gain: 0.025, pan: 0, midi });
     }
     at = note.start;
-    symbol = label;
+    symbol = key;
   }
   for (const guide of guides) notes.push(guide);
   notes.sort((a, b) => a.start - b.start);

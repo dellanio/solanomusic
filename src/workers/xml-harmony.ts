@@ -2,12 +2,6 @@ import { chordNotation, transposeChord } from "../core/harmony";
 import { chordKinds } from "./import/xml-values";
 
 const kinds = new Map(Object.entries(chordKinds));
-const aliases = new Map([
-  [" maior", ""], [" menor", "m"], ["maj", ""], ["min", "m"], ["-", "m"], ["−", "m"],
-  ["7M", "maj7"], ["7+", "maj7"], ["M7", "maj7"], ["Δ7", "maj7"], ["min7", "m7"],
-  ["°", "dim"], ["º", "dim"], ["°7", "dim7"], ["º7", "dim7"], ["+", "aug"],
-  ["m7(b5)", "m7b5"], ["m7(♭5)", "m7b5"], ["m7♭5", "m7b5"], ["ø", "m7b5"], ["ø7", "m7b5"],
-]);
 
 type Root = NonNullable<ReturnType<typeof chordNotation>>["root"];
 
@@ -20,8 +14,7 @@ function degree({ step, alter, name }: Root) {
 export function xmlHarmony(written: string) {
   const parsed = chordNotation(written);
   if (!parsed) return;
-  const { suffix } = parsed;
-  const quality = aliases.get(suffix) ?? suffix;
+  const { suffix, quality } = parsed;
   const kind = kinds.get(quality);
   if (!kind) return;
   const root = degree(parsed.root);

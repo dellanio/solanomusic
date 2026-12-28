@@ -111,12 +111,22 @@ function splitChord(text:string) {
   return {main, bass, parts, separator:bass ? match![2]! : ""};
 }
 
+// Apresentações diferentes podem ter o mesmo significado na exportação e no
+// guia. A análise editável e o símbolo digitado conservam o texto original.
+const aliases = new Map([
+  [" maior", ""], [" menor", "m"], ["maj", ""], ["min", "m"], ["-", "m"], ["−", "m"],
+  ["7M", "maj7"], ["7+", "maj7"], ["M7", "maj7"], ["Δ7", "maj7"], ["min7", "m7"],
+  ["°", "dim"], ["º", "dim"], ["°7", "dim7"], ["º7", "dim7"], ["+", "aug"],
+  ["m7(b5)", "m7b5"], ["m7(♭5)", "m7b5"], ["m7♭5", "m7b5"], ["ø", "m7b5"], ["ø7", "m7b5"],
+]);
+
 /** A escrita estruturada usa o mesmo reconhecimento da edição. A fundamental
  * e o baixo conservam o grau mesmo quando o acidente muda a oitava. */
 export function chordNotation(text:string) {
   const split = splitChord(text);
   if (!split) return null;
-  return { root:split.main, bass:split.bass, suffix:split.main.tail };
+  const suffix = split.main.tail;
+  return { root:split.main, bass:split.bass, suffix, quality:aliases.get(suffix) ?? suffix };
 }
 
 export function parseChord(text:string):ChordAnalysis|null {
