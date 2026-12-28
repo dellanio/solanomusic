@@ -31,3 +31,7 @@ Ambiente com Node.js 24.24.0 e Chromium 158.0.8127.0. Os dados são sintéticos.
 No código de `644f7e12`, o comando geral de TypeScript e testes aprovou 815 casos. Os cinco que requerem emuladores de conta e banco ficaram de fora. Os sete arquivos focados do núcleo passaram nos 73 casos.
 
 A rodada ampla de navegador em `dac0ead8` registrou 122 aprovações, uma falha e uma prova de privacidade do PDF ignorada por faltar seu ambiente Python. M08 ainda buscava o nome antigo do botão de altura escrita nessa base. Em uma cópia isolada de `644f7e12` com o arquivo de teste M08 de `b9e86d69`, os dois pacotes HTML e os cinco arquivos focados de navegador passaram, com 24 casos aprovados. Essa repetição focada manteve as três leituras de MIDI e a verificação de revisão. O conjunto completo do navegador não foi repetido nessa combinação.
+
+## Validação após atualizar a base
+
+A [execução completa](https://github.com/dellanio/solanomusic/actions/runs/52301571745) com a correção de M08 passou em 815 testes sem navegador, 126 do navegador, um de diagramação, um de conjunto, dois de escala e 13 com emuladores. Os cinco testes separados da primeira etapa exigem os emuladores. O [pacote de provas](https://github.com/dellanio/solanomusic/actions/runs/52301571745/artifacts/18052617307) contém as capturas dos painéis de compasso, região e transposição em dados de teste. O link do Actions tem retenção limitada.
