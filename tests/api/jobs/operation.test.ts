@@ -195,3 +195,54 @@ test("I05 · perder acesso à revisão durante a leitura impede a entrega mesmo 
   await expect(jobs.status(owner, job.jobId)).rejects.toMatchObject({ status: 404 });
   expect((await scores.load(owner, "pauta")).revision).toBe(2);
 });
+
+test("SM-60 · a API que aguardava outra instância vê a vaga devolvida antes do prazo", async () => {
+  const { scores, save } = await setup();
+  await save(0);
+  const store = new JobStore(scores.db, Date.now);
+  const order = await store.enqueue(owner, parseRequest(request("um")), 8, day);
+  const active = (await store.claim(owner, 120_000))!;
+  const render = vi.fn(() => result);
+  const standby = new Jobs(scores, { renderers: { mp3: render } });
+  try {
+    expect((await standby.status(owner, order.jobId)).status).toBe("processing");
+    await new Promise<void>(resolve => setImmediate(resolve));
+    expect(render).not.toHaveBeenCalled();
+    await store.release(owner, active);
+    expect((await standby.status(owner, order.jobId)).status).toBe("queued");
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
+    await vi.waitFor(async () => expect((await standby.status(owner, order.jobId)).status).toBe("ready"));
+  } finally {
+    standby.close();
+  }
+});
+
+test("SM-59 · a consulta interna respeita a página, recua quando ociosa e cessa no fechamento", async () => {
+  const { scores } = await setup();
+  const requests: [string | undefined, number][] = [];
+  const jobs = new Jobs(scores, {
+    async scanQueues(cursor, limit) {
+      requests.push([cursor, limit]);
+      return requests.length === 1 ? { owners: [], cursor: "pagina-2" } : { owners: [] };
+    },
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await jobs.start();
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(requests).toEqual([[undefined, 8]]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(requests[1]).toEqual(["pagina-2", 8]);
+    await vi.advanceTimersByTimeAsync(299_999);
+    expect(requests).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(requests[2]).toEqual([undefined, 8]);
+    jobs.close();
+    await vi.advanceTimersByTimeAsync(day);
+    expect(requests).toHaveLength(3);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    jobs.close();
+    vi.useRealTimers();
+  }
+});
