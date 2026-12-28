@@ -1,12 +1,14 @@
 import type { Project } from "../archive";
 import { resolveMix, type PlaybackOptions } from "./mix";
 import { ppq, timeline } from "./timeline";
+import { playbackWarnings } from "./indications";
 
 export { resolveMix, type Mix, type PlaybackOptions } from "./mix";
 export const tailSeconds = 0.25;
 
 export type AudioNote = {
   id: string;
+  ornament?: true;
   partId: string;
   instrument: string;
   midi: number;
@@ -21,7 +23,7 @@ export type AudioNote = {
 
 // Integra cada trecho de andamento uma vez. As extremidades de uma mesma
 // nota podem cair em trechos diferentes, como em uma ligadura entre compassos.
-function clock(tempos: { at: number; bpm: number }[]) {
+export function clock(tempos: { at: number; bpm: number }[]) {
   const changes: { at: number; time: number; rate: number }[] = [];
   for (const { at, bpm } of tempos) {
     const prev = changes.at(-1);
@@ -42,10 +44,10 @@ function clock(tempos: { at: number; bpm: number }[]) {
 }
 
 /** Plano puro em segundos. A amplitude de pico é gain × velocity / 127. */
-export function audioPlan(p: Project, options: PlaybackOptions = {}) {
+export function performancePlan(p: Project, options: PlaybackOptions) {
   const mix = resolveMix(p, options.mix, options.scope, options.parts);
   if (!mix.length) throw new Error("A mixagem está em silêncio. Revise os solos, os mudos e os volumes.");
-  const { tracks, tempos, ticks } = timeline(p, options.startMeasure, options.linear, mix, options.endMeasure);
+  const { tracks, tempos, ticks, bars } = timeline(p, options.startMeasure, options.linear, mix, options.endMeasure);
   const missing = tracks.filter(t => t.sound === "none" && t.voices.length).map(t => t.name);
   if (missing.length && !options.light) {
     throw new Error("Sem timbre para " + missing.join(", ") + ". Escolha um substituto ou exclua a parte da mistura atual.");
@@ -74,5 +76,10 @@ export function audioPlan(p: Project, options: PlaybackOptions = {}) {
   }
   const normal = Math.min(0.3, 0.9 / peak);
   for (const note of notes) note.gain *= normal;
-  return { notes, seconds: secondsAt(ticks), substitutions: missing };
+  const warnings = playbackWarnings(p, bars, tracks.map(t => t.partId));
+  return { bars, secondsAt, audio: { notes, seconds: secondsAt(ticks), substitutions: missing, warnings } };
+}
+
+export function audioPlan(p: Project, options: PlaybackOptions = {}) {
+  return performancePlan(p, options).audio;
 }

@@ -100,7 +100,17 @@ export function play(
 ): Player {
   const plan = prepareStudy(p, { ...options, startMeasure: options.startMeasure ?? startMeasure });
   const notes = options.light ? lightNotes(plan.notes) : plan.notes;
-  const onsets = notes.filter((note, i) => !i || note.start !== notes[i - 1]!.start);
+  // O primeiro ornamento aciona o cursor da nota inteira. Avançar passa
+  // ao próximo evento escrito, sem estacionar no meio da apojatura.
+  const graceEnds = new Map<string, number>();
+  let previousStart = -1;
+  const onsets = notes.filter(note => {
+    const continuation = graceEnds.get(note.id) === note.start;
+    if (note.ornament) graceEnds.set(note.id, note.end);
+    if (continuation || note.start === previousStart) return false;
+    previousStart = note.start;
+    return true;
+  });
   const level = Math.min(1, Math.max(0, volume));
   const loop = !!options.loop;
   // O relógio pode avançar vários blocos na ativação. A antecedência maior

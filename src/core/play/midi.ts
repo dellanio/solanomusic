@@ -48,11 +48,11 @@ export function midiBytes(p: Project, options: MidiOptions = {}): Uint8Array<Arr
     const us = Math.round(60_000_000 / bpm);
     conductor.push({ at, data: [255, 81, 3, us >> 16, (us >> 8) & 255, us & 255] });
   }
-  for (const { at, meter: [n, d] } of meters) {
+  for (const { at, meter: [n, d], clocks } of meters) {
     const exponent = Math.log2(d);
     if (!Number.isInteger(exponent) || n > 255)
       throw new Error("Fórmula de compasso incompatível com MIDI.");
-    conductor.push({ at, data: [255, 88, 4, n, exponent, 24, 8] });
+    conductor.push({ at, data: [255, 88, 4, n, exponent, clocks, 8] });
   }
   for (const b of trackChunk(conductor, ticks)) bytes.push(b);
   let next = 0;

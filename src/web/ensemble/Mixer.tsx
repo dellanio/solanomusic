@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Project } from "../../core/archive";
 import type { Mix } from "../playback";
 import { studyBars } from "../../core/play/study";
+import { playbackWarnings } from "../../core/play/indications";
 import { staffs } from "../../core/model";
 import { instrumentFor } from "../music";
 import { soundFallback } from "../../core/instruments/profile";
@@ -83,15 +84,15 @@ export function Mixer({ p, volume, settings, current = 0, selection = [] }: Prop
   const [range, setRange] = useState(!!settings.range);
   const [from, setFrom] = useState(String((settings.range?.from ?? current) + 1));
   const [to, setTo] = useState(String((settings.range?.to ?? total - 1) + 1));
-  const route = useMemo(() => {
+  const { route, warnings } = useMemo(() => {
     try {
       const order = studyBars(p, {
         linear, startMeasure: range ? Number(from) - 1 : current,
         ...(range ? { endMeasure: Number(to) - 1 } : {}),
       });
-      return order.map(bar => bar.index + 1).join(" → ");
+      return { route: order.map(bar => bar.index + 1).join(" → "), warnings: playbackWarnings(p, order) };
     } catch (err) {
-      return err instanceof Error ? err.message : "Confira as repetições.";
+      return { route: err instanceof Error ? err.message : "Confira as repetições.", warnings: [] };
     }
   }, [p, current, range, linear, from, to]);
 
@@ -119,6 +120,9 @@ export function Mixer({ p, volume, settings, current = 0, selection = [] }: Prop
       <label className="flag"><input type="checkbox" name="linear" checked={linear}
         onChange={e => setLinear(e.target.checked)}/>Tocar sem saltos</label>
     </div>
+    {warnings.length > 0 && <div role="status">
+      {warnings.map(warning => <p key={warning}>{warning}</p>)}
+    </div>}
     <details>
       <summary>Ordem de execução e velocidade</summary>
       <p className="route" aria-live="polite">{route}</p>

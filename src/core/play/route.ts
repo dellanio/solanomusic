@@ -8,6 +8,7 @@ type Bar = {
   bpm: number;
   tempo: number | undefined;
   signs: Set<string>;
+  groups: number[] | undefined;
 };
 
 export function staffMeasures(part: Part): Measure[][] {
@@ -33,10 +34,21 @@ function writtenBars(score: Score, bpm: number): Bar[] {
     const duration = reference.pickup ?? meter;
     const signs = new Set<string>();
     let tempo: number | undefined;
+    let groups: number[] | undefined;
     for (const staff of staves) {
-      const m: Measure & { bpm?: number | undefined } = staff[i]!;
+      const m: Measure & { groups?: number[] | undefined } = staff[i]!;
       if (meter[0] !== m.meter[0] || meter[1] !== m.meter[1] || compare(duration, m.pickup ?? m.meter)) {
         invalid(i, "duração ou fórmula divergente entre pautas.");
+      }
+      if (m.groups !== undefined) {
+        const values = m.groups;
+        if (!values.length || values.some(n => !Number.isSafeInteger(n) || n <= 0) ||
+            values.reduce((sum, n) => sum + n, 0) !== meter[0]) {
+          invalid(i, "o agrupamento deve preencher o compasso com valores inteiros positivos.");
+        }
+        if (groups && (groups.length !== values.length || groups.some((n, j) => n !== values[j])))
+          invalid(i, "agrupamentos conflitantes entre pautas.");
+        groups = values;
       }
       if (m.bpm !== undefined) {
         if (tempo !== undefined && tempo !== m.bpm) invalid(i, "andamentos conflitantes entre pautas.");
@@ -51,7 +63,7 @@ function writtenBars(score: Score, bpm: number): Bar[] {
     }
     bpm = tempo ?? bpm;
     if (!Number.isInteger(bpm) || bpm < 20 || bpm > 320) invalid(i, "andamento fora de 20 a 320 bpm.");
-    return { meter, duration, bpm, tempo, signs };
+    return { meter, duration, bpm, tempo, signs, groups };
   });
 }
 

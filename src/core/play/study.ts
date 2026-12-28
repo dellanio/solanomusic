@@ -1,6 +1,8 @@
 import type { Project } from "../archive";
-import { audioPlan, type AudioNote, type PlaybackOptions } from "./plan";
-import { performanceBars, staffMeasures } from "./route";
+import { clock, performancePlan, type AudioNote, type PlaybackOptions } from "./plan";
+import { staffMeasures } from "./route";
+import { regularPulse, tick, timing } from "./timeline";
+import { compare, subtract, sum, type Fraction } from "../time";
 
 // Preferências exclusivas da prévia. Os renderizadores finais recebem PlaybackOptions.
 export type StudyOptions = PlaybackOptions & {
@@ -11,23 +13,49 @@ export type StudyOptions = PlaybackOptions & {
   guide?: boolean;
 };
 
-export function studyBars(p: Project, options: StudyOptions) {
+function studyFactor(options: StudyOptions) {
   const speed = options.speed ?? 100;
   if (!Number.isFinite(speed) || speed < 25 || speed > 200)
     throw new Error("Escolha uma velocidade de estudo entre 25% e 200%.");
-  const route = performanceBars(p.score, p.layouts.bpm ?? 96, options.startMeasure ?? 0,
-    options.linear ?? false, options.endMeasure);
-  let time = 0;
-  return route.map(({ index, meter, duration, bpm }) => {
-    const quarter = 60 / bpm * (100 / speed);
-    const compound = meter[1] === 8 && meter[0] > 3 && meter[0] % 3 === 0;
-    const group = compound ? 3 : 1;
-    const beat = quarter * 4 * group / meter[1];
-    const count = meter[0] / group;
-    const start = time;
-    time += quarter * 4 * duration[0] / duration[1];
-    return { index, start, end: time, beat, count, pickup: time - start < count * beat - 1e-8 };
+  return 100 / speed;
+}
+
+// Cursor, ataque e metrônomo usam a mesma posição absoluta. Somar durações
+// em segundos podia deslocar a busca para depois do ataque da primeira nota.
+function beatMap(
+  bars: ReturnType<typeof timing>["bars"],
+  secondsAt: (tick: number) => number,
+  factor: number,
+) {
+  return bars.map(({ index, meter, duration, bpm, groups, position, at, end }) => {
+    const [n, d] = meter;
+    const unit = 60 / bpm * 4 / d * factor;
+    const regular = regularPulse(meter);
+    let previous = 0;
+    const starts = groups?.map(size => {
+      const offset = previous;
+      previous += size;
+      return offset;
+    });
+    const count = starts?.length ?? n / regular;
+    const offset = (i: number) => starts?.[i] ?? i * regular;
+    const skip = subtract(meter, duration);
+    function pulse(i: number) {
+      const beat: Fraction = [offset(i), d];
+      if (compare(beat, skip) < 0) return;
+      return secondsAt(tick(sum([position, subtract(beat, skip)]))) * factor;
+    }
+    return {
+      index, start: secondsAt(at) * factor, end: secondsAt(end) * factor,
+      count, pickup: skip[0] !== 0, full: unit * n, before: (i: number) => unit * offset(i), pulse,
+    };
   });
+}
+
+export function studyBars(p: Project, options: StudyOptions) {
+  const factor = studyFactor(options);
+  const { bars, tempos } = timing(p, options.startMeasure, options.linear, options.endMeasure);
+  return beatMap(bars, clock(tempos), factor);
 }
 
 // Realização opcional em som real. Uma cifra desconhecida pede revisão em vez
@@ -50,6 +78,7 @@ function harmony(p: Project, notes: AudioNote[]) {
   let at = -1;
   let symbol = "";
   for (const note of notes) {
+    if (note.ornament) continue;
     const label = labels.get(note.id);
     if (!label) continue;
     if (at === note.start) {
@@ -73,10 +102,11 @@ function harmony(p: Project, notes: AudioNote[]) {
 }
 
 export function prepareStudy(p: Project, options: StudyOptions) {
-  const bars = studyBars(p, options);
-  const normal = audioPlan(p, { scope: "current", ...options });
+  const factor = studyFactor(options);
+  const plan = performancePlan(p, { scope: "current", ...options });
+  const normal = plan.audio;
+  const bars = beatMap(plan.bars, plan.secondsAt, factor);
   if (!(normal.seconds > 0)) throw new Error("O trecho é curto demais para a pulsação escolhida.");
-  const factor = 100 / (options.speed ?? 100);
   const notes = factor === 1 ? normal.notes : normal.notes.map(note => ({
     ...note, start: note.start * factor, end: note.end * factor,
   }));
@@ -84,7 +114,7 @@ export function prepareStudy(p: Project, options: StudyOptions) {
   const first = bars[0]!;
   return {
     notes, bars, seconds: normal.seconds * factor,
-    countIn: options.countIn ? first.count * first.beat : 0,
+    countIn: options.countIn ? first.full : 0,
   };
 }
 
@@ -94,22 +124,28 @@ type StudyPlan = ReturnType<typeof prepareStudy>;
 export function* pulses(plan: StudyPlan, options: StudyOptions, from: number) {
   const first = plan.bars[0]!;
   if (from < 0) {
-    const beat = first.beat;
-    const begin = Math.max(0, Math.ceil((from + plan.countIn) / beat - 1e-8));
-    for (let i = begin; i < first.count; i++) yield { at: i * beat - plan.countIn, strong: !i };
+    for (let i = 0; i < first.count; i++) {
+      const at = first.before(i) - plan.countIn;
+      if (at >= from) yield { at, strong: !i };
+    }
   }
   if (!options.metronome) return;
   let base = 0;
   do {
+    let heard = false;
     for (const bar of plan.bars) {
       if (base + bar.end <= from) continue;
-      const begin = Math.max(0, Math.ceil((from - base - bar.start) / bar.beat - 1e-8));
-      for (let i = begin; i < bar.count; i++) {
-        const offset = bar.start + i * bar.beat;
-        if (offset >= bar.end - 1e-8) break;
+      for (let i = 0; i < bar.count; i++) {
+        const offset = bar.pulse(i);
+        if (offset === undefined || offset + base < from) continue;
+        if (offset >= bar.end) break;
+        heard = true;
         yield { at: base + offset, strong: !bar.pickup && !i };
       }
     }
+    // Uma anacruse isolada pode terminar antes de qualquer pulso. Sem
+    // essa saída, um laço sem cliques bloquearia o agendamento do áudio.
+    if (!heard && base >= from) return;
     base += plan.seconds;
   } while (options.loop);
 }
