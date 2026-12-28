@@ -11,10 +11,17 @@ type Api = {
   parseChord: (text:string)=>unknown;
   transposeHarmony: (note:Note,delta:number)=>void;
   validateDiagram: (value:unknown)=>unknown;
+  diagramGeometry: (value:typeof shape)=>{
+    width:number; height:number;
+    columns:{string:number;x:number}[]; rows:{fret:number;y:number}[];
+    dots:{string:number;fret:number;x:number;y:number;finger:number|null}[];
+    barre?:{x1:number;x2:number;y:number};
+  };
 };
 type Editor = {
   ChordFields: ComponentType<{event:MusicEvent;instrument:Instrument}>;
   applyChord: (note:Note, instrument:Instrument, data:FormData)=>void;
+  ChordDiagram: ComponentType<{diagram:typeof shape;width?:number}>;
 };
 const api = import.meta.glob<Api>("../../src/core/harmony.ts",{eager:true})["../../src/core/harmony.ts"]!;
 const edit = import.meta.glob<Editor>("../../src/web/lyrics/ChordFields.tsx",{eager:true})["../../src/web/lyrics/ChordFields.tsx"];
@@ -127,4 +134,20 @@ test("formulário inválido não grava parte da cifra nem escolhe digitação po
   data.delete("diagram"); data.set("value","X".repeat(129));
   expect(()=>edit!.applyChord(n,guitar,data)).toThrow();
   expect(n).toEqual(before);
+});
+
+test("o desenho coloca a primeira corda à direita e alinha a pestana às duas cordas extremas",()=>{
+  expect(api?.diagramGeometry).toBeTypeOf("function");
+  const g=api.diagramGeometry(shape);
+  const left=g.columns.find(v=>v.string===6)!.x, right=g.columns.find(v=>v.string===1)!.x;
+  expect(left).toBeLessThan(right);
+  expect(g.barre).toMatchObject({x1:left,x2:right});
+  expect(g.dots.find(v=>v.string===3)).toMatchObject({fret:2,finger:2});
+  expect(g.dots.every(v=>v.x>0 && v.x<g.width && v.y>0 && v.y<g.height)).toBe(true);
+  expect(g.rows.map(v=>v.fret)).toEqual([1,2,3,4]);
+  expect(edit?.ChordDiagram).toBeTypeOf("function");
+  const html=renderToStaticMarkup(createElement(edit!.ChordDiagram,{diagram:shape,width:160}));
+  expect(html).toContain("<svg");
+  expect(html).toContain('role="img"');
+  expect(html).toMatch(/pestana/i);
 });
