@@ -116,7 +116,7 @@ export class CloudApi {
       .extend({ project: z.unknown() })
       .parse(await this.request(path(id) + (n ? "/revisions/" + n : "")));
     const project = parseProject(result.project);
-    if (project.score.id !== id || project.score.parts.length !== 1 || (n && result.revision !== n))
+    if (project.score.id !== id || (n && result.revision !== n))
       throw new Error("A revisão recebida é incompatível com esta partitura.");
     return { ...result, project };
   }
@@ -141,14 +141,25 @@ export function patchSummary(a: Project, b: Project) {
   if (a.score.title !== b.score.title) changes.push("título");
   if (JSON.stringify(a.instruments) !== JSON.stringify(b.instruments)) changes.push("instrumento");
   if (JSON.stringify(a.layouts) !== JSON.stringify(b.layouts)) changes.push("página ou andamento");
-  const x = a.score.parts[0]!.measures,
-    y = b.score.parts[0]!.measures;
-  const bars = [];
-  for (let i = 0; i < Math.max(x.length, y.length); i++)
-    if (JSON.stringify(x[i]) !== JSON.stringify(y[i])) bars.push(i + 1);
-  if (bars.length)
-    changes.push(
-      "compassos " + bars.slice(0, 12).join(", ") + (bars.length > 12 ? " e mais " + (bars.length - 12) : ""),
-    );
+  const parts = new Set([...a.score.parts, ...b.score.parts].map(p=>p.id));
+  for (const id of parts) {
+    const left = a.score.parts.find(p=>p.id===id);
+    const right = b.score.parts.find(p=>p.id===id);
+    const inst = right ? b.instruments.find(i=>i.id===right.instrumentId) :
+      a.instruments.find(i=>i.id===left?.instrumentId);
+    if (!left || !right) {
+      changes.push((inst?.name??"Parte")+(right?" incluída":" removida"));
+      continue;
+    }
+    const x=[left,...(left.staves??[])], y=[right,...(right.staves??[])];
+    const bars=new Set<number>();
+    for(let s=0;s<Math.max(x.length,y.length);s++) {
+      const before=x[s]?.measures??[], after=y[s]?.measures??[];
+      for(let i=0;i<Math.max(before.length,after.length);i++)
+        if(JSON.stringify(before[i])!==JSON.stringify(after[i])) bars.add(i+1);
+    }
+    if (bars.size) changes.push((parts.size>1?(inst?.name??"Parte")+" · ":"")+
+      "compassos "+[...bars].sort((a,b)=>a-b).slice(0,12).join(", ")+(bars.size>12?" e mais "+(bars.size-12):""));
+  }
   return changes.length ? "Diferenças em " + changes.join(" · ") + "." : "O conteúdo musical coincide.";
 }
