@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { download } from "../storage";
 import type { Volume } from "./portability";
-import type { Account } from "./session";
+import { DamagedDraftsError, type Account } from "./session";
 
 type Props = {
   account: Account;
@@ -13,6 +13,15 @@ type Props = {
 export function AccountData({ account, work, notify }: Props) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [next, setNext] = useState(0);
+  const [discardDamaged, allowDiscard] = useState<boolean | null>(null);
+  async function close() {
+    try {
+      await account.closeAccount(confirm ?? "", discardDamaged === true);
+    } catch (error) {
+      if (error instanceof DamagedDraftsError) allowDiscard(false);
+      throw error;
+    }
+  }
   const current = useRef<AsyncGenerator<Volume> | null>(null);
   useEffect(() => () => {
     void current.current?.return(undefined);
@@ -68,9 +77,16 @@ export function AccountData({ account, work, notify }: Props) {
           <label>Digite ENCERRAR para confirmar
             <input value={confirm} autoComplete="off" onChange={e => setConfirm(e.target.value)} />
           </label>
-          <button type="button" className="outline" onClick={() => setConfirm(null)}>Cancelar encerramento</button>
-          <button type="button" className="danger" disabled={confirm !== "ENCERRAR" || !!next}
-            onClick={() => void work(() => account.closeAccount(confirm))}>
+          {discardDamaged !== null && <label className="flag">
+            <input type="checkbox" checked={discardDamaged} onChange={e => allowDiscard(e.target.checked)} />
+            Entendo que os rascunhos danificados serão apagados sem recuperação.
+          </label>}
+          <button type="button" className="outline" onClick={() => {
+            allowDiscard(null);
+            setConfirm(null);
+          }}>Cancelar encerramento</button>
+          <button type="button" className="danger" disabled={confirm !== "ENCERRAR" || !!next || discardDamaged === false}
+            onClick={() => void work(close)}>
             Confirmar e entrar novamente
           </button>
         </div>

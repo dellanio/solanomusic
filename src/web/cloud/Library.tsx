@@ -124,6 +124,8 @@ export function LibraryView({
   } | null>(null);
   const [local, setLocal] = useState<ReturnType<typeof checkpoints>>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [damagedDrafts, setDamagedDrafts] = useState(0);
+  const [storageFailed, setStorageFailed] = useState(false);
   const [cache, setCache] = useState<Draft[]>([]);
   const [files, setFiles] = useState<DriveItem[]>([]);
   const [changed, setChanged] = useState(false);
@@ -177,9 +179,12 @@ export function LibraryView({
     let stop = false;
     setFetching(true);
     async function read() {
-      if (tab === "Biblioteca" && account) {
-        const saved = await account.sync.store.list();
+      if ((tab === "Biblioteca" || tab === "Conta") && account) {
+        const inspected = await account.sync.store.inspect().catch(() => null);
         if (!stop) {
+          setStorageFailed(!inspected);
+          setDamagedDrafts(inspected?.damaged ?? 0);
+          const saved = inspected?.rows ?? [];
           setDrafts(saved.filter((d) => !!d.operation));
           const recent = new Map<string, Draft>();
           for (const d of saved)
@@ -187,6 +192,7 @@ export function LibraryView({
               recent.set(d.project.score.id, d);
           setCache(Array.from(recent.values()));
         }
+        if (tab === "Conta" || stop) return;
         try {
           const list = await account.api.list();
           if (!stop) {
@@ -322,6 +328,12 @@ export function LibraryView({
         )}
         {error && <p role="alert">{error}</p>}
         {sync?.error && <p role="alert">{sync.error}</p>}
+        {account && storageFailed && (
+          <p role="alert">Não foi possível conferir os rascunhos deste aparelho. Baixe uma cópia antes de sair.</p>
+        )}
+        {account && damagedDrafts > 0 && (
+          <p role="alert">Rascunhos locais danificados e isolados · {damagedDrafts}. Confira as obras salvas na conta.</p>
+        )}
         {busy && !preparing && <p role="status">Aguarde…</p>}
         {preparing && (
           <div className="lib-section" style={{ marginBottom: 16 }}>
@@ -579,7 +591,7 @@ export function LibraryView({
                       : "Aparelho compartilhado. Rascunhos ficam apenas nesta sessão."}
                   </p>
                   {!leave ? (
-                    <Action run={() => setLeave(true)}>
+                    <Action disabled={fetching} run={() => setLeave(true)}>
                       <LogOut size={18} />
                       Sair da conta
                     </Action>
@@ -592,7 +604,14 @@ export function LibraryView({
                             : "Há alterações pendentes. Sair agora pode apagar sua edição. Baixe uma cópia antes de sair."
                           : "Encerrar a sessão e fechar esta partitura?"}
                       </p>
-                      {unsaved && <Action run={rescue}>Baixar minha edição</Action>}
+                      {(sync?.pending || sync?.sending || storageFailed) &&
+                        <Action run={rescue}>Baixar minha edição</Action>}
+                      {drafts.filter(d => !sync?.pending || d.project.score.id !== id).map(d =>
+                        <Action key={d.copyId} run={() => void work(async () =>
+                          download(d.project.score.title, "solano", await writeProject(d.project)))}>
+                          Baixar rascunho · {d.project.score.title}
+                        </Action>,
+                      )}
                       <div className="pair">
                         <Action run={() => setLeave(false)}>Cancelar</Action>
                         <Action accent run={() => void work(logout)}>

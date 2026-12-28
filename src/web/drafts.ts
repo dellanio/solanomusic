@@ -89,7 +89,7 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-async function transaction(uid: string, copyId?: string, apply?: Change): Promise<Draft[]> {
+async function transaction(uid: string, copyId?: string, apply?: Change, damaged?: () => void): Promise<Draft[]> {
   const db = await openDatabase();
   try {
     return await new Promise<Draft[]>((resolve, reject) => {
@@ -106,7 +106,9 @@ async function transaction(uid: string, copyId?: string, apply?: Change): Promis
             try {
               rows.push(recover(stored, uid));
             } catch {
-              // Preservar acesso aos outros rascunhos da conta.
+              // O diagnóstico informa apenas a quantidade. O registro
+              // permanece isolado e não entra na fila de envio.
+              damaged?.();
             }
           }
         };
@@ -160,14 +162,24 @@ export class DraftStore {
     return result;
   }
 
-  list(): Promise<Draft[]> {
+  hasPendingMemory() {
+    return !this.trusted && [...this.memory.values()].some(draft => !!draft.operation);
+  }
+
+  async list(): Promise<Draft[]> {
+    return (await this.inspect()).rows;
+  }
+
+  inspect(): Promise<{ rows: Draft[]; damaged: number }> {
     return this.enqueue(async () => {
-      const rows = this.trusted ? await transaction(this.uid) : structuredClone([...this.memory.values()]);
+      let damaged = 0;
+      const rows = this.trusted ? await transaction(this.uid, undefined, undefined, () => { damaged++; })
+        : structuredClone([...this.memory.values()]);
       for (const row of rows) {
         detach(row);
         if (!this.observed.has(row.copyId)) this.observed.set(row.copyId, row.updated);
       }
-      return rows.sort((a, b) => b.updated - a.updated);
+      return { rows: rows.sort((a, b) => b.updated - a.updated), damaged };
     });
   }
 
