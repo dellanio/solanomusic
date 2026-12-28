@@ -114,6 +114,8 @@ test("SM-12 · redimensionar com foco na paleta adicional recupera a aba, a busc
   for (const item of await primary(page).getByRole("tab").all()) {
     const cell=await area(item);
     expect(Math.min(cell.width,cell.height)).toBeGreaterThanOrEqual(44);
+    expect(cell.x,"A aba não pode começar antes da bandeja").toBeGreaterThanOrEqual(0);
+    expect(cell.x+cell.width,"As oito abas devem estar inteiras no celular em retrato").toBeLessThanOrEqual(360);
   }
   await check(page,"bandeja-compacta");
   await mkdir("build/qa",{recursive:true});
