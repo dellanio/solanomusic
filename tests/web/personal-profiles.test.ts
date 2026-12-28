@@ -164,3 +164,23 @@ test("SM-36 · uma falha de disco avisa uma vez, após fechar conexões da sess�
     expect(warning).toHaveBeenCalledWith(expect.stringMatching(/limpe os dados/i));
   } finally {vi.unstubAllGlobals();}
 });
+
+test("SM-36 · avisar antes de sair que o aparelho compartilhado remove perfis salvos pela mesma conta",async()=>{
+  const {createElement}=await import("react");
+  const {renderToStaticMarkup}=await import("react-dom/server");
+  const {ProfileShelf}=await import("../../src/web/ensemble/ProfileShelf");
+  function panel(owner:Owner|undefined) {
+    return renderToStaticMarkup(createElement(ProfileShelf,{
+      owner,current:profile("flute"),profiles:{items:[]},update:()=>{},
+    }));
+  }
+  const shared=panel({...a,trusted:false});
+  expect(shared).toMatch(/ao sair/i);
+  expect(shared).toMatch(/perfis e modelos desta conta/i);
+  expect(shared).toMatch(/salvos anteriormente neste navegador/i);
+  expect(shared).not.toContain(a.id);
+  expect(shared).not.toContain("Salvar perfil atual");
+  expect(panel(a)).toMatch(/mesmo após sair/i);
+  expect(panel(null)).toMatch(/quem usar a edição local/i);
+  expect(panel(undefined)).not.toMatch(/perfis e modelos desta conta/i);
+});
