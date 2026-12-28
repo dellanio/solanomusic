@@ -4,6 +4,7 @@ import type { Page } from "playwright-core";
 import { expect, test } from "vitest";
 import { button, check, current, scene, tab } from "./accessible";
 import { hands } from "../workers/import/review-midi";
+import { drumMap } from "../workers/import/review-drums";
 import { bundle, ornament } from "../workers/xml/samples";
 
 const saved = (page: Page) => page.evaluate(() => Object.entries(localStorage)
@@ -39,8 +40,11 @@ test("SM-48 · comparar grades, dividir mãos e revisar ataque deslocado a 360 p
   await table.waitFor();
   const cell = (value: string) => table.getByRole("row").filter({ hasText: value }).getByRole("cell").allTextContents();
   // Só o início muda na grade ternária. O fim fica no pulso 416.
+  expect(await cell("1/8")).toEqual(["6", "129"]);
   expect(await cell("1/12")).toEqual(["1", "1"]);
   expect(await cell("1/16")).toEqual(["6", "57"]);
+  expect(await cell("1/24")).toEqual(["1", "1"]);
+  expect(await cell("1/32")).toEqual(["6", "29"]);
   await table.evaluate(el => el.scrollIntoView({ block: "center" }));
   await capture(page, "importacao-grades-360");
 
@@ -154,3 +158,27 @@ test("SM-47 · abrir uma prévia encerra o áudio da partitura em edição", () 
   await button(page, "Cancelar").click();
   await button(page, "Reproduzir").waitFor();
 }), 20000);
+
+test("SM-47 · abrir o mapa na pauta e barra do conflito com o som preservado", () => scene(async page => {
+  const before = await saved(page);
+  const external = await choose(page, "mapa.mxl", bundle(drumMap()));
+  await page.getByText("Comparar contagens", { exact: true }).click();
+  await button(page, "Próxima diferença · parte 1, compasso 2").click();
+  await button(page, "Revisar compasso 2 da parte 1").click();
+  expect(await page.getByLabel("Pauta da prévia").inputValue()).toBe("1");
+  await page.getByText("Mapa de percussão · compasso 2", { exact: true }).click();
+  const map = page.getByRole("list", { name: "Destinos dos golpes" });
+  expect(await map.getByRole("listitem").count()).toBe(2);
+  expect(await map.innerText()).toMatch(/Caixa.*MIDI 38[\s\S]*linha 3/i);
+  expect(await map.innerText()).toMatch(/Chimbal.*MIDI 42[\s\S]*sem vínculo/i);
+  await map.evaluate(el => el.scrollIntoView({ block: "center" }));
+  await check(page, "importacao-mapa");
+  await capture(page, "importacao-mapa-360");
+  const data = await report(page);
+  expect(data.parts[0].measures[1].percussionMap).toMatchObject([
+    { midi: 38, linked: true }, { midi: 42, linked: false },
+  ]);
+  await button(page, "Cancelar").click();
+  expect(await saved(page)).toEqual(before);
+  expect(external).toEqual([]);
+}, true), 30000);
