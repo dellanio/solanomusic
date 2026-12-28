@@ -119,3 +119,18 @@ test("SM-20 importar compassos como cópia independente preserva a origem e o ar
   if (loaded.status==="unsupported") throw new Error(loaded.message);
   expect(loaded.project).toEqual(after);
 }),55000);
+
+test("SM-21 · o quinto exercício é o primeiro excedente e desfazer recompõe a página A4",()=>scene(async page=>{
+  await page.setViewportSize({width:1440,height:960});
+  const {settings,list}=await start(page);
+  const before=await current(page);
+  await settings.getByText(/Folha A4.*1 página$/).waitFor();
+  await list.getByRole("button",{name:"Duplicar exercício",exact:true}).last().click();
+  await settings.getByText(/O exercício 5 é o primeiro a ocupar a página seguinte/).waitFor();
+  await settings.getByText(/Folha A4.*2 páginas$/).waitFor();
+  await page.keyboard.press("Escape");
+  expect(await page.locator(".paper").count()).toBe(2);
+  await button(page,"Desfazer").click();
+  expect(await current(page)).toEqual(before);
+  expect(await page.locator(".paper").count()).toBe(1);
+}),42000);
