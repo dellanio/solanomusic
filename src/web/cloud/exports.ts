@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { selectedMp3Clicks } from "../../core/play/mix";
+import { midiNotice } from "../../core/play/midi";
 import { identifier } from "../../core/model";
 import { artifact, mediaTypes, type Artifact, type Frozen } from "../../workers/export/frozen";
 import { ApiFailure, type CloudApi } from "./client";
@@ -52,18 +53,21 @@ function order({ project, options, revision, requestId }: Frozen) {
       throw new Error("A mistura não corresponde às partes desta revisão.");
     }
   }
+  const midiGroups = format === "midi" && options.midiGroups === true &&
+    Boolean(midiNotice(project, { ...options, parts }));
   const request = {
     scoreId: identifier.parse(project.score.id), revisionId: revision, operationId: identifier.parse(requestId),
     format, parts,
     options: audio ? {
       scope, mix, linear: options.linear, startMeasure, endMeasure,
+      ...(midiGroups ? { midiGroups: true } : {}),
       ...(format === "mp3" ? { allowSubstitutes: true, ...selectedMp3Clicks(options.mp3Clicks) } : {}),
     } : format === "solano" ? {} : { view: project.layouts.view },
   };
   if (new TextEncoder().encode(JSON.stringify(request)).byteLength > 16 * 1024) {
     throw new Error("O pedido excede 16 KiB. Simplifique a seleção ou a mistura.");
   }
-  const bundle = (format === "pdf" && parts.length > 1) ||
+  const bundle = midiGroups || (format === "pdf" && parts.length > 1) ||
     ((format === "musicxml" || format === "mxl") && project.layouts.breaks.length > 1);
   return { request, media: mediaTypes[bundle ? "zip" : format] };
 }

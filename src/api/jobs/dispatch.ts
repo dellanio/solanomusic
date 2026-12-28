@@ -1,5 +1,5 @@
 import type { Project } from "../../core/archive";
-import { midiBytes } from "../../core/play/midi";
+import { midiArtifact } from "../../workers/export/midi";
 import { partView } from "../../layout/part";
 import { renderMp3 } from "../../workers/audio/encode";
 import { artifact, freezeExport, renderArtifact, soundNotes, type OutputOptions } from "../../workers/export/artifact";
@@ -25,7 +25,7 @@ export async function dispatch(project: Project, request: ExportRequest) {
       // Preservar a grade para não perder mudanças de andamento e sinais das partes omitidas.
       const playback = { ...request.options, parts };
       const frozen = { project, options, revision: revisionId, requestId: operationId };
-      if (format === "midi") return artifact(frozen, midiBytes(project, playback), soundNotes(project, playback));
+      if (format === "midi") return midiArtifact(frozen, playback, soundNotes(project, playback));
       if (!options.allowSubstitutes) throw new Error("Síntese aproximada não autorizada.");
       return artifact(frozen, renderMp3(project, playback), soundNotes(project, playback, true));
     }

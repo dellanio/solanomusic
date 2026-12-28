@@ -2,6 +2,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { CloudApi } from "../../src/web/cloud/client";
 import { createScore } from "../../src/web/music";
 import { freezeExport } from "../../src/workers/export/frozen";
+import { renderArtifact } from "../../src/workers/export/artifact";
+import { concert } from "../workers/export/midi-fixture";
 import { exportFromAccount as run } from "../../src/web/cloud/exports";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -82,6 +84,27 @@ test("o trecho e a mistura atual seguem a parte escolhida, sem cabeçalhos ou pr
   expect(JSON.parse(request.mock.calls[0]![1].body)).toEqual({
     scoreId: project.score.id, operationId: "mp3", revisionId: 18, format: "mp3", parts: [partId], options,
   });
+});
+
+test("SM-53 · autoriza ZIP só para uma grade acima de quinze canais e verifica o recibo da revisão", async () => {
+  const { request, deliver } = client();
+  const p = concert();
+  const options = { format:"midi" as const, midiGroups:true };
+  const batch = freezeExport(p, options, 18, "lote");
+  const output = await renderArtifact(batch);
+  const bundle = { scoreId:p.score.id, mime:"application/zip", name:"Teste vozes grade r18.zip" };
+  request.mockResolvedValueOnce(status(bundle)).mockResolvedValueOnce(
+    file(bundle.mime, bundle.name, Uint8Array.from(output.bytes)));
+  await expect(deliver(batch)).resolves.toMatchObject({ ...bundle, requestId:"lote", bytes:output.bytes });
+  expect(JSON.parse(request.mock.calls[0]![1].body)).toEqual({
+    scoreId:p.score.id, revisionId:18, operationId:"lote", format:"midi", parts:[], options:{ midiGroups:true },
+  });
+  request.mockResolvedValueOnce(status({ scoreId:p.score.id }));
+  await expect(deliver(batch)).rejects.toThrow();
+  const clip = freezeExport(p, { ...options, endMeasure:0 }, 18, "trecho");
+  request.mockResolvedValueOnce(status({ scoreId:p.score.id })).mockResolvedValueOnce(file());
+  await expect(deliver(clip)).resolves.toMatchObject({ mime, name });
+  expect(JSON.parse(request.mock.calls.at(-2)![1].body).options).toEqual({ endMeasure:0 });
 });
 
 test("a fila recebe somente os cliques pedidos para o MP3", async () => {

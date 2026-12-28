@@ -5,6 +5,8 @@ import { parseProject } from "../../../src/core/archive";
 import { midiBytes } from "../../../src/core/play/midi";
 import { renderMp3 } from "../../../src/workers/audio/encode";
 import { writeXml } from "../../../src/workers/export/xml";
+import { freezeExport, renderArtifact } from "../../../src/workers/export/artifact";
+import { concert } from "../../workers/export/midi-fixture";
 import { DriveChangedError, DriveClient } from "../../../src/web/drive";
 import ensemble from "../../fixtures/ensemble.json";
 
@@ -160,6 +162,24 @@ test("confirma o checksum calculado pelo Drive, inclusive quando só há bytes p
   delete file.entry.sha256Checksum;
   file.data[0] = 0;
   await expect(drive.saveArtifact(output)).rejects.toBeInstanceOf(DriveChangedError);
+});
+
+test("SM-53 · o Drive recebe os mesmos bytes e a revisão do ZIP MIDI sem duplicar a entrega", async () => {
+  const { requests, files } = service();
+  const drive = create();
+  const options = { format:"midi" as const, midiGroups:true };
+  const frozen = freezeExport(concert(), options, 18, "midi-grupos");
+  const file = await renderArtifact(frozen);
+  await drive.connect();
+  const item = await drive.saveArtifact(file);
+  expect(item).toMatchObject({ name:"Teste vozes · grade · r18.zip", revision:18, requestId:"midi-grupos" });
+  const sent = files.get(item.id)!;
+  expect(sent.entry.mimeType).toBe("application/zip");
+  expect(sent.data).toEqual(file.bytes);
+  expect(sent.entry.appProperties.checksum).toBe(await digest(file.bytes));
+  expect(await drive.saveArtifact(await renderArtifact(frozen))).toEqual(item);
+  expect(requests.filter(r => r.method==="PUT")).toHaveLength(1);
+  expect(await drive.list()).toEqual([]);
 });
 
 test("envia PDF, MP3, MIDI, MusicXML, MXL e ZIP com MIME e nome da revisão", async () => {

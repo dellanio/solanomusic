@@ -8,6 +8,7 @@ import { countInSeconds } from "../../core/play/study";
 import { audioTracks } from "../../workers/audio/tracks";
 import { playbackWarnings } from "../../core/play/indications";
 import { timing } from "../../core/play/timeline";
+import { midiNotice } from "../../core/play/midi";
 import { clock, tailSeconds } from "../../core/play/plan";
 import { layoutFor, proofPlan } from "../../layout/part";
 import { freezeExport, type Format, type OutputOptions } from "../../workers/export/frozen";
@@ -113,6 +114,19 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
         issues:[err instanceof Error ? err.message : "Confira a ordem de execução."]};
     }
   },[p,clip,start,end,linear,currentMix,scope,part,mp3Clicks.countIn]);
+  // A autorização vale só para a prévia desta revisão, percurso, trecho e parte.
+  // Volume, solos e cliques do MP3 não mudam os canais do MIDI.
+  const midi=useMemo(()=>{
+    try {
+      const notice=midiNotice(p,{linear,parts:part?[part]:[],
+        ...(clip?{startMeasure:start-1,endMeasure:end-1}:{})});
+      return {notice,error:""};
+    } catch (err) {
+      return {notice:"",error:err instanceof Error?err.message:"Confira o trecho do MIDI."};
+    }
+  },[p,revision,linear,part,clip,start,end]);
+  const [acceptedMidi,setAcceptedMidi]=useState<typeof midi>();
+  const midiGroups=Boolean(midi.notice) && acceptedMidi===midi;
   const toDrive=destination==="drive";
   const busy=delivery.status?.busy??false;
   function startExport(format:Format,allParts=false) {
@@ -123,11 +137,14 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
       if (toDrive && !account?.drive) throw new Error("Conecte uma conta com Drive ou escolha Baixar.");
       if (audio && clip && (!Number.isInteger(start)||!Number.isInteger(end)||start<1||end>bars||start>end))
         throw new Error("Escolha o primeiro e o último compasso do trecho.");
+      if (format==="midi" && midi.error) throw new Error(midi.error);
+      if (format==="midi" && midi.notice && !midiGroups) throw new Error("Confirme a separação em arquivos MIDI.");
       const options:OutputOptions={
         format,
         ...(partId && format!=="solano" && !allParts?{partId}:{}),
         ...(allParts?{allParts:true}:{}),
         ...(audio?{linear}:{}),
+        ...(format==="midi" && midiGroups?{midiGroups:true}:{}),
         ...(audio && clip?{startMeasure:start-1,endMeasure:end-1}:{}),
         ...(format==="mp3"?{allowSubstitutes:allow,scope,...selectedMp3Clicks(mp3Clicks),
           ...(scope==="current"?{mix:currentMix}:{})}:{}),
@@ -140,11 +157,13 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
     }
   }
   function action(format:Format,description:string,all=false) {
-    const label=all?"Partes em ZIP":labels[format];
-    const Icon=all?Archive:icons[format];
+    const grouped=format==="midi" && Boolean(midi.notice);
+    const label=all?"Partes em ZIP":grouped?"MIDI em ZIP":labels[format];
+    const Icon=all||grouped?Archive:icons[format];
     const name=toDrive?"Salvar "+label+" no Drive":"Baixar "+label;
     return <button type="button" className="output-file" aria-label={name} title={name}
-      disabled={busy || (format==="pdf" && !all && report.blocked) || (format==="mp3" && (!allow || !chosen.length || issues.length>0)) || toDrive && !account?.drive}
+      disabled={busy || (format==="pdf" && !all && report.blocked) || (format==="mp3" && (!allow || !chosen.length || issues.length>0)) ||
+        (format==="midi" && Boolean(midi.error)) || (grouped && !midiGroups) || toDrive && !account?.drive}
       onClick={()=>startExport(format,all)}>
       <Icon size={20} aria-hidden="true"/>
       <span><b>{label}</b><small>{description}</small></span>
@@ -245,6 +264,15 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
       <Mp3ClickOptions value={mp3Clicks} onChange={setMp3Clicks}/>
       <label className="flag"><input type="checkbox" checked={allow} onChange={e=>setAllow(e.target.checked)}/>
         Aceitar timbres de síntese aproximada no MP3</label>
+      {midi.error && !issues.includes(midi.error) && <p role="alert">{midi.error}</p>}
+      {midi.notice && <>
+        <p id="midi-limit" role="status">{midi.notice}</p>
+        <label className="flag">
+          <input type="checkbox" aria-describedby="midi-limit" checked={midiGroups}
+            onChange={e=>setAcceptedMidi(e.target.checked?midi:undefined)}/>
+          Separar os conjuntos MIDI em ZIP
+        </label>
+      </>}
       <div className="output-grid">
         {action("midi","Tipo 1 · som real")}
         {action("mp3",estimate)}

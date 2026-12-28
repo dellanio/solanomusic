@@ -585,11 +585,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 38 40 51
 
 - **Aceite** — Ler tipo 1 em Mido e em duas estações de áudio. 960 pulsos por semínima na base, canal 10 para percussão GM, alturas reais e nenhum ataque sem fim. I08.
-- **Testes** — I08 nos projetos nativos do LMMS 1.2.2 e Rosegarden 22.12.1, Mido e Java Sound
-- **Resultado** — As duas vistas têm os mesmos bytes. 35/35 pares de ataque e fim, 5 andamentos e 2 fórmulas preservados nas estações. Canal 10 presente no MIDI e confirmado no Rosegarden. O arquivo tem 960 pulsos por semínima.
-- **Evidências, commit e PR** — [Registro](intercambio.md) · [CI 52287756935](https://github.com/dellanio/solanomusic/actions/runs/52287756935) · commit [4b4f3bc8](https://github.com/dellanio/solanomusic/commit/4b4f3bc81cc55998ec943e22c3efc0de0db94003) · [PR #18](https://github.com/dellanio/solanomusic/pull/18)
-- **Pendências** — Ambos os leitores dividem o piano. LMMS usa o banco de bateria 128 sem comprovar canal de origem e mantém o último programa de clarinete. A troca de programa no Rosegarden exige prova.
-- **Próxima ação** — Validar a troca de instrumento na escuta e comunicar ao músico as limitações por versão.
+- **Testes** — I08 nos projetos nativos do LMMS 1.2.2 e Rosegarden 22.12.1, Mido e Java Sound. I08, geração de MIDI, leitura Java Sound e transferência de ZIP com e sem autorização.
+- **Resultado** — As duas vistas têm os mesmos bytes. 35/35 pares de ataque e fim, 5 andamentos e 2 fórmulas preservados nas estações. Canal 10 presente no MIDI e confirmado no Rosegarden. O arquivo tem 960 pulsos por semínima. No trecho com 15 vozes melódicas, 396 bytes idênticos à base. Com 16 vozes, dois arquivos sincronizados com 960 PPQ, 19.200 pulsos e cinco eventos de andamento. 83 pares completos e cinco golpes no canal 10.
+- **Evidências, commit e PR** — [Registro](midi-grupos.md) · [CI 52303866123](https://github.com/dellanio/solanomusic/actions/runs/52303866123) · commit [13aa7e34](https://github.com/dellanio/solanomusic/commit/13aa7e341d4a423a8a5313bb47870d4caa3e4239) · [PR #31](https://github.com/dellanio/solanomusic/pull/31)
+- **Pendências** — Ambos os leitores dividem o piano. LMMS usa o banco de bateria 128 sem comprovar canal de origem e mantém o último programa de clarinete. A troca de programa no Rosegarden exige prova. Os dois conjuntos precisam ser alinhados na estação, usando portas independentes. Drive simulado.
+- **Próxima ação** — Validar a troca de instrumento na escuta e comunicar ao músico as limitações por versão. Conferir o pacote no ensaio com duas estações e o provedor autorizado.
 
 ## 54 · Sintetizar áudio
 
