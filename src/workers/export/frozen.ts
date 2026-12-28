@@ -19,6 +19,7 @@ export type OutputOptions = {
   allParts?:boolean;
   allowSubstitutes?:boolean;
   mp3Clicks?:Mp3Clicks;
+  midiGroups?:boolean;
   scope?:"full"|"current";
   mix?:Mix;
   linear?:boolean;

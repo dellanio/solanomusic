@@ -53,14 +53,66 @@ function midiMeters(time: ReturnType<typeof timeline>) {
   return changes.values();
 }
 
-/** Standard MIDI File tipo 1, uma faixa por parte, com canal independente por voz. */
-export function midiBytes(p: Project, options: MidiOptions = {}): Uint8Array<ArrayBuffer> {
+type Sequence = ReturnType<typeof timeline>;
+const limit = 15;
+const overflow = "O arquivo excede os 15 canais melódicos. Escolha conjuntos MIDI em ZIP ou selecione menos partes.";
+
+/** Contagem zero indica percussão (canal 10) ou pista sem ataques.
+ * Mantém a ordem da grade e só corta uma parte se ela sozinha excede o limite. */
+function arrange(widths: number[]) {
+  type Slice = { index: number; from: number; to?: number };
+  const groups: Slice[][] = [[]];
+  let used = 0;
+  for (const [index, width] of widths.entries()) {
+    let from = 0;
+    do {
+      if (used && used + width - from > limit) {
+        groups.push([]);
+        used = 0;
+      }
+      const count = Math.min(limit, width - from);
+      const to = from + count;
+      groups.at(-1)!.push(to === width ? { index, from } : { index, from, to });
+      used += count;
+      from = to;
+    } while (from < width);
+  }
+  const channels = widths.reduce((n, width) => n + width, 0);
+  const split = widths.some(width => width > limit);
+  const warning = groups.length > 1
+    ? channels + " vozes melódicas excedem os 15 canais disponíveis. " + groups.length +
+      " arquivos MIDI sincronizados em ZIP, com o canal 10 reservado à percussão." +
+      (split ? " Há parte dividida entre arquivos por exceder 15 vozes." : "")
+    : "";
+  return { groups, warning };
+}
+
+/** Todos os grupos usam o mesmo relógio, inclusive sinais escritos em partes omitidas. */
+export function midiFiles(p: Project, options: MidiOptions = {}, allowGroups = false) {
   const mix = resolveMix(p, {}, "full", options.parts);
   const time = timeline(p, options.startMeasure, options.linear, mix, options.endMeasure);
-  const { tracks, tempos, ticks } = time;
+  const { groups, warning } = arrange(time.tracks.map(t => t.percussion ? 0 : t.voices.length));
+  if (groups.length > 1 && !allowGroups) throw new Error(overflow);
+  const files = groups.map(group => {
+    const tracks = group.map(({ index, from, to }) => {
+      const track = time.tracks[index]!;
+      return from === 0 && to === undefined ? track : { ...track, voices: track.voices.slice(from, to) };
+    });
+    return encode(p.score.title, time, tracks);
+  });
+  return { files, warning };
+}
+
+/** A API tradicional devolve sempre um SMF tipo 1 ou explica o limite. */
+export function midiBytes(p: Project, options: MidiOptions = {}): Uint8Array<ArrayBuffer> {
+  return midiFiles(p, options).files[0]!;
+}
+
+function encode(title: string, time: Sequence, tracks: Sequence["tracks"]) {
+  const { tempos, ticks } = time;
   const count = tracks.length + 1;
   const bytes = [77, 84, 104, 100, 0, 0, 0, 6, 0, 1, count >> 8, count & 255, ppq >> 8, ppq & 255];
-  const conductor = [label(p.score.title)];
+  const conductor = [label(title)];
   for (const { at, bpm } of tempos) {
     const us = Math.round(60_000_000 / bpm);
     conductor.push({ at, data: [255, 81, 3, us >> 16, (us >> 8) & 255, us & 255] });
@@ -78,8 +130,7 @@ export function midiBytes(p: Project, options: MidiOptions = {}): Uint8Array<Arr
     for (const voice of track.voices) {
       if (next === 9) next++;
       const channel = track.percussion ? 9 : next++;
-      if (channel > 15)
-        throw new Error("O arquivo excede os 15 canais melódicos. Separe as partes em grupos.");
+      if (channel > 15) throw new Error(overflow);
       let program = voice[0]!.start === 0 ? voice[0]!.program : track.program;
       if (!track.percussion) events.push({ at: 0, data: [192 + channel, program] });
       for (const note of voice) {
