@@ -249,6 +249,24 @@ export class DraftStore {
     });
   }
 
+  /** Uma aba que atualizou a cópia entre a consulta e a gravação tem prioridade. */
+  async forgetConfirmed(id?: string) {
+    let removed = 0;
+    for (const row of await this.list()) {
+      if (row.operation || !row.base || (id !== undefined && row.project.score.id !== id)) continue;
+      try {
+        const remaining = await this.change(row.copyId, current =>
+          current && !current.operation && current.base > 0 && current.updated === row.updated &&
+          current.project.score.id === row.project.score.id ? undefined : current,
+        );
+        if (!remaining) removed++;
+      } catch (error) {
+        if (!(error instanceof DraftConflictError)) throw error;
+      }
+    }
+    return removed;
+  }
+
   async discard(copyId: string): Promise<void> {
     await this.change(copyId, () => undefined);
   }

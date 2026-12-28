@@ -54,6 +54,26 @@ export class Sync {
     if (this.state.pending || this.state.sending)
       throw new Error("Sincronize as alterações ou preserve uma cópia antes de trocar de partitura.");
   }
+  detach(id: string) {
+    if (this.active !== id) return;
+    this.assertSwitchable();
+    clearTimeout(this.timer);
+    this.serial++;
+    this.active = "";
+    this.copyId = uid();
+    this.patch(empty());
+  }
+  async forgetConfirmed(id?: string) {
+    await this.saving;
+    if (this.disposed) throw new ApiFailure(401);
+    const key = this.copyId;
+    const removed = await this.store.forgetConfirmed(id);
+    if (key === this.copyId && (id === undefined || this.active === id) &&
+        !this.state.pending && !this.state.sending && this.state.localTime &&
+        !(await this.store.get(key)) && key === this.copyId && !this.state.pending)
+      this.patch({ localTime: 0 });
+    return removed;
+  }
   async attach(r: Remote) {
     this.assertSwitchable();
     const d = await this.store.cache(uid(), r.project, r.revision);

@@ -41,6 +41,12 @@ export type Config = NonNullable<ReturnType<typeof configFrom>>;
 const receipt = z.object({ revision: z.number().int().positive(), updated: z.number().nonnegative() });
 const revision = receipt.extend({ title: z.string() });
 const item = revision.extend({ id: identifier });
+const trashed = item.extend({
+  trashId: identifier,
+  deletedAt: z.number().int().nonnegative().safe(),
+  expiresAt: z.number().int().positive().safe(),
+});
+export type TrashItem = z.infer<typeof trashed>;
 export type ScoreItem = z.infer<typeof item>;
 export type Revision = z.infer<typeof revision>;
 export type Remote = { project: Project; revision: number; updated: number };
@@ -207,6 +213,30 @@ export class CloudApi {
   }
   async list() {
     return z.object({ scores: z.array(item) }).parse(await this.request("/scores")).scores;
+  }
+  async trashList() {
+    return z.object({ scores: z.array(trashed) }).parse(await this.request("/trash")).scores;
+  }
+  async moveToTrash(score: ScoreItem, operationId: string) {
+    const result = trashed.parse(await this.request(path(score.id) + "/trash", {
+      operationId, base: score.revision,
+    }));
+    if (result.id !== score.id || result.revision !== score.revision) throw new ApiFailure(502);
+    return result;
+  }
+  async restoreTrash(score: TrashItem, operationId: string) {
+    const result = item.parse(await this.request(path(score.id) + "/recover", {
+      operationId, base: score.revision, trashId: score.trashId,
+    }));
+    if (result.id !== score.id || result.revision !== score.revision) throw new ApiFailure(502);
+    return result;
+  }
+  async discardTrash(score: TrashItem, confirm: string) {
+    const result = await this.request(path(score.id) + "/discard", {
+      confirm, base: score.revision, trashId: score.trashId,
+    });
+    if (!z.object({ discarded: z.literal(true), id: z.literal(score.id) }).safeParse(result).success)
+      throw new ApiFailure(502);
   }
   async read(id: string, n?: number): Promise<Remote> {
     const result = receipt
