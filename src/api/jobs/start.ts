@@ -71,8 +71,11 @@ export class Jobs {
   }
 
   async status(uid: string, id: string) {
-    const job = await this.store.get(uid, id);
-    if (job.status === "queued" || job.status === "processing") this.schedule(uid);
+    const { job, blockedUntil } = await this.store.view(uid, id);
+    if (job.status === "queued" || job.status === "processing") {
+      if (!blockedUntil) this.schedule(uid);
+      else if (!this.running.has(uid)) this.defer(uid, blockedUntil);
+    }
     return describe(job);
   }
 
@@ -118,7 +121,10 @@ export class Jobs {
   // Os dados continuam na fila transacional se a memória de espera local
   // estiver ocupada. Uma nova página ou consulta reapresenta a conta.
   private schedule(uid: string) {
-    if (this.closed || this.deferred.has(uid) || this.waiting.size >= 128) return;
+    if (this.closed || this.waiting.size >= 128) return;
+    // Uma fila liberada por outra API invalida a espera pelo prazo antigo.
+    clearTimeout(this.deferred.get(uid));
+    this.deferred.delete(uid);
     this.waiting.add(uid);
     this.pump();
   }

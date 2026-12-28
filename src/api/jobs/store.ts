@@ -212,8 +212,17 @@ export class JobStore {
     return this.edit(uid, () => undefined);
   }
 
-  get(uid: string, jobId: string) {
-    return this.edit(uid, ({ jobs }) => jobs.find(job => job.jobId === jobId) ?? missing(), jobId);
+  view(uid: string, jobId: string) {
+    return this.edit(uid, ({ jobs, draining }, _tx, now) => {
+      const job = jobs.find(item => item.jobId === jobId) ?? missing();
+      const active = jobs.find(item => item.status === "processing");
+      const until = draining?.until ?? active?.deadline ?? 0;
+      return { job, blockedUntil: until > now ? until : 0 };
+    }, jobId);
+  }
+
+  async get(uid: string, jobId: string) {
+    return (await this.view(uid, jobId)).job;
   }
 
   cancel(uid: string, jobId: string) {
