@@ -52,6 +52,10 @@ export function makeTriplet(score: Score, eventId: string): Score {
         delete item.lyric;
         delete item.lyrics;
         delete item.chord;
+        delete item.chordAnalysis;
+        delete item.chordReview;
+        delete item.diagram;
+        delete item.grace;
       }
     }
     const marks = event.marks?.filter((mark) =>
@@ -87,8 +91,8 @@ export function copyRegion(score: Score, ids: readonly string[], target: Target)
   const nextId = allocator(score);
   for (const item of events) {
     if (!item.tuplet || groups.has(item.tuplet)) continue;
-    if (events.filter((e) => e.tuplet === item.tuplet).length !== 3) {
-      throw new Error("Selecione a tercina completa antes de copiar.");
+    if (events.filter((e) => e.tuplet === item.tuplet).length !== (item.ratio?.actual ?? 3)) {
+      throw new Error(item.ratio ? "Selecione a quiáltera completa antes de copiar." : "Selecione a tercina completa antes de copiar.");
     }
     groups.set(item.tuplet, nextId());
   }

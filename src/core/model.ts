@@ -103,6 +103,7 @@ export function collectIds(score: Score) {
     ids.add(id);
   }
 
+  const explicitGroups = new Set<string>();
   natural.parse(score.revision);
   unique(score.id);
   for (const staff of staffs(score)) {
@@ -118,14 +119,32 @@ export function collectIds(score: Score) {
       for (const voice of measure.voices) {
         unique(voice.id);
         let cursor: Fraction = [0, 1];
+        let membersLeft = 0;
+        let group: MusicEvent | undefined;
         for (const event of voice.events) {
           unique(event.id);
+          if (event.ratio || membersLeft) {
+            const r = event.ratio;
+            if (!r || !event.tuplet) throw new Error("Quiáltera sem grupo completo.");
+            if (membersLeft === 0) {
+              if (explicitGroups.has(event.tuplet)) throw new Error("Grupo de quiáltera repetido.");
+              explicitGroups.add(event.tuplet);
+              group = event;
+              membersLeft = r.actual;
+            }
+            if (event.tuplet !== group?.tuplet || r.actual !== group.ratio?.actual ||
+                r.normal !== group.ratio.normal || r.unit !== group.ratio.unit ||
+                compare(event.duration, fraction(r.normal, r.actual * r.unit)) !== 0)
+              throw new Error("A razão ou duração diverge no grupo da quiáltera.");
+            membersLeft--;
+          }
           if (compare(event.start, cursor) !== 0) throw new Error("Lacuna ou sobreposição na voz.");
           for (const value of [event.start, event.duration]) {
             if (fraction(...value)[1] !== value[1]) throw new Error("Fração sem redução.");
           }
           cursor = sum([cursor, event.duration]);
         }
+        if (membersLeft) throw new Error("Grupo de quiáltera incompleto.");
         if (compare(cursor, measure.pickup ?? measure.meter) !== 0) throw new Error("Duração divergente do compasso.");
       }
     }

@@ -34,6 +34,7 @@ export function selectedPosition(p: Project, id: string): Position {
 function asRest(e: MusicEvent): MusicEvent {
   const rest: MusicEvent = { kind: "rest", id: e.id, start: e.start, duration: e.duration, hidden: false };
   if (e.tuplet) rest.tuplet = e.tuplet;
+  if (e.ratio) rest.ratio = { ...e.ratio };
   if (e.text !== undefined) rest.text = e.text;
   const marks = e.marks?.filter((mark) => mark !== "tie" && mark !== "slur");
   if (marks?.length) rest.marks = marks;
@@ -67,7 +68,7 @@ export function put(p: Project, pos: Position, input: Input, midi: number): Posi
     return { ...pos, ids: [e.id] };
   }
   if (e.tuplet) {
-    // A tercina já define a posição e a duração deste membro.
+    // A quiáltera já define a posição e a duração deste membro.
     if (!input.rest) {
       const { hidden, ...event } = e;
       v.events[v.events.indexOf(e)] = { ...event, kind: "note", midi };
