@@ -45,7 +45,7 @@ const receipt = z.object({ revision: z.number().int().positive(), updated: z.num
 const revision = receipt.extend({
   title: z.string(),
   name: z.string().min(1).max(80).optional(),
-  checkpoint: z.enum(["structure", "restore", "drive"]).optional(),
+  checkpoint: z.enum(["structure", "restore", "drive", "import"]).optional(),
   restoredFrom: z.number().int().positive().optional(),
 });
 const item = revision.extend({ id: identifier });
@@ -329,6 +329,10 @@ export class CloudApi {
       }
     }
     return null;
+  }
+  async beforeImport(id: string, base: number) {
+    const result = revision.parse(await this.request(path(id) + "/checkpoint", { base }));
+    if (result.revision !== base || result.checkpoint !== "import") throw new ApiFailure(502);
   }
   async nameRevision(id: string, row: Revision, base: number, label: string) {
     const result = revision.parse(await this.request(path(id) + "/name", {

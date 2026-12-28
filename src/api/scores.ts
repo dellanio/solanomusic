@@ -42,7 +42,7 @@ const summary = z.object({
 });
 const row = summary.extend({
   title: z.string(), name: label.min(1).optional(),
-  checkpoint: z.enum(["structure", "restore", "drive"]).optional(),
+  checkpoint: z.enum(["structure", "restore", "drive", "import"]).optional(),
 });
 export const scoreItem = row.extend({ id: identifier });
 const deleted = z.object({
@@ -221,6 +221,22 @@ export class Scores {
       }
       for (let n = 0; n < current.chunks; n++) tx.remove(path + "/solanoChunks/" + n);
       tx.remove(path);
+    });
+  }
+
+  async checkpoint(uid: string, id: string, input: unknown) {
+    const request = z.object({ base: natural.positive() }).strict().safeParse(input);
+    if (!request.success) badRequest();
+    const revision = request.data.base;
+    const source = pathOf(uid, id) + "/revisions/" + revision;
+    return this.db.atomic(async tx => {
+      const head = await visible(tx, uid, id);
+      if (head.revision !== revision) throw new ApiError(409, "A revisão mudou antes da importação.");
+      const original = version.safeParse(await tx.read(source));
+      if (!original.success || original.data.revision !== revision) throw new DamagedRevision(revision);
+      const marked = { ...original.data, checkpoint: "import" };
+      if (original.data.checkpoint !== "import") tx.write(source, marked);
+      return row.parse(marked);
     });
   }
 

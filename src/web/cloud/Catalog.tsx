@@ -3,12 +3,14 @@ import { Ellipsis, Star } from "lucide-react";
 import { matchItem, type LibraryItem, type Card } from "../../core/library";
 import { createScore } from "../music";
 import { selectedLocal } from "../storage";
+import { localDamage } from "./local";
 import { MoveToTrash } from "./Trash";
 import { CardActions, organizeItem, type Actions } from "./CardActions";
 
 type Props = Omit<Actions, "item" | "folders"> & {
   items: LibraryItem[];
   openRemote: (id: string) => Promise<void>;
+  reportDamage: (id: string) => void;
 };
 const date = (time: number) => new Date(time).toLocaleString("pt-BR", {
   dateStyle: "short", timeStyle: "short",
@@ -55,7 +57,11 @@ export function Catalog(props: Props) {
     if (account) await openRemote(item.id);
     else {
       if (unsavedGuest) throw new Error("Baixe sua edição pendente antes de trocar de obra.");
-      load(selectedLocal(item));
+      try { load(selectedLocal(item)); }
+      catch (error) {
+        if (!localDamage(item.id)) throw error;
+        props.reportDamage(item.id);
+      }
     }
   }
   function detach(id: string) {

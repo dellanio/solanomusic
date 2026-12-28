@@ -29,7 +29,8 @@ import type { Draft } from "../drafts";
 import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
 import { ApiFailure, credits, DamagedRevision, patchSummary, type Remote, type Revision } from "./client";
-import { checkpoints, saveCheckpoint, restoreCheckpoint, copyOf } from "./checkpoints";
+import { checkpoints, inspectCheckpoints, saveCheckpoint, restoreCheckpoint, copyOf, reasons } from "./checkpoints";
+import { damagedLocal, localDamage } from "./local";
 import { lesson, LessonSessionError } from "./lesson";
 
 const tabs = [
@@ -123,6 +124,8 @@ export function LibraryView({
     owner: Account; score: string; revision: number; good: Remote | null;
   } | null>(null);
   const [local, setLocal] = useState<ReturnType<typeof checkpoints>>([]);
+  const [corruptMarks, setCorruptMarks] = useState(0);
+  const [reported, reportDamage] = useState("");
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [damagedDrafts, setDamagedDrafts] = useState(0);
   const [storageFailed, setStorageFailed] = useState(false);
@@ -141,6 +144,11 @@ export function LibraryView({
   const confirmed = !!sync?.base && !sync.pending && !sync.sending;
   const guestItems = useMemo(() => account || tab !== "Biblioteca" ? [] : localCatalog(),
     [account, tab, reload, id, project.score.revision]);
+  const damagedItems = useMemo(() => {
+    if (account || tab !== "Biblioteca") return [];
+    const known = guestItems.filter(item => item.id !== reported).map(item => item.id);
+    return damagedLocal(known).map(score => ({ score, last: checkpoints(score)[0] }));
+  }, [account, tab, guestItems, reported]);
   const unavailable = (err: unknown) =>
     err instanceof Error && err.name !== "ZodError" && err.name !== "TypeError"
       ? err.message
@@ -205,7 +213,11 @@ export function LibraryView({
         }
       }
       if (tab === "Histórico") {
-        if (!account) setLocal(checkpoints(id));
+        if (!account) {
+          const result = inspectCheckpoints(id);
+          setLocal(result.rows);
+          setCorruptMarks(result.damaged);
+        }
         else if (sync?.base) {
           const h = await account.api.history(id);
           if (!stop) setVersions(h);
@@ -464,12 +476,30 @@ export function LibraryView({
                     </button>
                   )}
                 </div>
-                <Catalog account={account} items={account ? scores : guestItems}
+                {damagedItems.map(({ score, last }) => (
+                  <section key={score} className="lib-section conflict">
+                    <strong role="alert">Obra local danificada</strong>
+                    {last ? (
+                      <>
+                        <p>Último marco íntegro · {date(last.updated)} · {last.project.score.title}</p>
+                        <Action run={() => void work(() => {
+                          if (unsavedGuest) throw new Error("Baixe a edição pendente antes de trocar de obra.");
+                          if (!localDamage(score)) throw new Error("Atualize a biblioteca antes de recuperar.");
+                          load(restoreCheckpoint(score, last.id));
+                        })}>Recuperar marco como cópia</Action>
+                      </>
+                    ) : <p>Sem marco íntegro disponível. Confira os arquivos .solano já baixados.</p>}
+                    <Action run={() => download("diagnostico-local", "json", new TextEncoder().encode(JSON.stringify({
+                      code: "local_damaged", lastGood: last?.project.score.revision ?? null,
+                    })))}>Baixar diagnóstico local</Action>
+                  </section>
+                ))}
+                <Catalog account={account} reportDamage={reportDamage} items={account ? scores : guestItems}
                   key={account?.id ?? "visitante"}
                   activeId={id} load={load} openRemote={openRemote} unsavedGuest={unsavedGuest}
                   work={work} notify={setNote} refresh={again}
                   update={next => setScores(rows => rows.map(row => row.id === next.id ? next : row))} />
-                {!fetching && !error && !(account ? scores : guestItems).length && (
+                {!fetching && !error && !damagedItems.length && !(account ? scores : guestItems).length && (
                   <p>Crie sua primeira partitura ou abra um arquivo .solano.</p>
                 )}
                 <button
@@ -517,12 +547,18 @@ export function LibraryView({
                       <History size={19} />
                       Guardar versão
                     </Action>
+                    {corruptMarks > 0 && <p role="alert">Marcos danificados e isolados · {corruptMarks}.</p>}
                     {local.map((it) => (
                       <Item
                         key={it.id}
                         text={"Restaurar como cópia · " + date(it.updated)}
-                        label={it.project.score.title + " · edição " + it.project.score.revision}
-                        run={() => void work(() => load(restoreCheckpoint(id, it.id)))}
+                        label={it.project.score.title + " · edição " + it.project.score.revision +
+                          (it.reason ? " · " + reasons[it.reason] : "")}
+                        run={() => void work(() => {
+                          const copy = restoreCheckpoint(id, it.id);
+                          if (!corruptMarks) saveCheckpoint(project, "restore");
+                          load(copy);
+                        })}
                       />
                     ))}
                   </>
@@ -541,9 +577,7 @@ export function LibraryView({
                           <small>
                             Revisão {it.revision} · {date(it.updated)}
                             {it.restoredFrom && " · Restaurada da revisão " + it.restoredFrom}
-                            {it.checkpoint === "structure" && " · Antes de alterar a estrutura"}
-                            {it.checkpoint === "restore" && " · Antes de restaurar"}
-                            {it.checkpoint === "drive" && " · Antes de restaurar do Drive"}
+                            {it.checkpoint && " · " + reasons[it.checkpoint]}
                           </small>
                         </span>
                         <NameRevision item={it} disabled={!confirmed} save={label =>
