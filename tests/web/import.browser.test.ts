@@ -156,3 +156,35 @@ test("SM-43 encerrar a leitura pendente ao cancelar ou atingir o tempo limite", 
     expect(await saved(page)).toEqual(before);
   }
 }), 25000);
+
+test("SM-47 · comparar por parte leva à pauta e ao compasso com âncora deslocada, inclusive a 360 px", () => offline(async page => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const before = await saved(page);
+  const pause = "<note><rest/><duration>4</duration></note>";
+  const head = "<pitch><step>D</step><octave>4</octave></pitch>";
+  const moved = "<note><grace/>" + head + "</note><forward><duration>1</duration></forward>" +
+    "<note>" + head + "<duration>3</duration></note>";
+  const source = strToU8('<score-partwise version="4.0"><part-list>' +
+    ["Flauta", "Voz"].map((name, i) =>
+      '<score-part id="P' + i + '"><part-name>' + name + "</part-name></score-part>").join("") +
+    "</part-list>" + [pause, moved].map((content, i) =>
+      '<part id="P' + i + '"><measure number="1"><attributes><divisions>1</divisions>' +
+      "<time><beats>4</beats><beat-type>4</beat-type></time></attributes>" + pause +
+      '</measure><measure number="2">' + content + "</measure></part>").join("") + "</score-partwise>");
+  await open(page, "amostra.mxl", bundle(source));
+  const panel = preview(page);
+  await panel.getByText("Comparar contagens", { exact: true }).click();
+  await panel.getByLabel("Parte da comparação", { exact: true }).selectOption({ label: "2 · Voz" });
+  const row = panel.getByRole("row").filter({ hasText: "Ornamentos" });
+  expect(await row.getByRole("cell").allTextContents()).toEqual(["1", "1"]);
+  await panel.getByText(/Âncoras.*3.*1/).first().waitFor();
+  await button(page, "Revisar compasso 2 da parte 2").click();
+  expect(await panel.getByLabel("Pauta da prévia").inputValue()).toBe("1");
+  await panel.getByText("Compasso 2 de 2", { exact: true }).waitFor();
+  const [download] = await Promise.all([page.waitForEvent("download"), button(page, "Baixar relatório").click()]);
+  const report = JSON.parse(await readFile(await download.path(), "utf8"));
+  expect(report.parts[1].issues[0]).toMatchObject({ kind: "anchors", measure: 2, source: "0/1", result: "1/4" });
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await button(page, "Cancelar").click();
+  expect(await saved(page)).toEqual(before);
+}), 35000);
