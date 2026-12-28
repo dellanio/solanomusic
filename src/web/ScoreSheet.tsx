@@ -148,6 +148,9 @@ export function ScoreSheet({
             const metrics = rowMetrics(row.staves.map(s => s.measures));
             return <section key={row.measures[0]!.id} data-bar={row.start + 1} className="system">
               {row.first && !layout.hideNumbers && <span className="exercise-number">{row.group + 1}.</span>}
+              {row.first && p.layouts.blocks?.[row.group]?.title &&
+                (p.layouts.blocks.length>1 || p.layouts.blocks[row.group]!.title!==p.score.title) &&
+                <span className="exercise-title">{p.layouts.blocks[row.group]!.title}</span>}
               {row.staves.map((staff,index) => {
                 const label = staff.instrument.abbr ?? staff.instrument.name;
                 const grand = staff.lower || row.staves[index+1]?.partId === staff.partId;

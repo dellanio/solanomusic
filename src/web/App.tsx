@@ -24,7 +24,6 @@ import {
   X,
   ArrowDown,
   ArrowUp,
-  Copy,
   PenLine,
   MonitorCheck,
   Keyboard,
@@ -69,16 +68,14 @@ import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
 import { Keyboard as MidiKeyboard } from "./input/Keyboard";
 import { stepInput } from "./input/midi";
-import { instrumentFor, staffOf, appendExercise } from "./music";
+import { Exercises } from "./sheet/Exercises";
+import { instrumentFor, staffOf } from "./music";
 import { initial, library, save, prefix } from "./storage";
 import {
   allEvents,
   demo,
-  duplicate,
   locate,
   ratio,
-  reorder,
-  sections,
   uid,
   validate,
 } from "./music";
@@ -1144,38 +1141,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
               <LayoutSettings p={p} partId={partId}
                 onApply={form=>{try{change(d=>updateLayout(d,partId,form));open(null);}catch(err){fail(err);}}}
                 onReset={()=>{try{change(d=>applyOverride(d,partId,null));open(null);}catch(err){fail(err);}}}/>
-              {sections(p).map((g, i, groups) => (
-                <div key={g[0]!.id} className="row-controls">
-                  <span>
-                    {i + 1}. Exercício · {g.length} comp.
-                  </span>
-                  <Tool name="Subir" disabled={!i} click={() => change((d) => reorder(d, i, i - 1))}>
-                    <ArrowUp size={19} />
-                  </Tool>
-                  <Tool
-                    name="Descer"
-                    disabled={i === groups.length - 1}
-                    click={() => change((d) => reorder(d, i, i + 1))}
-                  >
-                    <ArrowDown size={19} />
-                  </Tool>
-                  <Tool name="Duplicar exercício" click={() => change((d) => duplicate(d, i))}>
-                    <Copy size={19} />
-                  </Tool>
-                </div>
-              ))}
-              <Tool
-                name="Novo exercício"
-                cls="outline"
-                click={() =>
-                  change((d) => {
-                    return { voiceId: appendExercise(d,staff.id), start: [0,1], ids: [] };
-                  })
-                }
-              >
-                <Plus />
-                Novo exercício
-              </Tool>
+              <Exercises p={p} staffId={staff.id} partId={partId} change={change}
+                listen={(first,last)=>{open(null);player.playRange(first,last);}}/>
               <Tool name="Formar acorde" click={promptPitch}>
                 <KeyboardMusic />
                 Formar acorde na seleção

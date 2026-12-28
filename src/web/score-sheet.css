@@ -96,3 +96,10 @@
   .tray-open .grade:not(.proof) .part-line + .part-line {margin-top:0;}
   .tray-open:has(.paper-area .grade) .sm-palette .pa-tabs {padding-block:0;}
 }
+.exercise-title {
+  display:block;
+  overflow-wrap:anywhere;
+  font:700 clamp(14px,1.2vw,18px)/1.3 Lora, Georgia, serif;
+  margin-block-end:3px;
+}
+.paper.proof .exercise-title { font-size:12pt; }

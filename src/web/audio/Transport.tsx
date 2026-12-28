@@ -63,7 +63,7 @@ export function usePlayer(
     stop();
     notify(error instanceof Error ? error.message : "Ative o áudio e confira a saída de som.");
   }
-  function togglePlay() {
+  function startPlayback(range=settings.range) {
     try {
       if (session.current) {
         if (mode === "paused") {
@@ -99,11 +99,11 @@ export function usePlayer(
         }
         const point = locations.get(id);
         if (point) markAt(point.index, point.start, id);
-      }, settings.range?.from ?? current, {
+      }, range?.from ?? current, {
         speed: settings.speed, loop: settings.loop, metronome: settings.metronome,
         countIn: settings.countIn, guide: settings.guide, mix: settings.mix,
         light: settings.light, linear: settings.linear,
-        ...(settings.range ? { endMeasure: settings.range.to } : {}),
+        ...(range ? { endMeasure: range.to } : {}),
         onMeasure: index => markAt(index, [0,1]), onIssue: notify,
       });
       setMode("playing");
@@ -116,7 +116,8 @@ export function usePlayer(
 
   return {
     active: mode !== "stopped", paused: mode === "paused", sounding: mark?.id ?? "",
-    cursor: mark?.cursor, stop, togglePlay, next,
+    cursor: mark?.cursor, stop, togglePlay:()=>startPlayback(), next,
+    playRange(from:number,to:number){stop();startPlayback({from,to});},
   };
 }
 

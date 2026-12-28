@@ -98,7 +98,8 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
       const diagrams = s.measures.some(m=>m.voices.some(v=>v.events.some(e=>e.kind==="note" && e.diagram)));
       const tab = layout.showTab === false ? 0 : (s.instrument.strings?.length ?? 0)*2.2;
       return height + (layout.staffSize ?? 7)*3.4 + (layout.staffGap ?? 2) + tab + verses*3.5 + (diagrams?16:0);
-    },0) + (layout.systemGap ?? 4);
+    },0) + (layout.systemGap ?? 4) +
+      (first && p.layouts.blocks?.[group]?.title ? 8 : 0);
     let page = result.at(-1)!;
     if (page.length && (pages.has(part.measures[start]!.id) || used+h>maxHeight || page.length === 4)) {
       page = [];

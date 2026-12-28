@@ -31,7 +31,7 @@ function shape(el:SVGGraphicsElement) {
 }
 
 /** Extrai o desenho efetivo do VexFlow. Origem do PDF no canto inferior esquerdo. */
-export function measureProof(paper:HTMLElement, width:number, height:number): PageProof {
+export function measureProof(paper:HTMLElement, width:number, height:number, includeFooter=true): PageProof {
   const box=paper.getBoundingClientRect();
   const k=width/box.width;
   const items: Printable[]=[];
@@ -85,7 +85,8 @@ export function measureProof(paper:HTMLElement, width:number, height:number): Pa
   // Usar retângulos das linhas de texto evita incluir botões, foco ou cursor.
   const canvas=document.createElement("canvas").getContext("2d")!;
   const range=document.createRange();
-  for (const el of Array.from(paper.querySelectorAll<HTMLElement>(".piece,.instrument,.part-name,.folio,.exercise-number,.later-title,.credits"))) {
+  for (const el of Array.from(paper.querySelectorAll<HTMLElement>(".piece,.instrument,.part-name,.folio,.exercise-number,.exercise-title,.later-title,.credits"))) {
+    if (!includeFooter && el.classList.contains("folio")) continue;
     const style=getComputedStyle(el);
     const size=css(style.fontSize);
     canvas.font=style.fontStyle+" "+style.fontWeight+" "+size+"px "+style.fontFamily;
@@ -115,7 +116,7 @@ export function measureProof(paper:HTMLElement, width:number, height:number): Pa
   return {width,height,items};
 }
 
-export async function collectProof(p:Project, partId:string|undefined, signal:AbortSignal) {
+export async function collectProof(p:Project, partId:string|undefined, signal:AbortSignal, includeFooter=true) {
   signal.throwIfAborted();
   const pages=pagePlan(p,4,partId);
   const active=partId ? p.score.parts.find(part=>part.id===partId)! : p.score.parts[0]!;
@@ -139,7 +140,7 @@ export async function collectProof(p:Project, partId:string|undefined, signal:Ab
     for (const el of Array.from(host.querySelectorAll<HTMLElement>(".paper"))) {
       await new Promise<void>(done=>window.setTimeout(done,0));
       signal.throwIfAborted();
-      try { result.push(measureProof(el,dims[0]!*points,dims[1]!*points)); }
+      try { result.push(measureProof(el,dims[0]!*points,dims[1]!*points,includeFooter)); }
       catch (error) { throw new Error("Página "+(result.length+1)+". "+(error instanceof Error?error.message:"Erro de impressão.")); }
     }
     if (result.length!==pages.length) throw new Error("A prévia ficou incompleta. Gere a prova novamente.");

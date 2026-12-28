@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Archive, AudioLines, Cloud, Download, FileCode2, FileMusic, FileText, ListMusic, Printer } from "lucide-react";
+import { exercises, isolateExercise } from "../../core/exercises";
 import type { Project } from "../../core/archive";
 import { resolveMix, type Mix } from "../../core/play/mix";
 import { playbackWarnings } from "../../core/play/indications";
@@ -58,7 +59,10 @@ function Receipt({delivery}:{delivery:Delivery}) {
   </section>;
 }
 
-export function ExportPanel({p,nativeProject=p,partId:initial,mix,account,confirmed,delivery,close,drive,print,layout}:Props) {
+export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,account,confirmed,delivery,close,drive,print,layout}:Props) {
+  const [exercise,setExercise]=useState(-1);
+  const blocks=useMemo(()=>exercises(full),[full]);
+  const p=useMemo(()=>exercise<0?full:isolateExercise(full,exercise),[full,exercise]);
   const [part,setPart]=useState(initial??"");
   const partId=part||undefined;
   const [showProof,setShowProof]=useState(false);
@@ -104,7 +108,7 @@ export function ExportPanel({p,nativeProject=p,partId:initial,mix,account,confir
       };
       const frozen=freezeExport(format==="solano"?nativeProject:p,options,revision);
       close();
-      void delivery.run({frozen,destination,remote:Boolean(confirmed && account && remote)});
+      void delivery.run({frozen,destination,remote:Boolean(confirmed && account && remote && (exercise<0 || format==="solano"))});
     } catch(e) {
       setError(e instanceof Error && e.name!=="ZodError"?e.message:"Confira as opções da exportação.");
     }
@@ -135,12 +139,26 @@ export function ExportPanel({p,nativeProject=p,partId:initial,mix,account,confir
     {toDrive && (account?.drive ? <p>{account.email} · Meu Drive
       {!account.drive.connected && " · Conecte o Drive para enviar a cópia pronta."}</p> :
       <button type="button" className="outline" onClick={drive}>Configurar Google Drive</button>)}
-    {confirmed && account && <label className="flag">
+    {confirmed && account && exercise<0 && <label className="flag">
       <input type="checkbox" checked={remote} onChange={e=>setRemote(e.target.checked)}/>
       Processar na conta · revisão {confirmed}
     </label>}
     <Receipt delivery={delivery}/>
     {error && <p role="alert">{error}</p>}
+    {blocks.length>1 && <>
+      <label>Exercícios
+        <select aria-label="Exercício da exportação" value={exercise} onChange={e=>{
+          const next=Number(e.target.value);
+          setExercise(next);setError("");setClip(false);setStart(1);
+          const selected=blocks[next];
+          setEnd(selected?selected.end-selected.first:full.score.parts[0]!.measures.length);
+        }}>
+          <option value={-1}>Folha inteira · {blocks.length} exercícios</option>
+          {blocks.map(({block},i)=><option key={block.id} value={i}>{i+1}. {block.title||"Exercício "+(i+1)}</option>)}
+        </select>
+      </label>
+      {exercise>=0 && <p>Trecho gerado neste aparelho. Para imprimir só este exercício, use o PDF. O .solano guarda a folha inteira.</p>}
+    </>}
     <label>Grade ou parte
       <select aria-label="Escopo da exportação" value={part} onChange={e=>{setPart(e.target.value);setError("");}}>
         <option value="">Grade geral · {p.score.parts.length} {p.score.parts.length===1?"parte":"partes"}</option>
@@ -162,11 +180,11 @@ export function ExportPanel({p,nativeProject=p,partId:initial,mix,account,confir
       </div>}
       <div className="output-grid">
         {action("pdf",pages.length+(pages.length===1?" página":" páginas"))}
-        {p.score.parts.length>1? action("pdf","Um PDF por parte",true):
+        {p.score.parts.length>1? action("pdf","Um PDF por parte",true): exercise>=0?null:
           <button className="output-file" type="button" aria-label="Imprimir PDF" onClick={print}>
             <Printer size={20}/><span>Imprimir<small>Vista atual</small></span></button>}
       </div>
-      {p.score.parts.length>1 && <button type="button" className="link-output" aria-label="Imprimir PDF"
+      {p.score.parts.length>1 && exercise<0 && <button type="button" className="link-output" aria-label="Imprimir PDF"
         onClick={print}><Printer size={16}/>Imprimir a vista aberta no editor</button>}
     </section>
     <section aria-label="Gravação">
@@ -182,7 +200,7 @@ export function ExportPanel({p,nativeProject=p,partId:initial,mix,account,confir
       </details>}
       <p data-output="mix">{chosen.length?chosen.map(t=>t.name).join(", "):"Nenhuma parte audível."}</p>
       <details>
-        <summary>{clip?"Compassos "+start+" a "+end:"Obra inteira"} · {linear?"sem saltos":"com repetições"}</summary>
+        <summary>{clip?"Compassos "+start+" a "+end:exercise>=0?"Exercício inteiro":"Obra inteira"} · {linear?"sem saltos":"com repetições"}</summary>
         <label className="flag"><input type="checkbox" checked={linear} onChange={e=>setLinear(e.target.checked)}/>Ignorar repetições e saltos</label>
         <label className="flag"><input type="checkbox" checked={clip} onChange={e=>setClip(e.target.checked)}/>Escolher trecho</label>
         {clip && <div className="output-grid">
