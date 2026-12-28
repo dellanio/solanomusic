@@ -1,4 +1,5 @@
-import { deflateSync, inflateSync } from "fflate";
+import { deflateSync } from "fflate";
+import { crc32, extract } from "../core/zip";
 import { parseProject } from "../core/archive";
 import { identifier } from "../core/model";
 
@@ -10,22 +11,6 @@ const decoder = new TextDecoder("utf-8", { fatal: true });
 export type Listing = { id: string; title: string; updated: number };
 type Packed = Listing & { format: typeof encoding; data: string; bytes: number; checksum: number };
 type Entry = Packed | (Listing & { format: "json"; project: unknown });
-
-// Adler-32 detecta corrupção acidental do JSON. Não é uma assinatura.
-function checksum(bytes: Uint8Array) {
-  let a = 1;
-  let b = 0;
-  for (let i = 0; i < bytes.length;) {
-    const end = Math.min(bytes.length, i + 5552);
-    while (i < end) {
-      a += bytes[i++]!;
-      b += a;
-    }
-    a %= 65521;
-    b %= 65521;
-  }
-  return b * 65536 + a;
-}
 
 function base64(data: Uint8Array) {
   if ("toBase64" in data && typeof data.toBase64 === "function") return data.toBase64() as string;
@@ -44,7 +29,7 @@ export function compact(text: string, info: Listing) {
   const compressed = deflateSync(bytes, { level: 1 });
   if (compressed.length > encodedLimit * 3 / 4) throw new Error("A obra não cabe no armazenamento local.");
   const saved: Packed = {
-    ...info, format: encoding, data: base64(compressed), bytes: bytes.length, checksum: checksum(bytes),
+    ...info, format: encoding, data: base64(compressed), bytes: bytes.length, checksum: crc32(bytes),
   };
   return JSON.stringify(saved);
 }
@@ -76,10 +61,8 @@ export function restore(record: Entry) {
   const binary = atob(record.data);
   const data = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) data[i] = binary.charCodeAt(i);
-  // Um byte sentinela distingue uma expansão excessiva de uma saída exata.
-  const bytes = inflateSync(data, { out: new Uint8Array(record.bytes + 1) });
-  if (bytes.length !== record.bytes || checksum(bytes) !== record.checksum)
-    throw new Error("Falha de integridade na revisão local.");
+  // O mesmo leitor dos projetos limita a expansão em blocos e confere o CRC.
+  const bytes = extract({ method: 8, size: record.bytes, crc: record.checksum, data });
   const value = JSON.parse(decoder.decode(bytes));
   const p = parseProject(value.project);
   if (p.score.id !== record.id || p.score.title !== record.title || value.updated !== record.updated)

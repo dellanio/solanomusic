@@ -91,6 +91,12 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
   return n;
 });
 
+export function crc32(bytes: Uint8Array) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255]!;
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
 export function extract(member: Member | undefined) {
   if (!member) invalid("Manifesto ou partitura ausente no ZIP.");
   const { data, size, method } = member;
@@ -109,8 +115,6 @@ export function extract(member: Member | undefined) {
     }
     if (!data.length || written !== size) invalid("Entrada ZIP truncada.");
   }
-  let crc = 0xffffffff;
-  for (const byte of result) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255]!;
-  if (((crc ^ 0xffffffff) >>> 0) !== member.crc) invalid("Falha de integridade no ZIP.");
+  if (crc32(result) !== member.crc) invalid("Falha de integridade no ZIP.");
   return result;
 }

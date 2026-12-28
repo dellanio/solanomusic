@@ -35,7 +35,15 @@ export function initial() {
   } catch {
     /* Preserva a revisão indisponível, não a sobrescreve. */
   }
-  return demo();
+  const example = demo();
+  try {
+    if (localStorage.getItem(prefix + example.score.id) === null) return example;
+  } catch {
+    /* Sem acesso para saber se a revisão já existe. */
+  }
+  // A primeira edição do exemplo não pode substituir uma revisão existente.
+  example.score.id = crypto.randomUUID();
+  return example;
 }
 
 function commit(id: string, text: string) {
