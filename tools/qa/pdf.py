@@ -10,6 +10,36 @@ root = Path("build/qa")
 reports = []
 problems = []
 
+def audit_sheet(page, path, count):
+    expected = {"exercicios.pdf": 4, "trecho.pdf": 1}.get(path.name)
+    if not expected:
+        return
+    assert count == 1 and abs(page.rect.width - 595.276) < 0.1 and abs(page.rect.height - 841.89) < 0.1
+    # Linhas da pauta ocupam pelo menos um compasso completo da amostra.
+    # Os dois compassos de um mesmo sistema têm a mesma ordenada.
+    positions = sorted({round(d["rect"].y0, 2) for d in page.get_drawings()
+                        if d["rect"].width > 150 and d["rect"].height < 0.15})
+    assert len(positions) == expected * 5, (path.name, positions)
+    sets = [positions[i:i + 5] for i in range(0, len(positions), 5)]
+    heights = [round((lines[4]-lines[0]) * 25.4 / 72, 3) for lines in sets]
+    characters = [c for block in page.get_text("rawdict")["blocks"]
+                  for line in block.get("lines", []) for span in line["spans"]
+                  for c in span["chars"] if not c["c"].isspace()]
+    text = "".join(c["c"] for c in characters)
+    assert text.count("Resposta") == 1, (path.name, text)
+    if expected == 4:
+        assert "Quatromotivos" in text
+        numbers = [c["c"] for c in characters if c["bbox"][0] < 39 and c["c"].isdigit()]
+        assert numbers == list("1234"), (path.name, numbers)
+        title = characters[text.index("Resposta")]["bbox"]
+        assert sets[1][-1] < title[1] < title[3] < sets[2][0], (title, sets)
+    else:
+        assert "Quatromotivos" not in text
+    print("SM_EXERCICIOS", path.name, "mm", heights, "pautas", len(sets), flush=True)
+    if any(abs(h-7) > 0.06 for h in heights):
+        problems.append((path.name, "altura da pauta em mm", heights, 7))
+
+
 def audit_lyrics(page, path, index):
     expected = {"clarinete.pdf": 1, "flauta.pdf": 2, "grade.pdf": 4}.get(path.name)
     if not expected:
@@ -56,6 +86,7 @@ for path in sorted(root.glob("*.pdf")):
             png = stem.with_suffix(".png")
             original.save(png)
             audit_lyrics(page, path, index)
+            audit_sheet(page, path, count)
             result = subprocess.check_output(["pdftoppm","-r","96","-f",str(index+1),"-l",str(index+1),"-singlefile","-png",str(path)])
             from io import BytesIO
             with Image.open(BytesIO(result)) as second:
