@@ -45,6 +45,7 @@ const receipt = z.object({ revision: z.number().int().positive(), updated: z.num
 const revision = receipt.extend({
   title: z.string(),
   name: z.string().min(1).max(80).optional(),
+  checkpoint: z.enum(["structure", "restore"]).optional(),
   restoredFrom: z.number().int().positive().optional(),
 });
 const item = revision.extend({ id: identifier });
@@ -79,6 +80,15 @@ export class ApiFailure extends Error {
     );
   }
 }
+const damage = z.object({ code: z.literal("revision_damaged"), revision: z.number().int().positive().safe() });
+export class DamagedRevision extends ApiFailure {
+  readonly code = "revision_damaged";
+  constructor(readonly revision: number) {
+    super(500);
+    this.message = "Revisão " + revision + " danificada. Confira as versões anteriores na biblioteca.";
+  }
+}
+
 const path = (id: string) => "/scores/" + encodeURIComponent(identifier.parse(id));
 const jobPath = (id: string) => "/jobs/" + z.string().uuid().parse(id);
 
@@ -180,6 +190,16 @@ export class CloudApi {
         });
         check();
         if (!response.ok) {
+          if (response.status === 500 && method === "GET" && endpoint.startsWith("/scores/")) {
+            // Uma falha genérica de servidor ou sessão não justifica recuar
+            // no histórico. Ignorar qualquer mensagem textual da resposta.
+            const detail = await limitedBytes(response, 4096).then(bytes =>
+              damage.safeParse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))),
+            ).catch(() => undefined);
+            check();
+            if (detail?.success) throw new DamagedRevision(detail.data.revision);
+            throw new ApiFailure(500);
+          }
           await response.body?.cancel();
           if (response.status === 401 && !renew) continue;
           throw new ApiFailure(response.status);
@@ -233,12 +253,21 @@ export class CloudApi {
     if (!z.object({ closed: z.literal(true) }).safeParse(result).success) throw new ApiFailure(502);
   }
   async list(): Promise<LibraryItem[]> {
-    const listed = item.extend({ card: cardSchema.optional() });
+    const listed = item.extend({ card: cardSchema.optional(), damaged: z.literal(true).optional() });
     const { scores } = z.object({ scores: z.array(listed) }).parse(await this.request("/scores"));
     const results: LibraryItem[] = [];
     for (const value of scores) {
-      const card = value.card ?? cardFor((await this.read(value.id, value.revision)).project);
-      results.push({ ...value, card });
+      if (value.damaged) {
+        // A ficha de uma obra legada depende do conteúdo. Mantê-la
+        // pesquisável pelo título sem inventar detalhes da partitura.
+        results.push({ ...value, card: {
+          version: 0, folder: "", tags: [], favorite: false, composer: "", arranger: "",
+          instruments: [], bars: 0, meter: "", thumbnail: [],
+        } });
+      } else {
+        const card = value.card ?? cardFor((await this.read(value.id, value.revision)).project);
+        results.push({ ...value, card });
+      }
     }
     return results;
   }
@@ -288,6 +317,19 @@ export class CloudApi {
       .parse(await this.request(path(id) + "/revisions"))
       .revisions.sort((a, b) => b.revision - a.revision);
   }
+  async lastGood(id: string, before: number): Promise<Remote | null> {
+    // Conferir o próprio arquivo em ordem decrescente. O índice pode
+    // continuar íntegro mesmo quando faltam partes da revisão.
+    for (const row of await this.history(id)) {
+      if (row.revision >= before) continue;
+      try {
+        return await this.read(id, row.revision);
+      } catch (error) {
+        if (!(error instanceof DamagedRevision && error.revision === row.revision)) throw error;
+      }
+    }
+    return null;
+  }
   async nameRevision(id: string, row: Revision, base: number, label: string) {
     const result = revision.parse(await this.request(path(id) + "/name", {
       base, revision: row.revision, previous: row.name ?? "", label,
@@ -305,11 +347,26 @@ export class CloudApi {
   }
 }
 
+export function barCount(project: Project) {
+  const count = project.score.parts[0]!.measures.length;
+  return count + (count === 1 ? " compasso" : " compassos");
+}
+
+export function credits(project: Project) {
+  const { composer, arranger } = project.layouts;
+  return barCount(project) + " · Composição " + (composer?.trim() || "não informada") +
+    (arranger?.trim() ? " · Arranjo " + arranger : "");
+}
+
 export function patchSummary(a: Project, b: Project) {
   const changes = [];
   if (a.score.title !== b.score.title) changes.push("título");
   if (JSON.stringify(a.instruments) !== JSON.stringify(b.instruments)) changes.push("instrumento");
-  if (JSON.stringify(a.layouts) !== JSON.stringify(b.layouts)) changes.push("página ou andamento");
+  const { composer: ca, arranger: aa, ...la } = a.layouts;
+  const { composer: cb, arranger: ab, ...lb } = b.layouts;
+  if (ca !== cb || aa !== ab) changes.push("autoria");
+  if (barCount(a) !== barCount(b)) changes.push(barCount(a) + " no aparelho e " + barCount(b) + " na conta");
+  if (JSON.stringify(la) !== JSON.stringify(lb)) changes.push("página ou andamento");
   const parts = new Set([...a.score.parts, ...b.score.parts].map(p=>p.id));
   for (const id of parts) {
     const left = a.score.parts.find(p=>p.id===id);

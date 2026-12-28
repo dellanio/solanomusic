@@ -88,6 +88,16 @@ export function Catalog(props: Props) {
       )}
       {visible.map(item => {
         const { card, id } = item;
+        if (account && "damaged" in item && item.damaged) return (
+          <article className="catalog-card" key={id + ":" + item.revision}>
+            <button type="button" className="score-link" onClick={() => void work(() => open(item))}>
+              <span>
+                <b>{item.title || "Sem título"}</b>
+                <small>Revisão {item.revision} · Verificar recuperação</small>
+              </span>
+            </button>
+          </article>
+        );
         const actions = { ...props, item, folders };
         const show = expanded === id;
         const source = account ? "Conta" : "Neste navegador";

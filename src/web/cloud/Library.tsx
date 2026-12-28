@@ -28,7 +28,7 @@ import { NameRevision } from "./NameRevision";
 import type { Draft } from "../drafts";
 import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
-import { patchSummary, type Revision } from "./client";
+import { credits, DamagedRevision, patchSummary, type Remote, type Revision } from "./client";
 import { checkpoints, saveCheckpoint, restoreCheckpoint, copyOf } from "./checkpoints";
 import { lesson, LessonSessionError } from "./lesson";
 
@@ -119,6 +119,9 @@ export function LibraryView({
   const [reload, refresh] = useState(0);
   const [scores, setScores] = useState<LibraryItem[]>([]);
   const [versions, setVersions] = useState<Revision[]>([]);
+  const [recovery, setRecovery] = useState<{
+    owner: Account; score: string; revision: number; good: Remote | null;
+  } | null>(null);
   const [local, setLocal] = useState<ReturnType<typeof checkpoints>>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [cache, setCache] = useState<Draft[]>([]);
@@ -144,6 +147,7 @@ export function LibraryView({
     setNote("");
     setLeave(false);
     setRestore(null);
+    setRecovery(null);
   }
   const again = () => refresh((n) => n + 1);
   async function work(action: () => Promise<void> | void) {
@@ -219,7 +223,16 @@ export function LibraryView({
   async function openRemote(score: string, revision?: number) {
     if (!account) return;
     account.sync.assertSwitchable();
-    const r = await account.api.read(score, revision);
+    setRecovery(null);
+    let r: Remote;
+    try {
+      r = await account.api.read(score, revision);
+    } catch (error) {
+      if (!(error instanceof DamagedRevision) || (revision && error.revision !== revision)) throw error;
+      const good = await account.api.lastGood(score, error.revision);
+      setRecovery({ owner: account, score, revision: error.revision, good });
+      return;
+    }
     await account.sync.attach(r);
     load(r.project, true);
   }
@@ -261,6 +274,8 @@ export function LibraryView({
     });
   }
   const unsaved = sync?.pending || sync?.sending || drafts.length > 0;
+  const damaged = recovery?.owner === account ? recovery : null;
+  const good = damaged?.good;
   return (
     <div className="library-panel">
       <nav aria-label="Seções da biblioteca" className="lib-tabs">
@@ -298,17 +313,42 @@ export function LibraryView({
         )}
         {fetching && !busy && <p role="status">Atualizando…</p>}
         <fieldset disabled={busy}>
+          {damaged && account && (
+            <section className="lib-section conflict" aria-label="Recuperação de revisão">
+              <strong role="alert">Revisão {damaged.revision} danificada</strong>
+              <p>O original continua na conta. A recuperação cria outra obra.</p>
+              {good ? (
+                <>
+                  <p>Última revisão íntegra · {good.revision} · {date(good.updated)} · {good.project.score.title}</p>
+                  <Action accent run={() => void work(() => {
+                    account.sync.assertSwitchable();
+                    load(copyOf(good.project));
+                  })}>Recuperar como nova obra</Action>
+                  <Action run={() => void work(async () => {
+                    download(good.project.score.title, "solano", await writeProject(good.project));
+                  })}>Baixar revisão íntegra</Action>
+                </>
+              ) : <p>Não encontramos uma revisão íntegra anterior. Confira os arquivos .solano já baixados.</p>}
+              <Action run={() => download("diagnostico-revisao", "json", new TextEncoder().encode(JSON.stringify({
+                code: "revision_damaged", revision: damaged.revision, lastGood: good?.revision ?? null,
+              })))}>Baixar diagnóstico</Action>
+              <Action run={() => setRecovery(null)}>Fechar recuperação</Action>
+            </section>
+          )}
           {(sync?.conflict || sync?.localError) && account && (
             <div className="lib-section conflict">
               <strong>Preserve sua edição</strong>
               {sync.conflict && (
                 <>
+                  <p>Conta de edição · {account.email}</p>
                   <p>
                     Neste aparelho · {project.score.title} · {date(sync.localTime)}
+                    <small>{credits(project)}</small>
                   </p>
                   <p>
                     Na conta · {sync.conflict.project.score.title} · revisão {sync.conflict.revision} ·{" "}
                     {date(sync.conflict.updated)}
+                    <small>{credits(sync.conflict.project)}</small>
                   </p>
                   <p>{patchSummary(project, sync.conflict.project)}</p>
                 </>
@@ -468,6 +508,8 @@ export function LibraryView({
                           <small>
                             Revisão {it.revision} · {date(it.updated)}
                             {it.restoredFrom && " · Restaurada da revisão " + it.restoredFrom}
+                            {it.checkpoint === "structure" && " · Antes de alterar a estrutura"}
+                            {it.checkpoint === "restore" && " · Antes de restaurar"}
                           </small>
                         </span>
                         <NameRevision item={it} disabled={!confirmed} save={label =>

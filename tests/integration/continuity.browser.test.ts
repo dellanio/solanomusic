@@ -521,8 +521,17 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     ]);
     expect(await readProject(await readFile(await saved.path()))).toMatchObject({ status: "ok", project: first.project });
     expect(await account.list()).toHaveLength(1);
-    await action(page, "Recuperar como nova obra").click();
-    await revision(page, 1);
+    const panel = dialog(page).locator('[aria-label="Recuperação de revisão"]');
+    expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    // Em 360 px o cabeçalho usa somente o ícone da conta.
+    const [created] = await Promise.all([
+      page.waitForResponse(r => r.url().startsWith(local.api + "/scores/") &&
+        r.url().endsWith("/revisions") && r.request().method() === "POST"),
+      action(page, "Recuperar como nova obra").click(),
+    ]);
+    expect(created.status()).toBe(200);
+    await button(page, "Conta e sincronização").click();
+    await dialog(page).getByText("Revisão 1", { exact: true }).waitFor();
     const library = await account.list();
     expect(library).toHaveLength(2);
     const copy = library.find(item => item.id !== id)!;
