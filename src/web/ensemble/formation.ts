@@ -6,7 +6,7 @@ import { transposeHarmony } from "../../core/harmony";
 import { exercises } from "../../core/exercises";
 import { keyFor } from "../../layout/part";
 import { blankStaff, instrumentFor, uid } from "../music";
-import { checkTuningLinks } from "./tuning-links";
+import { checkTuningLinks, tuningLocation } from "./tuning-links";
 
 export function partNotes(part: Part) {
   return [part,...(part.staves??[])].flatMap(s=>s.measures.flatMap(m=>m.voices.flatMap(v=>
@@ -161,12 +161,14 @@ export function fitTab(inst: Instrument, note: Note) {
   if (inst.strings) setPositions(note, chordTabs(inst, note));
 }
 
-function requirePositions(inst: Instrument, note: Note, bar: number) {
+type TuningChange = { target:Note; note:Note; measures:Measure[]; index:number; voice:number };
+
+function requirePositions(inst: Instrument, { note, measures, index, voice }: TuningChange) {
   const tabs = chordTabs(inst, note, true);
   const missing = tabs.indexOf(null);
   if (missing >= 0) {
     const pitch = missing === 0 ? note.midi : note.extra![missing - 1]!;
-    throw new Error("Digitação impossível no compasso " + bar + " para a altura MIDI " + pitch +
+    throw new Error("Digitação impossível no compasso " + tuningLocation(measures,index,voice) + ", altura MIDI " + pitch +
       ". Confira as cordas disponíveis e o capotraste.");
   }
   setPositions(note, tabs);
@@ -183,16 +185,17 @@ export function tunePart(
   if (!original.strings || tuning.length !== original.strings.length) throw new Error("Confira todas as cordas.");
   const changed = capo !== (original.capo ?? 0) || original.strings.some((pitch, i) => pitch !== tuning[i]);
   const item = structuredClone(original);
-  const pending: { target: Note; note: Note; bar: number }[] = [];
+  const pending: TuningChange[] = [];
   for (const staff of [part, ...(part.staves ?? [])]) {
     for (const [index, measure] of staff.measures.entries()) {
-      for (const voice of measure.voices) for (const target of voice.events) {
+      for (const [v,voice] of measure.voices.entries()) for (const target of voice.events) {
         if (target.kind !== "note" || (!changed && target.id !== choice?.id)) continue;
         const note = structuredClone(target);
         if (choice?.id === note.id) setPositions(note, choice.tabs);
         validateTab(original, note);
-        if (mode === "position") requirePositions(original, note, index + 1);
-        pending.push({ target, note, bar: index + 1 });
+        const change = { target, note, measures:staff.measures, index, voice:v };
+        if (mode === "position") requirePositions(original, change);
+        pending.push(change);
       }
     }
   }
@@ -204,14 +207,14 @@ export function tunePart(
       retuneAll(item, pending.map(entry => entry.note), tuning, capo, mode);
     } catch (error) {
       if (!(error instanceof TabConflict)) throw error;
-      const bar = pending.find(entry => entry.note.id === error.noteId)!.bar;
-      throw new Error("Digitação impossível no compasso " + bar + ", corda " + error.string +
+      const { measures, index, voice } = pending.find(entry => entry.note.id === error.noteId)!;
+      throw new Error("Digitação impossível no compasso " + tuningLocation(measures,index,voice) + ", corda " + error.string +
         ". Escolha outra corda ou use a posição automática.");
     }
   }
   if (changed && mode === "position") checkTuningLinks(part, pending);
   // Ao manter o som, buscar as posições automáticas já na afinação final.
-  if (mode === "pitch") for (const { note, bar } of pending) requirePositions(item, note, bar);
+  if (mode === "pitch") for (const change of pending) requirePositions(item, change);
   if (changed) {
     item.id = uid();
     item.variant = "Afinação pessoal";

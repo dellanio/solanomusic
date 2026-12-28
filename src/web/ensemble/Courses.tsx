@@ -6,6 +6,7 @@ import { partFor } from "../../core/model";
 import type { Position } from "../edit";
 import { instrumentFor, locate, uid } from "../music";
 import { Tuning, updateTuning } from "./Players";
+import { tuningLocation } from "./tuning-links";
 import { compareTuning, TuningPreview, type TuningReport } from "./TuningPreview";
 
 type Pair = NonNullable<Instrument["pairs"]>[number];
@@ -56,12 +57,13 @@ export function updateCourses(p: Project, pos: Position, id: string, data: FormD
   const next = checked.data;
   for (const staff of [working, ...(working.staves ?? [])]) {
     for (const [i, measure] of staff.measures.entries()) {
-      for (const voice of measure.voices) for (const note of voice.events) {
+      for (const [v,voice] of measure.voices.entries()) for (const note of voice.events) {
         if (note.kind !== "note") continue;
         try {
           validateTab(next, note);
         } catch {
-          throw new Error("Compasso " + (i+1) + ". A segunda corda excede o limite MIDI na posição escolhida.");
+          throw new Error("Compasso " + tuningLocation(staff.measures,i,v) +
+            ". A segunda corda excede o limite MIDI na posição escolhida.");
         }
       }
     }

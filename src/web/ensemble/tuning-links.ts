@@ -1,5 +1,10 @@
 import { measureNumber } from "../../core/measures";
-import type { MusicEvent, Part } from "../../core/model";
+import type { Measure, MusicEvent, Part } from "../../core/model";
+
+/** Usar a numeração impressa inclusive em um recorte da obra. */
+export function tuningLocation(measures:readonly Measure[], index:number, voice:number) {
+  return measureNumber(measures,index) + ", voz " + (voice+1);
+}
 
 type Note = Extract<MusicEvent, { kind:"note" }>;
 const pitches = (note: Note) => [note.midi, ...(note.extra ?? [])];
@@ -20,7 +25,7 @@ export function checkTuningLinks(part: Part, pending: { target: Note; note: Note
           const nextA = pitches(changes.get(source) ?? source);
           const nextB = pitches(changes.get(dest) ?? dest);
           if (a.some((pitch, x)=>b.some((other, y)=>(pitch === other) !== (nextA[x] === nextB[y])))) {
-            throw new Error("Compasso " + measureNumber(staff.measures, i) + ", voz " + (v+1) +
+            throw new Error("Compasso " + tuningLocation(staff.measures, i, v) +
               ". Manter as casas mudaria uma ligadura de prolongamento. Mantenha a altura ou revise a digitação nas duas pontas.");
           }
         }
