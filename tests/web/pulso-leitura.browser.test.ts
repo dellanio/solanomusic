@@ -1,0 +1,137 @@
+import { mkdir } from "node:fs/promises";
+import type { Page } from "playwright-core";
+import { expect,test } from "vitest";
+import { createScore,writeAt } from "../../src/web/music";
+import { button,check,current,dialog,enter,focus,scene,tab } from "./accessible";
+import { openStored } from "./stored-project";
+
+async function score(page:Page,width:number) {
+  await page.setViewportSize({width,height:width===360?800:960});
+  const p=createScore("Pulso e vozes",["flute","clarinet"],3);
+  // Seis segundos entre o início da reprodução e o ataque da segunda voz.
+  p.layouts.bpm=20;
+  for (const part of p.score.parts) part.measures[0]!.startNumber=40;
+  const bar=p.score.parts[0]!.measures[1]!;
+  writeAt(bar.voices[0]!,[0,1],[1,1],60);
+  bar.voices[1]!.name="Eco";
+  writeAt(bar.voices[1]!,[1,2],[1,4],64);
+  const response=p.score.parts[1]!.measures[2]!.voices[1]!;
+  response.name="Resposta";
+  writeAt(response,[0,1],[1,4],60);
+  await openStored(page,p);
+  await page.locator(".staff svg").first().waitFor();
+  await mkdir("build/qa",{recursive:true});
+  return p;
+}
+
+async function position(page:Page) {
+  await page.keyboard.press("Control+g");
+  const panel=dialog(page,"Posição na partitura");
+  for (const name of ["Compasso","Tempo"]) {
+    await tab(page,panel.getByRole("spinbutton",{name,exact:true}));
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("2");
+  }
+  const fraction=panel.getByRole("textbox",{name:"Fração adicional de tempo"});
+  await tab(page,fraction);
+  await page.keyboard.type("1/3");
+  await page.keyboard.press("Enter");
+  await panel.waitFor({state:"hidden"});
+  await page.locator(".staff-selection line").first().waitFor({state:"attached"});
+}
+
+const status=(page:Page)=>page.locator(".statusbar").getByRole("status");
+async function capture(page:Page,name:string,width:number) {
+  await page.evaluate(async()=>{
+    await document.fonts.ready;
+    await new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+  });
+  await page.screenshot({path:"build/qa/"+name+"-"+width+".png",scale:"css",animations:"disabled"});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
+}
+
+for(const width of [360,1440]) {
+  test("SM-57 · tempo fracionário do cursor distinto do início da nota em "+width+" px",()=>scene(async page=>{
+    const p=await score(page,width);
+    await position(page);
+    const label=await status(page).innerText();
+    expect.soft(label).toContain("Compasso 41, tempo 2 + 1/3, Voz 1");
+    const location=button(page,"Ir para compasso e tempo");
+    expect.soft(await location.innerText()).toContain("Tempo 2 + 1/3");
+    await page.keyboard.press("Enter");
+    const panel=dialog(page,"Eventos e propriedades");
+    const reading=panel.getByRole("region",{name:"Evento em foco"});
+    const text=await reading.innerText();
+    expect(text).toContain("Compasso 41 (posição 2)");
+    expect(text).toContain("Tempo 1");
+    expect.soft(text).toMatch(/Cursor de edição.*tempo 2 \+ 1\/3/i);
+    await capture(page,"tempo-fracao",width);
+    await page.keyboard.press("Escape");
+    await panel.waitFor({state:"hidden"});
+    expect(await status(page).innerText()).toBe(label);
+    expect(await current(page)).toEqual(p);
+  },width===360),40000);
+
+  test("SM-57 · pausar e avançar lê voz e número impresso sem alterar a edição em "+width+" px",()=>scene(async page=>{
+    const p=await score(page,width);
+    await position(page);
+    const original=await status(page).innerText();
+    const location=button(page,"Ir para compasso e tempo");
+    const cursor=page.locator(".staff-selection line").first();
+    const before=await cursor.getAttribute("x1");
+    const activate=async(name:string)=>width===360?button(page,name).tap():enter(page,button(page,name));
+    await activate("Reproduzir");
+    // Acompanhar o relógio real da prévia, sem usar um atraso para adivinhar o ataque.
+    await page.waitForFunction(x=>document.querySelector(".staff-selection line")?.getAttribute("x1")!==x,before);
+    await activate("Pausar");
+    await button(page,"Continuar").waitFor();
+    expect.soft(await status(page).innerText()).toMatch(/Reprodução pausada.*Flauta.*Dó4.*Compasso 41, tempo 1, Voz 1/i);
+    await activate("Avançar evento");
+    expect.soft(await status(page).innerText()).toMatch(/Reprodução pausada.*Flauta.*Mi4.*Compasso 41, tempo 3, Voz 2.*Eco/i);
+    expect.soft(await location.innerText()).toContain("Tempo 3");
+    await activate("Avançar evento");
+    const paused=await status(page).innerText();
+    expect.soft(paused).toMatch(/Reprodução pausada.*Clarinete.*Ré4.*Dó4.*Compasso 42, tempo 1, Voz 2.*Resposta/i);
+    expect.soft(paused).toMatch(/Edição.*Compasso 41, tempo 2 \+ 1\/3, Voz 1/i);
+    expect.soft(await location.innerText()).toContain("Compasso 42");
+    expect.soft(await location.innerText()).toContain("Voz 2");
+    await capture(page,"ensaio-pausado",width);
+    await activate("Eventos e propriedades");
+    const panel=dialog(page,"Eventos e propriedades");
+    const info=panel.getByRole("region",{name:"Evento em foco"});
+    const details=await info.innerText();
+    for(const fragment of ["Clarinete","Compasso 42 (posição 3)","Voz 2","Ré4","Dó4","Reprodução pausada"])
+      expect.soft(details).toContain(fragment);
+    expect.soft(details).toMatch(/Edição.*Compasso 41.*tempo 2 \+ 1\/3/i);
+    await check(page,"leitura-pausada-"+width);
+    await capture(page,"leitura-pausada",width);
+    await page.keyboard.press("Escape");
+    await panel.waitFor({state:"hidden"});
+    expect(await status(page).innerText()).toBe(paused);
+    await activate("Parar");
+    expect(await status(page).innerText()).toBe(original);
+    if (width!==360) await focus(button(page,"Reproduzir"),"Parar devolve o foco");
+    await page.keyboard.press("Control+g");
+    const restored=dialog(page,"Posição na partitura");
+    expect(await restored.getByRole("spinbutton",{name:"Compasso",exact:true}).inputValue()).toBe("2");
+    expect(await restored.getByRole("spinbutton",{name:"Tempo",exact:true}).inputValue()).toBe("2");
+    expect(await restored.getByRole("textbox",{name:"Fração adicional de tempo"}).inputValue()).toBe("1/3");
+    expect(await restored.getByRole("combobox",{name:"Voz"}).inputValue()).toBe("1");
+    await page.keyboard.press("Escape");
+    expect(await current(page)).toEqual(p);
+  },width===360),55000);
+
+  test("SM-57 · anunciar breve e pausa de breve sem exibir o denominador interno em "+width+" px",()=>scene(async page=>{
+    const p=await score(page,width);
+    const label=page.getByRole("group",{name:"Modo de edição"}).getByRole("status");
+    const breve=button(page,"Breve");
+    if(width===360) await breve.tap();
+    else await enter(page,breve);
+    expect(await breve.getAttribute("aria-pressed")).toBe("true");
+    expect.soft(await label.innerText()).toBe("Breve");
+    await capture(page,"figura-breve",width);
+    await page.keyboard.press("r");
+    expect.soft(await label.innerText()).toContain("Pausa · Breve");
+    expect(await current(page)).toEqual(p);
+  },width===360),35000);
+}
