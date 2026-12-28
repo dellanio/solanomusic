@@ -49,7 +49,8 @@ export function ProfileShelf({owner,current,profiles,update}:Props) {
   }
   return <details>
     <summary>Perfis pessoais</summary>
-    {!profileStoreKey(owner) ? <p>Use um aparelho de confiança para guardar perfis pessoais.</p> :
+    {!profileStoreKey(owner) ? <p>Use um aparelho de confiança para guardar perfis pessoais.
+      {owner && !owner.trusted && " Ao sair do aparelho compartilhado, serão removidos os perfis e modelos desta conta salvos anteriormente neste navegador."}</p> :
       profiles.error ? <p role="alert">{profiles.error}</p> : <>
       <p className="helper">Salve uma cópia de {current.name}, com a afinação e o mapa atuais.
         {owner ? " A cópia fica neste navegador para esta conta, mesmo após sair." :
