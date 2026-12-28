@@ -37,6 +37,8 @@ import "./palette.css";
 type PaletteProps = {
   active: string[];
   keys: KeyConfig;
+  recent: readonly string[];
+  onClearRecent: () => void;
   onCommand: (item: Command) => void;
   onClose: () => void;
   searchRequest: number;
@@ -330,6 +332,8 @@ const groups = new Map(
 export function Palette({
   active,
   keys,
+  recent,
+  onClearRecent,
   onCommand,
   onClose,
   searchRequest,
@@ -495,7 +499,18 @@ export function Palette({
   }
 
   const favoritesList = favorites.map((k) => byId.get(k)!);
-  const rows = searching ? searchCommands(query) : favoritesList;
+  const recentTools = searching && !query.trim()
+    ? recent.map(id => byId.get(id)).filter((item): item is Command => !!item)
+    : [];
+  const rows = searching
+    ? [...recentTools, ...searchCommands(query).filter(item => !recentTools.includes(item))]
+    : favoritesList;
+  const resultRow = (item: Command) => (
+    <div className="pa-result" key={item.id}>
+      {button(item, true)}
+      {favoriteButton(item)}
+    </div>
+  );
   const firstActive = commands.find(
     (c) => c.category === tab && active.includes(c.id) && c.kind !== "mode",
   );
@@ -664,12 +679,19 @@ export function Palette({
                   : "Use a estrela ao lado do nome de um símbolo para guardá-lo aqui."}
               </p>
             )}
-            {rows.map((item) => (
-              <div className="pa-result" key={item.id}>
-                {button(item, true)}
-                {favoriteButton(item)}
+            {recentTools.length > 0 && (
+              <div role="group" aria-label="Usados agora" className="pa-recent">
+                <div className="pa-recent-header">
+                  <strong>Usados agora</strong>
+                  <button type="button" aria-label="Limpar recentes" onClick={() => {
+                    onClearRecent();
+                    input.current?.focus();
+                  }}>Limpar</button>
+                </div>
+                {recentTools.map(resultRow)}
               </div>
-            ))}
+            )}
+            {rows.slice(recentTools.length).map(resultRow)}
           </>
         ) : (
           groups.get(tab)!.map(([group, items]) => (

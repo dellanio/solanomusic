@@ -265,6 +265,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     setEntryMode(value);
   }
   const [span,setSpan]=useState<SpanChoice|null>(null);
+  const [recent, setRecent] = useState<string[]>([]);
   const [palette, showPalette] = useState(true),
     [second, setSecond] = useState(false);
   const [search, setSearch] = useState(0);
@@ -376,6 +377,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     }
   }
   function load(project: Project, attached = false) {
+    setRecent([]);
     if (!attached) {
       try {
         account?.sync.assertSwitchable();
@@ -528,6 +530,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     try {
       const { kind, value } = cmd;
       const { e, m } = locate(p, dest.voiceId, dest.start);
+      setRecent(list => [cmd.id, ...list.filter(id => id !== cmd.id)].slice(0, 6));
       if (kind === "voice") {
         const line=staffOf(p,dest.voiceId);
         jump(line.id,line.measures.indexOf(m),Number(value)-1,dest.start);
@@ -1047,6 +1050,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
         <Palette
           active={active}
           keys={keyConfig}
+          recent={recent}
+          onClearRecent={() => setRecent([])}
           onCommand={(cmd) => choose(cmd)}
           onClose={() => {
             setSearch(0);
@@ -1061,6 +1066,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
           secondary
           active={active}
           keys={keyConfig}
+          recent={recent}
+          onClearRecent={() => setRecent([])}
           onCommand={(cmd) => choose(cmd)}
           onClose={() => setSecond(false)}
           searchRequest={0}

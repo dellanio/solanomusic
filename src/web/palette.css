@@ -375,6 +375,29 @@
   color:inherit;
 }
 .sm-palette .pa-result kbd { margin-inline-start:auto; }
+.sm-palette .pa-recent {
+  border-bottom: 1px solid #bfd7d2;
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+}
+.sm-palette .pa-recent-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  padding-inline-start: 6px;
+  gap: 4px;
+}
+.sm-palette .pa-recent-header button {
+  min-height: 44px;
+  padding: 4px 8px;
+  font: inherit;
+  background: transparent;
+  color: #00695e;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .sm-palette .pa-empty {
   margin: 0;
   padding: 20px 8px;
