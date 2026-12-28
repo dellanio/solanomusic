@@ -87,13 +87,14 @@ export async function startLocal() {
         serviceWorkers: "block", viewport: { width: 1400, height: 900 },
       });
       const errors: string[] = [];
+      let offline = false;
       context.setDefaultTimeout(12000);
       context.on("page", page => page.on("pageerror", error => errors.push(error.name)));
       await context.addInitScript(localDrive);
       await context.route("**/*", route => {
         const url = new URL(route.request().url());
         // Ao reabrir sem rede, o HTML já está disponível no aparelho.
-        if (url.origin === origin && url.pathname === "/")
+        if (offline && url.origin === origin && url.pathname === "/")
           return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
         if ([origin, auth, api].includes(url.origin)) return route.continue();
         errors.push("Recurso não local " + route.request().resourceType());
@@ -101,6 +102,10 @@ export async function startLocal() {
       });
       return {
         context, errors,
+        async setOffline(value: boolean) {
+          offline = value;
+          await context.setOffline(value);
+        },
         async open() {
           const page = await context.newPage();
           await page.goto(origin);

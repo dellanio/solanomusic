@@ -15,12 +15,21 @@ async function login(page: Page, id: string) {
   await page.evaluate(sub => sessionStorage.setItem("solano-teste", sub), id);
   await button(page, "Conta e sincronização").click();
   await dialog(page).getByRole("checkbox", { name: /Este aparelho é pessoal/ }).check();
+  const network: string[] = [];
+  page.on("requestfailed", r => {
+    if (r.url().includes("/identitytoolkit.googleapis.com/"))
+      network.push(r.failure()?.errorText?.match(/ERR_[A-Z_]+/)?.[0] ?? "rejeição local");
+  });
+  page.on("response", r => {
+    if (r.url().includes("/identitytoolkit.googleapis.com/")) network.push("HTTP " + r.status());
+  });
   await action(page, "Entrar com Google").click();
   const library = dialog(page).getByText("Salvas na conta");
   await library.or(dialog(page).getByRole("alert")).first().waitFor();
   if (!await library.isVisible()) {
     const stage = await page.evaluate(() => sessionStorage.getItem("solano-auth-local"));
-    throw new Error("Falha no Auth de controle durante " + (stage ?? "a inicialização"));
+    throw new Error("Falha no Auth de controle durante " + (stage ?? "a inicialização") + " · " +
+      (network.join(", ") || "sem resposta local"));
   }
   await action(page, "Conta").click();
   await dialog(page).getByText(id + "@example.test", { exact: true }).waitFor();
@@ -191,7 +200,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     const page = await device.open();
     await login(page, owner);
     const id = await create(page, "Estudo inicial");
-    await device.context.setOffline(true);
+    await device.setOffline(true);
     await rename(page, "Edição intermediária");
     await rename(page, "Última edição sem rede");
     await page.locator(".cloud-trigger.attention").waitFor();
@@ -206,7 +215,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     next.on("request", r => {
       if (r.url() === local.api + "/scores/" + id + "/revisions" && r.method() === "POST") posts++;
     });
-    await device.context.setOffline(false);
+    await device.setOffline(false);
     await revision(next, 2);
     expect((await account.read(id)).project.score.title).toBe("Última edição sem rede");
     expect(await account.history(id)).toMatchObject([{ revision: 2 }, { revision: 1 }]);
