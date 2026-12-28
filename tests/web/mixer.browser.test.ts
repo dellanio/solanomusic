@@ -3,7 +3,7 @@ import type { Locator, Page } from "playwright-core";
 import { expect, test } from "vitest";
 import { button, current, scene } from "./accessible";
 import { openStored } from "./stored-project";
-import { staggered } from "../workers/audio/stagger";
+import { delayedVoice, staggered } from "../workers/audio/stagger";
 import { reference } from "../workers/audio/sample";
 
 // A página abre o HTML empacotado e o navegador fica sem rede durante o ensaio.
@@ -121,6 +121,32 @@ test("a estimativa e o MP3 seguem a escolha de cliques independente do ensaio", 
   expect(audio.peaks[8]).toBeGreaterThan(0.005);
   expect(await current(page)).toEqual(before);
 }), 60000);
+
+test("o diagnóstico distingue a faixa em pausa do timbre que falta depois de B", () => scene(async page => {
+  await grade(page, delayedVoice());
+  await click(page, "Mixagem");
+  const voice = page.locator("fieldset.channel").nth(4);
+  await page.getByText("Ordem de execução e velocidade", { exact: true }).click();
+  await page.locator('[name="range"]').check();
+  await page.locator('[name="from"]').fill("1");
+  await page.locator('[name="to"]').fill("1");
+  expect(await voice.innerText()).toMatch(/só pausas neste trecho/i);
+  await page.locator('[name="to"]').fill("2");
+  expect(await voice.innerText()).not.toMatch(/só pausas neste trecho/i);
+  expect(await voice.innerText()).toMatch(/substituto/i);
+  await click(page, "Cancelar");
+
+  await click(page, "Exportar");
+  const panel = page.locator('section[aria-label="Gravação"]');
+  await consent(page).check();
+  expect(await button(page, "Baixar MP3").isDisabled()).toBe(true);
+  await panel.locator("summary").filter({hasText:/Obra inteira/}).click();
+  await page.getByLabel("Escolher trecho").check();
+  await page.getByLabel("Até o compasso").fill("1");
+  await consent(page).check();
+  expect(await panel.innerText()).toMatch(/Voz.*só pausas neste trecho/i);
+  expect(await button(page, "Baixar MP3").isEnabled()).toBe(true);
+}), 35000);
 
 type Output = { state: string; forms: string[]; stops: number };
 type Observed = Window & { audioReaders: () => Output[]; interrupt: () => Promise<void> };
