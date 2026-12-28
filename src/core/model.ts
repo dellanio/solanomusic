@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { chordFields } from "./chord-data";
 import { compare, fraction, sum, type Fraction } from "./time";
 
 export const identifier = z.string().regex(/^[A-Za-z0-9_-][A-Za-z0-9_.:-]{0,127}$/);
@@ -23,7 +24,7 @@ const base = {
 };
 const musicalEvent = z.discriminatedUnion("kind", [
   z.object({
-    ...base, kind: z.literal("note"), midi: natural.max(127),
+    ...base, ...chordFields, kind: z.literal("note"), midi: natural.max(127),
     head: z.enum(["X", "CX", "DI", "SQ", "TU", "TD", "CI"]).optional(),
     tab: z.object({ string: positive.max(24), fret: natural.max(48) }).strict().optional(),
     extraTabs: z.array(z.object({string:positive.max(24),fret:natural.max(48)}).strict().nullable()).max(15).optional(),
@@ -39,7 +40,10 @@ const musicalEvent = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("rest"), hidden: z.boolean() }).strict(),
 ]);
 
-const voice = z.object({ id: identifier, events: z.array(musicalEvent).min(1) }).strict();
+const voice = z.object({
+  id: identifier, events: z.array(musicalEvent).min(1),
+  lyricLanguages: z.array(z.string().max(35).regex(/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/).nullable()).max(16).optional(),
+}).strict();
 const measure = z.object({
   pickup: duration.optional(),
   startNumber: natural.max(999999).optional(),
