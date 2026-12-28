@@ -673,11 +673,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 36 44 45 55
 
 - **Aceite** — Associar código, fontes, timbres e conversores às respectivas licenças. Nenhum ativo sem autorização na distribuição. Remover leitor ou amostra pendente e testar o substituto.
-- **Testes** — tools/qa/licenca-fontes.test.ts, licenses.test.ts, imagem e avisos de distribuição
-- **Resultado** — 27 entradas web no inventário. Recompilação dos componentes de áudio e PDF sem rede gerou módulos idênticos. A prova do fontkit recusou divergência de versão no manifesto.
-- **Evidências, commit e PR** — [Registro](licencas.md) · [CI 52238983767](https://github.com/dellanio/solanomusic/actions/runs/52238983767) · commit [63a9a7ed](https://github.com/dellanio/solanomusic/commit/63a9a7ed637c985bfeac8839bbfc8da6987d5692) · [PR #5](https://github.com/dellanio/solanomusic/pull/5)
-- **Pendências** — Manifesto 1.1.0 do fontkit frente à publicação 1.1.1. Atribuição e revisão de distribuição pendentes.
-- **Próxima ação** — Verificar dados de publicação e condições de distribuição com o responsável.
+- **Testes** — tools/qa/pdf-fonts.test, licenses.test, tests/web/licenses.browser, reconstrução de fontes, Docker e leituras de PDF
+- **Resultado** — LAME recompilado byte a byte. O pacote de análise de fontes com manifesto divergente ficou restrito à compilação. O Docker de produção não o inclui. Os dois leitores mantiveram texto e imagem da página de controle em 144 dpi e os avisos abriram offline.
+- **Evidências, commit e PR** — [Registro](fontkit.md) · [CI 52274236725](https://github.com/dellanio/solanomusic/actions/runs/52274236725) · commit [71b0fa17](https://github.com/dellanio/solanomusic/commit/71b0fa178f53984c08d64da05253c66815f75512) · [PR #9](https://github.com/dellanio/solanomusic/pull/9)
+- **Pendências** — Revisão de distribuição e atribuição de terceiros pelos responsáveis. A ferramenta usada em desenvolvimento ainda tem divergência de metadados na publicação.
+- **Próxima ação** — Repetir a auditoria dos HTMLs, vetores e imagem na compilação integrada e confirmar os termos antes de distribuir.
 
 ## 62 · Conduzir piloto docente
 
