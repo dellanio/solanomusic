@@ -36,6 +36,14 @@ async function login(page: Page, id: string) {
   await action(page, "Biblioteca").click();
 }
 
+async function enterPitch(page: Page, key: string) {
+  await page.bringToFront();
+  await page.keyboard.press(key);
+  const written = Number(await dialog(page).getByLabel("Altura", { exact: true }).inputValue());
+  await action(page, "Confirmar").click();
+  return written;
+}
+
 async function rename(page: Page, title: string) {
   await button(page, "Renomear partitura").click();
   await dialog(page).locator("input[name=value]").fill(title);
@@ -187,6 +195,10 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await dialog(page).getByText(/Cópia confirmada no Drive/).waitFor();
     const copies = await page.evaluate(() => window.driveTest.saved);
     expect(Object.keys(copies)).toEqual(["local-1", "local-2"]);
+    const names = await page.evaluate(() => window.driveTest.names);
+    expect(names["local-1"]).toBe("Estudo A · r1.solano");
+    expect(names["local-2"]).not.toBe(names["local-1"]);
+    expect(names["local-2"]).toMatch(/Estudo A.*r1\.solano$/);
     expect(copies["local-1"]).toEqual(Array.from(external));
     expect(copies["local-2"]).toEqual(sent);
     for (const [key, project] of [["local-1", changed], ["local-2", original]] as const) {
@@ -244,8 +256,19 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     const id = await create(page, "Estudo inicial");
     await device.setOffline(true);
     await page.waitForFunction(() => !navigator.onLine);
-    await rename(page, "Edição intermediária");
+    await page.locator('[data-command="voice-2"]').click();
+    const pitch = await enterPitch(page, "d");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Control+k");
+    const palette = page.locator('[data-palette="primary"]');
+    await palette.locator("input").first().fill("Letra");
+    await palette.getByRole("button", { name: "Letra", exact: true }).first().click();
+    await dialog(page).locator('[name="language"]').fill("pt-BR");
+    await dialog(page).locator('textarea[name="value"]').fill("Sol");
+    await action(page, "Confirmar").click();
     await rename(page, "Última edição sem rede");
+    await button(page, "Salvar").click();
+    await page.locator(".notice").filter({ hasText: /Sem resposta da biblioteca/ }).waitFor();
     await page.locator(".cloud-trigger.attention").waitFor();
     await page.close();
     const next = await device.open();
@@ -261,7 +284,12 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await device.setOffline(false);
     await next.waitForFunction(() => navigator.onLine);
     await revision(next, 2);
-    expect((await account.read(id)).project.score.title).toBe("Última edição sem rede");
+    const current = (await account.read(id)).project;
+    expect(current.score.title).toBe("Última edição sem rede");
+    const voices = current.score.parts[0]!.measures[0]!.voices;
+    expect(voices[0]!.events[0]!.kind).toBe("rest");
+    expect(voices[1]!.lyricLanguages).toEqual(["pt-BR"]);
+    expect(voices[1]!.events[0]).toMatchObject({ kind: "note", midi: pitch, lyrics: ["Sol"] });
     expect(await account.history(id)).toMatchObject([{ revision: 2 }, { revision: 1 }]);
     expect(posts).toBe(1);
   }, 75000);
@@ -275,13 +303,6 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     const second = await device.open();
     await dialog(second).getByRole("button", { name: /Base compartilhada.*Revisão 1/ }).click();
     await revision(second, 1);
-    async function enterPitch(page: Page, key: string) {
-      await page.bringToFront();
-      await page.keyboard.press(key);
-      const written = Number(await dialog(page).getByLabel("Altura", { exact: true }).inputValue());
-      await action(page, "Confirmar").click();
-      return written;
-    }
     const pitchA = await enterPitch(first, "c");
     await revision(first, 2);
     const pitchB = await enterPitch(second, "d");
@@ -309,9 +330,15 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
 
   test("I05 trocar a conta oculta obra, histórico, rascunho, tarefa e download da sessão anterior", async () => {
     const [a, b] = [randomUUID(), randomUUID()] as const;
-    const page = await (await newDevice()).open();
+    const device = await newDevice();
+    const page = await device.open();
     await login(page, a);
     const id = await create(page, "Estudo da primeira conta");
+    const history = await device.open();
+    await dialog(history).getByRole("button", { name: /Estudo da primeira conta.*Revisão 1/ }).click();
+    await revision(history, 1);
+    await history.goto("about:blank");
+    await page.bringToFront();
     await button(page, "Exportar").click();
     const [queued, file] = await Promise.all([
       page.waitForResponse(r => r.url() === local.api + "/exports" && r.request().method() === "POST"),
@@ -335,6 +362,13 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect(await page.getByText(/da primeira conta/).count()).toBe(0);
     expect(await page.getByText(a + "@example.test").count()).toBe(0);
     expect(await dialog(page).locator("svg.score-thumb").count()).toBe(0);
+    await history.goBack();
+    await dialog(history).getByText(/Crie sua primeira partitura/).waitFor();
+    expect(await history.getByText(/da primeira conta/).count()).toBe(0);
+    expect(await dialog(history).locator("svg.score-thumb").count()).toBe(0);
+    await action(history, "Conta").click();
+    await dialog(history).getByText(b + "@example.test", { exact: true }).waitFor();
+    await history.close();
     const other = await local.check(b);
     expect(await other.account.list()).toEqual([]);
     for (const path of ["/scores/" + id, "/scores/" + id + "/revisions",

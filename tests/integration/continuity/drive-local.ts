@@ -15,6 +15,7 @@ type Audit = {
   gestures: boolean[];
   actions: string[];
   saved: Record<string, number[]>;
+  names: Record<string, string>;
   omitChecksum?: boolean;
 };
 declare global {
@@ -24,7 +25,7 @@ declare global {
 // A função inteira roda isolada na página, antes de o editor ser carregado.
 // O Drive de controle aceita o PUT e interrompe a resposta antes da confirmação.
 export function localDrive() {
-  const audit: Audit = { scopes: [], gestures: [], actions: [], saved: {} };
+  const audit: Audit = { scopes: [], gestures: [], actions: [], saved: {}, names: {} };
   window.driveTest = audit;
   const oauth2 = {
     initTokenClient(options: Consent) {
@@ -88,6 +89,7 @@ export function localDrive() {
       const file = { ...pending, size: buffer.byteLength, version: "1", trashed: false, sha256Checksum };
       files.set(file.id, file);
       audit.saved[file.id] = Array.from(new Uint8Array(buffer));
+      audit.names[file.id] = file.name;
       pending = undefined;
       return files.size === 1 ? new Response(null, { status: 401 }) : Response.json(file);
     }

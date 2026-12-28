@@ -4,7 +4,7 @@ import { DriveChangedError, DriveClient } from "../../../src/web/drive";
 import { createScore } from "../../../src/web/music";
 
 type Metadata = {
-  id: string; appProperties: { checksum: string; requestId: string };
+  id: string; name: string; appProperties: { checksum: string; requestId: string };
   size: string; version: string; sha256Checksum?: string;
 };
 async function digest(bytes: Uint8Array) {
@@ -39,17 +39,21 @@ async function interrupted() {
     const r = new Request(url, init);
     const { pathname, searchParams } = new URL(url);
     if (pathname.endsWith("/about")) return Response.json({ user: { emailAddress: identity } });
-    if (pathname.endsWith("/generateIds")) return Response.json({ ids: ["copia-1"] });
+    if (pathname.endsWith("/generateIds")) return Response.json({ ids: [control.metadata ? "copia-2" : "copia-1"] });
     if (r.method === "POST") {
-      if (control.metadata) return new Response(null, { status: 409 });
       pending = await r.json() as Metadata;
+      if (control.metadata?.id === pending.id) return new Response(null, { status: 409 });
       return new Response(null, { headers: {
         Location: "https://www.googleapis.com/upload/drive/v3/files?upload_id=local",
       } });
     }
     if (r.method === "PUT") {
       control.writes++;
-      control.upload = new Uint8Array(await r.arrayBuffer());
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      if (control.metadata) return Response.json({
+        ...pending, version: "1", size: String(bytes.length), sha256Checksum: await digest(bytes),
+      });
+      control.upload = bytes;
       control.metadata = { ...pending, version: "1", size: String(control.upload.length) };
       return new Response(null, { status: 401 });
     }
@@ -117,4 +121,17 @@ test("I04 o mesmo pedido não aceita outro conteúdo da mesma revisão", async (
   await expect(drive.save(changed, 4, "pedido")).rejects.toBeInstanceOf(DriveChangedError);
   await expect(retry()).resolves.toMatchObject({ id: "copia-1", revision: 4 });
   expect(control.writes).toBe(1);
+});
+
+test("SM-33 após alteração externa uma nova cópia da mesma revisão recebe outro nome", async () => {
+  const { drive, source, external, control, retry } = await interrupted();
+  control.media = new Uint8Array(external);
+  control.metadata!.version = "2";
+  await expect(retry()).rejects.toBeInstanceOf(DriveChangedError);
+  const alternate = await drive.save(source, 4, "segundo-pedido");
+  expect(alternate.id).not.toBe(control.metadata!.id);
+  expect(alternate.name).not.toBe(control.metadata!.name);
+  expect(alternate.name).toMatch(/Edição A.*r4\.solano$/);
+  expect(control.media).toEqual(new Uint8Array(external));
+  expect(control.writes).toBe(2);
 });
