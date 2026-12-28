@@ -3,12 +3,14 @@ import argparse
 import base64
 from collections import Counter
 import hashlib
+from http.client import IncompleteRead
 from importlib.metadata import version
 from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
-from urllib.request import urlopen
+from time import sleep
+from urllib.request import Request, urlopen
 from zipfile import ZipFile, ZIP_STORED
 
 from lxml import etree
@@ -53,14 +55,32 @@ def require(valid, message):
         raise ValueError(message)
 
 
+def download_schema(name):
+    # Rotas oficiais distintas para o mesmo objeto imutável. Uma resposta
+    # completa com hash incorreto sempre encerra o preparo.
+    raw = f"https://raw.githubusercontent.com/w3c-cg/musicxml/{REVISION}/schema/{name}.xsd"
+    api = f"https://api.github.com/repos/w3c-cg/musicxml/contents/schema/{name}.xsd?ref={REVISION}"
+    for attempt, url in enumerate((raw, api, raw), start=1):
+        try:
+            request = Request(url, headers={"Accept": "application/vnd.github.raw+json"})
+            with urlopen(request, timeout=20) as remote:
+                data = remote.read(512 * 1024)
+                if remote.length:
+                    raise IncompleteRead(data)
+                return data
+        except (OSError, IncompleteRead):
+            if attempt == 3:
+                raise
+            print("SM_XML XSD", name, "indisponível na tentativa", attempt, flush=True)
+            sleep(attempt)
+
+
 def schema_bytes(name, prepare=False):
     path = XSD / (name + ".xsd")
-    if prepare:
-        url = f"https://raw.githubusercontent.com/w3c-cg/musicxml/{REVISION}/schema/{name}.xsd"
-        with urlopen(url, timeout=30) as remote:
-            data = remote.read(512 * 1024)
-    else:
-        data = path.read_bytes()
+    data = path.read_bytes() if path.is_file() else None
+    if prepare and (data is None or hashlib.sha256(data).hexdigest() != SHA256[name]):
+        data = download_schema(name)
+    require(data is not None, f"Prepare os esquemas antes da auditoria: {name}")
     require(hashlib.sha256(data).hexdigest() == SHA256[name], f"XSD divergente: {name}")
     if prepare:
         XSD.mkdir(parents=True, exist_ok=True)
