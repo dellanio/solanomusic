@@ -1,0 +1,35 @@
+.part-order { min-width:0; }
+.part-order details { margin-top:4px; }
+.part-order .part-handle { cursor:grab; gap:6px; min-height:44px; }
+.part-order .part-targets {
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  max-height:165px;
+  overflow:auto;
+  padding:5px 3px;
+  margin:8px 0;
+}
+.part-order [data-part-target] {
+  min-height:44px;
+  min-width:44px;
+  border:1px solid #9ebbb5;
+  border-radius:8px;
+  background:#fff;
+  color:#163c3c;
+}
+.part-order [data-part-target][aria-pressed=true] {
+  color:#fff;
+  background:#00695e;
+  border-color:#00695e;
+}
+.part-order-review {
+  padding:12px;
+  margin:8px 0;
+  border-radius:10px;
+  background:#e8f6f4;
+  overflow-wrap:anywhere;
+  font-size:15px;
+}
+.part-order-review ol { margin:6px 0 0; padding-inline-start:28px; }
+.part-order .ensemble-actions button { min-height:44px; padding:8px 10px; }

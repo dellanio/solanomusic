@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Keyboard, Volume2 } from "lucide-react";
+import { Keyboard, Volume2 } from "lucide-react";
 import type { Project } from "../../core/archive";
 import { searchProfiles, soundFallback, validateProfile, type Instrument } from "../../core/instruments/profile";
 import { setHit, hitById, previewHit } from "../../core/instruments/kit";
@@ -8,6 +8,7 @@ import { addPart, instrumentFor, locate, uid } from "../music";
 import { put, type Position, type Input } from "../edit";
 import { displayPitch } from "../../core/pitch";
 import { replaceInstrument, tunePart, type KeepPitch } from "./formation";
+import { PartOrder } from "./PartOrder";
 import { ChangePreview } from "./ChangePreview";
 import { loadProfiles, ProfileShelf } from "./ProfileShelf";
 import { profileStoreKey, readPersonalProfiles } from "./personalProfiles";
@@ -61,7 +62,6 @@ function PlayerEditor({p,id,onOpen,onMove,onSelect,owner}: Props) {
   }
   useLayoutEffect(()=>{ if (!chosen) readCustom(); },[chosen,query]);
   const destination=chosen??draft;
-  const index=p.score.parts.findIndex(part=>part.id===id);
   return <>
     <div className="ensemble-actions">
       <button type="button" className="outline" onClick={()=>onOpen("midi")}><Keyboard size={18}/> Entrada MIDI</button>
@@ -69,15 +69,7 @@ function PlayerEditor({p,id,onOpen,onMove,onSelect,owner}: Props) {
       {current.strings && <button type="button" className="outline" onClick={()=>onOpen("tuning")}>Afinação e TAB</button>}
       {current.kit && <button type="button" className="outline" onClick={()=>onOpen("hit")}>Mapa de percussão</button>}
     </div>
-    {p.score.parts.length>1 && <div className="ordered-players">
-      <label>Parte ativa
-        <select value={id} onChange={e=>onSelect(e.target.value)}>
-          {p.score.parts.map((part,i)=><option value={part.id} key={part.id}>{i+1}. {instrumentFor(p,part.id).name}</option>)}
-        </select>
-      </label>
-      <button type="button" disabled={!index} aria-label="Subir parte" onClick={()=>onMove(-1)}><ArrowUp size={18}/></button>
-      <button type="button" disabled={index===p.score.parts.length-1} aria-label="Descer parte" onClick={()=>onMove(1)}><ArrowDown size={18}/></button>
-    </div>}
+    {p.score.parts.length>1 && <PartOrder p={p} id={id} onMove={onMove} onSelect={onSelect}/>}
     <ProfileShelf owner={owner} current={current} profiles={profiles} update={next=>{
       setProfiles(next);setChoice(current.id);setQuery("");setKeep("concert");
     }}/>
@@ -160,6 +152,7 @@ function custom(data: FormData) {
 }
 
 export function updatePlayers(p: Project,id:string,data:FormData,owner?:Owner) {
+  if (data.has("pendingPartMove")) throw new Error("Aplique ou cancele a nova ordem antes de continuar.");
   const key=String(data.get("instrument"));
   const personal=key.startsWith("personal:");
   const item=key==="custom" ? custom(data) : personal ?
