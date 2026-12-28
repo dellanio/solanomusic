@@ -5,6 +5,7 @@ import type { Page } from "playwright-core";
 import { createScore, writeAt } from "../../src/web/music";
 import { readProject } from "../../src/core/archive";
 import { midiBytes } from "../../src/core/play/midi";
+import { concert } from "../workers/export/midi-fixture";
 import { openStored } from "./stored-project";
 import { button, check, current, dialog, scene } from "./accessible";
 
@@ -116,3 +117,83 @@ test("SM-56 · o MP3 precisa de consentimento e mudar a contagem descarta a cóp
   await button(page,"Exportar").first().click();
   expect(await panel.getByRole("region",{name:"Última exportação"}).count()).toBe(0);
 }),35000);
+
+test("SM-56 · cancelar ou trocar de formato interrompe o preparo sem enviar",()=>scene(async page=>{
+  const {p,panel,choose,size,calculate,final}=await setup(page,360);
+  await choose.selectOption("midi");
+  await page.evaluate(()=>{
+    const Real=window.Worker;
+    document.body.dataset.stops="0";
+    window.Worker=class extends Real {
+      override postMessage() { /* espera uma decisão */ }
+      override terminate() {
+        document.body.dataset.stops=String(Number(document.body.dataset.stops)+1);
+        super.terminate();
+      }
+    };
+  });
+  await calculate.click();
+  const cancel=button(page,"Cancelar preparo");
+  await cancel.click();
+  expect(await page.locator("body").getAttribute("data-stops")).toBe("1");
+  await calculate.click();
+  await cancel.waitFor();
+  await choose.selectOption("musicxml");
+  expect(await page.locator("body").getAttribute("data-stops")).toBe("2");
+  expect(await size.count()).toBe(0);
+  expect(await final.count()).toBe(0);
+  await button(page,"Google Drive").click();
+  expect(await calculate.isDisabled()).toBe(true);
+  expect(await panel.getByText("Conecte o Drive ou escolha Baixar.").count()).toBeGreaterThan(0);
+  expect(await current(page)).toEqual(p);
+},true),25000);
+
+test("SM-56 · o ZIP da conferência exige a mesma confirmação de canais que o envio",()=>scene(async page=>{
+  const p=concert();
+  await openStored(page,p);
+  await page.locator(".staff svg").first().waitFor();
+  await button(page,"Exportar").first().click();
+  const panel=dialog(page,"Exportar");
+  await panel.getByText("Conferir arquivo e tamanho",{exact:true}).click();
+  await panel.getByLabel("Formato da conferência").selectOption("midi");
+  const calculate=button(page,"Preparar arquivo");
+  expect(await calculate.isDisabled()).toBe(true);
+  const consent=panel.getByRole("checkbox",{name:/Separar.*MIDI.*ZIP/i});
+  await consent.check();
+  await calculate.click();
+  const size=panel.locator("[data-file-bytes]");
+  await size.waitFor();
+  expect(await size.innerText()).toContain(".zip");
+  await consent.uncheck();
+  expect(await size.count()).toBe(0);
+  expect(await calculate.isDisabled()).toBe(true);
+}),25000);
+
+test("SM-56 · conferir descarta resposta vazia, nome, tipo ou pedido incorreto",()=>scene(async page=>{
+  const {p,panel,choose,size,calculate,final}=await setup(page,1440);
+  await choose.selectOption("midi");
+  await page.evaluate(()=>{
+    const Real=window.Worker;
+    const options=[{bytes:new Uint8Array()},{name:"outra.mid"},{mime:"application/pdf"},{requestId:"diferente"}];
+    window.Worker=class extends Real {
+      constructor(url:string|URL,init?:WorkerOptions){
+        super(url,init);
+        this.addEventListener("message",event=>{
+          if(event.data?.ok && event.data.value?.name) Object.assign(event.data.value,options.shift());
+        });
+      }
+    };
+  });
+  const invalid=panel.getByRole("alert").filter({hasText:"Confira o arquivo novamente."});
+  for(let i=0;i<4;i++) {
+    await calculate.click();
+    await invalid.or(size).first().waitFor();
+    expect(await size.count(), "Não mostrar ao músico a conferência defeituosa "+i).toBe(0);
+    expect(await invalid.count()).toBe(1);
+    expect(await final.count()).toBe(0);
+  }
+  await calculate.click();
+  await size.waitFor();
+  expect(await invalid.count()).toBe(0);
+  expect(await current(page)).toEqual(p);
+}),25000);
