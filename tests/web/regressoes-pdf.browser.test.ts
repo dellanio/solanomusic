@@ -120,6 +120,77 @@ async function download(page:Page,kind:"PDF"|"Partes em ZIP") {
   return {name:file.suggestedFilename(),body};
 }
 
+// A caixa de diálogo pode estilizar a prova reduzida sem afetar o suporte usado
+// para gravar o PDF. Medir as duas árvores do mesmo download antes de desmontá-las.
+async function measuredPdf(page:Page,proof:Awaited<ReturnType<typeof capture>>) {
+  const watcher=await page.evaluateHandle(()=>{
+    function measure(host:string) {
+      const root=document.querySelector<HTMLElement>(host);
+      if (!root || root.querySelector(".staff:not(:has(svg))")) return [];
+      const zoom=Number(getComputedStyle(root).zoom);
+      const k=72/96/zoom;
+      return Array.from(root.querySelectorAll("article.paper"),sheet=>{
+        const box=sheet.getBoundingClientRect();
+        const notes=Array.from(sheet.querySelectorAll("[data-event-id]"),note=>{
+          const b=note.getBoundingClientRect();
+          return {id:note.getAttribute("data-event-id"),
+            x:(b.x+b.width/2-box.x)*k,y:(b.y+b.height/2-box.y)*k};
+        });
+        const fonts=[".piece",".instrument",".exercise-title",".part-name",".later-title","[data-syllable]"]
+          .flatMap(selector=>{
+            const el=sheet.querySelector(selector);
+            if (!el) return [];
+            const style=getComputedStyle(el);
+            const matrix=el instanceof SVGTextElement?el.getScreenCTM():null;
+            const scale=matrix?Math.hypot(matrix.c,matrix.d)*k:72/96;
+            return [{selector,family:style.fontFamily,pt:parseFloat(style.fontSize)*scale}];
+          });
+        return {width:box.width*k,height:box.height*k,notes,fonts};
+      });
+    }
+    const visible=measure(".proof-scale");
+    let printed:typeof visible=[];
+    const observer=new MutationObserver(()=>{
+      const pages=measure(".proof-host");
+      if (pages.length) printed=pages;
+    });
+    observer.observe(document.body,{subtree:true,childList:true});
+    return ()=>{observer.disconnect();return {visible,printed};};
+  });
+  try {
+    const file=await download(page,"PDF");
+    const {visible,printed}=await watcher.evaluate(read=>read());
+    expect(visible).toHaveLength(proof.pages.length);
+    expect(printed).toHaveLength(visible.length);
+    const metrics=visible.map((preview,i)=>{
+      const target=printed[i]!;
+      for (const sample of [preview,target]) {
+        expect(Math.abs(sample.width-proof.paper[0]!)).toBeLessThan(0.1);
+        expect(Math.abs(sample.height-proof.paper[1]!)).toBeLessThan(0.1);
+      }
+      expect(preview.notes.length).toBeGreaterThan(0);
+      expect(preview.notes.map(n=>n.id)).toEqual(target.notes.map(n=>n.id));
+      const dx=Math.max(...preview.notes.map((n,j)=>Math.abs(n.x-target.notes[j]!.x)));
+      const dy=Math.max(...preview.notes.map((n,j)=>Math.abs(n.y-target.notes[j]!.y)));
+      expect(dx,"Posição horizontal na página "+(i+1)).toBeLessThanOrEqual(1.5);
+      expect(dy,"Posição vertical na página "+(i+1)).toBeLessThanOrEqual(1.2);
+      expect(preview.fonts).toHaveLength(target.fonts.length);
+      const fonts=preview.fonts.map(({selector,family,pt},j)=>{
+        const ref=target.fonts[j]!;
+        expect([selector,family]).toEqual([ref.selector,ref.family]);
+        expect(pt).toBeGreaterThan(0);
+        expect(Math.abs(pt-ref.pt),selector).toBeLessThan(0.1);
+        return {selector,pt,printed:ref.pt};
+      });
+      const required=i===0?[".piece",".instrument"]:[".later-title"];
+      for (const selector of [...required,".exercise-title","[data-syllable]"])
+        expect(fonts.some(f=>f.selector===selector),selector).toBe(true);
+      return {width:preview.width,height:preview.height,dx,dy,fonts};
+    });
+    return {...file,metrics};
+  } finally {await watcher.dispose();}
+}
+
 async function inspect(bytes:Uint8Array,proof:Awaited<ReturnType<typeof capture>>) {
   const pdf=await PDFDocument.load(bytes);
   expect(pdf.getPageCount()).toBe(proof.pages.length);
@@ -155,11 +226,11 @@ test("I06 · a prova individual governa grade, folha, clarinete escrito e ZIP da
     const part=scope==="grade"?"":p.score.parts[scope==="folha"?0:1]!.id;
     await panel.getByLabel("Escopo da exportação").selectOption(part);
     const proof=await capture(panel,scope,anchors);
-    const {name,body}=await download(page,"PDF");
+    const {name,body,metrics}=await measuredPdf(page,proof);
     expect(name).toMatch(/ · r18\.pdf$/);
     standalone.set(name,await inspect(body,proof));
     await writeFile(output+scope+".pdf",body);
-    documents.push({name,scope,...proof});
+    documents.push({name,scope,...proof,metrics});
     expect(await current(page)).toEqual(p);
   }
   expect(new Set(documents.map(d=>d.name)).size).toBe(3);
@@ -182,3 +253,15 @@ test("I06 · a prova individual governa grade, folha, clarinete escrito e ZIP da
   await writeFile(output+"partes.zip",zip.body);
   await writeFile(output+"provas.json",JSON.stringify({revision:p.score.revision,zip:zip.name,documents},null,2)+"\n");
 }),120000);
+
+test("I06 · em 360 px a prova conserva dimensões, fontes e alinhamento da grade impressa",()=>scene(async page=>{
+  const {p,anchors}=fixture();
+  await openStored(page,p);
+  await button(page,"Exportar").first().click();
+  const proof=await capture(dialog(page,"Exportar"),"grade",anchors);
+  const {body,metrics}=await measuredPdf(page,proof);
+  await inspect(body,proof);
+  expect(await current(page)).toEqual(p);
+  await mkdir("build/qa",{recursive:true});
+  await writeFile(output+"celular.json",JSON.stringify(metrics,null,2)+"\n");
+},true),45000);
