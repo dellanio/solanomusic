@@ -1,0 +1,702 @@
+# SolanoMusic · Progresso das 63 tarefas
+
+[Plano aprovado](../solanomusic-plano.md) · [Especificação](../solanomusic-especificacao.pdf) · [Regressões](../solanomusic-plano.md#anexo--regressões-obrigatórias)
+
+IMPLEMENTADA 15 · EM VALIDAÇÃO 19 · EM EXECUÇÃO 11 · PENDENTE 17 · BLOQUEADA 1
+
+Base auditada em 28/12/2026. Os PRs são encadeados. O commit indica a entrega ou prova representativa de cada tarefa. A execução vinculada pode verificar várias entregas em conjunto. Uma falha esperada no primeiro teste indica uma lacuna, sem aprovar a entrega. Resultados em emuladores ou janelas redimensionadas não certificam provedores ou dispositivos reais.
+
+Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e as pendências. Preservar alterações novas e seguir a primeira ação com dependências disponíveis. Sem integração na main ou implantação pública.
+
+## 01 · Entrevistar os três perfis
+
+**BLOQUEADA** · Dependências —
+
+- **Aceite** — Comparar a última tarefa real de 4 pessoas por perfil. Guardar 12 relatos anonimizados. Só manter a hipótese docente com uso semanal em pelo menos 3 de 4.
+- **Testes** — Roteiro de pesquisa
+- **Resultado** — 0/12 entrevistas.
+- **Evidências, commit e PR** — [Registro](../research/segmentos.md) · commit [d93ea4a2](https://github.com/dellanio/solanomusic/commit/d93ea4a2dd9d025a9faafdea7a91f5afbd0ae03b) · [PR #1](https://github.com/dellanio/solanomusic/pull/1)
+- **Pendências** — Participantes com consentimento.
+- **Próxima ação** — Recrutar 4 pessoas por recorte, obter consentimento e anonimizar.
+
+## 02 · Somar durações exatas
+
+**IMPLEMENTADA** · Dependências —
+
+- **Aceite** — Somar três valores 1/12 e rejeitar 1/0. Resultado reduzido a 1/4. Denominador zero produz erro antes da gravação.
+- **Testes** — npm run check e tests/core
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-1.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [d93ea4a2](https://github.com/dellanio/solanomusic/commit/d93ea4a2dd9d025a9faafdea7a91f5afbd0ae03b) · [PR #1](https://github.com/dellanio/solanomusic/pull/1)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 03 · Inserir no tempo 3
+
+**IMPLEMENTADA** · Dependências 02
+
+- **Aceite** — Em 4/4 vazio, inserir 1/4 no início 1/2 da voz 2. Pausas 1/2 e 1/4 cercam a nota. A voz 1 permanece intacta. M01 e M03.
+- **Testes** — npm run check e tests/core
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-1.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [d93ea4a2](https://github.com/dellanio/solanomusic/commit/d93ea4a2dd9d025a9faafdea7a91f5afbd0ae03b) · [PR #1](https://github.com/dellanio/solanomusic/pull/1)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 04 · Desfazer um comando
+
+**IMPLEMENTADA** · Dependências 03
+
+- **Aceite** — Inserir um evento, desfazer e refazer. O estado inicial é recuperado. Refazer preserva ID e produz um único ataque.
+- **Testes** — npm run check e tests/core
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-1.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [d93ea4a2](https://github.com/dellanio/solanomusic/commit/d93ea4a2dd9d025a9faafdea7a91f5afbd0ae03b) · [PR #1](https://github.com/dellanio/solanomusic/pull/1)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 05 · Alternar a vista
+
+**IMPLEMENTADA** · Dependências 03
+
+- **Aceite** — Exibir Dó4 real no clarinete em Si bemol. Mostrar Ré4 escrito. Alternar duas vezes conserva MIDI 60 e a revisão. M08.
+- **Testes** — npm run check e tests/core
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-1.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [d93ea4a2](https://github.com/dellanio/solanomusic/commit/d93ea4a2dd9d025a9faafdea7a91f5afbd0ae03b) · [PR #1](https://github.com/dellanio/solanomusic/pull/1)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 06 · Reabrir o projeto
+
+**IMPLEMENTADA** · Dependências 04 05
+
+- **Aceite** — Serializar vozes e vistas. Tentar manifesto de versão futura. Restaurar IDs, eventos e quebras. Versão desconhecida preserva bytes e oferece diagnóstico.
+- **Testes** — npm run check e tests/core
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-1.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [d93ea4a2](https://github.com/dellanio/solanomusic/commit/d93ea4a2dd9d025a9faafdea7a91f5afbd0ae03b) · [PR #1](https://github.com/dellanio/solanomusic/pull/1)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 07 · Escolher o desenho
+
+**EM VALIDAÇÃO** · Dependências 05
+
+- **Aceite** — Desenhar piano, clarinete, letra e percussão no mesmo trecho. Registrar custo e divergências. Cada cabeça visível é localizada pelo evento certo nos dois níveis de zoom.
+- **Testes** — test:layout e test:reference
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-1.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [d93ea4a2](https://github.com/dellanio/solanomusic/commit/d93ea4a2dd9d025a9faafdea7a91f5afbd0ae03b) · [PR #1](https://github.com/dellanio/solanomusic/pull/1)
+- **Pendências** — Papel, toque ou navegadores físicos conforme o fluxo.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 08 · Criar pela biblioteca
+
+**EM VALIDAÇÃO** · Dependências 06
+
+- **Aceite** — Usar Nova partitura com um instrumento e padrões. Gerar oito compassos em 4/4 a 96 bpm. Cursor no tempo 1. Criar a primeira nota em até 90 s no piloto.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Primeira nota cronometrada com pessoas.
+- **Próxima ação** — Cronometrar desde a biblioteca, sem ajuda.
+
+## 09 · Selecionar por tempo
+
+**EM VALIDAÇÃO** · Dependências 07 08
+
+- **Aceite** — Clicar no tempo 3 a 100% e 200%, antes e depois de repaginar. As quatro tentativas retornam o mesmo compasso, voz e instante 1/2.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Papel, toque ou navegadores físicos conforme o fluxo.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 10 · Pré-visualizar oitava
+
+**IMPLEMENTADA** · Dependências 09
+
+- **Aceite** — Digitar Mi4, subir uma oitava e cancelar. A prévia mostra Mi5. Cancelar mantém o original e não gera revisão. Confirmar insere uma nota.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 11 · Fixar a paleta
+
+**IMPLEMENTADA** · Dependências 09
+
+- **Aceite** — Arrastar a 24 px da borda e repetir usando só os botões. O encaixe é equivalente. Esc cancela o arraste, sem gravar comando musical.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 12 · Recuperar a bandeja
+
+**EM VALIDAÇÃO** · Dependências 11
+
+- **Aceite** — Reduzir a largura de 1024 para 360 px e restaurar. Bandeja acessível, foco preservado, seleção visível e alvos de 44 px. Posição fora do projeto.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Papel, toque ou navegadores físicos conforme o fluxo.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 13 · Aplicar acento em lote
+
+**IMPLEMENTADA** · Dependências 04 09
+
+- **Aceite** — Marcar quatro notas por clique e por símbolo arrastado. As mesmas quatro recebem acentos. Soltar fora não altera nada. Um desfazer remove os quatro.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 14 · Buscar um comando
+
+**IMPLEMENTADA** · Dependências 08
+
+- **Aceite** — Buscar “anacruze” e usar um atalho durante a escrita de letra. Busca oferece Anacruse. A digitação na letra não insere nota nem aciona atalho.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 15 · Acrescentar anacruse
+
+**IMPLEMENTADA** · Dependências 03 04
+
+- **Aceite** — Adicionar 1/16 a uma obra já preenchida. O primeiro compasso parcial aceita só 1/16. Seguintes e fórmula 4/4 intactos. M02.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 16 · Distinguir ligaduras
+
+**IMPLEMENTADA** · Dependências 03 04
+
+- **Aceite** — Ligar duas notas de mesma altura de dois modos. Prolongamento gera um ataque, expressão gera dois. Remover âncora sinaliza vínculo inválido. M04.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 17 · Copiar uma tercina
+
+**IMPLEMENTADA** · Dependências 03 04
+
+- **Aceite** — Copiar o segundo tempo numa voz diferente e repetir com grupo incompleto. Tercina inteira mantém 3 para 2 e duração total. Grupo cortado pede decisão. M05.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 18 · Ancorar estrofes
+
+**IMPLEMENTADA** · Dependências 09 16
+
+- **Aceite** — Colar duas estrofes com hífen, melisma e pausas. Sílabas pulam pausas e permanecem no evento correspondente ao repaginar. M11.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 19 · Transpor cifras
+
+**IMPLEMENTADA** · Dependências 05 09
+
+- **Aceite** — Transpor Ré/Fá sustenido um tom acima e incluir texto livre. Mi/Sol sustenido no resultado. O texto livre fica intacto e marcado para revisão.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 20 · Criar e ordenar blocos
+
+**IMPLEMENTADA** · Dependências 04 08
+
+- **Aceite** — Duplicar um trecho e mover o quarto para o início. IDs distintos, numeração de 1 a 4 e ordem correta. Desfazer preserva o conteúdo de todos.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Repetir no conjunto integrado.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 21 · Provar a folha A4
+
+**EM VALIDAÇÃO** · Dependências 07 20
+
+- **Aceite** — Dispor quatro trechos de dois compassos. Acrescentar conteúdo que não caiba. Com margens de 15 mm e pauta de 7 mm, o caso curto cabe. No caso longo, avisar o primeiro excedente.
+- **Testes** — npm run check e test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Pendências** — Papel, toque ou navegadores físicos conforme o fluxo.
+- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+
+## 22 · Entrar com Google
+
+**EM VALIDAÇÃO** · Dependências 06
+
+- **Aceite** — Cancelar a primeira tentativa e concluir a segunda pelo Firebase. Uma sessão ativa, biblioteca do usuário certo, sem solicitar Drive. I01.
+- **Testes** — npm run check, test:web e test:emulators
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 23 · Isolar proprietários
+
+**EM VALIDAÇÃO** · Dependências 22
+
+- **Aceite** — Tentar ler obra de A com sessão B e com sessão vencida. B não vê título, revisão ou objeto. Sessão vencida pede autenticação. I05.
+- **Testes** — npm run check, test:web e test:emulators
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 24 · Gravar revisão
+
+**EM VALIDAÇÃO** · Dependências 23
+
+- **Aceite** — Enviar duas vezes a mesma operação e depois alterar a base. Só uma revisão para o mesmo pedido. Base antiga com operação nova devolve 409.
+- **Testes** — npm run check, test:web e test:emulators
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 25 · Recuperar rascunho
+
+**EM VALIDAÇÃO** · Dependências 06 24
+
+- **Aceite** — Perder a rede após editar e fechar após confirmação local. No aparelho confiável, recuperar a última edição. Reconectar grava uma vez. I02.
+- **Testes** — npm run check, test:web e test:emulators
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 26 · Resolver duas abas
+
+**EM VALIDAÇÃO** · Dependências 24 25
+
+- **Aceite** — Editar a mesma base em duas abas, salvar uma após a outra. Comparação mostra ambas. Criar cópia não substitui a primeira. I03.
+- **Testes** — npm run check, test:web e test:emulators
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 27 · Restaurar o histórico
+
+**EM VALIDAÇÃO** · Dependências 24
+
+- **Aceite** — Restaurar revisão 2 quando a última é 5. Cria a 6 com conteúdo da 2. A 5 permanece disponível. I11.
+- **Testes** — npm run check, test:web e test:emulators
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 28 · Sair em aparelho comum
+
+**EM VALIDAÇÃO** · Dependências 22 25
+
+- **Aceite** — Sair de A, entrar como B e voltar pelo histórico do navegador. Não expor rascunho, miniatura ou nomes de A. Avisar sobre pendências antes de apagar. I05.
+- **Testes** — npm run check, test:web e test:emulators
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 29 · Pedir acesso ao Drive
+
+**EM VALIDAÇÃO** · Dependências 22
+
+- **Aceite** — Escolher Drive, negar o pedido, criar outra obra. Continuar salvando na conta e baixando localmente. Solicitar apenas drive.file ao reconectar. I01.
+- **Testes** — Testes do cliente Drive, sincronização e biblioteca, test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 30 · Preparar a cópia
+
+**EM VALIDAÇÃO** · Dependências 06 29
+
+- **Aceite** — Gerar a cópia da revisão 18 e inspecionar o manifesto. Projeto inclui perfis e partes. Nenhum token, acesso a conta ou link temporário no arquivo.
+- **Testes** — Testes do cliente Drive, sincronização e biblioteca, test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 31 · Criar arquivo editável
+
+**EM VALIDAÇÃO** · Dependências 30
+
+- **Aceite** — Enviar uma vez e baixar o item do Drive em outro aparelho. Abrir o .solano com mesmos IDs e partes. Um atalho não satisfaz o teste. I11.
+- **Testes** — Testes do cliente Drive, sincronização e biblioteca, test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 32 · Retomar envio
+
+**EM VALIDAÇÃO** · Dependências 31
+
+- **Aceite** — Expirar autorização depois do envio e antes da confirmação. Reautorizar por gesto, localizar o pedido anterior e evitar cópia duplicada. I04.
+- **Testes** — Testes do cliente Drive, sincronização e biblioteca, test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 33 · Proteger edição externa
+
+**EM VALIDAÇÃO** · Dependências 31
+
+- **Aceite** — Modificar a cópia fora do editor antes de novo envio. Oferecer nova cópia com outro nome. Preservar o arquivo modificado e a revisão da conta.
+- **Testes** — Testes do cliente Drive, sincronização e biblioteca, test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 34 · Separar os três estados
+
+**EM VALIDAÇÃO** · Dependências 25 31
+
+- **Aceite** — Combinar rascunho pendente, conta r18 e Drive r16. Mostrar “Neste aparelho”, “Na conta · 18” e “Drive · 16”. Atualizar apenas o destino confirmado.
+- **Testes** — Testes do cliente Drive, sincronização e biblioteca, test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 35 · Preparar para a aula
+
+**EM VALIDAÇÃO** · Dependências 25 28
+
+- **Aceite** — Interromper o cache no meio do preparo e testar sessão expirada. Só indicar disponível após completar recursos. Oferecer login para obra protegida e orientar sobre o PDF baixado.
+- **Testes** — Testes do cliente Drive, sincronização e biblioteca, test:web
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
+- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
+- **Pendências** — Contas, domínios e dispositivos de homologação.
+- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+
+## 36 · Validar um perfil
+
+**EM EXECUÇÃO** · Dependências 05 08
+
+- **Aceite** — Cadastrar instrumento ausente e repetir sem amostra aprovada. Reabrir nome, clave, linhas, transposição e extensão. Indicar o substituto sonoro. Repetir por perfil P0.
+- **Testes** — npm test · tests/core/instruments e tests/web/ensemble
+- **Resultado** — Falha inicial confirmada em CI. Contrato ausente na versão 0.3.0.
+- **Evidências, commit e PR** — [CI 52227149988](https://github.com/dellanio/solanomusic/actions/runs/52227149988) · commit [a3cc19d3](https://github.com/dellanio/solanomusic/commit/a3cc19d3372f414b86df2698888c8b9ec2edbec7) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Código, revisão e integração.
+- **Próxima ação** — Implementar, revisar e integrar o fluxo.
+
+## 37 · Vincular a TAB
+
+**EM EXECUÇÃO** · Dependências 36
+
+- **Aceite** — Trocar afinação mantendo ora a casa, ora a altura. Preservar a opção pedida, indicar posições impossíveis e emitir um só ataque. M07.
+- **Testes** — npm test · tests/core/instruments e tests/web/ensemble
+- **Resultado** — Falha inicial confirmada em CI. Contrato ausente na versão 0.3.0.
+- **Evidências, commit e PR** — [CI 52227149988](https://github.com/dellanio/solanomusic/actions/runs/52227149988) · commit [a3cc19d3](https://github.com/dellanio/solanomusic/commit/a3cc19d3372f414b86df2698888c8b9ec2edbec7) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Código, revisão e integração.
+- **Próxima ação** — Implementar, revisar e integrar o fluxo.
+
+## 38 · Mapear percussão
+
+**EM EXECUÇÃO** · Dependências 36
+
+- **Aceite** — Tocar dois golpes na mesma linha com cabeças diferentes. Os dois sons são distintos. Pré-escuta não grava e o mapa é recuperado ao reabrir. M09.
+- **Testes** — npm test · tests/core/instruments e tests/web/ensemble
+- **Resultado** — Falha inicial confirmada em CI. Contrato ausente na versão 0.3.0.
+- **Evidências, commit e PR** — [CI 52227149988](https://github.com/dellanio/solanomusic/actions/runs/52227149988) · commit [a3cc19d3](https://github.com/dellanio/solanomusic/commit/a3cc19d3372f414b86df2698888c8b9ec2edbec7) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Código, revisão e integração.
+- **Próxima ação** — Implementar, revisar e integrar o fluxo.
+
+## 39 · Receber MIDI por etapas
+
+**PENDENTE** · Dependências 10 36
+
+- **Aceite** — Entrar com nota 60, soltar a tecla e negar acesso na segunda execução. Uma nota com duração escolhida. Sem permissão, teclado virtual e digitação continuam disponíveis.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Entrar com nota 60, soltar a tecla e negar acesso na segunda execução.
+
+## 40 · Ordenar repetições
+
+**EM EXECUÇÃO** · Dependências 16 17
+
+- **Aceite** — Testar duas casas, Coda válida e Coda ausente. Sequência igual à referência. Destino ausente interrompe com localização e impede laço infinito. M10.
+- **Testes** — npm test · tests/core/play e tests/web/audio
+- **Resultado** — Falha inicial confirmada em CI. Contrato ausente na versão 0.3.0.
+- **Evidências, commit e PR** — [CI 52227149988](https://github.com/dellanio/solanomusic/actions/runs/52227149988) · commit [4157f444](https://github.com/dellanio/solanomusic/commit/4157f4445379acbbd86aa3146a942bd2b7a23737) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Código, revisão e integração.
+- **Próxima ação** — Implementar, revisar e integrar o fluxo.
+
+## 41 · Ouvir com modo leve
+
+**EM EXECUÇÃO** · Dependências 36 40
+
+- **Aceite** — Desativar o banco principal e desligar a rede durante o ensaio preparado. Reproduzir com amostra autorizada ou identificar o recurso em falta. Não alterar o perfil final. I10.
+- **Testes** — npm test · tests/core/play e tests/web/audio
+- **Resultado** — Falha inicial confirmada em CI. Contrato ausente na versão 0.3.0.
+- **Evidências, commit e PR** — [CI 52227149988](https://github.com/dellanio/solanomusic/actions/runs/52227149988) · commit [4157f444](https://github.com/dellanio/solanomusic/commit/4157f4445379acbbd86aa3146a942bd2b7a23737) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Código, revisão e integração.
+- **Próxima ação** — Implementar, revisar e integrar o fluxo.
+
+## 42 · Separar solo e mistura
+
+**EM EXECUÇÃO** · Dependências 41
+
+- **Aceite** — Solar o sax no ensaio e pedir exportação completa. Mistura completa lista seis partes. A opção de mistura atual lista apenas o solo. I07.
+- **Testes** — npm test · tests/core/play e tests/web/audio
+- **Resultado** — Falha inicial confirmada em CI. Contrato ausente na versão 0.3.0.
+- **Evidências, commit e PR** — [CI 52227149988](https://github.com/dellanio/solanomusic/actions/runs/52227149988) · commit [4157f444](https://github.com/dellanio/solanomusic/commit/4157f4445379acbbd86aa3146a942bd2b7a23737) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Código, revisão e integração.
+- **Próxima ação** — Implementar, revisar e integrar o fluxo.
+
+## 43 · Isolar a leitura
+
+**EM EXECUÇÃO** · Dependências 06
+
+- **Aceite** — Testar arquivo válido, contêiner acima da cota e manifesto inválido. Válido chega ao leitor. Excesso devolve 413 e estrutura inválida 422, sem criar obra.
+- **Testes** — npm test · tests/workers/xml
+- **Resultado** — Falha inicial confirmada em CI. Contrato ausente na versão 0.3.0.
+- **Evidências, commit e PR** — [CI 52227149988](https://github.com/dellanio/solanomusic/actions/runs/52227149988) · commit [b3d36301](https://github.com/dellanio/solanomusic/commit/b3d36301a80a8a520cd9773ef1abfb1570b6ef01) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Código, revisão e integração.
+- **Próxima ação** — Implementar, revisar e integrar o fluxo.
+
+## 44 · Avaliar .enc
+
+**PENDENTE** · Dependências 43
+
+- **Aceite** — Comparar controles com letra, articulação e quiáltera aninhada. Documentar perdas e licenças. Sem referência ou com perda oculta, manter leitura direta desativada.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Comparar controles com letra, articulação e quiáltera aninhada.
+
+## 45 · Avaliar .musx
+
+**PENDENTE** · Dependências 43
+
+- **Aceite** — Comparar Denigma e referência com eventos em 200, 201 e no final. Registrar contagens e vozes por parte. Habilitar só combinações que cumprirem a prova de integridade.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Comparar Denigma e referência com eventos em 200, 201 e no final.
+
+## 46 · Ler MusicXML e MXL
+
+**EM EXECUÇÃO** · Dependências 17 43
+
+- **Aceite** — Abrir ornamento antes de tercina em XML e MXL equivalentes. Mesma sequência e próximo compasso intacto. Falha estrutural bloqueia criação normal. I09.
+- **Testes** — npm test · tests/workers/xml
+- **Resultado** — Falha inicial confirmada em CI. Contrato ausente na versão 0.3.0.
+- **Evidências, commit e PR** — [CI 52227149988](https://github.com/dellanio/solanomusic/actions/runs/52227149988) · commit [b3d36301](https://github.com/dellanio/solanomusic/commit/b3d36301a80a8a520cd9773ef1abfb1570b6ef01) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Código, revisão e integração.
+- **Próxima ação** — Implementar, revisar e integrar o fluxo.
+
+## 47 · Relatar ausências
+
+**EM EXECUÇÃO** · Dependências 18 19 46
+
+- **Aceite** — Comparar XML sem cifras com e sem referência externa. Exibir contagem zero. Só declarar perda confirmada quando o dado anterior for verificável. Manter original.
+- **Testes** — npm test · tests/workers/xml
+- **Resultado** — Falha inicial confirmada em CI. Contrato ausente na versão 0.3.0.
+- **Evidências, commit e PR** — [CI 52227149988](https://github.com/dellanio/solanomusic/actions/runs/52227149988) · commit [b3d36301](https://github.com/dellanio/solanomusic/commit/b3d36301a80a8a520cd9773ef1abfb1570b6ef01) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Código, revisão e integração.
+- **Próxima ação** — Implementar, revisar e integrar o fluxo.
+
+## 48 · Importar MIDI
+
+**PENDENTE** · Dependências 40 43
+
+- **Aceite** — Importar tipos 0 e 1 com pulso regular e tercinas. Mostrar faixas, canais e alternativas de quantização. Cancelar não cria projeto.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Importar tipos 0 e 1 com pulso regular e tercinas.
+
+## 49 · Gerar MusicXML
+
+**EM EXECUÇÃO** · Dependências 37 38 46
+
+- **Aceite** — Reimportar arquivo com duas vozes, TAB e percussão. Comparar eventos e âncoras. Sinalizar recursos não portáveis. Folha gera um arquivo por bloco.
+- **Testes** — npm test · tests/workers/xml
+- **Resultado** — Falha inicial confirmada em CI. Contrato ausente na versão 0.3.0.
+- **Evidências, commit e PR** — [CI 52227149988](https://github.com/dellanio/solanomusic/actions/runs/52227149988) · commit [b3d36301](https://github.com/dellanio/solanomusic/commit/b3d36301a80a8a520cd9773ef1abfb1570b6ef01) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Código, revisão e integração.
+- **Próxima ação** — Implementar, revisar e integrar o fluxo.
+
+## 50 · Vincular parte e grade
+
+**PENDENTE** · Dependências 06 07 36
+
+- **Aceite** — Editar nota na parte e depois mover uma quebra de página. A nota muda na grade. A quebra fica só na parte. Restaurar layout preserva a correção. M06.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Editar nota na parte e depois mover uma quebra de página.
+
+## 51 · Fixar a revisão da fila
+
+**PENDENTE** · Dependências 23 24
+
+- **Aceite** — Solicitar r18, editar para r19 e cancelar outro pedido. Aceitar com 202. Entregar r18. Cancelamento bloqueia publicação tardia e acesso por outro UID. I05.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Solicitar r18, editar para r19 e cancelar outro pedido.
+
+## 52 · Gerar PDF
+
+**PENDENTE** · Dependências 21 50 51
+
+- **Aceite** — Abrir grade, folha e parte transposta em dois leitores. Contagem e quebras iguais à prova. Sem ferramentas impressas, fontes ausentes ou sobreposição de letra. I06.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Abrir grade, folha e parte transposta em dois leitores.
+
+## 53 · Gerar MIDI
+
+**EM EXECUÇÃO** · Dependências 38 40 51
+
+- **Aceite** — Ler tipo 1 em Mido e em duas estações de áudio. 960 pulsos por semínima na base, canal 10 para percussão GM, alturas reais e nenhum ataque sem fim. I08.
+- **Testes** — npm test · tests/core/play e tests/web/audio
+- **Resultado** — Falha inicial confirmada em CI. Contrato ausente na versão 0.3.0.
+- **Evidências, commit e PR** — [CI 52227149988](https://github.com/dellanio/solanomusic/actions/runs/52227149988) · commit [4157f444](https://github.com/dellanio/solanomusic/commit/4157f4445379acbbd86aa3146a942bd2b7a23737) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Código, revisão e integração.
+- **Próxima ação** — Implementar, revisar e integrar o fluxo.
+
+## 54 · Sintetizar áudio
+
+**PENDENTE** · Dependências 40 42 51
+
+- **Aceite** — Gerar PCM com solo local e perfil de exportação completo. Ouvir as seis partes. Sinalizar amostra ausente antes da entrega. Respeitar cauda e fim do trecho. I07.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Gerar PCM com solo local e perfil de exportação completo.
+
+## 55 · Codificar MP3
+
+**PENDENTE** · Dependências 54
+
+- **Aceite** — Decodificar trecho de referência de três minutos. Estéreo a 44,1 kHz e 192 kbit/s. Sem corte ou saturação. Conferir duração com tolerância de 100 ms após compensação.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Decodificar trecho de referência de três minutos.
+
+## 56 · Entregar por destino
+
+**PENDENTE** · Dependências 31 49 52 53 55
+
+- **Aceite** — Escolher PDF, MIDI ou MP3 e expirar o acesso ao Drive. Oferecer download da mesma revisão. Reautorizar sem renderizar de novo. Nome inclui escopo e revisão. I04.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Escolher PDF, MIDI ou MP3 e expirar o acesso ao Drive.
+
+## 57 · Conferir interfaces
+
+**PENDENTE** · Dependências 12 13 14 15 39 47 48 56
+
+- **Aceite** — Usar leitor de tela, teclado e um único toque sem arrastar. Concluir os cinco fluxos com foco visível, rótulos em português e zoom de 200%. Registrar exceções.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Usar leitor de tela, teclado e um único toque sem arrastar.
+
+## 58 · Medir resposta
+
+**PENDENTE** · Dependências 35 41 56
+
+- **Aceite** — Repetir a obra média 30 vezes por configuração. p95 de abertura até 4 s no notebook e 7 s no telefone. Nota visível em até 100 e 150 ms.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Repetir a obra média 30 vezes por configuração.
+
+## 59 · Medir áudio e custo
+
+**PENDENTE** · Dependências 55 58
+
+- **Aceite** — Tocar por cinco minutos. Medir 30 renderizações de três minutos. Sem cortes audíveis no modo leve. MP3 em até 90 s no p95 fora da fila. Anotar custo por minuto.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Tocar por cinco minutos. Medir 30 renderizações de três minutos.
+
+## 60 · Auditar a recuperação
+
+**PENDENTE** · Dependências 26 27 28 32 33 34 35
+
+- **Aceite** — Aplicar I01 a I05 e I11 com rede instável e contas distintas. Os seis casos passam sem perda, exposição ou duplicação. Restaurar um backup em ambiente isolado.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Aplicar I01 a I05 e I11 com rede instável e contas distintas.
+
+## 61 · Verificar direitos
+
+**PENDENTE** · Dependências 36 44 45 55
+
+- **Aceite** — Associar código, fontes, timbres e conversores às respectivas licenças. Nenhum ativo sem autorização na distribuição. Remover leitor ou amostra pendente e testar o substituto.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Associar código, fontes, timbres e conversores às respectivas licenças.
+
+## 62 · Conduzir piloto docente
+
+**PENDENTE** · Dependências 01 57 60
+
+- **Aceite** — Comparar o processo anterior com a folha de aula e a entrega. Pelo menos 3 de 4 docentes reduzem o tempo. Pelo menos 10 de 12 músicos concluem criar, editar e exportar sem ajuda.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Comparar o processo anterior com a folha de aula e a entrega.
+
+## 63 · Revisar o lançamento
+
+**PENDENTE** · Dependências 57 58 59 60 61 62
+
+- **Aceite** — Consolidar os 22 testes e as metas por plataforma. Registrar aprovação ou bloqueio por fluxo, responsável e nova prova. Toda pendência crítica impede o lançamento.
+- **Testes** — —
+- **Resultado** — Sem execução registrada.
+- **Evidências, commit e PR** — Sem registro.
+- **Pendências** — Dependências e teste inicial.
+- **Próxima ação** — Consolidar os 22 testes e as metas por plataforma.
