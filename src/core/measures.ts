@@ -512,7 +512,9 @@ export function previewMeasures(
 
   const project = { ...p, score, layouts: adjustLayout(p, score) };
   checkLinks(p.score, score, outgoing);
-  if (groups.length>1) {
+  // Folhas antigas guardavam a quebra na barra, inclusive ao mover uma
+  // marca de ensaio. Blocos com identidade própria mantêm a ordem da folha.
+  if (groups.length>1 && (p.layouts.blocks || action.kind!=="move")) {
     const delta=score.parts[0]!.measures.length-count;
     project.layouts.breaks=groups.map(g=>score.parts[0]!.measures[g.first+(g.first>owner.first?delta:0)]!.id);
   }
