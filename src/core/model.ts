@@ -26,6 +26,7 @@ const musicalEvent = z.discriminatedUnion("kind", [
     ...base, kind: z.literal("note"), midi: natural.max(127),
     head: z.enum(["X", "CX", "DI", "SQ", "TU", "TD", "CI"]).optional(),
     tab: z.object({ string: positive.max(24), fret: natural.max(48) }).strict().optional(),
+    extraTabs: z.array(z.object({string:positive.max(24),fret:natural.max(48)}).strict().nullable()).max(15).optional(),
     hit: identifier.optional(),
     grace: z.array(natural.max(127)).min(1).max(16).optional(),
     stem: z.enum(["up","down"]).optional(),

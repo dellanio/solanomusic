@@ -2,7 +2,7 @@ import { strToU8, unzipSync, zipSync } from "fflate";
 import { z } from "zod";
 import { identifier, parseScore, staffs, partFor, validateGrid } from "./model";
 import { instrumentSchema } from "./instruments/profile";
-import { tabPitch } from "./instruments/tab";
+import { validateTab } from "./instruments/tab";
 import { hitById } from "./instruments/kit";
 
 const names = ["score.json", "layouts.json", "instruments.json"] as const;
@@ -61,8 +61,7 @@ export function parseProject(value: unknown) {
     for (const measure of staff.measures) for (const voice of measure.voices) {
       for (const note of voice.events) {
         if (note.kind !== "note") continue;
-        if (note.tab && (note.hit || tabPitch(profile, note.tab) !== note.midi))
-          throw new Error("Corda e casa incompatíveis com a nota.");
+        validateTab(profile, note);
         if (note.hit) {
           const hit = hitById(profile, note.hit);
           if (!hit || hit.midi !== note.midi || hit.head !== (note.head ?? "normal"))
