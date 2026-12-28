@@ -72,6 +72,8 @@ button {
   padding: 0 9px;
   touch-action: manipulation;
 }
+/* Texto e fundo mudam juntos. A interpolação entre estados apaga o contraste a meio caminho. */
+button[aria-pressed] { transition: none; }
 button svg {
   flex-shrink: 0;
   stroke-width: 1.85;
