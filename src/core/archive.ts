@@ -9,7 +9,29 @@ const names = ["score.json", "layouts.json", "instruments.json"] as const;
 const maxBytes = 8 * 1024 * 1024;
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
+const override = z.object({
+  partId: identifier.optional(),
+  systemBreaks: z.array(identifier).optional(),
+  pageBreaks: z.array(identifier).optional(),
+  columns: z.number().int().min(1).max(16).optional(),
+  paper: z.enum(["A4","Carta"]).optional(),
+  landscape: z.boolean().optional(),
+  margin: z.number().min(5).max(40).optional(),
+  staffSize: z.number().min(4).max(10).optional(),
+  staffGap: z.number().min(0).max(20).optional(),
+  systemGap: z.number().min(0).max(35).optional(),
+  showTab: z.boolean().optional(),
+  hideEmpty: z.boolean().optional(),
+  hideNumbers: z.boolean().optional(),
+  heading: z.string().max(120).optional(),
+  footer: z.string().max(120).optional(),
+}).strict();
+export type Override = z.infer<typeof override>;
+
 const layout = z.object({
+  overrides: z.array(override).optional(),
+  composer: z.string().max(120).optional(),
+  arranger: z.string().max(120).optional(),
   bpm: z.number().int().min(20).max(320).optional(),
   view: z.enum(["concert", "written"]), breaks: z.array(identifier),
 }).strict();
@@ -53,6 +75,18 @@ export function parseProject(value: unknown) {
   const breaks = data.layouts.breaks;
   if (new Set(breaks).size !== breaks.length || breaks.some(id => !measures.has(id))) {
     throw new Error("Quebra de sistema inválida.");
+  }
+  const owners = new Set<string | undefined>();
+  for (const item of data.layouts.overrides ?? []) {
+    if (owners.has(item.partId)) throw new Error("Diagramação repetida.");
+    owners.add(item.partId);
+    const part = item.partId ? score.parts.find(p => p.id === item.partId) : score.parts[0];
+    if (!part) throw new Error("Parte de diagramação inexistente.");
+    const allowed = new Set(part.measures.map(m => m.id));
+    for (const list of [item.systemBreaks ?? [], item.pageBreaks ?? []]) {
+      if (new Set(list).size !== list.length || list.some(id => !allowed.has(id)))
+        throw new Error("Quebra inválida nesta parte.");
+    }
   }
   return { ...data, score };
 }
