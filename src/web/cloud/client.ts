@@ -1,4 +1,6 @@
 import { gzipSync } from "fflate";
+import { volumes } from "./portability";
+import type { DraftStore } from "../drafts";
 import { z } from "zod";
 import { parseProject, type Project } from "../../core/archive";
 import { identifier } from "../../core/model";
@@ -63,6 +65,8 @@ export class ApiFailure extends Error {
           413: "O projeto excede o limite da biblioteca. Exporte uma cópia .solano.",
           400: "Não foi possível validar esta revisão.",
           422: "Confira o formato e as opções da exportação.",
+          423: "Encerramento iniciado. Confirme novamente na seção Conta para concluir a remoção.",
+          428: "Entre novamente pela mesma conta Google para confirmar.",
           429: "A fila da conta está cheia. Tente novamente mais tarde.",
           502: "O servidor entregou uma resposta incompatível.",
         } as Record<number, string>
@@ -210,6 +214,18 @@ export class CloudApi {
       }
       return limitedBytes(response, 8 * 1024 * 1024);
     }, signal);
+  }
+  async account() {
+    return z.object({
+      id: z.string().min(1).max(128), email: z.string().max(512), provider: z.literal("google.com"),
+    }).parse(await this.request("/account"));
+  }
+  dataVolumes(store: DraftStore, limit?: number) {
+    return volumes(this, store, limit);
+  }
+  async closeAccount(confirm: string) {
+    const result = await this.request("/account/close", { confirm });
+    if (!z.object({ closed: z.literal(true) }).safeParse(result).success) throw new ApiFailure(502);
   }
   async list() {
     return z.object({ scores: z.array(item) }).parse(await this.request("/scores")).scores;

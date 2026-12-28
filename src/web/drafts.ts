@@ -267,6 +267,34 @@ export class DraftStore {
     return removed;
   }
 
+  // Uso exclusivo do encerramento confirmado. O índice inclui também uma
+  // eventual cópia inválida que não pôde ser interpretada por list().
+  eraseOwner() {
+    return this.enqueue(async () => {
+      this.memory.clear();
+      this.observed.clear();
+      if (!globalThis.indexedDB) return;
+      const db = await openDatabase();
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction("drafts", "readwrite");
+          const table = tx.objectStore("drafts");
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(new Error("Não foi possível limpar as cópias neste aparelho."));
+          const keys = table.index("owner").openKeyCursor(this.uid);
+          keys.onsuccess = () => {
+            const cursor = keys.result;
+            if (!cursor) return;
+            table.delete(cursor.primaryKey);
+            cursor.continue();
+          };
+        });
+      } finally {
+        db.close();
+      }
+    });
+  }
+
   async discard(copyId: string): Promise<void> {
     await this.change(copyId, () => undefined);
   }
