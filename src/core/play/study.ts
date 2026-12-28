@@ -37,6 +37,10 @@ function studyClock(factor: number, secondsAt: (tick: number) => number, gaps: {
   };
 }
 
+export function countInSeconds({ meter: [n,d], bpm }: { meter: Fraction; bpm: number }) {
+  return 60 / bpm * 4 / d * n;
+}
+
 // Cursor, ataque e metrônomo usam a mesma posição absoluta. Somar durações
 // em segundos podia deslocar a busca para depois do ataque da primeira nota.
 function beatMap(
@@ -65,7 +69,7 @@ function beatMap(
     }
     return {
       index, block, localTick, start: scale(secondsAt(at)), end: scale(secondsAt(end)),
-      count, pickup: skip[0] !== 0, full: unit * n, before: (i: number) => unit * offset(i), pulse,
+      count, pickup: skip[0] !== 0, full: countInSeconds({ meter, bpm }) * factor, before: (i: number) => unit * offset(i), pulse,
     };
   });
 }
@@ -138,15 +142,29 @@ export function prepareStudy(p: Project, options: StudyOptions) {
   };
 }
 
-type StudyPlan = ReturnType<typeof prepareStudy>;
+type BeatPlan = Pick<ReturnType<typeof prepareStudy>, "bars" | "countIn" | "seconds">;
+
+function pulse(at: number, strong: boolean, until: number) {
+  return {
+    at, strong, hz: strong ? 1320 : 880, gain: strong ? 0.055 : 0.035,
+    duration: Math.min(0.035, until - at),
+  };
+}
+export type Click = ReturnType<typeof pulse>;
 
 /** A contagem precede apenas a primeira visita. Gera pulsos por demanda. */
-export function* pulses(plan: StudyPlan, options: StudyOptions, from: number) {
+export function* audiblePulses(plan: BeatPlan, options: StudyOptions, from: number) {
   const first = plan.bars[0]!;
+  // Uma fórmula importada pode ter numerador arbitrário. Limitamos o
+  // trabalho por passagem, inclusive os tempos omitidos pela anacruse.
+  const budget = (from < 0 ? first.count : 0) +
+    (options.metronome ? plan.bars.reduce((n, bar) => n + bar.count, 0) : 0);
+  if (budget > 65536) throw new Error("Há pulsos demais. Revise a fórmula de compasso ou escolha um trecho.");
   if (from < 0) {
     for (let i = 0; i < first.count; i++) {
       const at = first.before(i) - plan.countIn;
-      if (at >= from) yield { at, strong: !i };
+      const end = i + 1 < first.count ? first.before(i + 1) - plan.countIn : 0;
+      if (at >= from && at < end) yield pulse(at, !i, end);
     }
   }
   if (!options.metronome) return;
@@ -159,8 +177,11 @@ export function* pulses(plan: StudyPlan, options: StudyOptions, from: number) {
         const offset = bar.pulse(i);
         if (offset === undefined || offset + base < from) continue;
         if (offset >= bar.end) break;
+        const next = i + 1 < bar.count ? bar.pulse(i + 1) : undefined;
+        const end = Math.min(next ?? bar.end, bar.end);
+        if (end <= offset) continue;
         heard = true;
-        yield { at: base + offset, strong: !bar.pickup && !i };
+        yield pulse(base + offset, !bar.pickup && !i, base + end);
       }
     }
     // Uma anacruse isolada pode terminar antes de qualquer pulso. Sem
@@ -168,4 +189,28 @@ export function* pulses(plan: StudyPlan, options: StudyOptions, from: number) {
     if (!heard && base >= from) return;
     base += plan.seconds;
   } while (options.loop);
+}
+
+export function* pulses(plan: BeatPlan, options: StudyOptions, from: number) {
+  for (const { at, strong } of audiblePulses(plan, options, from)) yield { at, strong };
+}
+
+/** O arquivo não herda andamento de estudo, guia, laço ou cliques da prévia. */
+export function outputPlan(p: Project, options: PlaybackOptions) {
+  const plan = performancePlan(p, options);
+  const { notes, seconds } = plan.audio;
+  const countIn = options.mp3Clicks?.countIn === true ? countInSeconds(plan.bars[0]!) : 0;
+  const metronome = options.mp3Clicks?.metronome === true;
+  const bars = countIn || metronome ? beatMap(plan.bars, plan.secondsAt, 1, time => time) : [];
+  function* clicks() {
+    if (!bars.length) return;
+    for (const beat of audiblePulses({ bars, countIn, seconds }, { metronome }, -countIn))
+      yield { ...beat, at: beat.at + countIn };
+  }
+  return {
+    seconds: seconds + countIn, clicks,
+    notes: countIn ? notes.map(note => ({
+      ...note, start: note.start + countIn, end: note.end + countIn,
+    })) : notes,
+  };
 }
