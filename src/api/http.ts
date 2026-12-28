@@ -146,7 +146,7 @@ export function createApi(store: Scores, origins: string[], verify: VerifyToken,
   const jobs = new Jobs(store, options);
   const trash = new Trash(store, jobs, options.now);
   const accounts = new Accounts(store.db, jobs, options.now);
-  return createServer({ requestTimeout: 30_000 }, async (req, res) => {
+  const server = createServer({ requestTimeout: 30_000 }, async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Vary", "Origin");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -182,4 +182,7 @@ export function createApi(store: Scores, origins: string[], verify: VerifyToken,
       res.end(JSON.stringify({ error: problem.message }));
     }
   });
+  server.once("listening", () => void jobs.start());
+  server.once("close", () => jobs.close());
+  return server;
 }

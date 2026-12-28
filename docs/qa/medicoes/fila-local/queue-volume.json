@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "profiles": [
+    {
+      "size": "small",
+      "staves": 2,
+      "measures": 32,
+      "events": 400,
+      "revisions": [
+        {
+          "revision": 1,
+          "fileBytes": 60705,
+          "blocks": 1,
+          "metadataBytes": 214
+        },
+        {
+          "revision": 2,
+          "fileBytes": 60705,
+          "blocks": 1,
+          "metadataBytes": 214
+        }
+      ],
+      "reopened": [
+        1,
+        2
+      ],
+      "headBytes": 282,
+      "scoreFileBytes": 121410,
+      "scoreMetadataBytes": 710,
+      "delivery": {
+        "revision": 1,
+        "fileBytes": 60705,
+        "blocks": 1,
+        "stateBytes": 545
+      },
+      "revisionReads": {
+        "metadata": 6,
+        "blocks": 1
+      },
+      "processingReads": {
+        "metadata": 6,
+        "blocks": 0
+      },
+      "deliveryReads": {
+        "metadata": 8,
+        "blocks": 1
+      },
+      "expiryReads": {
+        "metadata": 2,
+        "blocks": 0
+      },
+      "temporaryAfterExpiry": 0
+    },
+    {
+      "size": "medium",
+      "staves": 12,
+      "measures": 120,
+      "events": 10000,
+      "revisions": [
+        {
+          "revision": 1,
+          "fileBytes": 848006,
+          "blocks": 2,
+          "metadataBytes": 212
+        },
+        {
+          "revision": 2,
+          "fileBytes": 848006,
+          "blocks": 2,
+          "metadataBytes": 212
+        }
+      ],
+      "reopened": [
+        1,
+        2
+      ],
+      "headBytes": 342,
+      "scoreFileBytes": 1696012,
+      "scoreMetadataBytes": 766,
+      "delivery": {
+        "revision": 1,
+        "fileBytes": 848006,
+        "blocks": 2,
+        "stateBytes": 545
+      },
+      "revisionReads": {
+        "metadata": 6,
+        "blocks": 2
+      },
+      "processingReads": {
+        "metadata": 6,
+        "blocks": 0
+      },
+      "deliveryReads": {
+        "metadata": 8,
+        "blocks": 2
+      },
+      "expiryReads": {
+        "metadata": 2,
+        "blocks": 0
+      },
+      "temporaryAfterExpiry": 0
+    },
+    {
+      "size": "large",
+      "staves": 32,
+      "measures": 300,
+      "events": 60000,
+      "revisions": [
+        {
+          "revision": 1,
+          "fileBytes": 2691715,
+          "blocks": 4,
+          "metadataBytes": 213
+        },
+        {
+          "revision": 2,
+          "fileBytes": 2691714,
+          "blocks": 4,
+          "metadataBytes": 213
+        }
+      ],
+      "reopened": [
+        1,
+        2
+      ],
+      "headBytes": 282,
+      "scoreFileBytes": 5383429,
+      "scoreMetadataBytes": 708,
+      "delivery": {
+        "revision": 1,
+        "fileBytes": 2691715,
+        "blocks": 4,
+        "stateBytes": 545
+      },
+      "revisionReads": {
+        "metadata": 6,
+        "blocks": 4
+      },
+      "processingReads": {
+        "metadata": 6,
+        "blocks": 0
+      },
+      "deliveryReads": {
+        "metadata": 8,
+        "blocks": 4
+      },
+      "expiryReads": {
+        "metadata": 2,
+        "blocks": 0
+      },
+      "temporaryAfterExpiry": 0
+    }
+  ]
+}
