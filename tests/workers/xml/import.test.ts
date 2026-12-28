@@ -1,4 +1,5 @@
-import { strToU8 } from "fflate";
+import { strFromU8, strToU8 } from "fflate";
+import { writeXml } from "../../../src/workers/export/xml";
 import { expect, it } from "vitest";
 import { readXml } from "../../../src/workers/import/xml";
 import { attributes, bundle, header, measure, ornament, rest, score } from "./samples";
@@ -35,7 +36,19 @@ it("normaliza timewise 3.1, transposição, recuo, avanço e vozes em som real",
   expect(version).toBe("3.1");
   expect(project.instruments[0]).toMatchObject({ name: "Teste & revisão", writtenOffset: 2 });
   const bar = project.score.parts[0]!.measures[0]!;
-  expect(bar).toMatchObject({ key: "D", meter: [2, 4], bpm: 88 });
+  // Ré escrito com chromatic = -2 corresponde a Dó em som real na grade.
+  expect(bar).toMatchObject({ key: "C", meter: [2, 4], bpm: 88 });
+  const exported = writeXml(project);
+  const xml = strFromU8(exported.bytes);
+  expect(xml).toContain("<key><fifths>2</fifths><mode>major</mode></key>");
+  expect(xml).toContain("<transpose><chromatic>-2</chromatic></transpose>");
+  expect(xml).toContain("<pitch><step>D</step><octave>4</octave></pitch>");
+  for (const bytes of [exported.bytes, writeXml(project, "mxl").bytes]) {
+    const again = readXml(bytes).project.score.parts[0]!.measures[0]!;
+    expect(again.key).toBe("C");
+    expect(again.voices[0]!.events[0]).toMatchObject({ midi: 60 });
+    expect(again.voices[1]!.events[1]).toMatchObject({ midi: 62 });
+  }
   expect(bar.voices[0]!.events).toMatchObject([{ midi: 60, marks: ["mf"], duration: [1, 2] }]);
   expect(bar.voices[1]!.events).toMatchObject([
     { kind: "rest", hidden: true, duration: [1, 4] }, { midi: 62, start: [1, 4], lyrics: ["", "lu-"] },

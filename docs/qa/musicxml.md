@@ -62,3 +62,9 @@ A [execução de referência](https://github.com/dellanio/solanomusic/actions/ru
 Por isso a exportação pede conferência do som da TAB no destino. A auditoria verifica primeiro a altura escrita e a altura real do arquivo. Para o leitor externo aceita o resultado correto ou a divergência descrita acima. Qualquer outro desvio de altura nesses quatro controles faz a prova falhar.
 
 Nos ensaios F04, os 203 compassos resultaram em três ataques nos pulsos 95520, 96000 e 96960 a 120 pulsos por semínima. No ensaio I09 a segunda barra começou no pulso 480, após a apojatura e a tercina.
+
+## Armadura da grade e grafia de instrumentos em Si♭
+
+O controle `score-timewise` 3.1 em `tests/workers/xml/import.test.ts` declara dois sustenidos, Ré maior escrito, e [transposição cromática](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/transpose/) de −2. A armadura guardada na grade é Dó maior em som real. As notas escritas Ré4 e Mi4 soam Dó4 e Ré4, chaves MIDI 60 e 62. A leitura considera o intervalo mesmo quando a indicação `transpose` aparece depois de `key` no compasso.
+
+Ao exportar em 4.0, o controle volta a ter dois sustenidos e deslocamento de −2. A reabertura do XML e do MXL confere novamente a armadura e as duas vozes em som real. A vista de concerto não altera esse cálculo.
