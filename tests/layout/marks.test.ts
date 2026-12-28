@@ -26,6 +26,8 @@ test("SM-50 · a grade empresta posições à parte até a primeira exceção, r
   const dynamic={...rule,feature:"mark:mf",side:"below" as const};
   placeIndication(p,undefined,rule);
   expect(effectivePositions(p,part.id)).toEqual([rule]);
+  expect(effectivePositions(partView(p,part.id),part.id)).toEqual([rule]);
+  expect(effectivePositions(partView(p,p.score.parts[0]!.id))).toEqual([]);
   expect(effectivePositions(p,p.score.parts[0]!.id)).toEqual([]);
   placeIndication(p,part.id,local);
   placeIndication(p,part.id,dynamic);

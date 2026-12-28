@@ -1,3 +1,4 @@
+import { checkPositions } from "../indications";
 import { parseProject, type Project } from "../archive";
 import { partFor, staffs, type Measure, type Staff, type Voice } from "../model";
 import { invalidTies } from "../ties";
@@ -196,6 +197,7 @@ export function previewRegion(p: Project, area: RegionSelection, action: RegionA
     return result;
   });
   const project = { ...p, score: { ...p.score, parts } };
+  project.layouts=checkPositions(project.score,project.layouts,true);
   parseProject(project);
   return {
     project, ...cursor, ids: [...stats.ids], duration, summary: description(area, action, first, dest),

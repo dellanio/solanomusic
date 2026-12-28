@@ -1,3 +1,4 @@
+import { checkPositions } from "../core/indications";
 import { parseProject, type Project, type Override } from "../core/archive";
 import { staffs, partFor, type Measure, type Part } from "../core/model";
 import { transposeChord } from "../core/harmony";
@@ -21,8 +22,15 @@ export function partView(p: Project, partId: string): Project {
   const layouts = { ...p.layouts, breaks: p.score.parts[0]!.measures.flatMap((m,i) =>
     p.layouts.breaks.includes(m.id) ? [part.measures[i]!.id] : []),
   };
-  if (layouts.overrides) layouts.overrides = layouts.overrides.filter(item=>item.partId === partId);
-  return {score:{...p.score,parts:[part]},instruments:p.instruments.filter(i=>i.id===part.instrumentId),layouts};
+  const score={...p.score,parts:[part]};
+  if (layouts.overrides) {
+    const scoped=layouts.overrides.filter(item=>item.partId===partId);
+    const positions=layoutFor(p).positions;
+    if (positions?.length) scoped.push({positions});
+    layouts.overrides=checkPositions(score,{overrides:scoped},true).overrides
+      .filter(item=>item.partId || item.positions?.length);
+  }
+  return {score,instruments:p.instruments.filter(i=>i.id===part.instrumentId),layouts};
 }
 
 export function applyOverride(p: Project, partId: string | undefined, change: Omit<Override,"partId"> | null) {

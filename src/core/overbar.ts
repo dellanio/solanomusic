@@ -1,3 +1,4 @@
+import { checkPositions } from "./indications";
 import { parseProject, type Project } from "./archive";
 import { partFor, staffs, type Measure, type MusicEvent, type Voice } from "./model";
 import { chordTabs } from "./instruments/tab";
@@ -171,5 +172,6 @@ export function writeSpan(p:Project,preview:SpanPreview,midi:number|null,replace
   if(invalidTies(staff.measures.flatMap(m=>m.voices[ordinal]?.events??[])).some(key=>!oldIssues.has(key)))
     throw new Error("A escrita deixaria uma ponta de ligadura sem destino.");
   project.score.revision++;
+  project.layouts=checkPositions(project.score,project.layouts,true);
   return {project:parseProject(project),ids};
 }

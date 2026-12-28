@@ -1,3 +1,4 @@
+import { checkPositions } from "../core/indications";
 import { LibraryView, type LibraryPage, useStatus } from "./cloud/Library";
 import type { Account } from "./cloud/session";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
@@ -423,6 +424,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         }
       }
     }
+    copy.layouts=checkPositions(copy.score,copy.layouts,true);
     if (panel && panel !== "pitch" && panel !== "midi") parseProject(copy);
     else validate(copy);
     if (checkTies(copy) && !checkTies(p))

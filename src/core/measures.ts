@@ -1,3 +1,4 @@
+import { checkPositions } from "./indications";
 import { maxProjectBytes, parseProject, type Project } from "./archive";
 import { mapStaffs, staffs, type Measure, type MusicEvent, type Score, type Staff, type Voice } from "./model";
 import { addPickup, setPickup } from "./pickup";
@@ -510,7 +511,7 @@ export function previewMeasures(
     score = { ...p.score, parts: mapStaffs(p.score, apply) };
   }
 
-  const project = { ...p, score, layouts: adjustLayout(p, score) };
+  const project = { ...p, score, layouts: checkPositions(score,adjustLayout(p, score),true) };
   checkLinks(p.score, score, outgoing);
   // Folhas antigas guardavam a quebra na barra, inclusive ao mover uma
   // marca de ensaio. Blocos com identidade própria mantêm a ordem da folha.

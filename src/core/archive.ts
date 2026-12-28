@@ -1,3 +1,4 @@
+import { checkPositions, positionRule } from "./indications";
 import { strToU8, zipSync } from "fflate";
 import { directory, extract } from "./zip";
 import { z } from "zod";
@@ -25,6 +26,7 @@ const override = z.object({
   showTab: z.boolean().optional(),
   hideEmpty: z.boolean().optional(),
   multiRest: z.boolean().optional(),
+  positions: z.array(positionRule).max(8192).optional(),
   align: z.enum(["top","center","justify"]).optional(),
   hideNumbers: z.boolean().optional(),
   heading: z.string().max(120).optional(),
@@ -115,6 +117,7 @@ export function parseProject(value: unknown) {
         throw new Error("Quebra inválida nesta parte.");
     }
   }
+  checkPositions(score,data.layouts);
   return { ...data, score };
 }
 
