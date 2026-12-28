@@ -2,6 +2,7 @@ import { parseProject, type Project, type Override } from "../core/archive";
 import { staffs, partFor, type Measure, type Part } from "../core/model";
 import { transposeChord } from "../core/harmony";
 import { printedHands } from "./piano";
+import { playersInView } from "../core/instruments/player-data";
 import type { Instrument } from "../core/instruments/profile";
 
 function selected(p: Project, partId?: string): Part {
@@ -21,7 +22,7 @@ export function partView(p: Project, partId: string): Project {
     p.layouts.breaks.includes(m.id) ? [part.measures[i]!.id] : []),
   };
   if (layouts.overrides) layouts.overrides = layouts.overrides.filter(item=>item.partId === partId);
-  return {score:{...p.score,parts:[part]},instruments:p.instruments.filter(i=>i.id===part.instrumentId),layouts};
+  return {score:playersInView({...p.score,parts:[part]}),instruments:p.instruments.filter(i=>i.id===part.instrumentId),layouts};
 }
 
 export function applyOverride(p: Project, partId: string | undefined, change: Omit<Override,"partId"> | null) {

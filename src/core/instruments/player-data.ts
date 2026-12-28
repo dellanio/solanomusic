@@ -59,6 +59,21 @@ export function joinPlayerSpans(a: Measure, b: Measure, result: Measure) {
   setPlayerSpans(result,[...(a.players ?? []),...right]);
 }
 
+/** O recorte conserva os compassos e só inclui o cadastro das pessoas
+ * com vínculo nas partes e nos exercícios que permanecem visíveis. */
+export function playersInView(score: Score): Score {
+  if (!score.players) return score;
+  const ids=new Set<string>();
+  for (const part of score.parts) for (const bar of part.measures) {
+    for (const span of bar.players ?? []) ids.add(span.playerId);
+  }
+  const view={...score};
+  const linked=score.players.filter(player=>ids.has(player.id));
+  if (linked.length) view.players=linked.map(player=>({...player}));
+  else delete view.players;
+  return view;
+}
+
 function owner(bar: Measure | undefined, event: MusicEvent | undefined) {
   if (!bar?.players || event?.kind!=="note") return;
   const end = sum([event.start,event.duration]);

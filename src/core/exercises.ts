@@ -1,5 +1,5 @@
 import { parseProject, type ExerciseBlock, type Project } from "./archive";
-import { assertPlayerTransfer } from "./instruments/player-data";
+import { assertPlayerTransfer, playersInView } from "./instruments/player-data";
 import { mapStaffs, staffs, type Measure, type Staff } from "./model";
 import { quarter } from "./play/tempo";
 import { invalidTies } from "./ties";
@@ -32,7 +32,7 @@ export function isolateExercise(p:Project,index:number):Project {
   if (!selection) throw new Error("Escolha um exercício da folha.");
   const {first,end,block}=selection;
   const parts=mapStaffs(p.score,s=>s.measures.slice(first,end));
-  const score={...p.score,parts,title:block.title||p.score.title+" · Exercício "+(index+1)};
+  const score=playersInView({...p.score,parts,title:block.title||p.score.title+" · Exercício "+(index+1)});
   const ids=new Set(staffs(score).flatMap(s=>s.measures.map(m=>m.id)));
   const layouts={...p.layouts,breaks:[parts[0]!.measures[0]!.id],blocks:[block]};
   if (layouts.overrides) layouts.overrides=layouts.overrides.map(o=>({
