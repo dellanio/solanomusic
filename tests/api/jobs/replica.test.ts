@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
+import { JobStore } from "../../../src/api/jobs/store";
 import { userPath } from "../../../src/api/scores";
-import { other, owner, path, setup } from "../privacy/fixture";
+import { day, other, owner, path, setup } from "../privacy/fixture";
 
 test.each(["ausente", "trocado", "vazio", "excedente"])(
   "SM-60 · um bloco %s retira a réplica de pronta e conserva a obra e a outra conta", async fault => {
@@ -45,3 +46,55 @@ test.each(["ausente", "trocado", "vazio", "excedente"])(
     expect(Buffer.from(second.data).equals(new Uint8Array(900_000).fill(2))).toBe(true);
   },
 );
+
+async function readyCopy() {
+  const { call, rows, save, scores, clock } = await setup();
+  await save(0);
+  const request = { scoreId: "pauta", revisionId: 1, format: "solano", operationId: "copia" };
+  const id: string = (await call("/exports", request)).data.jobId;
+  const store = new JobStore(scores.db, () => clock.now);
+  await expect.poll(async () => (await store.get(owner, id)).status).toBe("ready");
+  const key = userPath(owner) + "/exports/j_" + id + "/solanoChunks/0";
+  expect(rows.has(key)).toBe(true);
+  return { rows, clock, store, id, key, scores };
+}
+
+test.each(["cancelamento", "vencimento"])(
+  "SM-60 · dano detectado depois de %s não reativa o pedido nem muda a decisão", async reason => {
+    const { rows, clock, store, id, key, scores } = await readyCopy();
+    rows.set(key, { bytes: new Uint8Array() });
+    const get = store.get.bind(store);
+    const concurrent = new JobStore(scores.db, () => clock.now);
+    let reads = 0;
+    store.get = async (uid, job) => {
+      const snapshot = await get(uid, job);
+      if (++reads === 2) {
+        // A decisão ocorre depois da última consulta de autorização, antes
+        // da transação que removeria a entrega danificada.
+        if (reason === "cancelamento") await concurrent.cancel(owner, id);
+        else clock.now += day;
+      }
+      return snapshot;
+    };
+    await expect(store.download(owner, id)).rejects.toMatchObject({ status: 404 });
+    expect(reads).toBe(2);
+    if (reason === "cancelamento")
+      expect(await concurrent.get(owner, id)).toMatchObject({ status: "cancelled", warnings: [] });
+    else await expect(concurrent.get(owner, id)).rejects.toMatchObject({ status: 404 });
+    expect(rows.has(key)).toBe(false);
+  },
+);
+
+test("SM-60 · falha transitória do banco mantém a réplica íntegra para repetir o download", async () => {
+  const { store, scores, rows, id, key } = await readyCopy();
+  const read = scores.db.read.bind(scores.db);
+  scores.db.read = async name => {
+    if (name === key) throw new Error("Indisponibilidade de controle");
+    return read(name);
+  };
+  await expect(store.download(owner, id)).rejects.toThrow("Indisponibilidade de controle");
+  scores.db.read = read;
+  expect((await store.get(owner, id)).status).toBe("ready");
+  const expected = rows.get(key) as { bytes: Uint8Array };
+  expect((await store.download(owner, id)).bytes.equals(expected.bytes)).toBe(true);
+});
