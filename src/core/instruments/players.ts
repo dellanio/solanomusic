@@ -47,6 +47,7 @@ export function playerPlans(p: Project): PlayerPlan[] {
     for (let i=first;i<end;i++) blocks.push(first);
   }
   const last = new Map<string,Sounding>();
+  const onPart = new Map<string,string>();
   validatePlayers(p.score,({playerId,index,part,staff,voice,note})=>{
     const profile=profiles.get(part.instrumentId)!;
     const plan=plans.get(playerId)!;
@@ -57,7 +58,10 @@ export function playerPlans(p: Project): PlayerPlan[] {
     });
     const exercise=blocks[index]!;
     const prev=last.get(playerId);
-    const entry=!prev || prev.exercise!==exercise;
+    // Quando duas pessoas revezam a parte, identifique a volta da primeira
+    // mesmo que ela não tenha tocado outro instrumento durante a pausa.
+    const entry=!prev || prev.exercise!==exercise || (prev.partId===part.id && onPart.get(part.id)!==playerId);
+    onPart.set(part.id,playerId);
     if (entry || prev.partId!==part.id) {
       const gap=entry ? null : silence(part,prev,index,note.start);
       const label=plan.player.name+" · "+(entry ? "" : "trocar para ")+profile.name;
