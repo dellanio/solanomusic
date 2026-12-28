@@ -15,6 +15,9 @@ export function firebaseApi(app: App, origins: string[], options: JobOptions = {
     async list(path) {
       return (await db.collection(path).get()).docs.map((doc) => doc.data());
     },
+    async eraseCollection(path) {
+      await db.recursiveDelete(db.collection(path));
+    },
     atomic(work) {
       return db.runTransaction((tx) =>
         work({

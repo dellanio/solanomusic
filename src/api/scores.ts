@@ -12,6 +12,7 @@ export type Transaction = {
 export interface Documents {
   read(path: string): Promise<unknown>;
   list(path: string): Promise<unknown[]>;
+  eraseCollection?(path: string): Promise<void>;
   atomic<T>(work: (tx: Transaction) => Promise<T>): Promise<T>;
 }
 
@@ -30,7 +31,12 @@ const append = z.object({ ...base, project: z.unknown() }).strict();
 const restore = z.object({ ...base, from: natural.positive() }).strict();
 const summary = z.object({ revision: natural.positive(), updated: natural });
 const row = summary.extend({ title: z.string() });
-const score = row.extend({ id: identifier });
+export const scoreItem = row.extend({ id: identifier });
+const deleted = z.object({
+  trashId: identifier, deletedAt: natural, expiresAt: natural,
+  purge: z.object({ token: identifier, until: natural }).optional(),
+});
+export const storedScore = scoreItem.extend({ trash: deleted.optional() });
 const operation = summary.extend({ digest: z.string() });
 const chunkBytes = 768 * 1024;
 const maxChunks = Math.ceil((8 * 1024 * 1024) / chunkBytes);
@@ -39,7 +45,7 @@ const version = row.extend({ chunks: natural.positive().max(maxChunks) });
 function badRequest(): never {
   throw new ApiError(400, "Confira o projeto e os dados desta alteração.");
 }
-function missing(): never {
+export function missing(): never {
   throw new ApiError(404, "Partitura ou revisão indisponível.");
 }
 function corrupt(): never {
@@ -54,34 +60,46 @@ export function userPath(uid: string) {
 function shelf(uid: string) {
   return userPath(uid) + "/scores";
 }
-function pathOf(uid: string, id: string) {
+export function pathOf(uid: string, id: string) {
   if (!identifier.safeParse(id).success) badRequest();
   return shelf(uid) + "/s_" + id;
 }
+// Mesmo uma leitura por número de revisão depende da situação atual da obra.
+export async function visible(reader: Pick<Documents, "read">, uid: string, id: string) {
+  const raw = await reader.read(pathOf(uid, id));
+  if (!raw) missing();
+  const current = storedScore.parse(raw);
+  if (current.trash || current.id !== id) missing();
+  return current;
+}
+
 const newest = (a: { revision: number }, b: { revision: number }) => b.revision - a.revision;
 
 export class Scores {
   constructor(readonly db: Documents) {}
 
+  async entries(uid: string) {
+    return (await this.db.list(shelf(uid))).map(doc => storedScore.parse(doc));
+  }
+
   async list(uid: string) {
-    return (await this.db.list(shelf(uid)))
-      .map((doc) => score.parse(doc))
+    return (await this.entries(uid)).filter(item => !item.trash)
+      .map(item => scoreItem.parse(item))
       .sort((a, b) => b.updated - a.updated);
   }
 
   async history(uid: string, id: string) {
+    await visible(this.db, uid, id);
     const rows = await this.db.list(pathOf(uid, id) + "/revisions");
+    await visible(this.db, uid, id);
     if (!rows.length) missing();
     return rows.map((doc) => row.parse(doc)).sort(newest);
   }
 
   async load(uid: string, id: string, revision?: number) {
     const path = pathOf(uid, id);
-    if (revision === undefined) {
-      const head = await this.db.read(path);
-      if (!head) missing();
-      revision = summary.parse(head).revision;
-    }
+    const head = await visible(this.db, uid, id);
+    revision ??= head.revision;
     if (!Number.isSafeInteger(revision) || revision <= 0) badRequest();
     const repo = path + "/revisions/" + revision;
     const data = await this.db.read(repo);
@@ -97,6 +115,7 @@ export class Scores {
     });
     const result = await readProject(Buffer.concat(buffers)).catch(corrupt);
     if (result.status !== "ok" || result.project.score.id !== id || meta.revision !== revision) corrupt();
+    await visible(this.db, uid, id);
     return { project: result.project, revision, updated: meta.updated };
   }
 
@@ -130,6 +149,8 @@ export class Scores {
     const op = path + "/operations/o_" + operationId;
     const chunks = Math.ceil(payload.length / chunkBytes);
     return this.db.atomic(async (tx) => {
+      const head = await tx.read(path);
+      if (head && storedScore.parse(head).trash) missing();
       // Uma confirmação perdida continua idempotente mesmo com a base já avançada.
       const previous = await tx.read(op);
       if (previous) {
@@ -137,7 +158,6 @@ export class Scores {
         if (receipt.digest !== digest) throw new ApiError(409, "Operação já usada em outra alteração.");
         return summary.parse(receipt);
       }
-      const head = await tx.read(path);
       if ((head ? summary.parse(head).revision : 0) !== base)
         throw new ApiError(409, "A versão da conta mudou. Compare antes de salvar.");
       const receipt = { revision: base + 1, updated: Date.now() };

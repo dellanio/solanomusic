@@ -1,4 +1,4 @@
-import { ApiError, type Scores } from "../scores";
+import { ApiError, type Scores, type Transaction } from "../scores";
 import { defaults, parseRequest, prepareFile, validateScope, type Rendered, type Format, type JobOptions, type Renderer } from "./contracts";
 import { artifactLimit, describe, fileInfo, jobLimit, JobStore, requestOf, type Job } from "./store";
 
@@ -39,6 +39,16 @@ export class Jobs {
     this.timeout = bounded(options.timeoutMs ?? 120_000, day);
     this.maxPending = bounded(options.maxPending ?? 8, jobLimit);
     this.maxBytes = bounded(options.maxBytes ?? artifactLimit, artifactLimit);
+  }
+
+  retire(tx: Transaction, uid: string, scoreId?: string) {
+    return this.store.retire(tx, uid, scoreId);
+  }
+
+  async sweep(uid: string, retired: string[] = []) {
+    const task = this.active.get(uid);
+    if (task && retired.includes(task.id)) task.controller.abort();
+    await this.store.sweep(uid);
   }
 
   async enqueue(uid: string, input: unknown) {
