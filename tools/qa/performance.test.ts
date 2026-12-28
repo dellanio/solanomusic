@@ -1,14 +1,9 @@
 import { expect, test } from "vitest";
+import { summarize as report } from "./performance-stats";
 
 const raw = () => Array.from({ length: 30 }, (_, i) => ({
   run: i + 1, openMs: 1200, noteMs: 70, saveMs: 100, visible: true, persisted: true,
 }));
-
-// Uma coleção de tempos brutos sozinha não estabelece o resultado da prova.
-const stats = import.meta.glob<{ summarize: (samples: ReturnType<typeof raw>, width: number) => unknown }>(
-  "./performance-stats.ts", { eager: true },
-)["./performance-stats.ts"];
-const report = (rows: ReturnType<typeof raw>, width: number) => stats?.summarize(rows, width) ?? { rows };
 
 test("SM-58 usa o 29º tempo ordenado no p95 e separa os limites das larguras", () => {
   const rows = raw();
