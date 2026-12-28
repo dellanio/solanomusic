@@ -1,3 +1,4 @@
+import { mkdir } from "node:fs/promises";
 import { expect, test } from "vitest";
 import type { Page } from "playwright-core";
 import { button, check, current, dialog, duet, scene } from "./accessible";
@@ -20,6 +21,13 @@ test("insere colunas no dueto em uma única revisão depois da prévia e permite
   await panel.getByText(/2 partes/).first().waitFor();
   expect(await current(page)).toEqual(before);
   await check(page, "compassos-previa");
+  await mkdir("build/qa", {recursive:true});
+  for (const width of [360,768,1024,1440]) {
+    await page.setViewportSize({width,height:width===360?800:960});
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:"build/qa/compassos-"+width+".png",scale:"css"});
+  }
   await button(page, "Aplicar alteração").click();
   await panel.waitFor({ state: "hidden" });
   const after = await current(page);
