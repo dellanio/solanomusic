@@ -266,6 +266,10 @@ function joinVoice(a: Voice | undefined, b: Voice | undefined, first: Fraction, 
     for (const e of b.events) events.push({ ...e, start: sum([first, e.start]) });
   } else events.push(rest(first, second, true));
   const result: Voice = { ...(a ?? b!), events };
+  if (a?.name && b?.name && a.name !== b.name) {
+    throw new Error("A mesma voz tem nomes distintos nos dois compassos. Confira os nomes antes de unir.");
+  }
+  if (b?.name) result.name = b.name;
   if (a?.lyricLanguages && b?.lyricLanguages) {
     const languages = a.lyricLanguages.slice();
     for (const [i, language] of b.lyricLanguages.entries()) {
