@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { parseProject } from "../../../src/core/archive";
 import { staffs } from "../../../src/core/model";
 import { midiBytes } from "../../../src/core/play/midi";
 import { audioPlan } from "../../../src/core/play/plan";
@@ -14,9 +15,9 @@ function repeated() {
   for (const staff of staffs(p.score)) {
     const pickup = staff.measures[2]!;
     pickup.pickup = [1, 4];
-    pickup.voices[0]!.events[0]!.duration = [1, 4];
+    for (const voice of pickup.voices) voice.events[0]!.duration = pickup.pickup;
   }
-  return p;
+  return parseProject(p);
 }
 
 test("SM-20 · o condutor MIDI delimita os dois pulsos da pausa e o primeiro tempo após cada anacruse", () => {

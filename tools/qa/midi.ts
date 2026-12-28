@@ -50,6 +50,6 @@ lesson.measures[1]!.bar = lesson.measures[3]!.bar = "repeatEnd";
 for (const staff of staffs(lesson.p.score)) {
   const pickup = staff.measures[2]!;
   pickup.pickup = [1, 4];
-  pickup.voices[0]!.events[0]!.duration = [1, 4];
+  for (const voice of pickup.voices) voice.events[0]!.duration = pickup.pickup;
 }
 writeFileSync("build/qa/exercicios.mid", midiBytes(parseProject(lesson.p)));
