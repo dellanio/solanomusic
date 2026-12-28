@@ -126,7 +126,9 @@ test("I10 · testar a faixa muda, corrigir o timbre do coral sem tocar no perfil
   await page.getByLabel("Silenciar 5").check();
   await trySound();
   expect(await read(page), "Sem timbre o teste deve explicar a causa antes de emitir som").toEqual([]);
-  expect(await channel.innerText()).toMatch(/sem timbre.*modo leve/is);
+  const diagnosis = await channel.innerText();
+  expect(diagnosis).toMatch(/sem timbre.*modo leve/is);
+  expect(diagnosis.match(/sem timbre/gi)).toHaveLength(1);
   await snapshot(page, channel, "timbre", 360);
   await page.setViewportSize({width:1440,height:940});
 
@@ -156,7 +158,10 @@ test("I10 · testar a faixa muda, corrigir o timbre do coral sem tocar no perfil
   const panel = page.locator('section[aria-label="Gravação"]');
   expect(await panel.innerText()).toMatch(/Coral.*sem timbre/is);
   await page.getByLabel("Mistura do MP3").selectOption("current");
-  expect(await panel.innerText()).toMatch(/Coral.*Cordas/is);
+  expect(await panel.innerText()).toContain("Coral → Cordas");
+  expect(await panel.locator('[data-output="mix"]').innerText()).toBe(
+    before.instruments.map(inst => inst.name).join(", "),
+  );
   expect(await consent(page).isChecked()).toBe(false);
   await snapshot(page, panel, "substituto", 1440);
   const result = await decode(page, "substituto");
