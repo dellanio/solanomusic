@@ -329,7 +329,13 @@ jobs:
           mkdir -p build/qa/imagem
           docker run --rm --network none solano-qa:local dpkg-query -W > build/qa/imagem/sistema.tsv
           docker run --rm --network none solano-qa:local npm ls --omit=dev --all --json > build/qa/imagem/npm.json
-          docker run --rm --network none --memory 2g --pids-limit 512 -i solano-qa:local node --import tsx --input-type=module < tools/qa/container.mjs
+          curl --proto '=https' --fail --retry 2 --silent --show-error \
+            https://raw.githubusercontent.com/microsoft/playwright/v1.62.0/utils/docker/seccomp_profile.json \
+            -o "$RUNNER_TEMP/solano-chromium.json"
+          test "$(git hash-object "$RUNNER_TEMP/solano-chromium.json")" = "fddc05fb520affb145404e6f6f647ca96af8087d"
+          docker run --rm --network none --memory 2g --pids-limit 512 --shm-size 256m \
+            --security-opt "seccomp=$RUNNER_TEMP/solano-chromium.json" -i solano-qa:local \
+            node --import tsx --input-type=module < tools/qa/container.mjs
       - name: Conservar medições do controle sintético
         if: always() && steps.mode.outputs.measure == 'true'
         run: |
