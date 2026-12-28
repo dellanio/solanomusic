@@ -206,6 +206,26 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     }
     expect((await account.read(id)).project).toEqual(original);
     expect(await account.history(id)).toMatchObject([{ revision: 1 }]);
+
+    // Abrir a versão editada por fora exige comparar os conteúdos,
+    // mesmo quando a numeração gravada nos metadados coincide.
+    const externalFile = dialog(page).getByRole("button", { name: /Estudo A · r1\.solano.*Abrir como nova partitura/ });
+    await externalFile.click();
+    await dialog(page).getByText(/Drive · revisão 1 · Estudo B/).waitFor();
+    await dialog(page).getByText(/Conta · revisão 1 · Estudo A/).waitFor();
+    await action(page, "Cancelar comparação").click();
+    expect(await account.list()).toHaveLength(1);
+    await externalFile.click();
+    await action(page, "Restaurar como nova revisão").click();
+    expect((await account.read(id)).project).toEqual(original);
+    await action(page, "Confirmar nova revisão na conta").click();
+    await revision(page, 2);
+    expect((await account.read(id, 2)).project).toEqual(changed);
+    expect((await account.read(id, 1)).project).toEqual(original);
+    expect(await page.evaluate(() => window.driveTest.saved)).toEqual(copies);
+    await button(page, "Minhas partituras").click();
+    await action(page, "Histórico").click();
+    await dialog(page).getByText(/Antes de restaurar do Drive/).waitFor();
   }, 75000);
 
   test("I04 a tentativa de enviar o MIDI conserva os bytes da revisão e uma única tarefa", async () => {

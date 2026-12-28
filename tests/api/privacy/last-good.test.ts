@@ -94,3 +94,21 @@ test("SM-27 · marcos de estrutura e restauração preservam nomes e respeitam o
   expect(rows.has(chunk(2))).toBe(true);
   expect(rows.has(chunk(3))).toBe(false);
 });
+
+test("SM-33 · restauração externa exige uma base confirmada, preserva a obra e marca a revisão anterior", async () => {
+  const { project, call, save } = await setup();
+  const external = { base: 0, project, operationId: "copiado", origin: "drive" };
+  expect((await call(path + "/revisions", external)).status).toBe(400);
+  await save(0);
+  const title = project.score.title;
+  project.score.title = "Outra edição no Drive";
+  const restore = { ...external, base: 1 };
+  const response = await call(path + "/revisions", restore);
+  expect(response.data).toMatchObject({ revision: 2 });
+  expect((await call(path + "/revisions", restore)).data).toEqual(response.data);
+  expect((await call(path + "/revisions", { ...restore, operationId: "atrasada" })).status).toBe(409);
+  expect((await call(path + "/revisions", { base: 1, project, operationId: "copiado" })).status).toBe(409);
+  expect((await call(path + "/revisions")).data.revisions).toMatchObject([
+    { revision: 2, title: project.score.title }, { revision: 1, title, checkpoint: "drive" },
+  ]);
+});
