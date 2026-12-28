@@ -829,7 +829,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             return startAt(d);
           }
           case "instruments": {
-            const next=updatePlayers(d,part.id,data);
+            const next=updatePlayers(d,part.id,data,account);
             if (!staffs(d.score).some(s=>s.id===staff.id) || next.id!==part.id) {
               return {voiceId:next.measures[count-1]!.voices[0]!.id,start:[0,1],ids:[]};
             }
@@ -1138,7 +1138,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
               } catch (err) { fail(err); }
             }}/>}
           {panel === "create" && <NewScoreFields key={account?.id??"local"} current={p} owner={account}/>}
-          {panel === "instruments" && <Players p={p} id={part.id} key={part.id}
+          {panel === "instruments" && <Players p={p} id={part.id} owner={account} key={part.id}
             onMove={delta=>{try{change(d=>movePart(d,part.id,delta));}catch(err){fail(err);}}}
             onSelect={id=>chooseStaff(id,count-1)}
             onOpen={open}/>}
