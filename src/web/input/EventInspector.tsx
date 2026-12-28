@@ -133,9 +133,10 @@ export function EventInspector({p,pos,go}:{
       <button type="button" onClick={()=>go(target,"text")}>Texto</button>
     </div>
     <div className="reader-nav">
-      <button type="button" className="outline" aria-label="Evento anterior" disabled={!before}
+      {/* Ao chegar ao extremo, desabilitar sem expulsar o foco do botão. */}
+      <button type="button" className="outline" aria-label="Evento anterior" aria-disabled={!before} tabIndex={before?0:-1}
         onClick={()=>before&&setSpot(before)}><ChevronLeft size={18}/>Anterior</button>
-      <button type="button" className="outline" aria-label="Próximo evento" disabled={!after}
+      <button type="button" className="outline" aria-label="Próximo evento" aria-disabled={!after} tabIndex={after?0:-1}
         onClick={()=>after&&setSpot(after)}>Próximo<ChevronRight size={18}/></button>
       <button type="button" className="primary" onClick={()=>go(target)}>Ir para este evento</button>
     </div>

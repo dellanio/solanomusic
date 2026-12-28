@@ -282,6 +282,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [source,setSource] = useState<File | null>(null);
   const openFile = useRef<HTMLInputElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
+  const focusCursor = useRef(false);
   const [page, setPage] = useState(1);
   const clipboard = useRef<{ ids: string[] } | null>(null);
   const desk=useWorkspace(width,account);
@@ -512,7 +513,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       if(!fromMidi)open(null);
     } catch(error){fail(error);}
   }
-  function jump(staffId:string,index:number,voice:number,start:Fraction) {
+  function jump(staffId:string,index:number,voice:number,start:Fraction,focus=false) {
     const active=staffs(p.score).find(s=>s.id===staffId);
     const bar=active?.measures[index];
     if(!bar) throw new Error("Compasso indisponível.");
@@ -523,6 +524,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
       const current=staffs(d.score).find(s=>s.id===staffId)!.measures[index]!;
       return {voiceId:current.voices[voice]!.id,start,ids:[]};
     });
+    if (focus) {
+      focusCursor.current=true;
+      return;
+    }
     requestAnimationFrame(()=>{
       const target=workspace.current?.querySelector<SVGGElement>(`[data-measure-id="${CSS.escape(bar.id)}"]`);
       target?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
@@ -569,7 +574,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
       if (cmd) choose(cmd, pos.ids.includes(eventId) && pos.ids.length > 1 ? pos : dest, midi);
       return;
     }
-    if (keyboard && !extend && entryMode==="select" && pos.ids.includes(eventId)) {
+    // Enter lê a posição atual. A altura do ponteiro só existe no clique
+    // ou toque e não deve ser usada para gravar uma nota pelo teclado.
+    if (keyboard && !extend && entryMode!=="range") {
       if (voiceId!==pos.voiceId || eventId!==point.e.id) select(dest);
       open("events");
       return;
@@ -607,13 +614,19 @@ export function App({ account, interrupted }: { account: Account | null; interru
       const dest=selectedPosition(p,next.id);
       if (extend) extendTo(dest);
       else select(dest);
-      requestAnimationFrame(()=>{
-        workspace.current?.querySelector(".staff-selection line")?.scrollIntoView({
-          block:"nearest", inline:"nearest", behavior:"instant",
-        });
-      });
+      focusCursor.current=true;
     }
   }
+  // A pauta de destino pode estar em outro sistema ou numa página que
+  // só foi montada ao receber a seleção. Esperar o desenho e a saída do
+  // diálogo antes de devolver o teclado ao ponto de leitura.
+  useLayoutEffect(()=>{
+    if (!focusCursor.current || panel || printing) return;
+    focusCursor.current=false;
+    const line=workspace.current?.querySelector(".staff-selection line");
+    line?.closest<HTMLElement>(".staff")?.focus({preventScroll:true});
+    line?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+  },[pos,panel,printing,palette,second]);
   useEffect(() => {
     const beginPrint = () => flushSync(() => setPrinting(true));
     const endPrint = () => setPrinting(false);
@@ -682,7 +695,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           e.preventDefault();
           showPalette(true);
           setSearch(0);
-          requestTab((prev) => ({ tab: categories[index]!, seq: prev.seq + 1 }));
+          requestTab((prev) => ({ tab: categories[index]!, seq: prev.seq + 1, focus:true }));
         }
         return;
       }
@@ -827,7 +840,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       }
       if(panel==="position"){
         const spot=readPosition(ms,data);
-        jump(staff.id,spot.index,spot.voice,spot.start);
+        jump(staff.id,spot.index,spot.voice,spot.start,true);
         open(null);
         return;
       }
@@ -1113,6 +1126,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           onClearRecent={() => setRecent([])}
           onCommand={(cmd) => choose(cmd)}
           onClose={() => {
+            focusCursor.current=true;
             setSearch(0);
             showPalette(false);
           }}
@@ -1244,13 +1258,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
               setByDegree(true);
               setPitch(Math.min(127,Math.max(0,previewAnchor(p,target,shift))));
             }
+            focusCursor.current=true;
             select(target);
             open(edit??null);
-            if (!edit) requestAnimationFrame(()=>{
-              const line=workspace.current?.querySelector(".staff-selection line");
-              line?.closest<HTMLElement>(".staff")?.focus({preventScroll:true});
-              line?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
-            });
           }}/>}
           {panel==="position" && <PositionFields bars={ms} index={count-1} voice={voice} at={pos.start} instrument={inst.name}/>}
           {panel==="polyphony" && <Polyphony p={p} staffId={staff.id} index={count-1} voice={voice}
