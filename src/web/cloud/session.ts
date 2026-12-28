@@ -135,14 +135,18 @@ export class Account {
     this.sync.assertSwitchable();
     if (auth?.currentUser !== user || this.closed) throw new ApiFailure(401);
     await this.api.closeAccount(confirm);
-    this.dispose();
+    // eraseOwner remove também os cadastros do navegador, uma vez por conta.
+    this.finish();
+    let failed = false;
     try {
       await store.eraseOwner();
     } catch {
-      // O perfil já foi removido. Orientar sem reexibir dados da antiga conta.
-      window.alert("Conta encerrada. Limpe os dados deste site no navegador para remover as cópias locais.");
-    } finally {
+      failed = true;
+    }
+    try {
       if (auth?.currentUser === user) await logout();
+    } finally {
+      if (failed) window.alert("Conta encerrada. Limpe os dados deste site no navegador para remover as cópias locais.");
     }
   }
   async restore(id: string, from: number, base: number) {
@@ -174,13 +178,23 @@ export class Account {
     this.drive?.disconnect();
     this.driveCopies.clear();
   }
-  dispose() {
+  private finish() {
     this.closed = true;
-    this.sync.store.releaseSharedModels();
     this.sync.dispose();
     this.api.dispose();
     this.disconnect();
     this.requests.clear();
+  }
+  dispose() {
+    if (this.closed) return;
+    this.finish();
+    if (!this.sync.store.releaseSharedModels()) {
+      // Deixar o observador substituir a sessão antes de mostrar o aviso.
+      queueMicrotask(() => window.alert(
+        "Não foi possível remover todos os perfis e modelos deste aparelho compartilhado. " +
+        "Salve as obras locais e limpe os dados deste site no navegador.",
+      ));
+    }
   }
 }
 export function observe(callback: (session: Account | null, interrupted: boolean) => void) {
