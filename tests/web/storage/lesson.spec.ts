@@ -112,3 +112,23 @@ test.each(["outra obra", "outra revisão", "PDF truncado"])("SM-35 · recusa a e
   await expect(run(p, options, services)).rejects.toThrow(/PDF|revisão/i);
   expect(download).not.toHaveBeenCalled();
 });
+
+test("SM-35 · cancelar libera a biblioteca sem aguardar a resposta da conta", async () => {
+  const { p, options, services, identify, controller } = sample();
+  let complete!: () => void;
+  const pending = new Promise<void>(resolve => { complete = resolve; });
+  identify.mockImplementationOnce(async () => {
+    await pending;
+    return { id: options.account.id, email: "controle@example.test" };
+  });
+  const result = run(p, options, services).then(() => "entregue", () => "cancelado");
+  expect(identify).toHaveBeenCalledOnce();
+  controller.abort();
+  const nextTurn = new Promise<string>(resolve => setTimeout(() => resolve("bloqueado"), 0));
+  const state = await Promise.race([result, nextTurn]);
+  complete();
+  await result;
+  expect(state).toBe("cancelado");
+  expect(services.editor).not.toHaveBeenCalled();
+  expect(download).not.toHaveBeenCalled();
+});
