@@ -171,3 +171,45 @@ test("SM-57 · Alt+2 foca Sinais e a saída da paleta devolve o teclado à pauta
   await at(page,1);
   expect(await current(page)).toEqual(p);
 }),35000);
+
+for (const reading of [false,true]) {
+  const origin=reading?"as propriedades":"a pauta";
+  test("SM-57 · girar a tela com "+origin+" em foco preserva o compasso",()=>scene(async page=>{
+    await page.setViewportSize({width:512,height:384});
+    const p=await fixture(page);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await at(page,3);
+    const panel=dialog(page,"Eventos e propriedades");
+    if (reading) {
+      await page.keyboard.press("Enter");
+      await panel.waitFor();
+    }
+    await page.setViewportSize({width:800,height:360});
+    await page.waitForFunction(()=>!document.querySelector('.system[data-bar="3"]'));
+    if (reading) {
+      await focus(panel.getByRole("combobox",{name:"Pauta para leitura"}),"Manter o foco no diálogo");
+      await page.keyboard.press("Escape");
+      await panel.waitFor({state:"hidden"});
+    }
+    await at(page,3);
+    await inspect(page,3,"Ré4");
+    expect(await current(page)).toEqual(p);
+  }),35000);
+}
+
+test("SM-57 · fechar a paleta adicional devolve o foco ao botão que a abriu",()=>scene(async page=>{
+  await page.setViewportSize({width:1440,height:900});
+  const opener=button(page,"Abrir segunda paleta");
+  await enter(page,opener);
+  const panel=page.getByRole("complementary",{name:"Paleta adicional"});
+  const close=panel.getByRole("button",{name:"Fechar paleta",exact:true});
+  await close.waitFor();
+  for(let i=0;i<80 && !await close.evaluate(el=>el===document.activeElement);i++)
+    await page.keyboard.press("Shift+Tab");
+  await focus(close,"Voltar até o cabeçalho da paleta adicional");
+  await page.keyboard.press("Escape");
+  await panel.waitFor({state:"hidden"});
+  await focus(opener,"Volta da paleta adicional");
+}),35000);
