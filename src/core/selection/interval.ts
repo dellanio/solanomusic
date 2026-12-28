@@ -74,6 +74,9 @@ export function readWindow(
       const stop = finish(e);
       if (compare(stop, start) <= 0) { before.push(e); continue; }
       if (compare(e.start, end) >= 0) { after.push(e); continue; }
+      if (mode === "whole" && e.tuplet && e.tuplet === before.at(-1)?.tuplet) {
+        throw new Error("A região começa dentro de uma quiáltera. Inclua o grupo inteiro ou reveja o recorte.");
+      }
       const left = compare(e.start, start) < 0;
       const right = compare(stop, end) > 0;
       let event = e;
