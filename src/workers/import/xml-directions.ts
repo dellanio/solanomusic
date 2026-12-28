@@ -19,7 +19,7 @@ function harmony(node: Node, warn: Warn) {
   return symbol(root, "root") + quality + (bass ? "/" + symbol(bass, "bass") : "");
 }
 
-type Pending = { apply: (event: MusicEvent) => void; key: string };
+type Pending = { apply: (event: MusicEvent) => void; key: string; next?: MusicEvent };
 const key = (staff: number, voice: string | undefined, start: Fraction) =>
   [staff, start[0], start[1], voice ?? ""].join("/");
 
@@ -28,10 +28,15 @@ export function directions(context: Context) {
   const { warn, source } = context;
   const pending: Pending[] = [];
   const anchors = new Map<string, MusicEvent>();
+  const waiting = new Map<string, Pending[]>();
   function anchor(staff: number, voice: string, event: MusicEvent) {
-    anchors.set(key(staff, voice, event.start), event);
-    const first = key(staff, undefined, event.start);
-    if (!anchors.has(first)) anchors.set(first, event);
+    for (const position of [key(staff, voice, event.start), key(staff, undefined, event.start)]) {
+      if (!anchors.has(position)) anchors.set(position, event);
+      // Uma cifra após backup pertence à voz que se segue. Reservar a
+      // primeira âncora apenas como alternativa para offsets retroativos.
+      for (const item of waiting.get(position) ?? []) item.next = event;
+      waiting.delete(position);
+    }
   }
   function read(node: Node, staff: number, bar: Measure, cursor: Fraction, divisions: number) {
     const offset = integer(value(node, "offset") ?? "0", -100000000, 100000000, "deslocamento");
@@ -39,7 +44,10 @@ export function directions(context: Context) {
     const start = offset < 0 ? subtract(cursor, delta) : sum([cursor, delta]);
     const target = key(staff, value(node, "voice"), start);
     function attach(apply: Pending["apply"]) {
-      pending.push({ key: target, apply });
+      const item = { key: target, apply };
+      pending.push(item);
+      if (!waiting.has(target)) waiting.set(target, []);
+      waiting.get(target)!.push(item);
     }
     if (node.name === "harmony") {
       source.chords++;
@@ -90,7 +98,7 @@ export function directions(context: Context) {
   }
   function finish() {
     for (const item of pending) {
-      const event = anchors.get(item.key);
+      const event = item.next ?? anchors.get(item.key);
       if (event) item.apply(event);
       else warn("Indicação sem âncora no tempo e na voz de origem.");
     }

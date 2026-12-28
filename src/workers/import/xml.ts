@@ -6,7 +6,7 @@ import { countProject, diff, emptyCounts, type Counts, type XmlReport } from "./
 import { inspectArchive, type XmlFormat } from "./limits";
 import { barline, directions } from "./xml-directions";
 import { XmlError, all, child, integer, invalid, over, required, tree, value, type Node } from "./xml-nodes";
-import { annotations, countNote, mark, readInstrument, readPitch, readTuning, type Context } from "./xml-notes";
+import { annotations, chordTone, countNote, mark, readInstrument, readPitch, readTuning, type Context } from "./xml-notes";
 import { major, minor, readClef, warnings, type Warn } from "./xml-values";
 
 export type ImportedXml = { project: Project; format: XmlFormat; version: string; report: XmlReport };
@@ -220,13 +220,7 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
     if (chord) {
       if (rest || !previous || previous.lane !== lane || previous.event.kind !== "note" ||
           compare(length, previous.event.duration)) invalid("Acorde sem nota anterior de igual duração.");
-      const base = previous.event;
-      base.extra ??= [];
-      if (base.extra.length === 15) invalid("Mais de 16 notas no acorde.");
-      base.extra.push(readPitch(node, context).midi);
-      if (child(node, "lyric") || child(node, "notations") || child(node, "tie") || child(node, "unpitched")) {
-        warn("Confira as indicações individuais no acorde.");
-      }
+      chordTone(node, previous.event, context);
       continue;
     }
     const common = { id: id(), start: cursor, duration: length };
@@ -274,16 +268,25 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
   }
 }
 
-function checkLinks(staff: Staff, warn: (index: number, message: string) => void) {
-  for (let i = 0; i < staff.voices.size; i++) {
-    const events = staff.measures.flatMap(m => m.voices[i]?.events ?? []);
-    const broken = new Set(invalidTies(events));
-    if (!broken.size) continue;
-    for (const [index, m] of staff.measures.entries()) {
-      for (const e of m.voices[i]?.events ?? []) {
-        if (!broken.has(e.id)) continue;
-        e.marks = e.marks!.filter(sign => sign !== "tie" && sign !== "slur");
-        warn(index, "Ligadura sem destino compatível na mesma voz.");
+function checkLinks(staff: Staff, slurs: Context["slurs"], warn: (index: number, message: string) => void) {
+  for (const [index, bar] of staff.measures.entries()) {
+    for (const [v, voice] of bar.voices.entries()) {
+      for (const [j, event] of voice.events.entries()) {
+        const next = voice.events[j + 1] ?? staff.measures[index + 1]?.voices[v]?.events[0];
+        const previous = voice.events[j - 1] ?? staff.measures[index - 1]?.voices[v]?.events.at(-1);
+        const endpoints = slurs.get(event.id);
+        if (endpoints?.start) {
+          if (event.kind === "note" && next?.kind === "note" && slurs.get(next.id)?.stop === endpoints.start) {
+            mark(event, "slur");
+          } else warn(index, "Ligadura de expressão sem destino imediato. Confira a frase.");
+        }
+        if (endpoints?.stop && (!previous || slurs.get(previous.id)?.start !== endpoints.stop)) {
+          warn(index, "Fim de ligadura sem início na nota anterior.");
+        }
+        if (event.marks?.includes("tie") && invalidTies(next ? [event, next] : [event]).includes(event.id)) {
+          event.marks = event.marks.filter(mark => mark !== "tie");
+          warn(index, "Ligadura sem destino compatível na mesma voz.");
+        }
       }
     }
   }
@@ -306,7 +309,12 @@ function convert(root: Node, reference?: Partial<Counts>) {
     layouts: { view: "written", breaks: [] },
   };
   let serial = 0;
-  const id = () => "xml-" + ++serial;
+  // O tamanho no disco não limita o custo da grade. Uma pauta ausente em
+  // muitos compassos gera vozes e pausas mesmo sem mais elementos XML.
+  const id = () => {
+    if (++serial > 64000) over("A grade expandida ultrapassa 64 mil objetos musicais.");
+    return "xml-" + serial;
+  };
   for (const [partIndex, { meta, measures }] of sourceParts.entries()) {
     const instrument = readInstrument(meta, id());
     const { profile } = instrument;
@@ -315,6 +323,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
     const count = integer((attrs && value(attrs, "staves")) ?? "1", 1, 4, "pautas");
     const staves: Staff[] = Array.from({ length: count }, () => ({ measures: [], voices: new Map() }));
     const state: State = { meter: [4, 4], divisions: 1, staves };
+    const slurs: Context["slurs"] = new Map();
     if (count === 2) profile.grand = true;
     const part: Part = { id: id(), instrumentId: profile.id, measures: staves[0]!.measures };
     if (count > 1) part.staves = staves.slice(1).map(staff => ({ id: id(), measures: staff.measures }));
@@ -327,7 +336,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
     for (const [index, input] of measures.entries()) {
       const warn: Warn = message => alert(index, message);
       try {
-        convertBar(input, index, state, { ...instrument, id, warn, source });
+        convertBar(input, index, state, { ...instrument, id, warn, source, slurs });
       } catch (error) {
         const message = error instanceof XmlError ? error.message : "Tempo musical inválido.";
         throw new XmlError(error instanceof XmlError ? error.status : 422, location(index) + message);
@@ -343,7 +352,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
         project.layouts.breaks.push(m.id);
       }
     }
-    for (const staff of staves) checkLinks(staff, alert);
+    for (const staff of staves) checkLinks(staff, slurs, alert);
   }
   const validated = parseProject(project);
   const report = diff(source, countProject(validated), reference);

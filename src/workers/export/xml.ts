@@ -263,8 +263,7 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
     const ties = (tag: string) => (stop ? type(tag, "stop") : "") + (start ? type(tag, "start") : "");
     const stem = e.stem ? wrap("stem", e.stem) : "";
     const head = e.head ? wrap("notehead", heads[e.head]) : "";
-    const tabs = "extraTabs" in e && Array.isArray(e.extraTabs) ? e.extraTabs : [];
-    const extras = ties("tied") + (index ? "" : notation) + technical(index ? tabs[index - 1] : e.tab);
+    const extras = ties("tied") + (index ? "" : notation) + technical(index ? e.extraTabs?.[index - 1] : e.tab);
     output += wrap("note", (index ? "<chord/>" : "") + sound.xml + duration + ties("tie") +
       ("device" in sound ? sound.device : "") + appearance + ("sign" in sound ? sound.sign : "") +
       ratio + stem + head + where + (extras ? wrap("notations", extras) : "") + (index ? "" : verses(e, previous)));

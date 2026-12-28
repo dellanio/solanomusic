@@ -37,6 +37,7 @@ export function countProject(project: Project): Counts {
             result.grace += e.grace?.length ?? 0;
             if (e.chord) result.chords++;
             if (e.tab) result.tabs++;
+            result.tabs += e.extraTabs?.filter(Boolean).length ?? 0;
             if (e.marks?.includes("tie")) result.ties++;
             result.lyrics += e.lyrics?.filter(Boolean).length ?? (e.lyric ? 1 : 0);
           }

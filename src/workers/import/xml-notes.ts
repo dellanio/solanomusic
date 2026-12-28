@@ -1,5 +1,6 @@
 import type { Project } from "../../core/archive";
 import type { MusicEvent } from "../../core/model";
+import { setExtraTab } from "../../core/instruments/tab";
 import type { Counts } from "./diff";
 import { all, child, integer, invalid, required, value, type Node } from "./xml-nodes";
 import {
@@ -12,6 +13,7 @@ export type Context = {
   profile: Instrument;
   sounds: Map<string, { midi: number; name: string }>;
   source: Counts;
+  slurs: Map<string, { start?: string; stop?: string }>;
   id: () => string;
   warn: Warn;
 };
@@ -136,6 +138,31 @@ function technical(node: Node, e: MusicEvent, { profile, warn }: Context) {
   }
 }
 
+export function chordTone(node: Node, base: Note, context: Context) {
+  const tone: Note = {
+    kind: "note", start: base.start, duration: base.duration, id: base.id, ...readPitch(node, context),
+  };
+  base.extra ??= [];
+  if (base.extra.length === 15) invalid("Mais de 16 notas no acorde.");
+  const index = base.extra.length;
+  base.extra.push(tone.midi);
+  base.extraTabs?.push(null);
+  for (const group of all(node, "notations")) {
+    for (const item of group.children) {
+      if (item.name === "technical") technical(item, tone, context);
+      else context.warn("Confira a notação individual da altura no acorde — " + item.name + ".");
+    }
+  }
+  if (tone.tab) {
+    if (base.tab?.string === tone.tab.string || base.extraTabs?.some(p => p && p.string === tone.tab!.string)) {
+      context.warn("Corda repetida no acorde. Altura preservada sem posição de TAB.");
+    } else setExtraTab(context.profile, base, index, tone.tab);
+  }
+  if (child(node, "lyric") || child(node, "tie") || child(node, "unpitched") || tone.accidental) {
+    context.warn("Confira as indicações individuais no acorde.");
+  }
+}
+
 function lyrics(node: Node, note: Note, { warn }: Context) {
   let number = 0;
   for (const lyric of all(node, "lyric")) {
@@ -174,8 +201,16 @@ export function annotations(node: Node, e: MusicEvent, context: Context) {
           if (symbol) mark(e, symbol);
           else warn("Sinal sem equivalente — " + sign.name + ".");
         }
-      } else if (name === "slur" || name === "tied") {
-        if (item.attrs.type === "start" || item.attrs.type === "continue") mark(e, name === "slur" ? "slur" : "tie");
+      } else if (name === "slur") {
+        const ends: { start?: string; stop?: string } = context.slurs.get(e.id) ?? {};
+        const type = item.attrs.type;
+        if (type === "start" || type === "stop") {
+          if (ends[type]) warn("Há mais de uma ligadura de expressão na mesma nota.");
+          ends[type] = item.attrs.number ?? "1";
+          context.slurs.set(e.id, ends);
+        } else warn("Confira a continuação da ligadura de expressão.");
+      } else if (name === "tied") {
+        if (item.attrs.type === "start" || item.attrs.type === "continue") mark(e, "tie");
       } else if (name === "dynamics") {
         for (const sign of item.children) {
           if (dynamics.has(sign.name)) mark(e, sign.name);
