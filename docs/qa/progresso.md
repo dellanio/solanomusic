@@ -387,11 +387,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 25 28
 
 - **Aceite** — Interromper o cache no meio do preparo e testar sessão expirada. Só indicar disponível após completar recursos. Oferecer login para obra protegida e orientar sobre o PDF baixado.
-- **Testes** — Testes do cliente Drive, sincronização e biblioteca, test:web
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-3.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [10c77c67](https://github.com/dellanio/solanomusic/commit/10c77c67433cf9b3f927c360d1db5f4c8482361e) · [PR #3](https://github.com/dellanio/solanomusic/pull/3)
-- **Pendências** — Contas, domínios e dispositivos de homologação.
-- **Próxima ação** — Repetir o caso com dois usuários e verificar o isolamento.
+- **Testes** — tests/web/lesson.browser.test.ts, sessão e transferência do pacote sem rede em 360 e 1440 px
+- **Resultado** — O pacote ZIP contém editor, instruções, PDF e .solano da mesma revisão. Reabertura sem rede, cancelamento imediato com teclado, foco, identidade e resposta HTTP 200 incompleta conferidos.
+- **Evidências, commit e PR** — [Registro](aula-offline.md) · [CI 52280449369](https://github.com/dellanio/solanomusic/actions/runs/52280449369) · commit [42361261](https://github.com/dellanio/solanomusic/commit/423612619888a170a3a20f6c2c1958637c42cc07) · [PR #11](https://github.com/dellanio/solanomusic/pull/11)
+- **Pendências** — A sessão de teste é sintética. Falta a aula em aparelho físico sem conexão.
+- **Próxima ação** — Verificar extração pelo professor, editor, PDF e revisão em outro equipamento sem internet.
 
 ## 36 · Validar um perfil
 
