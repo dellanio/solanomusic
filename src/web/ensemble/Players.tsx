@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Keyboard, Volume2 } from "lucide-react";
 import type { Project } from "../../core/archive";
 import { searchProfiles, soundFallback, validateProfile, type Instrument } from "../../core/instruments/profile";
 import { setHit, hitById, previewHit } from "../../core/instruments/kit";
-import { setTab, setExtraTab, positions } from "../../core/instruments/tab";
+import { chordTabs, positions } from "../../core/instruments/tab";
 import { addPart, instrumentFor, locate, uid } from "../music";
 import { put, type Position, type Input } from "../edit";
 import { displayPitch } from "../../core/pitch";
@@ -121,6 +121,13 @@ export function Tuning({p,id,pos}:{p:Project;id:string;pos:Position}) {
   const {e}=locate(p,pos.voiceId,pos.start);
   return <>
     <p>{inst.name} · A primeira corda fica no alto da TAB. Os números indicam alturas MIDI reais.</p>
+    {e.kind==="note" && <>
+      <p className="helper">A casa zero é a corda solta com o capotraste atual. Para manter a altura
+        e permitir a troca de corda, escolha Automática.</p>
+      {chordTabs(inst,e,true).includes(null) && <p role="alert">
+        Há alturas sem posição na TAB. Confira as cordas do acorde e a afinação.
+      </p>}
+    </>}
     {e.kind==="note" && [e.midi,...(e.extra??[])].map((pitch,index)=>{
       const current=index===0 ? e.tab : e.extraTabs?.[index-1];
       return <label key={index}>Posição de {displayPitch(pitch,inst,"concert")}
@@ -143,19 +150,30 @@ export function Tuning({p,id,pos}:{p:Project;id:string;pos:Position}) {
   </>;
 }
 
-export function updateTuning(p:Project,pos:Position,id:string,data:FormData) {
-  const {e}=locate(p,pos.voiceId,pos.start);
-  const inst=instrumentFor(p,id);
-  if (e.kind==="note") {
-    const pitches=[e.midi,...(e.extra??[])];
-    const chosen=pitches.map((midi,i)=>positions(inst,midi).find(t=>t.string===Number(data.get("pos-"+i))));
-    delete e.tab;
-    delete e.extraTabs;
-    if (chosen[0]) setTab(inst,e,chosen[0]);
-    chosen.slice(1).forEach((tab,i)=>{ if (tab) setExtraTab(inst,e,i,tab); });
-  }
-  const strings=inst.strings!.map((_,i)=>Number(data.get("tuning-"+(i+1))));
-  tunePart(p,id,strings,Number(data.get("capo")),data.get("retune")==="position"?"position":"pitch");
+export function updateTuning(p: Project, pos: Position, id: string, data: FormData) {
+  const { e } = locate(p, pos.voiceId, pos.start);
+  const inst = instrumentFor(p, id);
+  if (!inst.strings) throw new Error("Este instrumento não tem TAB.");
+  const choice = e.kind === "note" ? {
+    id: e.id,
+    tabs: [e.midi, ...(e.extra ?? [])].map((pitch, index) => {
+      const value = data.get("pos-" + index);
+      if (value === null) return index ? e.extraTabs?.[index - 1] ?? null : e.tab ?? null;
+      if (value === "0") return null;
+      const position = positions(inst, pitch).find(tab => tab.string === Number(value));
+      if (!position) throw new Error("Confira a corda escolhida para " + displayPitch(pitch, inst, "concert") + ".");
+      return position;
+    }),
+  } : undefined;
+  const strings = inst.strings.map((_, i) => {
+    const value = data.get("tuning-" + (i + 1));
+    if (!value || !Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 127) {
+      throw new Error("Confira a altura da corda " + (i + 1) + ".");
+    }
+    return Number(value);
+  });
+  const mode = data.get("retune") === "position" ? "position" : "pitch";
+  tunePart(p, id, strings, Number(data.get("capo")), mode, choice);
 }
 
 export function HitPicker({inst,onSound}:{inst:Instrument;onSound:(pitch:number)=>void}) {

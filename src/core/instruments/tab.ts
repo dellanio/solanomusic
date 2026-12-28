@@ -66,6 +66,73 @@ export function positions(instrument: Instrument, midi: number): TabPosition[] {
   });
 }
 
+/**
+ * Uma altura por corda. A busca por caminhos aumentantes pode deslocar uma
+ * nota automática para liberar a única corda que alcança outra nota. Cada
+ * tentativa visita no máximo 24 cordas, inclusive com afinação reentrante.
+ */
+export function chordTabs(instrument: Instrument, note: TabNote, lockStrings = false): (TabPosition | null)[] {
+  const pitches = [note.midi, ...(note.extra ?? [])];
+  const saved = [note.tab ?? null, ...(note.extraTabs ?? [])];
+  if (note.hit !== undefined) throw new Error("Um golpe de percussão não pode receber TAB.");
+  if (pitches.length === saved.length && !saved.includes(null)) {
+    // A edição percorre também as notas que não sofreram alterações.
+    try {
+      validateTab(instrument, note);
+      return saved;
+    } catch {
+      // Altura editada. Recalcular as casas, priorizando as cordas anteriores.
+    }
+  }
+  const options = pitches.map(midi => positions(instrument, midi).sort((a, b) => a.fret - b.fret));
+  if (pitches.length === 1) {
+    const list = options[0]!;
+    return [list.find(tab => tab.string === saved[0]?.string) ?? list[0] ?? null];
+  }
+
+  const assigned: (TabPosition | null)[] = pitches.map(() => null);
+  const owner = new Map<number, number>();
+  const reserved = new Set<number>();
+  function place(i: number, tab: TabPosition) {
+    owner.set(tab.string, i);
+    assigned[i] = tab;
+  }
+  for (const [i, choices] of options.entries()) {
+    const preferred = choices.find(tab => tab.string === saved[i]?.string);
+    if (preferred && !owner.has(preferred.string)) {
+      place(i, preferred);
+      reserved.add(i);
+    }
+  }
+
+  function assign(i: number, visited: Set<number>, preserve: boolean): boolean {
+    const choices = options[i]!;
+    const free = choices.find(tab => !owner.has(tab.string));
+    if (free) {
+      place(i, free);
+      return true;
+    }
+    for (const tab of choices) {
+      if (visited.has(tab.string)) continue;
+      const other = owner.get(tab.string)!;
+      if (preserve && reserved.has(other)) continue;
+      visited.add(tab.string);
+      if (assign(other, visited, preserve)) {
+        place(i, tab);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const order = options.map((_, i) => i).sort((a, b) => options[a]!.length - options[b]!.length);
+  for (const i of order) if (!assigned[i]) assign(i, new Set(), true);
+  // No diálogo, uma corda escolhida é obrigatória. Em uma edição da pauta,
+  // só reconsiderar uma corda se faltaria uma posição para completar o acorde.
+  if (!lockStrings) for (const i of order) if (!assigned[i]) assign(i, new Set(), false);
+  return assigned;
+}
+
 /** Confere a altura de cada posição e impede duas casas simultâneas na mesma corda. */
 export function validateTab(instrument: Instrument, note: TabNote): void {
   if (!note.tab && note.extraTabs === undefined) return;
@@ -113,6 +180,13 @@ export function setExtraTab(
   else note.extraTabs = extraTabs;
 }
 
+export class TabConflict extends RangeError {
+  constructor(readonly noteId: string | undefined, readonly string: number) {
+    const where = noteId ? " na nota " + noteId : "";
+    super("Digitação impossível" + where + " na corda " + string + ".");
+  }
+}
+
 // Calcular todas as posições antes de tocar na cópia de trabalho.
 function refit(note: TabNote, next: Instrument, mode: RetuneMode) {
   const { strings, capo } = fretboard(next);
@@ -124,8 +198,7 @@ function refit(note: TabNote, next: Instrument, mode: RetuneMode) {
       return { tab, midi: tabPitch(next, tab) };
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
-      const where = note.id ? " na nota " + note.id : "";
-      throw new RangeError("Digitação impossível" + where + " na corda " + string + ".");
+      throw new TabConflict(note.id, string);
     }
   }
   const changes: Partial<TabNote> = note.tab ? fit(note.tab, note.midi) : {};
@@ -156,13 +229,21 @@ function applyTuning(
   // Uma extensão personalizada, por exemplo para iniciantes, continua sendo do músico.
   const old = fretboard(instrument);
   if (instrument.low === Math.min(...old.strings) + old.capo && instrument.absoluteLow === instrument.low &&
-      instrument.high === Math.max(...old.strings) + old.frets && instrument.absoluteHigh === instrument.high) {
+      instrument.high === Math.min(127, Math.max(...old.strings) + old.frets) && instrument.absoluteHigh === instrument.high) {
     instrument.low = instrument.absoluteLow = Math.min(...strings) + capo;
     instrument.high = instrument.absoluteHigh = Math.min(127, Math.max(...strings) + frets);
   }
   instrument.strings = strings;
   if (next.capo !== undefined) instrument.capo = capo;
   for (const { note, changes } of pending) Object.assign(note, changes);
+}
+
+/** Validar simultaneamente a afinação final e o capotraste do formulário. */
+export function retuneAll(
+  instrument: Instrument, notes: readonly TabNote[], strings: number[], capo: number, mode: RetuneMode,
+) {
+  if (strings.length !== fretboard(instrument).strings.length) throw new Error("Confira todas as cordas.");
+  applyTuning(instrument, notes, validateProfile({ ...instrument, strings, capo }), mode);
 }
 
 export function retune(

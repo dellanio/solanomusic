@@ -25,7 +25,7 @@ import {
   type RenderContext,
 } from "vexflow/bravura";
 import { transposeChord } from "../core/harmony";
-import { positions } from "../core/instruments/tab";
+import { tabForHeads } from "./ensemble/tablature";
 import type { Instrument } from "../core/instruments/profile";
 import type { Measure, MusicEvent } from "../core/model";
 import { compare, sum, type Fraction } from "../core/time";
@@ -421,10 +421,11 @@ function tablature(svg: SVGSVGElement, areas: Area[], instrument: Instrument, y:
     for (const x of [area.left,area.right]) group.append(shape("line",{
       x1:x,x2:x,y1:y,y2:y+(strings-1)*gap,stroke:"#222",
     }));
-    for (const head of area.heads) {
+    const tabs = tabForHeads(instrument, area.heads);
+    for (const [index, head] of area.heads.entries()) {
       const e = head.event;
-      if (e.kind !== "note" || head.midi===undefined) continue;
-      const pos = head.midi===e.midi && e.tab ? e.tab : positions(instrument,head.midi)[0];
+      if (e.kind !== "note" || head.midi === undefined) continue;
+      const pos = tabs[index];
       const text = shape("text",{
         x:head.x,y:y+((pos?.string??1)-1)*gap+4, "text-anchor":"middle",
         "font-size":12,"font-family":"Inter, sans-serif","font-weight":600,

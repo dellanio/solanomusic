@@ -1,7 +1,7 @@
 import type { Project } from "../../core/archive";
 import { type MusicEvent, type Part, partFor } from "../../core/model";
 import { type Instrument, validateProfile } from "../../core/instruments/profile";
-import { changeCapo, retune, type RetuneMode, positions, validateTab } from "../../core/instruments/tab";
+import { chordTabs, retuneAll, type RetuneMode, TabConflict, type TabPosition, validateTab } from "../../core/instruments/tab";
 import { blankStaff, instrumentFor, uid } from "../music";
 
 export function partNotes(part: Part) {
@@ -45,47 +45,82 @@ export function replaceInstrument(p: Project, id: string, next: Instrument, keep
   return part;
 }
 
-/** Cada alteração de afinação ganha perfil local na obra e mantém irmãos intactos. */
-export function tunePart(p: Project, id: string, tuning: number[], capo: number, mode: RetuneMode) {
-  const part = partFor(p.score,id);
-  const original = instrumentFor(p,id);
-  if (!original.strings || tuning.length!==original.strings.length) throw new Error("Confira todas as cordas.");
-  const item = structuredClone(original);
-  const notes = partNotes(part);
-  const proposed = structuredClone(notes);
-  for (const note of proposed) {
-    fitTab(original,note);
-    if (mode==="position" && !note.tab) throw new Error("A nota não tem posição possível na afinação anterior.");
-  }
-  if (capo<(item.capo??0)) changeCapo(item,proposed,capo,mode);
-  tuning.forEach((n,index)=>{
-    if (n!==item.strings![index]) retune(item,proposed,index+1,n,mode);
-  });
-  if (capo!==(item.capo??0)) changeCapo(item,proposed,capo,mode);
-  proposed.forEach(note=>validateTab(item,note));
-  item.id = uid();
-  item.variant = "Afinação pessoal";
-  if (p.score.parts.some(t=>t!==part && t.instrumentId===original.id)) p.instruments.push(item);
-  else p.instruments[p.instruments.indexOf(original)] = item;
-  part.instrumentId = item.id;
-  proposed.forEach((note,i)=>Object.assign(notes[i]!,note));
+type Note = Extract<MusicEvent, { kind: "note" }>;
+type Choice = { id: string; tabs: (TabPosition | null)[] };
+
+function setPositions(note: Note, [main, ...others]: (TabPosition | null)[]) {
+  if (main) note.tab = main;
+  else delete note.tab;
+  if (others.length) note.extraTabs = others;
+  else delete note.extraTabs;
 }
 
-type Note = Extract<MusicEvent,{kind:"note"}>;
 export function fitTab(inst: Instrument, note: Note) {
-  if (!inst.strings) return;
-  const taken = new Set<number>();
-  const choose = (pitch:number,preferred?:number) => {
-    const list = positions(inst,pitch).filter(pos=>!taken.has(pos.string));
-    const pos = list.find(pos=>pos.string===preferred) ?? list.sort((a,b)=>a.fret-b.fret)[0];
-    if (pos) taken.add(pos.string);
-    return pos;
-  };
-  const tab = choose(note.midi,note.tab?.string);
-  if (tab) note.tab=tab;
-  else delete note.tab;
-  if (note.extra?.length) note.extraTabs = note.extra.map((pitch,i)=>choose(pitch,note.extraTabs?.[i]?.string)??null);
-  else delete note.extraTabs;
+  if (inst.strings) setPositions(note, chordTabs(inst, note));
+}
+
+function requirePositions(inst: Instrument, note: Note, bar: number) {
+  const tabs = chordTabs(inst, note, true);
+  const missing = tabs.indexOf(null);
+  if (missing >= 0) {
+    const pitch = missing === 0 ? note.midi : note.extra![missing - 1]!;
+    throw new Error("Digitação impossível no compasso " + bar + " para a altura MIDI " + pitch +
+      ". Confira as cordas disponíveis e o capotraste.");
+  }
+  setPositions(note, tabs);
+  validateTab(inst, note);
+}
+
+/** Calcular todas as mudanças antes de substituir o perfil ou uma nota.
+ * Só uma mudança de afinação ou de capo cria uma variante local. */
+export function tunePart(
+  p: Project, id: string, tuning: number[], capo: number, mode: RetuneMode, choice?: Choice,
+) {
+  const part = partFor(p.score, id);
+  const original = instrumentFor(p, id);
+  if (!original.strings || tuning.length !== original.strings.length) throw new Error("Confira todas as cordas.");
+  const changed = capo !== (original.capo ?? 0) || original.strings.some((pitch, i) => pitch !== tuning[i]);
+  const item = structuredClone(original);
+  const pending: { target: Note; note: Note; bar: number }[] = [];
+  for (const staff of [part, ...(part.staves ?? [])]) {
+    for (const [index, measure] of staff.measures.entries()) {
+      for (const voice of measure.voices) for (const target of voice.events) {
+        if (target.kind !== "note" || (!changed && target.id !== choice?.id)) continue;
+        const note = structuredClone(target);
+        if (choice?.id === note.id) setPositions(note, choice.tabs);
+        validateTab(original, note);
+        if (mode === "position") requirePositions(original, note, index + 1);
+        pending.push({ target, note, bar: index + 1 });
+      }
+    }
+  }
+  if (choice && !pending.some(entry => entry.note.id === choice.id)) {
+    throw new Error("A nota não pertence ao instrumento selecionado.");
+  }
+  if (changed) {
+    try {
+      retuneAll(item, pending.map(entry => entry.note), tuning, capo, mode);
+    } catch (error) {
+      if (!(error instanceof TabConflict)) throw error;
+      const bar = pending.find(entry => entry.note.id === error.noteId)!.bar;
+      throw new Error("Digitação impossível no compasso " + bar + ", corda " + error.string +
+        ". Escolha outra corda ou use a posição automática.");
+    }
+  }
+  // Ao manter o som, buscar as posições automáticas já na afinação final.
+  if (mode === "pitch") for (const { note, bar } of pending) requirePositions(item, note, bar);
+  if (changed) {
+    item.id = uid();
+    item.variant = "Afinação pessoal";
+    if (p.score.parts.some(t => t !== part && t.instrumentId === original.id)) p.instruments.push(item);
+    else p.instruments[p.instruments.indexOf(original)] = item;
+    part.instrumentId = item.id;
+  }
+  for (const { target, note } of pending) {
+    const changedPitch = target.midi !== note.midi;
+    Object.assign(target, note);
+    if (changedPitch) delete target.accidental;
+  }
 }
 
 export function movePart(p:Project,id:string,direction:number) {

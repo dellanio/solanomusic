@@ -48,6 +48,7 @@ import { staffs, partFor } from "../core/model";
 import { Players, HitPicker, Tuning, updateTuning, updatePlayers, putHit } from "./ensemble/Players";
 import { Mixer, defaultRehearsal, readRehearsal, previewTone } from "./ensemble/Mixer";
 import { fitTab, movePart } from "./ensemble/formation";
+import { toggleChordPitch } from "./ensemble/tablature";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
 import { checkRange } from "../core/instruments/profile";
 import { pagePlan, keyFor, applyOverride, layoutFor } from "../layout/part";
@@ -400,7 +401,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
         }
       }
     }
-    validate(copy);
+    if (panel && panel !== "pitch" && panel !== "midi") parseProject(copy);
+    else validate(copy);
     if (checkTies(copy) && !checkTies(p))
       throw new Error("Remova a ligadura antes de alterar a nota ligada.");
     stop();
@@ -411,7 +413,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     const result=locate(copy,next.voiceId,next.start).e;
     if (result.kind==="note") {
       const current=instrumentFor(copy,staffOf(copy,next.voiceId).id);
-      if (current.strings && !result.tab) notify("Sem posição na TAB. Confira a afinação e a altura.");
+      if (current.strings && (!result.tab || result.extraTabs?.includes(null))) notify("Sem posição na TAB. Confira a afinação e a altura.");
       else if (!current.percussion && checkRange(current,result.midi)!=="inside") notify("Nota fora da extensão de referência. Confira a parte.");
     }
   }
@@ -658,9 +660,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             if (e.kind !== "note") throw new Error("Escolha uma nota.");
             if (pitch - offset < 0 || pitch - offset > 127 || pitch - offset === e.midi)
               throw new Error("Escolha outra altura.");
-            e.extra = e.extra?.includes(pitch - offset)
-              ? e.extra.filter((x) => x !== pitch - offset)
-              : [...(e.extra ?? []), pitch - offset];
+            toggleChordPitch(e, pitch - offset);
             break;
           case "rename":
             d.score.title = value || "Sem título";
@@ -719,7 +719,6 @@ export function App({ account, interrupted }: { account: Account | null; interru
           case "tuning": updateTuning(d,pos,part.id,data); break;
           case "hit": return putHit(d,part.id,pos,input,get("hit"));
         }
-        parseProject(d);
       });
       open(null);
     } catch (e) {
