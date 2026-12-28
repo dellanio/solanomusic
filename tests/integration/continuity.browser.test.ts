@@ -231,23 +231,35 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     const second = await device.open();
     await dialog(second).getByRole("button", { name: /Base compartilhada.*Revisão 1/ }).click();
     await revision(second, 1);
-    await rename(first, "Confirmada na primeira aba");
+    async function enterPitch(page: Page, key: string) {
+      await page.bringToFront();
+      await page.keyboard.press(key);
+      const written = Number(await dialog(page).getByLabel("Altura", { exact: true }).inputValue());
+      await action(page, "Confirmar").click();
+      return written;
+    }
+    const pitchA = await enterPitch(first, "c");
     await revision(first, 2);
-    await rename(second, "Alterada na segunda aba");
+    const pitchB = await enterPitch(second, "d");
+    expect(pitchA).not.toBe(pitchB);
     await second.locator(".cloud-trigger.attention").waitFor();
     await button(second, "Conta e sincronização").click();
-    await dialog(second).getByText(/Na conta · Confirmada na primeira aba/).waitFor();
-    await dialog(second).getByText(/Neste aparelho · Alterada na segunda aba/).waitFor();
+    await dialog(second).getByText(/Na conta · Base compartilhada · revisão 2/).waitFor();
+    await dialog(second).getByText(/Neste aparelho · Base compartilhada/).waitFor();
+    await dialog(second).getByText(/Diferenças em .*compassos 1/).waitFor();
     await action(second, "Manter as duas versões").click();
     await revision(second, 1);
     const { account } = await local.check(owner);
     const list = await account.list();
     expect(list).toHaveLength(2);
     const copy = list.find(s => s.id !== id)!;
-    expect(copy).toMatchObject({ title: "Alterada na segunda aba (cópia)", revision: 1 });
-    const original = (await account.read(id)).project;
-    expect(original.score.title).toBe("Confirmada na primeira aba");
-    expect((await account.read(copy.id)).project.score.parts).toEqual(original.score.parts);
+    expect(copy).toMatchObject({ title: "Base compartilhada (cópia)", revision: 1 });
+    for (const [score, pitch] of [[id, pitchA], [copy.id, pitchB]] as const) {
+      const project = (await account.read(score)).project;
+      const part = project.score.parts[0]!;
+      const offset = project.instruments.find(i => i.id === part.instrumentId)!.writtenOffset;
+      expect(part.measures[0]!.voices[0]!.events[0]).toMatchObject({ kind: "note", midi: pitch - offset });
+    }
     expect(await account.history(id)).toMatchObject([{ revision: 2 }, { revision: 1 }]);
   }, 75000);
 
@@ -289,7 +301,12 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
       expect(JSON.stringify(body)).not.toContain(jobId);
       expect(JSON.stringify(body)).not.toContain("primeira conta");
     }
-    await action(page, "Conta").click();
+    await action(page, "Fechar").click();
+    await button(page, "Exportar").click();
+    expect(await dialog(page).getByRole("region", { name: "Última exportação" }).count()).toBe(0);
+    expect(await action(page, "Baixar a mesma revisão").count()).toBe(0);
+    await action(page, "Fechar").click();
+    await button(page, "Conta e sincronização").click();
     await action(page, "Sair da conta").click();
     await action(page, "Confirmar saída").click();
     await dialog(page).waitFor({ state: "hidden" });
