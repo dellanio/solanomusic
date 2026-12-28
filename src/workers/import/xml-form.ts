@@ -2,7 +2,7 @@ import type { Measure } from "../../core/model";
 import { quarter, quarterRate, tempoUnits } from "../../core/play/tempo";
 import { compare, type Fraction } from "../../core/time";
 import { all, child, value, type Node } from "./xml-nodes";
-import type { Warn } from "./xml-values";
+import { gradualPlayback, type Warn } from "./xml-values";
 
 export const navigation = new Map([
   ["dc", { attr: "dacapo", label: "D.C.", token: "yes" }],
@@ -66,22 +66,39 @@ function tempoOf(metronome: Node | undefined, sound: Node | undefined, warn: War
  * Só recuperar uma curva quando o par de indicações da mesma pauta e
  * compasso tem origem, destino e limites inequívocos. */
 export function tempos(warn: Warn) {
-  let ramp: { bar: Measure; key: string; stop?: Fraction; target?: number } | undefined;
-  function begin(node: Node, bar: Measure, start: Fraction, words: string) {
+  let ramp: {
+    bar: Measure; key: string; words: string; keep: () => void;
+    stop?: Fraction; target?: number; ambiguous?: boolean;
+  } | undefined;
+  function begin(node: Node, bar: Measure, start: Fraction, words: string, keep: () => void) {
     const key = node.attrs.id?.match(/^(SMgradual-P\d+-\d+)-start$/)?.[1];
-    if (!key || start[0] || !["accel.", "rit.", "a tempo"].includes(words)) return false;
-    if (ramp) warn("Várias indicações de variação gradual na mesma barra.");
-    ramp = { bar, key };
+    if (!key || start[0] || !["accel.", "rit.", "a tempo"].includes(words)) {
+      if (key || /^(rit(?:ard(?:ando)?)?|rall(?:entando)?|accel(?:erando)?)\.?$/iu.test(words)) {
+        warn("Indicação de variação gradual mantida como texto. Confira o andamento.");
+      }
+      return false;
+    }
+    if (ramp) {
+      ramp.ambiguous = true;
+      return false;
+    }
+    ramp = { bar, key, words, keep };
     return true;
   }
   function read(node: Node, bar: Measure, start: Fraction, metronome: Node | undefined, sound: Node | undefined) {
     const tempo = tempoOf(metronome, sound, warn);
     if (!tempo) return;
     if (ramp && ramp.bar === bar && node.attrs.id === ramp.key + "-end") {
-      if (!compare(bar.tempoUnit ?? quarter, tempo.unit)) {
+      if (ramp.stop || compare(bar.tempoUnit ?? quarter, tempo.unit)) {
+        ramp.ambiguous = true;
+      } else {
         ramp.stop = start;
         ramp.target = tempo.bpm;
-      } else warn("Mudança de unidade durante a variação de andamento.");
+      }
+      return;
+    }
+    if (/^SMgradual-P\d+-\d+-end$/.test(node.attrs.id ?? "")) {
+      warn("Fim de variação gradual sem início correspondente. Confira o andamento.");
       return;
     }
     if (start[0]) {
@@ -97,8 +114,15 @@ export function tempos(warn: Warn) {
   }
   function finish(extent: Fraction) {
     if (!ramp) return;
-    if (ramp.target && ramp.stop && !compare(ramp.stop, extent)) ramp.bar.tempoTo = ramp.target;
-    else warn("Variação gradual sem destino compatível no fim do compasso.");
+    const { bar, words, target, stop } = ramp;
+    if (!ramp.ambiguous && bar.bpm && target && stop && !compare(stop, extent) &&
+        words === (target > bar.bpm ? "accel." : target < bar.bpm ? "rit." : "a tempo")) {
+      bar.tempoTo = target;
+      warn(gradualPlayback);
+    } else {
+      ramp.keep();
+      warn("Variação gradual sem extremos compatíveis no compasso. Confira a indicação de texto e o andamento.");
+    }
   }
   return { begin, read, finish };
 }

@@ -2,6 +2,7 @@ import type { Project } from "../../core/archive";
 import type { MusicEvent } from "../../core/model";
 import { setExtraTab } from "../../core/instruments/tab";
 import type { Counts } from "./diff";
+import { lyrics, type Verses } from "./xml-lyrics";
 import { all, child, integer, invalid, required, value, type Node } from "./xml-nodes";
 import {
   accidentalNames, articulations, dynamics, heads, lookup, ornaments, pitch, sound, type Note, type Warn,
@@ -13,6 +14,7 @@ export type Context = {
   profile: Instrument;
   sounds: Map<string, { midi: number; name: string }>;
   source: Counts;
+  verses: Verses;
   slurs: Map<string, { start?: string; stop?: string }>;
   ties: Map<string, Set<number>>;
   stops: Map<string, Set<number>>;
@@ -167,8 +169,13 @@ function technical(node: Node, e: MusicEvent, { profile, warn }: Context) {
     const fret = integer(fretValue, 0, 48, "casa");
     const open = profile.strings?.[string - 1];
     const capo = profile.capo ?? 0;
-    if (open === undefined || open + capo + fret !== e.midi || capo + fret > 48) {
-      warn("Posição de TAB sem afinação compatível. Som preservado.");
+    const position = "Na TAB, a corda " + string + " na casa " + fret;
+    if (open === undefined) {
+      warn(position + " não tem afinação definida. Som preservado.");
+    } else if (open + capo + fret !== e.midi) {
+      warn(position + " indica MIDI " + (open + capo + fret) + ". Mantida a altura real MIDI " + e.midi + " sem digitação.");
+    } else if (capo + fret > 48) {
+      warn(position + " excede o limite de 48 casas com o capotraste. Som preservado.");
     } else {
       profile.frets = Math.max(profile.frets ?? 24, capo + fret);
       e.tab = { string, fret };
@@ -234,55 +241,10 @@ export function chordTone(node: Node, base: Note, context: Context) {
   }
 }
 
-function lyrics(node: Node, note: Note, { warn }: Context, languages: (string | null)[]) {
-  let number = 0;
-  for (const lyric of all(node, "lyric")) {
-    number++;
-    const verse = lyric.attrs.number && /^\d+$/.test(lyric.attrs.number) ?
-      integer(lyric.attrs.number, 1, 16, "estrofe") : number;
-    if (verse > 16) invalid("Estrofes demais.");
-    const extension = child(lyric, "extend");
-    const parts = all(lyric, "text");
-    let token = "";
-    let elisions = 0;
-    for (const item of lyric.children) {
-      if (item.name === "elision") {
-        token += "‿";
-        elisions++;
-      }
-      if (item.name !== "text") continue;
-      token += item.text;
-      const lang = item.attrs["xml:lang"];
-      if (!lang) continue;
-      if (lang.length > 35 || !/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/.test(lang)) {
-        warn("Idioma da letra incompatível na estrofe " + verse + ".");
-        continue;
-      }
-      while (languages.length < verse) languages.push(null);
-      const prior = languages[verse - 1];
-      if (prior && prior.toLowerCase() !== lang.toLowerCase()) {
-        warn("Há mais de um idioma na estrofe " + verse + " desta voz. Foi mantido o primeiro.");
-      } else languages[verse - 1] = lang;
-    }
-    if (extension && !token) token = "_";
-    if ((parts.length && parts.length !== elisions + 1) || (extension && parts.length && extension.attrs.type !== "start")) {
-      warn("Confira as elisões e extensões da letra.");
-    }
-    if (!token) continue;
-    const type = all(lyric, "syllabic").at(-1)?.text.trim();
-    if (type === "begin" || type === "middle") token += "-";
-    note.lyrics ??= [];
-    while (note.lyrics.length < verse) note.lyrics.push("");
-    if (note.lyrics[verse - 1]) warn("Mais de uma sílaba na mesma estrofe e nota.");
-    note.lyrics[verse - 1] = token;
-    if (verse === 1) note.lyric = token;
-  }
-}
-
 export function annotations(node: Node, e: MusicEvent, context: Context, languages: (string | null)[]) {
   const { warn } = context;
   if (e.kind === "note") {
-    lyrics(node, e, context, languages);
+    lyrics(node, e, context.verses, warn, languages);
     rememberTie(node, e, context);
   }
   for (const group of all(node, "notations")) {

@@ -10,8 +10,8 @@ import { keyFor } from "../../layout/part";
 import { maxXmlBytes, type XmlFormat } from "../import/limits";
 import { invalid, over } from "../import/xml-nodes";
 import {
-  accidentalNames, alteration, articulations, chordKinds, clefs, dynamics, heads, major, minor,
-  naturalMidi, normalTypes, ornaments, warnings, type Note, type Warn,
+  accidentalNames, alteration, articulations, chordKinds, clefs, dynamics, gradualPlayback, heads, major, minor,
+  naturalMidi, normalTypes, ornaments, tabPlayback, warnings, type Note, type Warn,
 } from "../import/xml-values";
 
 export type ExportedXml = { bytes: Uint8Array; warnings: string[] };
@@ -150,12 +150,7 @@ function settings(profile: Instrument, warn: Warn) {
     warn("O mapa de entrada do kit, as vozes e as hastes padrão ficam no projeto. Os golpes escritos foram mantidos.");
   }
   if (profile.sound === "none") warn("O editor de destino pode atribuir um timbre à pauta sem som.");
-  if (profile.strings && (profile.capo || offset)) {
-    const effects = [];
-    if (offset) effects.push("a transposição pode ser aplicada de novo");
-    if (profile.capo) effects.push("o capotraste pode ser ignorado");
-    warn("Confira o som da TAB no Verovio 6.5.0, pois " + effects.join(" e ") + ".");
-  }
+  if (profile.strings) tabPlayback(profile, warn);
   if (profile.frets && profile.frets !== 24) warn("Confira o limite de casas da TAB no editor de destino.");
   if (profile.pairs?.some(pair => pair !== null)) warn("Confira as ordens duplas do instrumento no destino.");
   return result;
@@ -458,7 +453,7 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
       const label = target > speed ? "accel." : target < speed ? "rit." : "a tempo";
       body += direction(wrap("words", label), 1, 1).replace("<direction>", '<direction id="' + key + '-start">');
       finalTempo = metronome(target, unit).replace("<direction>", '<direction id="' + key + '-end">');
-      warn("Variação gradual com início e fim explícitos. Outros leitores podem mudar o andamento de uma vez.");
+      warn(gradualPlayback);
       speed = target;
     }
     for (const [s, bar] of bars.entries()) {

@@ -68,6 +68,7 @@ import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
 import { exercises } from "../core/exercises";
 import { selectRange } from "./input/selection";
+import { EventInspector } from "./input/EventInspector";
 import { PlayerAssignments } from "./ensemble/PlayerAssignments";
 import { EntryTools, type EntryMode } from "./input/EntryTools";
 import { addWrittenPitch, suggestedPitch, writingKey } from "./input/writing";
@@ -101,6 +102,7 @@ const titles = {
   measures: "Estrutura dos compassos",
   region: "Editar região",
   polyphony: "Filtrar e fundir vozes",
+  events: "Eventos e propriedades",
   position: "Posição na partitura",
   span: "Conferir duração",
   tuplet: "Quiáltera personalizada",
@@ -554,11 +556,16 @@ export function App({ account, interrupted }: { account: Account | null; interru
     }
   }
 
-  const pick: StaffProps["onPick"] = (voiceId, start, midi, eventId, extend, dropId, multiple) => {
+  const pick: StaffProps["onPick"] = (voiceId, start, midi, eventId, extend, dropId, multiple, keyboard) => {
     const dest = { voiceId, start, ids: [eventId] };
     if (dropId) {
       const cmd = byId.get(dropId);
       if (cmd) choose(cmd, pos.ids.includes(eventId) && pos.ids.length > 1 ? pos : dest, midi);
+      return;
+    }
+    if (keyboard && !extend && entryMode==="select" && pos.ids.includes(eventId)) {
+      if (voiceId!==pos.voiceId || eventId!==point.e.id) select(dest);
+      open("events");
       return;
     }
     if (extend) { extendTo(dest); return; }
@@ -750,7 +757,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       if (panel==="settings" || panel==="import" || panel==="export") return;
-      if (panel==="midi" || panel==="measures" || panel==="span" || panel==="region" || panel==="polyphony" || panel==="assignments") return;
+      if (panel==="midi" || panel==="measures" || panel==="span" || panel==="region" || panel==="polyphony" || panel==="events" || panel==="assignments") return;
       if (panel === "mixer") {
         setRehearsal(readRehearsal(p,data));
         setVolume(Number(value) / 100);
@@ -942,7 +949,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       </header>
       <main className="workspace" ref={workspace} onScroll={onScroll} aria-label="Partitura">
         <div className="paper-area">
-          {!printing && <EntryTools mode={entryMode} input={input} started={!!firstTouch} size={pos.ids.length} setMode={mode}/>}
+          {!printing && <EntryTools mode={entryMode} input={input} started={!!firstTouch} size={pos.ids.length} setMode={mode} onRead={()=>open("events")}/>}
           {(p.score.parts.length>1 || inst.strings || inst.percussion || twoHands) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
             {p.score.parts.length>1 && <select aria-label="Vista da partitura" value={partId ?? ""} onChange={e=>{
               const id = e.target.value;
@@ -1142,6 +1149,16 @@ export function App({ account, interrupted }: { account: Account | null; interru
           {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids}
             onJump={index=>{open(null);jump(staff.id,index,voice,[0,1]);}}/>}
           {panel==="tuplet" && <TupletFields bar={printedNumber} voice={voice+1}/>}
+          {panel==="events" && <EventInspector p={p} pos={pos} go={(target,edit)=>{
+            mode("select");
+            select(target);
+            open(edit??null);
+            if (!edit) requestAnimationFrame(()=>{
+              const line=workspace.current?.querySelector(".staff-selection line");
+              line?.closest<HTMLElement>(".staff")?.focus({preventScroll:true});
+              line?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+            });
+          }}/>}
           {panel==="position" && <PositionFields bars={ms} index={count-1} voice={voice} at={pos.start} instrument={inst.name}/>}
           {panel==="polyphony" && <Polyphony p={p} staffId={staff.id} index={count-1} voice={voice}
             start={pos.start} onSelect={pos=>{select(pos);open(null);}} onCancel={()=>open(null)}
@@ -1247,6 +1264,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
                   ["Shift + clique ou ← →", "Estender ou encurtar o trecho"],
                   ["Ctrl / ⌘ + clique", "Alternar um evento da seleção"],
                   ["← →", "Percorrer eventos"],
+                  ["Enter", "Propriedades do evento selecionado na pauta"],
                   ["↑ ↓", "Semitom · Shift para oitava"],
                   ["Shift + clique", "Seleção múltipla"],
                   ["Ctrl / ⌘ C, V", "Copiar e colar na pausa"],
@@ -1341,7 +1359,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             </div>
           )}
           {issue && <p role="alert">{issue}</p>}
-          {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region", "polyphony", "assignments"].includes(panel) && (
+          {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region", "polyphony", "events", "assignments"].includes(panel) && (
             <div className="modal-actions">
               <button type="button" onClick={() => open(null)}>
                 Cancelar

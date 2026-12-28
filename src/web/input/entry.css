@@ -27,11 +27,16 @@
   font-weight:600;
 }
 .entry-tools button[aria-pressed=true] { background:#00695e; color:white; }
+.entry-tools .read-events { background:#fff; border:1px solid #b8cdca; color:#005e54; }
 .entry-tools > span { font-weight:550; }
+@media(max-width:920px) {
+  .entry-tools .read-events span { display:none; }
+}
 @media(max-width:620px) {
   .entry-tools { gap:4px; margin:0; justify-content:space-between; flex-wrap:nowrap; }
   .entry-tools > div { flex:1; padding:2px; flex-wrap:nowrap; justify-content:space-between; }
   .entry-tools button { padding:4px 5px; gap:4px; min-width:44px; font-size:13px; flex:auto; }
+  .entry-tools .read-events { flex:0 0 44px; padding:0; }
   .entry-tools button[aria-pressed=false] svg {display:none;}
   .entry-tools > span {
     position:absolute;

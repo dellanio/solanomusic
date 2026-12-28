@@ -4,6 +4,15 @@ import { invalid, integer, value, type Node } from "./xml-nodes";
 export type Note = Extract<MusicEvent, { kind: "note" }>;
 export type Warn = (message: string) => void;
 
+export const gradualPlayback = "Variação gradual com início e fim explícitos. O Verovio 6.5.0 pode mudar o andamento de uma vez. Ouça a curva no MIDI do SolanoMusic.";
+
+export function tabPlayback({ writtenOffset, capo }: { writtenOffset: number; capo?: number }, warn: Warn) {
+  const effects: string[] = [];
+  if (writtenOffset) effects.push("a transposição pode ser aplicada de novo");
+  if (capo) effects.push("o capotraste pode ser ignorado");
+  if (effects.length) warn("Confira o som da TAB no Verovio 6.5.0, pois " + effects.join(" e ") + ".");
+}
+
 export const normalTypes: readonly string[] = ["whole", "half", "quarter", "eighth", "16th", "32nd", "64th", "128th"];
 export const dynamics = new Set(["pppp", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "ffff", "sfz", "fp"]);
 export const heads = { X: "x", CX: "circle-x", DI: "diamond", SQ: "square", TU: "triangle", TD: "inverted triangle", CI: "circled" };
