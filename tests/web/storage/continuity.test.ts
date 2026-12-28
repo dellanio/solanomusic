@@ -1,4 +1,4 @@
-import { IDBFactory } from "fake-indexeddb";
+import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiFailure, type Write } from "../../../src/web/cloud/client";
 import { Sync } from "../../../src/web/cloud/sync";
@@ -6,7 +6,7 @@ import { DraftStore } from "../../../src/web/drafts";
 import { createScore } from "../../../src/web/music";
 
 beforeEach(() => { vi.stubGlobal("indexedDB", new IDBFactory()); });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function connection() {
   const network = { onLine: true };
@@ -96,6 +96,51 @@ test("I02 edições reunidas antes do primeiro envio geram uma única revisão",
     await sync.edit(project);
     await sync.flush();
     expect(control.writes).toMatchObject([{ base: 0, project: { score: { title: "Segunda" } } }]);
+    expect(sync.snapshot()).toMatchObject({ pending: false, base: 1 });
+  } finally { sync.dispose(); }
+});
+
+test("I02 pedidos antigos sem indicador de envio permanecem congelados ao atualizar o editor", async () => {
+  const control = connection();
+  const put = IDBObjectStore.prototype.put;
+  vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(function (this: IDBObjectStore, value) {
+    const { operationId, base, project } = value.operation;
+    return put.call(this, { ...value, operation: { operationId, base, project } });
+  });
+  const project = createScore("Pedido anterior", "flute", 1);
+  const original = await control.store().save("antigo", project, 3);
+  const sync = control.create();
+  try {
+    const resumed = await sync.resume("antigo");
+    resumed.score.title = "Nova edição";
+    await sync.edit(resumed);
+    await sync.flush();
+    expect(control.writes).toMatchObject([
+      { base: 3, operationId: original.operation!.operationId, project: { score: { title: "Pedido anterior" } } },
+      { base: 4, project: { score: { title: "Nova edição" } } },
+    ]);
+  } finally { sync.dispose(); }
+});
+
+test("I02 uma transação interrompida antes do envio impede postar um rascunho ainda mutável", async () => {
+  const control = connection();
+  const sync = control.create();
+  try {
+    const project = createScore("Primeira", "flute", 1);
+    await sync.edit(project);
+    const put = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(function (this: IDBObjectStore, value) {
+      const request = put.call(this, value);
+      request.addEventListener("success", () => this.transaction.abort());
+      return request;
+    });
+    await sync.flush();
+    expect(control.writes).toEqual([]);
+    expect(sync.snapshot()).toMatchObject({ pending: true, base: 0 });
+    project.score.title = "Última";
+    await sync.edit(project);
+    await sync.flush();
+    expect(control.writes).toMatchObject([{ base: 0, project: { score: { title: "Última" } } }]);
     expect(sync.snapshot()).toMatchObject({ pending: false, base: 1 });
   } finally { sync.dispose(); }
 });
