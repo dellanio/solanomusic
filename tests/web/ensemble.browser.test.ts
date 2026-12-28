@@ -52,6 +52,15 @@ test("SM-36 grade e parte compartilham a nota do clarinete em todas as larguras"
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
       expect(await first.locator(".staff svg").count()).toBe(2);
       await screen(page,"dueto-"+width);
+      if (width===360) {
+        const visible=await first.locator(".staff").nth(1).evaluate(staff=>{
+          const box=staff.querySelector("[data-event-id]")!.getBoundingClientRect();
+          return staff.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
+        });
+        expect.soft(visible,"A nota do clarinete deve continuar visível acima da bandeja").toBe(true);
+        await button(page,"Escrita").click();
+        await screen(page,"dueto-360-aberto");
+      }
     }
     await page.setViewportSize({width:1440,height:960});
     await start(page,"ensemble");

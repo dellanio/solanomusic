@@ -98,3 +98,53 @@ test("a síntese segue a pulsação local inclusive depois de uma ligadura, com 
   expect(result.rate).toBe(44100);
   expect(result.frames).toBe(452025); // 2 + 4 + 4 s de música e 250 ms de cauda
 });
+
+function rehearsal(startup: number) {
+  const p = parseProject(ensemble);
+  p.layouts.bpm = 96;
+  for (const part of p.score.parts) {
+    const events = part.measures[0]!.voices[0]!.events;
+    const first = events[0]!;
+    first.duration = [1, 8];
+    events.push(
+      { ...first, id: first.id + "-2", start: [1, 8] },
+      { kind: "rest", id: first.id + "-r", start: [1, 4], duration: [1, 4], hidden: false },
+      { ...first, id: first.id + "-3", start: [1, 2], duration: [1, 2] },
+    );
+  }
+
+  const device = Object.assign(new Output(2, 0, 44100), { async close() {} });
+  let tick: () => void = () => {};
+  const cursors: (string | null)[] = [];
+  vi.stubGlobal("AudioContext", function () { return device; });
+  vi.stubGlobal("window", {
+    setInterval(update: () => void) {
+      tick = update;
+      device.currentTime = startup;
+      return 1;
+    },
+    clearInterval() {},
+  });
+  const stop = play(p, 1, id => cursors.push(id), 0, { light: true });
+  return { device, cursors, stop, advance(seconds: number) { device.currentTime = seconds; tick(); } };
+}
+
+test("modo leve prepara o primeiro acorde mesmo com avanço inicial de 25 blocos de áudio", () => {
+  const { device, cursors, stop } = rehearsal(25 * 128 / 44100);
+  expect(device.starts[0]!).toBeGreaterThan(device.currentTime);
+  expect(cursors).toEqual([]);
+  stop();
+});
+
+test("modo leve cobre uma pausa do temporizador sem adiantar cursores nem carregar toda a obra", () => {
+  const { device, cursors, stop, advance } = rehearsal(0);
+  const queued = device.starts.length;
+  advance(0.49);
+  expect(device.starts).toHaveLength(12);
+  expect(queued).toBe(12);
+  expect(device.starts[6]! - device.starts[0]!).toBe(0.3125);
+  expect(cursors).toEqual(["n0", "n0-2"]);
+  stop();
+  stop();
+  expect(cursors).toEqual(["n0", "n0-2", null]);
+});
