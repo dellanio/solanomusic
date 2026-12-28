@@ -38,7 +38,17 @@ Cada arquivo JSON contém versão do navegador, identificação do HTML, amostra
 
 A obra de 60 mil eventos excedia a cota padrão. A edição agora conserva o formato 1 quando a obra cabe em 8 MiB, e usa o formato 2 com compressão limitada para a maior. O arquivo armazenado tem teto de 8 MiB e a expansão de 16 MiB. O cliente da conta compacta revisões grandes e o servidor só aceita gzip nessa rota. Registros locais menores continuam em JSON. Se não houver espaço, a revisão anterior permanece disponível.
 
-O salvamento da obra grande no Chrome supera a referência de 250 ms. Exige nova medição após otimização. A prova de 60 mil eventos na API verificou identidade após reabertura e repetição idempotente. O tempo do teste inteiro inclui preparação, verificações e leitura e não mede o prazo de confirmação em rede.
+Na linha de base, a gravação da obra grande ultrapassou 250 ms. Houve mais dois ensaios com a mesma obra sintética. O armazenamento do navegador agora separa os identificadores do conteúdo repetido e admite os registros anteriores. O arquivo de intercâmbio .solano mantém sua codificação própria.
+
+| Registro da obra grande no navegador | Unidades UTF-16 | Gravar p95 (ms) | Reabrir p95 (ms) |
+|---|---:|---:|---:|
+| [Linha de base](medicoes/escala-52235261790/scale.json) | 4.064.125 | 470,9 | 1.454,8 |
+| [Separação de identificadores](medicoes/escala-52240754863/scale.json) | 2.420.659 | 284,9 | 718,3 |
+| [Gravação revisada](medicoes/escala-52241921836/scale.json) | 2.420.659 | 169,7 | 532,9 |
+
+A [terceira execução](https://github.com/dellanio/solanomusic/actions/runs/52241921836/job/161553138831) conservou a revisão e a impressão digital de cada obra em 120 leituras. Das 30 gravações grandes em Chrome, a mais lenta levou 181 ms. As outras séries de 30 tiveram p95 de gravação e leitura, em ms, de 3,1 e 17,7 na pequena local, 9,7 e 9,8 na pequena em .solano e 770,3 e 1.382,3 na grande em .solano. A meta de 250 ms se aplica ao salvamento local. O ensaio de abertura mede a leitura, sem desenhar a página.
+
+A prova de 60 mil eventos na API verificou identidade após reabertura e repetição idempotente. O tempo do teste inteiro inclui preparação, verificações e leitura e não mede o prazo de confirmação em rede.
 
 ## Conta autenticada com rede controlada
 
