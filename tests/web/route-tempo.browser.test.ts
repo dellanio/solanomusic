@@ -18,6 +18,8 @@ test("troca a unidade de referência e indica um andamento final para a coluna i
   for (const part of after.score.parts) {
     expect(part.measures[0]).toMatchObject({ bpm: 80, tempoUnit: [3, 8], tempoTo: 60 });
   }
+  const tempo = page.locator('[data-tempo-mark="80"][data-unit="3/8"][data-target="60"]');
+  expect(await tempo.count()).toBe(1);
   await button(page, "Desfazer").click();
   expect(await current(page)).toEqual(before);
 }), 35000);
@@ -46,3 +48,20 @@ test("o aviso de Coda ausente leva à referência impressa e oferece a ordem lin
   await panel.locator(".route").filter({ hasText: "12 → 13" }).waitFor();
   await check(page, "forma-linear");
 }, true), 35000);
+
+test("a volta extensa acompanha três compassos na grade e a casa final não vaza para a segunda pauta", () => scene(async page => {
+  await duet(page);
+  await page.evaluate(() => {
+    const id = "solano:obra:" + localStorage.getItem("solano:atual");
+    const local = JSON.parse(localStorage.getItem(id)!);
+    const bars = local.project.score.parts[0].measures;
+    bars[1].voices[0].events[0].marks = ["volta1"];
+    bars[3].bar = "repeatEnd";
+    bars[4].voices[0].events[0].marks = ["volta2"];
+    localStorage.setItem(id, JSON.stringify(local));
+  });
+  await page.reload();
+  await page.locator(".staff svg").first().waitFor();
+  expect(await page.locator("[data-ending]").evaluateAll(nodes => nodes.map(n => n.getAttribute("data-ending"))))
+    .toEqual(["1-start", "1-middle", "1-end", "2-single"]);
+}), 35000);
