@@ -50,7 +50,7 @@ export function useDelivery(account:Account|null, notice:(text:string)=>void) {
     } finally { saving.current=false; }
   }
 
-  async function run(task:Task) {
+  async function run(task:Task, prepared?:Artifact) {
     if (saving.current) return;
     controller.current?.abort();
     controller.current=new AbortController();
@@ -61,9 +61,12 @@ export function useDelivery(account:Account|null, notice:(text:string)=>void) {
       await new Promise<void>(resolve=>window.setTimeout(resolve,0));
       signal.throwIfAborted();
       if (task.remote && !account) throw new Error("Entre na conta ou gere o arquivo neste aparelho.");
-      const file=task.remote && account
+      if(prepared && (task.remote || prepared.requestId!==task.frozen.requestId ||
+          prepared.revision!==task.frozen.revision || prepared.scoreId!==task.frozen.project.score.id))
+        throw new Error("A cópia preparada pertence a outro pedido. Confira o arquivo novamente.");
+      const file=prepared ?? (task.remote && account
         ? await exportFromAccount(account.api,task.frozen,signal,update)
-        : await produce(task.frozen,signal,update);
+        : await produce(task.frozen,signal,update));
       signal.throwIfAborted();
       if (task.destination==="drive") {
         if (account?.drive?.connected) return await send(task,file,signal);
