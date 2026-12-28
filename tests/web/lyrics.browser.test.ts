@@ -9,7 +9,7 @@ import { createScore, writeAt } from "../../src/web/music";
 const chrome = () => chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" },
 );
-async function fresh(page:Page, instrument:string) {
+async function fresh(page:Page, instrument:string, protocol = "file") {
   const project = createScore("Entre a luz e o vale", instrument, 2);
   const [a,b] = project.score.parts[0]!.measures.map(m=>m.voices[0]!);
   writeAt(a!,[0,1],[1,4],65);
@@ -17,12 +17,26 @@ async function fresh(page:Page, instrument:string) {
   writeAt(b!,[0,1],[1,2],69);
   writeAt(b!,[1,2],[1,2],67);
   await page.addInitScript(p=>{
-    if (localStorage.getItem("solano:atual")) return;
+    const current = localStorage.getItem("solano:atual");
+    const value = localStorage.getItem("solano:obra:"+p.score.id);
+    Object.assign(window, { bootSample: {
+      current: current === p.score.id,
+      revision: value && JSON.parse(value).project.score.revision,
+      protocol: location.protocol, origin: location.origin, size: localStorage.length,
+    } });
+    if (current) return;
     localStorage.setItem("solano:atual",p.score.id);
     localStorage.setItem("solano:obra:"+p.score.id, JSON.stringify({ project:p,updated:Date.now() }));
   },parseProject(project));
   page.setDefaultTimeout(5000);
-  await page.goto(pathToFileURL(resolve("dist/index.html")).href);
+  const path = resolve("dist/index.html");
+  if (protocol === "file") await page.goto(pathToFileURL(path).href);
+  else {
+    const url = "https://estrofes.example.test/";
+    await page.route("**/*", route => route.request().url() === url
+      ? route.fulfill({ path, contentType:"text/html" }) : route.abort());
+    await page.goto(url);
+  }
   await page.locator(".staff svg [data-event-id]").first().waitFor({state:"attached"});
   expect((await current(page)).score.id).toBe(project.score.id);
   return project;
@@ -62,13 +76,15 @@ async function screen(page:Page, name:string) {
   await page.screenshot({path:"build/qa/"+name+".png",animations:"disabled"});
 }
 
-test("SM-18 colagem, sobras e duas estrofes persistem na voz de origem a 360 pixels", async()=>{
+test.each(["file","https"].flatMap(protocol =>
+  Array.from({ length: 4 }, (_, n) => ({ protocol, sample: n+1 })),
+))("SM-18 colagem, sobras e duas estrofes persistem na voz de origem a 360 pixels ($protocol, $sample)", async({protocol,sample})=>{
   const browser = await chrome();
   const page = await browser.newPage({viewport:{width:360,height:800}});
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
   try {
-    const source = await fresh(page,"voice");
+    const source = await fresh(page,"voice",protocol);
     const notes = source.score.parts[0]!.measures.flatMap(m=>m.voices[0]!.events).filter(e=>e.kind==="note");
     await open(page,"Letra");
     const box=page.locator("dialog");
@@ -90,7 +106,24 @@ test("SM-18 colagem, sobras e duas estrofes persistem na voz de origem a 360 pix
     expect(await box.innerText()).toContain("também grava a estrofe 1");
     await confirm(page);
     await saved(page,source.score.id,2);
+    const before=await current(page);
     await page.reload();
+    await page.locator(".staff svg").first().waitFor({state:"attached"});
+    const trace=await page.evaluate(() => {
+      const id=localStorage.getItem("solano:atual");
+      const saved=localStorage.getItem("solano:obra:"+id);
+      return {
+        boot: (window as Window & { bootSample?: unknown }).bootSample,
+        revision: saved && JSON.parse(saved).project.score.revision,
+        staff: document.querySelectorAll(".staff svg").length,
+        verses: document.querySelectorAll(".staff svg [data-verse-number]").length,
+        title: document.querySelector(".piece")?.textContent,
+        fonts: document.fonts.status,
+      };
+    });
+    console.log("SM-18",JSON.stringify({ sample, expected:before.score.revision, ...trace, errors }));
+    expect(trace.boot).toMatchObject({current:true,revision:2});
+    expect(await current(page)).toEqual(before);
     await page.locator(".staff svg [data-verse-number]").first().waitFor({state:"attached"});
     const restored=await current(page);
     expect(restored.score.revision).toBe(2);
