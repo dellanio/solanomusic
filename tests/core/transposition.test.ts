@@ -13,7 +13,7 @@ type Options = {
   spelling?:"auto"|"flat"|"sharp"; allowUnfingered?:boolean;
 };
 type API = {
-  previewTransposition:(p:Project,options:Options)=>{semitones:number};
+  previewTransposition:(p:Project,options:Options)=>{semitones:number;resultKey:string};
   transposeMusic:(p:Project,options:Options)=>Project;
   transposeProject:(p:Project,delta:number)=>Project;
 };
@@ -198,4 +198,46 @@ test("SM-05 · valida escopo, limites e ornamentação antes de alterar a obra",
   expect(()=>previewTransposition(p,{semitones:1})).toThrow(/MIDI/);
   expect(()=>transposeMusic(p,{semitones:1})).toThrow(/MIDI/);
   expect(p).toEqual(before);
+});
+
+test("SM-05 · as 30 armaduras preservam modo e distância nas três grafias e direções",()=>{
+  const {previewTransposition}=api();
+  const p=createScore("Catálogo de armaduras","clarinet",1);
+  const bar=p.score.parts[0]!.measures[0]!;
+  put(bar,60);
+  const before=structuredClone(p);
+  // Índice = classe MIDI da tônica. Duas grafias na mesma posição são enarmônicas.
+  const signatures=[
+    [["C"],["C#","Db"],["D"],["Eb"],["E"],["F"],["F#","Gb"],["G"],["Ab"],["A"],["Bb"],["B","Cb"]],
+    [["Cm"],["C#m"],["Dm"],["D#m","Ebm"],["Em"],["Fm"],["F#m"],["Gm"],["G#m","Abm"],["Am"],["A#m","Bbm"],["Bm"]],
+  ];
+  const issues:string[]=[];
+  let intervals=0, targets=0;
+  for (const mode of signatures) for (const [origin,keys] of mode.entries()) for (const key of keys) {
+    bar.key=key;
+    for (const spelling of ["flat","sharp","auto"] as const) for (let semitones=-24; semitones<=24; semitones++) {
+      if (!semitones) continue;
+      const result=previewTransposition(p,{semitones,spelling});
+      const expected=mode[(origin+semitones+24)%12]!;
+      intervals++;
+      if (!expected.includes(result.resultKey) || result.semitones!==semitones)
+        issues.push([key,spelling,semitones,result.resultKey].join(" "));
+    }
+    for (const [goal,names] of mode.entries()) {
+      if (goal===origin) continue;
+      for (const target of names) for (const direction of ["up","down","nearest"] as const) {
+        const result=previewTransposition(p,{target,direction});
+        const d=result.semitones;
+        targets++;
+        if ((origin+d+24)%12!==goal || result.resultKey!==target ||
+          (direction==="up" && (d<=0 || d>=12)) || (direction==="down" && (d>=0 || d<=-12)) ||
+          (direction==="nearest" && Math.abs(d)>6))
+          issues.push([key,direction,target,d,result.resultKey].join(" "));
+      }
+    }
+  }
+  delete bar.key;
+  expect(p).toEqual(before);
+  expect([intervals,targets]).toEqual([4320,1224]);
+  expect(issues).toEqual([]);
 });
