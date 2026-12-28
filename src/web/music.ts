@@ -145,36 +145,61 @@ export function paginate(p: Project, columns: number) {
   });
   return pages;
 }
-function setGroups(p: Project, groups: Measure[][]) {
-  p.score.parts[0]!.measures = groups.flat();
-  p.layouts.breaks = groups.map((g) => g[0]!.id);
+function grouped(p: Project) {
+  const lengths = sections(p).map(group => group.length);
+  return staffs(p.score).map(staff => {
+    let start = 0;
+    const groups = lengths.map(length => {
+      const measures = staff.measures.slice(start, start + length);
+      start += length;
+      return measures;
+    });
+    return {staff, groups};
+  });
 }
+
+function setGroups(p: Project, staff: Staff, groups: Measure[][]) {
+  staff.measures = groups.flat();
+  if (staff === p.score.parts[0]) p.layouts.breaks = groups.map(group => group[0]!.id);
+}
+
 export function reorder(p: Project, from: number, to: number) {
-  const groups = sections(p);
-  if (!groups[from] || !groups[to]) throw new Error("Posição inválida.");
-  groups.splice(to, 0, ...groups.splice(from, 1));
-  setGroups(p, groups);
+  for (const {staff,groups} of grouped(p)) {
+    if (!groups[from] || !groups[to]) throw new Error("Posição inválida.");
+    groups.splice(to, 0, ...groups.splice(from, 1));
+    setGroups(p, staff, groups);
+  }
 }
 export function duplicate(p: Project, index: number) {
-  const groups = sections(p),
-    copy = structuredClone(groups[index]!);
-  const tuplets = new Map<string, string>();
-  for (const m of copy) {
-    m.id = uid();
-    for (const v of m.voices) {
-      v.id = uid();
-      for (const e of v.events) {
-        e.id = uid();
-        if (e.tuplet) {
-          if (!tuplets.has(e.tuplet)) tuplets.set(e.tuplet, uid());
-          e.tuplet = tuplets.get(e.tuplet)!;
+  for (const {staff,groups} of grouped(p)) {
+    if (!groups[index]) throw new Error("Exercício inexistente.");
+    const copy = structuredClone(groups[index]);
+    const tuplets = new Map<string, string>();
+    for (const m of copy) {
+      m.id = uid();
+      for (const v of m.voices) {
+        v.id = uid();
+        for (const e of v.events) {
+          e.id = uid();
+          if (e.tuplet) {
+            if (!tuplets.has(e.tuplet)) tuplets.set(e.tuplet, uid());
+            e.tuplet = tuplets.get(e.tuplet)!;
+          }
         }
       }
     }
+    groups.splice(index + 1, 0, copy);
+    setGroups(p, staff, groups);
   }
-  groups.splice(index + 1, 0, copy);
-  setGroups(p, groups);
 }
+
+export function appendExercise(p: Project, activeId: string) {
+  const parts = staffs(p.score);
+  for (const staff of parts) staff.measures.push(blank(), blank());
+  p.layouts.breaks.push(parts[0]!.measures.at(-2)!.id);
+  return parts.find(s => s.id === activeId)!.measures.at(-2)!.voices[0]!.id;
+}
+
 export function locate(p: Project, voiceId: string, at: Fraction) {
   for (const m of staffOf(p, voiceId).measures) {
     const v = m.voices.find((v) => v.id === voiceId);

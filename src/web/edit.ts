@@ -2,9 +2,9 @@ import { fraction, compare, type Fraction } from "../core/time";
 import { connect, invalidTies } from "../core/ties";
 import { makeTriplet } from "../core/region";
 import type { Project } from "../core/archive";
-import type { Measure, MusicEvent } from "../core/model";
+import { staffs, type Measure, type MusicEvent } from "../core/model";
 import type { Command } from "./catalog";
-import { locate, allEvents, blank, changeMeter, writeAt, mark, resize } from "./music";
+import { locate, staffOf, allEvents, blank, changeMeter, writeAt, mark, resize } from "./music";
 import { spellPitch } from "./engrave";
 
 export type Position = { voiceId: string; start: Fraction; ids: string[] };
@@ -22,7 +22,7 @@ export function startAt(p: Project, showExample = false): Position {
   return { voiceId: v.id, start: e.start, ids: showExample ? [e.id] : [] };
 }
 export function selectedPosition(p: Project, id: string): Position {
-  for (const m of p.score.parts[0]!.measures)
+  for (const m of staffs(p.score).flatMap(staff => staff.measures))
     for (const v of m.voices) {
       const e = v.events.find((e) => e.id === id);
       if (e) return { voiceId: v.id, start: e.start, ids: [id] };
@@ -37,11 +37,19 @@ function asRest(e: MusicEvent): MusicEvent {
   if (marks?.length) rest.marks = marks;
   return rest;
 }
-export function notesOf(p: Project, voice: number) {
-  return p.score.parts[0]!.measures.flatMap((m) => m.voices[voice]?.events ?? []);
+export function notesOf(p: Project, voice: number, voiceId?: string) {
+  const staff = voiceId ? staffOf(p,voiceId) : p.score.parts[0]!;
+  return staff.measures.flatMap(m => m.voices[voice]?.events ?? []);
 }
 export function checkTies(p: Project) {
-  return p.score.parts[0]!.measures[0]!.voices.some((_, i) => invalidTies(notesOf(p, i)).length > 0);
+  return staffs(p.score).some(staff => {
+    const count = staff.measures.reduce((max,m)=>Math.max(max,m.voices.length), 0);
+    for (let i = 0; i < count; i++) {
+      const line = staff.measures.flatMap(m => m.voices[i]?.events ?? []);
+      if (invalidTies(line).length) return true;
+    }
+    return false;
+  });
 }
 
 export function put(p: Project, pos: Position, input: Input, midi: number): Position {
@@ -81,7 +89,8 @@ export function edit(p: Project, pos: Position, cmd: Command, offset: number, in
   const { value, kind } = cmd;
   const ids = pos.ids.length ? pos.ids : [e.id];
   const target = allEvents(p).filter((ev) => ids.includes(ev.id));
-  const ms = p.score.parts[0]!.measures;
+  const ms = staffOf(p, pos.voiceId).measures;
+  const column = staffs(p.score).map(s => s.measures[ms.indexOf(m)]!);
   if (kind === "head" || kind === "stem") {
     const notes = target.filter((x) => x.kind === "note");
     if (!notes.length) throw new Error("Selecione uma nota para mudar a grafia.");
@@ -94,17 +103,20 @@ export function edit(p: Project, pos: Position, cmd: Command, offset: number, in
     }
   } else if (kind === "mark") {
     if ((value === "tie" || value === "slur") && !e.marks?.includes(value)) {
-      const line = notesOf(p, m.voices.indexOf(v));
+      const line = notesOf(p, m.voices.indexOf(v), v.id);
       const next = line[line.indexOf(e) + 1];
       if (!next) throw new Error("Adicione uma nota depois da seleção.");
       Object.assign(e, connect(e, next, value));
     } else mark(p, ids, value);
   } else if (kind === "clef") m.clef = value as Measure["clef"];
-  else if (kind === "bar") m.bar = value as Measure["bar"];
-  else if (kind === "key") m.key = value;
+  else if (kind === "bar") for (const bar of column) bar.bar = value as Measure["bar"];
+  else if (kind === "key") for (const bar of column) bar.key = value;
   else if (kind === "meter") {
     const [n, d] = value.split("/").map(Number);
-    changeMeter(m, [n!, d!]);
+    // Validar a coluna inteira antes de alterar qualquer pauta.
+    const changed = column.map(bar => structuredClone(bar));
+    for (const bar of changed) changeMeter(bar, [n!, d!]);
+    column.forEach((bar, i) => Object.assign(bar, changed[i]));
     return { voiceId: v.id, start: [0, 1], ids: [] };
   } else if (kind === "duration" || kind === "dots") {
     resize(v, e, duration(input));
@@ -114,7 +126,7 @@ export function edit(p: Project, pos: Position, cmd: Command, offset: number, in
       delete x.marks;
     });
   else if (value === "erase") {
-    for (const bar of ms)
+    for (const bar of staffs(p.score).flatMap(s => s.measures))
       for (const voice of bar.voices)
         voice.events = voice.events.map((x) =>
           ids.includes(x.id) ? (x.kind === "note" ? asRest(x) : { ...x, hidden: !x.hidden }) : x,
@@ -124,13 +136,17 @@ export function edit(p: Project, pos: Position, cmd: Command, offset: number, in
     const first = locate(p, v.id, e.start).e;
     return { ...pos, ids: [first.id] };
   } else if (value === "addMeasure") {
-    const addition = blank(m.meter, m.voices.length);
-    if (m.bar === "end") {
-      addition.bar = m.bar;
-      delete m.bar;
+    const index = ms.indexOf(m);
+    for (const staff of staffs(p.score)) {
+      const bar = staff.measures[index]!;
+      const addition = blank(bar.meter, bar.voices.length);
+      if (bar.bar === "end") {
+        addition.bar = bar.bar;
+        delete bar.bar;
+      }
+      staff.measures.splice(index + 1, 0, addition);
     }
-    ms.splice(ms.indexOf(m) + 1, 0, addition);
-    return { voiceId: addition.voices[m.voices.indexOf(v)]!.id, start: [0, 1], ids: [] };
+    return {voiceId: ms[index+1]!.voices[m.voices.indexOf(v)]!.id, start: [0,1], ids: []};
   } else throw new Error("Selecione o destino do comando.");
   return { ...pos, ids };
 }
