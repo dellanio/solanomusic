@@ -102,6 +102,29 @@ test.runIf(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMUL
       const download = await fetch(job + "/download", { headers: auth(a) });
       expect((await download.arrayBuffer()).byteLength).toBeGreaterThan(1024 * 1024);
       expect((await fetch(job + "/download", { headers: auth(b) })).status).toBe(404);
+      const other = firebaseApi(app, config.origins);
+      other.listen(0, config.host);
+      await once(other, "listening");
+      try {
+        const base = "http://127.0.0.1:" + (other.address() as AddressInfo).port;
+        const secondJob = base + new URL(job).pathname;
+        const title = "/scores/" + project.score.id;
+        const denied = await fetch(base + title + "/restore", {
+          method: "POST", headers: auth(b),
+          body: JSON.stringify({ from: 1, base: 0, operationId: "nao-restaurar" }),
+        });
+        expect(denied.status).toBe(404);
+        expect(await denied.text()).not.toContain(project.score.title);
+        expect((await fetch(base + title + "/revisions/1", { headers: auth(b) })).status).toBe(404);
+        expect((await fetch(secondJob + "/download", { headers: auth(b) })).status).toBe(404);
+        const own = await fetch(secondJob + "/download", { headers: auth(a) });
+        expect((await own.arrayBuffer()).byteLength).toBeGreaterThan(1024 * 1024);
+        const current = await fetch(base + title, { headers: auth(a) });
+        expect((await current.json()).revision).toBe(3);
+      } finally {
+        other.close();
+        await once(other, "close");
+      }
       const dbUrl =
         "http://" +
         process.env.FIRESTORE_EMULATOR_HOST +

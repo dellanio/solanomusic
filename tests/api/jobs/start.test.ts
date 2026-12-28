@@ -1,6 +1,7 @@
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { afterEach, expect, test, vi } from "vitest";
+import { createScore } from "../../../src/web/music";
 import { readProject, type Project } from "../../../src/core/archive";
 import type { JobOptions } from "../../../src/api/jobs/start";
 import { createApi } from "../../../src/api/http";
@@ -277,4 +278,42 @@ test("o renderizador recebe a mistura autorizada e pode devolver avisos ao dono"
   await waitFor(path, "ready");
   expect(received).toMatchObject(body);
   expect(await (await call(path)).json()).toMatchObject({ warnings: ["Síntese aproximada."], download: path + "/download" });
+});
+
+test("o trecho da fila usa limites inclusivos e mantém somente os ataques escolhidos", async () => {
+  const db = database();
+  const project = createScore("Trecho", "flute", 3);
+  for (const [index, measure] of project.score.parts[0]!.measures.entries()) {
+    const voice = measure.voices[0]!;
+    voice.events = [{
+      id: voice.events[0]!.id, kind: "note", midi: 60 + index * 2, start: [0, 1], duration: [1, 1],
+    }];
+  }
+  await new Scores(db).save(owner, project.score.id, { base: 0, operationId: "trecho", project });
+  const { post, submit, call, waitFor } = await start(db);
+  const body = { ...request, scoreId: project.score.id, format: "midi" };
+  const path = await submit({ ...body, options: { startMeasure: 1, endMeasure: 1 } });
+  await waitFor(path, "ready");
+  const midi = new Uint8Array(await (await call(path + "/download")).arrayBuffer());
+  const attacks = [...midi].flatMap((status, i) => status === 144 && midi[i + 2]! > 0 ? [midi[i + 1]] : []);
+  expect(attacks).toEqual([62]);
+  const candidate = { ...body, operationId: "fora" };
+  for (const options of [
+    { startMeasure: -1 }, { startMeasure: 2, endMeasure: 1 }, { endMeasure: 3 }, { startMeasure: 0.5 },
+  ]) expect((await post({ ...candidate, options })).status).toBe(422);
+});
+
+test("um trecho MP3 mantém a revisão inteira para calcular o andamento de entrada", async () => {
+  let received: unknown;
+  const { save, submit, waitFor } = await start(database(), {
+    renderers: { mp3: (project, request) => {
+      received = { count: project.score.parts.length, revisionId: request.revisionId, options: request.options };
+      return label;
+    } },
+  });
+  await save(1);
+  const options = { startMeasure: 0, endMeasure: 0, linear: true };
+  const path = await submit({ ...request, format: "mp3", parts: ["p0"], options });
+  await waitFor(path, "ready");
+  expect(received).toEqual({ count: 6, revisionId: 1, options });
 });
