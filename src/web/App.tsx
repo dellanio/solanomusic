@@ -46,7 +46,8 @@ import { categories, commands, byId, type Command } from "./catalog";
 import { Palette } from "./Palette";
 import type { StaffProps } from "./Staff";
 import { staffs, partFor } from "../core/model";
-import { Players, Tuning, updateTuning, updatePlayers } from "./ensemble/Players";
+import { Players, updatePlayers } from "./ensemble/Players";
+import { CourseTuning, updateCourses } from "./ensemble/Courses";
 import { Percussion, submitPercussion } from "./ensemble/Percussion";
 import { Mixer, defaultRehearsal, readRehearsal, previewTone } from "./ensemble/Mixer";
 import { fitTab, movePart } from "./ensemble/formation";
@@ -783,7 +784,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             }
             break;
           }
-          case "tuning": updateTuning(d,pos,part.id,data); break;
+          case "tuning": updateCourses(d,pos,part.id,data); break;
           case "hit": return submitPercussion(d,part.id,pos,input,data);
         }
       });
@@ -1082,7 +1083,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             onMove={delta=>{try{change(d=>movePart(d,part.id,delta));}catch(err){fail(err);}}}
             onSelect={id=>chooseStaff(id,count-1)}
             onOpen={open}/>}
-          {panel==="tuning" && <Tuning p={p} id={part.id} pos={pos}/>}
+          {panel==="tuning" && <CourseTuning p={p} id={part.id} pos={pos}/>}
           {panel==="hit" && <Percussion p={p} partId={part.id} onSound={previewTone}/>}
           {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids}
             onJump={index=>{open(null);jump(staff.id,index,voice,[0,1]);}}/>}
