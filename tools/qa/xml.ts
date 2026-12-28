@@ -60,6 +60,11 @@ mkdirSync(directory, { recursive: true });
 const checks = [];
 for (const [name, create] of Object.entries({ ...controls, diagrama: diagram, quintina: fiveInFour, forma, andamento, cruzamento })) {
   const project = create();
+  if (name === "conjunto") {
+    for (const part of project.score.parts.slice(0, 2)) {
+      Object.assign(part.measures[0]!.voices[0]!.events[0]!, { chord: "C/G" });
+    }
+  }
   const expected = countProject(project);
   for (const format of ["musicxml", "mxl"] as const) {
     const filename = name + "." + format;
@@ -69,6 +74,12 @@ for (const [name, create] of Object.entries({ ...controls, diagrama: diagram, qu
     assert.deepEqual(writeXml(concert, format).bytes, bytes, "Divergência de vistas em " + filename);
     writeFileSync(directory + "/" + filename, bytes);
     const { report, project: reopened } = readXml(bytes, expected);
+    if (name === "conjunto") {
+      for (const part of reopened.score.parts.slice(0, 2)) {
+        const event = part.measures[0]!.voices[0]!.events[0]!;
+        assert(event.kind === "note" && event.chord === "C/G", "Cifra em som real alterada em " + filename);
+      }
+    }
     if (name === "cruzamento") {
       const event = reopened.score.parts[0]!.measures[1]!.voices[0]!.events[0]!;
       assert(event.kind === "note" && event.crossStaff === true, "Mão de origem alterada em " + filename);

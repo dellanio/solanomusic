@@ -317,6 +317,8 @@ def notation(name, doc):
         require(q("//part[4]/measure/attributes/staves/text()") == ["2"], "Piano em duas pautas")
         require(q("//part[4]/measure/attributes/clef/sign/text()") == ["G", "F"], "Claves do piano")
         require(q("//part/measure/note/pitch/step/text()") == ["D", "A", "C", "C", "C", "C"], "Alturas escritas")
+        require(q("//harmony/root/root-step/text()") == ["D", "A", "C"], "Raízes das cifras escritas")
+        require(q("//harmony/bass/bass-step/text()") == ["A", "E"], "Baixos das cifras escritas")
         require(q("//part[5]//lyric/text/text()") == ["Lá"] and q("//part[4]//root-step/text()") == ["C"], "Voz e cifra")
 
 
@@ -371,6 +373,7 @@ def inspect_reader(source):
         )},
         "grace": len(mei.xpath("//*[local-name()='note'][@grace]")),
         "lyrics": [e.text for e in mei.xpath("//*[local-name()='syl']") if e.text],
+        "chords": ["".join(e.itertext()).strip() for e in mei.xpath("//*[local-name()='harm']")],
         "tablature": [[e.get("tab.course"), e.get("tab.fret")] for e in mei.xpath("//*[@tab.fret]")],
         "ppq": played.ticks_per_beat,
         "attacks": sorted(attacks),
@@ -396,6 +399,8 @@ def reader_differences(name, data):
         for key in ("tuplet", "trill", "mordent", "turn"):
             compare(key, mei[key], 1)
         compare("grace", data["grace"], 1)
+    if name == "conjunto":
+        compare("chords", sorted(data["chords"]), ["A/E", "C", "D/A"])
     if name == "versos":
         compare("pulses", starts, [n * ppq for n in (0, 0, 2, 3, 4, 4, 5, 7)])
         compare("slur", mei["slur"], 2)
