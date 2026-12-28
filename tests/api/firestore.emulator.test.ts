@@ -1,3 +1,4 @@
+import { fork } from "node:child_process";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
@@ -280,4 +281,75 @@ test.runIf(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMUL
       await deleteApp(app);
     }
   }, 25_000,
+);
+
+test.runIf(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST)(
+  "SM-51 · dois processos Node compartilham uma vaga e o cancelamento entre eles",
+  async () => {
+    const config = configuration({ ...process.env, ALLOWED_ORIGINS: "http://localhost:5173" });
+    expect(config.host).toBe("127.0.0.1");
+    const app = initializeApp({ projectId: config.projectId }, randomUUID());
+    const api = firebaseApi(app, config.origins, { renderers: { mp3: () => Uint8Array.of(2) } });
+    const child = fork(new URL("./jobs/process.ts", import.meta.url), [], {
+      execArgv: ["--import", "tsx"],
+      env: {
+        GOOGLE_CLOUD_PROJECT: config.projectId, ALLOWED_ORIGINS: "http://localhost:5173",
+        FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST,
+        FIREBASE_AUTH_EMULATOR_HOST: process.env.FIREBASE_AUTH_EMULATOR_HOST,
+      },
+    });
+    const events: unknown[] = [];
+    child.on("message", data => events.push(data));
+    try {
+      api.listen(0, config.host);
+      await once(api, "listening");
+      const a = await account();
+      const headers = { Authorization: "Bearer " + a.idToken, "Content-Type": "application/json" };
+      const project = createScore("Controle de dois processos", "flute", 1);
+      const local = "http://127.0.0.1:" + (api.address() as AddressInfo).port;
+      const saved = await fetch(local + "/scores/" + project.score.id + "/revisions", {
+        method: "POST", headers, body: JSON.stringify({ operationId: "v1", base: 0, project }),
+      });
+      expect(saved.status).toBe(200);
+      await vi.waitFor(() => expect(events[0]).toEqual(expect.any(Number)), { timeout: 12000 });
+      const remote = "http://127.0.0.1:" + events[0];
+      async function submit(server: string, operationId: string) {
+        const response = await fetch(server + "/exports", {
+          method: "POST", headers, body: JSON.stringify({ scoreId: project.score.id,
+            revisionId: 1, format: "mp3", operationId }),
+        });
+        expect(response.status).toBe(202);
+        return "/jobs/" + (await response.json()).jobId;
+      }
+      const first = await submit(remote, "primeiro");
+      await vi.waitFor(() => expect(events).toContain("started"), { timeout: 5000 });
+      const second = await submit(local, "segundo");
+      expect((await fetch(local + first, { method: "DELETE", headers })).status).toBe(200);
+      await vi.waitFor(() => expect(events).toContain("stopping"), { timeout: 5000 });
+      const pending = await fetch(local + second, { headers });
+      expect((await pending.json()).status).toBe("queued");
+      expect((await fetch(remote + first + "/download", { headers })).status).toBe(409);
+      child.send("release");
+      await vi.waitFor(async () => {
+        const done = await fetch(local + second, { headers });
+        expect((await done.json()).status).toBe("ready");
+      }, { timeout: 5000 });
+      const bytes = await fetch(local + second + "/download", { headers });
+      expect([...new Uint8Array(await bytes.arrayBuffer())]).toEqual([2]);
+      expect((await fetch(local + first + "/download", { headers })).status).toBe(409);
+    } finally {
+      if (child.connected) child.disconnect();
+      if (child.exitCode === null && !child.signalCode) {
+        const fallback = setTimeout(() => child.kill("SIGKILL"), 3000);
+        try { await once(child, "exit"); } finally { clearTimeout(fallback); }
+      }
+      if (api.listening) {
+        const closed = once(api, "close");
+        api.close();
+        api.closeAllConnections();
+        await closed;
+      }
+      await deleteApp(app);
+    }
+  }, 40000,
 );
