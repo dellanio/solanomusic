@@ -483,7 +483,9 @@ export class DriveClient {
       slot.id = item.id;
       return item;
     };
-    if (previous) {
+    // Uma nova cópia autorizada já tem reserva própria. Ao retomar seu envio,
+    // conferir essa reserva mesmo que a cópia anterior continue modificada.
+    if (previous && (!slot.id || slot.id === previous.id)) {
       try {
         const current = toItem(await this.info(grant, previous.id));
         if (current.version !== previous.version || current.scoreId !== scoreId)
