@@ -508,33 +508,33 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 17 43
 
 - **Aceite** — Abrir ornamento antes de tercina em XML e MXL equivalentes. Mesma sequência e próximo compasso intacto. Falha estrutural bloqueia criação normal. I09.
-- **Testes** — tests/workers/import/xml e tests/web/import-integrity.browser
-- **Resultado** — I09 em XML/MXL, versões partwise e timewise. Tercina e compasso seguinte conservados. Seis casos de informação fora da estrutura bloqueiam a cópia. O original permanece disponível.
-- **Evidências, commit e PR** — [Registro](integridade-importacao.md) · [CI 52280440855](https://github.com/dellanio/solanomusic/actions/runs/52280440855) · commit [f17bd304](https://github.com/dellanio/solanomusic/commit/f17bd30452b469ae3320b27f19b9c21e2e5404f0) · [PR #15](https://github.com/dellanio/solanomusic/pull/15)
-- **Pendências** — A prova é controlada e não cobre todos os produtores de MusicXML.
-- **Próxima ação** — Reabrir as amostras da candidata em leitores externos.
+- **Testes** — I09, MusicXML, MXL, navegador, mapa de percussão e limites estruturais.
+- **Resultado** — Ornamento e tercina em arquivos equivalentes preservam a barra seguinte. Quando o vínculo gráfico é ambíguo, a prévia avisa e conserva o som. Golpe sem destino sonoro retorna 422.
+- **Evidências, commit e PR** — [Registro](integridade-importacao.md) · [CI 52297283231](https://github.com/dellanio/solanomusic/actions/runs/52297283231) · commit [9a312677](https://github.com/dellanio/solanomusic/commit/9a3126777b97a045012beb3edb590deb6c375285) · [PR #22](https://github.com/dellanio/solanomusic/pull/22)
+- **Pendências** — O conjunto de teste não cobre todos os dialetos MusicXML, nem garante o desenho da origem.
+- **Próxima ação** — Testar variantes de transposição, TAB e andamentos e conferir amostras autorizadas em outros leitores.
 
 ## 47 · Relatar ausências
 
 **EM VALIDAÇÃO** · Dependências 18 19 46
 
 - **Aceite** — Comparar XML sem cifras com e sem referência externa. Exibir contagem zero. Só declarar perda confirmada quando o dado anterior for verificável. Manter original.
-- **Testes** — tests/workers/xml/playback-diagnostics, tests/web/import.browser e tools/qa/xml_audit.py
-- **Resultado** — A prévia informa armadura, alturas, cifra e pauta de destino. Diferenças de afinação e andamento no leitor são separadas das perdas internas.
-- **Evidências, commit e PR** — [Registro](musicxml.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [7f314821](https://github.com/dellanio/solanomusic/commit/7f314821fc73c1da12f1aef6c1702471e13fda40) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
-- **Pendências** — A contagem do arquivo só certifica atributos medidos. XML arbitrário requer inspeção da partitura.
-- **Próxima ação** — Comparar o relatório por parte e compasso em outro editor.
+- **Testes** — Comparação por compasso e parte, referência adicional, prévia de som, mapa, navegação em listas extensas e cancelamento no Chromium.
+- **Resultado** — O relatório distingue a ausência de valor da perda demonstrável. Um evento depois de 128 avisos continua navegável. A audição do compasso para ao fechar e o foco retorna.
+- **Evidências, commit e PR** — [Registro](integridade-importacao.md) · [CI 52297283231](https://github.com/dellanio/solanomusic/actions/runs/52297283231) · commit [9a312677](https://github.com/dellanio/solanomusic/commit/9a3126777b97a045012beb3edb590deb6c375285) · [PR #22](https://github.com/dellanio/solanomusic/pull/22)
+- **Pendências** — Comparar automaticamente todos os recursos de outros editores permanece fora do alcance das verificações.
+- **Próxima ação** — Conferir as contagens com originais autorizados e músico revisor.
 
 ## 48 · Importar MIDI
 
 **EM VALIDAÇÃO** · Dependências 40 43
 
 - **Aceite** — Importar tipos 0 e 1 com pulso regular e tercinas. Mostrar faixas, canais e alternativas de quantização. Cancelar não cria projeto.
-- **Testes** — tests/workers/import/midi e tests/web/import-integrity.browser
-- **Resultado** — MIDI tipos 0 e 1. A prévia aponta as mudanças na pausa final e os andamentos incompatíveis. Cancelamento não cria obra.
-- **Evidências, commit e PR** — [Registro](integridade-importacao.md) · [CI 52280440855](https://github.com/dellanio/solanomusic/actions/runs/52280440855) · commit [f17bd304](https://github.com/dellanio/solanomusic/commit/f17bd30452b469ae3320b27f19b9c21e2e5404f0) · [PR #15](https://github.com/dellanio/solanomusic/pull/15)
-- **Pendências** — O MIDI não conserva a grafia da fonte. Falta uma comparação de acervo autorizado em duas estações.
-- **Próxima ação** — Repetir os padrões de pulsação e tercinas no equipamento do piloto.
+- **Testes** — MIDI 0 e 1, cinco grades, divisão em mãos, mapa por golpe, escolha de canais e cancelamento.
+- **Resultado** — Comparação das quantizações e das mãos antes de criar uma cópia, com acesso em 360 px. O cancelamento mantém a partitura.
+- **Evidências, commit e PR** — [Registro](integridade-importacao.md) · [CI 52297283231](https://github.com/dellanio/solanomusic/actions/runs/52297283231) · commit [9a312677](https://github.com/dellanio/solanomusic/commit/9a3126777b97a045012beb3edb590deb6c375285) · [PR #22](https://github.com/dellanio/solanomusic/pull/22)
+- **Pendências** — Um MIDI de execução não informa a paginação e a grafia original. Faltam arquivos reais do piloto.
+- **Próxima ação** — Validar os atalhos e a escolha de grade com músicos do piloto.
 
 ## 49 · Gerar MusicXML
 
