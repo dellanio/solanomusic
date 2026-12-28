@@ -45,6 +45,19 @@ A [primeira prova da lixeira](https://github.com/dellanio/solanomusic/actions/ru
 | Cópia de segurança | [Manifesto de revisões espaçadas](../../tests/api/privacy/recovery.test.ts) preserva a seleção explícita de r3 e r18 e rejeita arquivo ausente, invertido ou divergente. A recuperação entre dois pares de emuladores usa o manifesto anterior com revisões consecutivas. |
 | Obra grande | Na [medição de escala](https://github.com/dellanio/solanomusic/actions/runs/52254141870/job/161592119406), 30 reaberturas por tamanho e destino conferiram revisão e SHA-256. Com 32 pautas, 300 compassos e 60 mil eventos, o p95 local ficou em 173,6 ms para gravar e 544 ms para reabrir. A medição usa o Chrome do executor. |
 
+## Reabertura no editor web e no arquivo local
+
+A [comparação de oito sessões](https://github.com/dellanio/solanomusic/actions/runs/52256184216/job/161598715395) abriu o mesmo HTML compilado em 360 px. Em cada sessão o teste escreveu duas estrofes, conferiu a revisão 2 e recarregou. Os registros `SM-18` capturaram o estado antes da inicialização do editor e após o desenho da pauta.
+
+| Origem | Resultado observado |
+| --- | --- |
+| Arquivo aberto diretamente, `file:` | Três das quatro sessões preservaram a revisão. Em uma, a primeira leitura da nova página encontrou zero chaves em `localStorage`. O próprio teste reinseriu então a amostra inicial na revisão 0. A pauta apareceu sem estrofes, com fontes carregadas e sem erro de página. |
+| HTTPS interceptado localmente | Quatro das quatro sessões reabriram a revisão 2 com os dois números de estrofe. |
+
+A [preparação atual](../../tests/web/stored-project.ts) grava a amostra uma única vez em uma página vazia na mesma origem da aplicação. Cada recarga compara tanto a chave da obra ativa quanto o registro completo, inclusive a data, antes de examinar a música. O [teste de estrofes](../../tests/web/lyrics.browser.test.ts) passou na [execução 52257702897](https://github.com/dellanio/solanomusic/actions/runs/52257702897/job/161603722168) com quatro recargas consecutivas, duas delas com a rede desligada. O HTML foi entregue por uma rota local do teste nas quatro recargas. A prova preservou as notas, as letras, os melismas e os idiomas da voz.
+
+Para repetir o controle atual, após compilar, rode `npx vitest run tests/web/lyrics.browser.test.ts tests/web/library.browser.test.ts`. A [segunda prova](../../tests/web/library.browser.test.ts) extrai o ZIP de aula, abre o editor pelo arquivo local sem rede e importa a partitura editável. A conclusão é específica das sessões observadas. Não há garantia de armazenamento durável em `file:`, nem comprovação de carregamento de um site remoto sem rede.
+
 ## Limites operacionais
 
 A consulta da biblioteca recolhe até oito descartes vencidos e revisa até dois históricos elegíveis por vez. Consultar o histórico pode retirar até oito revisões vencidas da obra por chamada. As regras de acesso bloqueiam conteúdo vencido antes do término da remoção física. A rotina depende de consultas. Uma conta inativa ainda requer uma política operacional de descarte e de retenção dos backups externos.
