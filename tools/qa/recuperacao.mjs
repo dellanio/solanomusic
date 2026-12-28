@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +9,7 @@ const projectId = "demo-solano";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const host = "127.0.0.1";
 const env = process.env;
-const steps = new Set(["ambiente", "titulares", "exportacoes", "integridade", "isolamento", "reparo", "historico", "ok"]);
+const steps = new Set(["ambiente", "titulares", "exportacoes", "integridade", "isolamento", "reparo", "historico", "selecao", "transferencia", "replicas", "descarte", "ok"]);
 
 async function run(folder, stage, offset) {
   const service = join(folder, stage);
@@ -40,6 +41,7 @@ async function run(folder, stage, offset) {
     TMPDIR: tmpdir(),
     CI: "true",
     NO_UPDATE_NOTIFIER: "1",
+    FIREBASE_CLI_DISABLE_USAGE: "true",
     FIREBASE_EMULATORS_PATH: join(homedir(), ".cache", "firebase", "emulators"),
     GCLOUD_PROJECT: projectId,
     GOOGLE_CLOUD_PROJECT: projectId,
@@ -47,6 +49,14 @@ async function run(folder, stage, offset) {
     SOLANO_RECOVERY_STAGE: stage,
     SOLANO_RECOVERY_DIR: folder,
   };
+  // O controlador fixa duas referências entre as etapas e as entrega ao
+  // destino por outro canal. Nenhum identificador de conta cruza esse limite.
+  if (stage === "target") {
+    for (const slot of ["A", "B"]) {
+      const manifest = await readFile(join(folder, slot + ".manifest.json"));
+      local["SOLANO_REFERENCE_" + slot] = createHash("sha256").update(manifest).digest("hex");
+    }
+  }
   const command = 'cd "$SOLANO_RECOVERY_ROOT" && node node_modules/vitest/vitest.mjs run tests/api/recovery.emulator.test.ts';
   const result = spawnSync("firebase", [
     "emulators:exec", "--project", projectId, "--only", "auth,firestore", "--non-interactive", command,
@@ -73,13 +83,21 @@ async function main() {
   }
   const temp = await mkdtemp(join(tmpdir(), "solano-recuperacao-"));
   try {
+    const start = Date.now();
     await run(temp, "source", 10_000);
     console.log("SM-60 · Origem conferida. Duas revisões, pedidos repetidos, conflito e download privado.");
+    console.log("SM-60 · Duas seleções esparsas e expiração das entregas conferidas.");
+    const restore = Date.now();
     await run(temp, "target", 20_000);
     console.log("SM-60 · Destino conferido. Integridade, isolamento, falhas controladas, reparo e histórico r1 a r4.");
+    console.log("SM-60 · Restauração esparsa, isolamento, reexportação e descarte conferidos.");
+    console.log("SM-60 · Origem em %d ms e destino em %d ms, incluindo emuladores.", restore - start, Date.now() - restore);
   } finally {
     await rm(temp, { recursive: true, force: true });
+    const absent = await lstat(temp).then(() => false, error => error.code === "ENOENT");
+    if (!absent) throw new Error("Etapa target interrompida em limpeza.");
   }
+  console.log("SM-60 · Diretório temporário removido.");
 }
 
 main().catch(error => {

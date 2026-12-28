@@ -12,6 +12,7 @@ import { firebaseApi } from "../../src/api/firebase";
 import { userPath } from "../../src/api/scores";
 import { readProject, type Project } from "../../src/core/archive";
 import { createScore } from "../../src/web/music";
+import { operationalRecovery } from "./recovery-operational";
 import { checkEnvironment, describeBackup, restoreBackup } from "../../tools/qa/recovery";
 
 const id = "ensaio-isolado";
@@ -67,7 +68,8 @@ test.runIf(enabled)("SM-60 · revisar, isolar, reparar e restaurar o histórico 
   const mark = (step: string) => writeFile(join(folder, stage + ".check"), step, { mode: 0o600 });
   await mark("ambiente");
   const app = initializeApp({ projectId }, randomUUID());
-  const api = firebaseApi(app, [origin]);
+  const clock = { now: Date.now() };
+  const api = firebaseApi(app, [origin], { now: () => clock.now });
   api.listen(0, "127.0.0.1");
   await once(api, "listening");
   try {
@@ -172,10 +174,11 @@ test.runIf(enabled)("SM-60 · revisar, isolar, reparar e restaurar o histórico 
       const history = await (await call(revisionPath + "/revisions")).json();
       expect(history.revisions.map((r: { revision: number }) => r.revision)).toEqual([4, 3, 2, 1]);
     }
+    await operationalRecovery({ folder, stage, users: [a, b], db: getFirestore(app), call, mark, clock });
     await mark("ok");
   } finally {
     api.close();
     await once(api, "close");
     await deleteApp(app);
   }
-}, 90_000);
+}, 180_000);

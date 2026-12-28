@@ -74,7 +74,12 @@ export async function describeBackup(scoreId: string, files: readonly Uint8Array
 export async function restoreBackup(
   value: unknown, files: readonly (Uint8Array | undefined)[],
   save: (project: Project, revision: number, origin?: Selection) => Promise<void>,
+  reference?: string,
 ): Promise<Project[]> {
+  // Nos lotes simultâneos o controlador conserva uma referência independente
+  // por destino. Conferir inclusive a ordem, os nomes e os marcos da seleção.
+  if (reference !== undefined && createHash("sha256").update(JSON.stringify(value) ?? "").digest("hex") !== reference)
+    throw new Error("O manifesto não corresponde à referência do lote.");
   const data = z.union([manifest, sparse]).parse(value);
   if (files.length !== data.revisions.length || (data.version === 1 && data.head !== files.length))
     throw new Error("O conjunto de revisões está incompleto.");

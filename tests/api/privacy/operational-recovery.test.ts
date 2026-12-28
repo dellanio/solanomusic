@@ -67,11 +67,10 @@ test("SM-60 · uma referência fora do lote detecta trocas de titulares ou do no
   const changed = { ...first, revisions: [{ ...first.revisions[0], name: "Outro nome" }] };
   const reference = createHash("sha256").update(JSON.stringify(first)).digest("hex");
   const save = vi.fn(async () => {});
-  const restore: (...args: [...Parameters<typeof restoreBackup>, string]) => Promise<unknown> = restoreBackup;
-  await expect(restore(second, [other], save, reference)).rejects.toThrow(/referência/i);
-  await expect(restore(changed, [original], save, reference)).rejects.toThrow(/referência/i);
-  await expect(restore(first, [original], save, "")).rejects.toThrow(/referência/i);
+  await expect(restoreBackup(second, [other], save, reference)).rejects.toThrow(/referência/i);
+  await expect(restoreBackup(changed, [original], save, reference)).rejects.toThrow(/referência/i);
+  await expect(restoreBackup(first, [original], save, "")).rejects.toThrow(/referência/i);
   expect(save).not.toHaveBeenCalled();
-  await restore(first, [original], save, reference);
+  await restoreBackup(first, [original], save, reference);
   expect(save).toHaveBeenCalledTimes(1);
 });
