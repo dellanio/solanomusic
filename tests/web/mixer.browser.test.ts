@@ -110,6 +110,7 @@ test("a estimativa e o MP3 seguem a escolha de cliques independente do ensaio", 
   expect(await estimate()).toBe("cerca de 54 kB");
   await count.check();
   expect(await estimate()).toBe("cerca de 102 kB");
+  await snapshot(page, count, "cliques", 360);
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBe(360);
   const audio = await decode(page, "contagem e metrônomo", 4.25);
   expect(audio.clicks).toHaveLength(8);
@@ -131,6 +132,7 @@ test("o diagnóstico distingue a faixa em pausa do timbre que falta depois de B"
   await page.locator('[name="from"]').fill("1");
   await page.locator('[name="to"]').fill("1");
   expect(await voice.innerText()).toMatch(/só pausas neste trecho/i);
+  await snapshot(page, voice, "pausas", 1440);
   await page.locator('[name="to"]').fill("2");
   expect(await voice.innerText()).not.toMatch(/só pausas neste trecho/i);
   expect(await voice.innerText()).toMatch(/substituto/i);
