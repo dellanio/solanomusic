@@ -1,6 +1,9 @@
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
-import { staffs } from "../../core/model";
+import { partFor, staffs } from "../../core/model";
+import { transposeChord } from "../../core/harmony";
+import { keyFor } from "../../layout/part";
+import { isSpacer, printedHands } from "../../layout/piano";
 import { displayPitch } from "../../core/pitch";
 import type { Counts } from "../../workers/import/diff";
 import type { Difference, PartReview } from "../../workers/import/xml-review";
@@ -43,6 +46,12 @@ function MidiOptions({ midi, change }: { midi: MidiPreview; change: (grid: MidiG
   </div>;
 }
 
+function keyName(key: string) {
+  const tone = ["Dó", "Ré", "Mi", "Fá", "Sol", "Lá", "Si"]["CDEFGAB".indexOf(key[0]!)] ?? key;
+  const accidental = key.includes("#") ? " sustenido" : key.includes("b") ? " bemol" : "";
+  return tone + accidental + (key.endsWith("m") ? " menor" : " maior");
+}
+
 type Cursor = { index: number; bar: number };
 type Jump = (part: number, issue: Difference) => void;
 function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor; onMove: (next: Cursor) => void }) {
@@ -53,17 +62,35 @@ function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor;
   const setBar = (bar: number) => onMove({ index, bar });
   const line = all[index] ?? all[0]!;
   const profile = instrumentFor(project, line.id);
-  const measure = line.measures[bar]!;
+  const part = partFor(project.score, line.id);
   const offset = project.layouts.view === "written" ? profile.writtenOffset : 0;
-  const active = { ...measure };
+  // Desenhar só a coluna escolhida. A pauta impressa pode receber notas da
+  // outra mão, mas as vozes originais continuam intocadas na cópia.
+  const pair = part.staves?.length === 1 ? [part, part.staves[0]!] : [line];
+  const hands = printedHands(pair.map(s => ({
+    id: s.id, partId: part.id, lower: s.id !== part.id, instrument: profile, offset, measures: [s.measures[bar]!],
+  })));
+  const active = { ...hands.find(s => s.id === line.id)!.measures[0]! };
+  const breaks = new Set(project.layouts.breaks);
   for (let i = bar; i >= 0 && (!active.clef || !active.key); i--) {
     const preceding = line.measures[i]!;
     if (!active.clef && preceding.clef) active.clef = preceding.clef;
     if (!active.key && preceding.key) active.key = preceding.key;
+    if (breaks.has(project.score.parts[0]!.measures[i]!.id)) break;
   }
+  active.clef ??= line.id === part.id ? profile.clef ?? "treble" : "bass";
+  active.key = profile.percussion ? "C" : keyFor(active.key ?? "C", offset);
+  const signature = profile.percussion ? "Pauta de percussão" : "Armadura de " + keyName(active.key);
   const events = active.voices.flatMap(v => v.events);
-  const description = events.slice(0, 16).map(e =>
-    e.kind === "rest" ? "pausa" : displayPitch(e.midi, profile, project.layouts.view)).join(", ");
+  const description = events.filter(e => !isSpacer(e)).slice(0, 16).map(e => {
+    if (e.kind === "rest") return e.hidden ? "pausa oculta" : "pausa";
+    const sounds = [e.midi, ...(e.extra ?? [])].map(midi => {
+      if (profile.percussion) return profile.kit?.find(hit => hit.midi === midi)?.name ?? "Golpe MIDI " + midi;
+      const pitch = displayPitch(midi, profile, project.layouts.view);
+      return offset ? pitch + " (som real " + displayPitch(midi, profile, "concert") + ")" : pitch;
+    });
+    return sounds.join(" e ") + (e.chord ? ", cifra " + transposeChord(e.chord, offset) : "");
+  }).join(", ") || "Sem notas visíveis";
   const count = line.measures.length;
   const canDraw = events.length <= 64 && active.meter[0] <= 128;
   return <figure className="import-sample">
@@ -86,7 +113,7 @@ function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor;
       </div>
     </figcaption>
     {canDraw ? (
-      <div role="img" aria-label={profile.name + ", compasso " + (bar + 1) + ". " + description}>
+      <div role="img" aria-label={profile.name + ", compasso " + (bar + 1) + ". " + signature + ". " + description}>
         <div inert>
           <Staff measures={[active]} voice={0} selected={[]} cursor={null} offset={offset}
             instrument={profile} showTab={Boolean(profile.strings)} onPick={() => {}} />
