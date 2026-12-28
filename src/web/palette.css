@@ -348,10 +348,33 @@
   font-weight: 600;
 }
 .sm-palette .pa-description {
+  min-width:0;
+  overflow-wrap:anywhere;
   text-align: left;
   font-size: 14px;
   font-weight: 500;
 }
+.sm-palette .pa-scope {
+  display:block;
+  margin-top:3px;
+  color:#3b5a57;
+  font-size:12px;
+  font-weight:450;
+  line-height:1.35;
+}
+.sm-palette .pa-tool[aria-pressed=true] .pa-scope { color:inherit; }
+.sm-palette .pa-result .pa-tool { height:auto; min-width:0; padding-block:7px; }
+.sm-palette .pa-result kbd,.sm-palette .pa-detail kbd {
+  display:inline-block;
+  flex:none;
+  margin-inline-start:6px;
+  font:600 12px Inter,sans-serif;
+  border:1px solid currentColor;
+  padding:2px 4px;
+  border-radius:5px;
+  color:inherit;
+}
+.sm-palette .pa-result kbd { margin-inline-start:auto; }
 .sm-palette .pa-empty {
   margin: 0;
   padding: 20px 8px;

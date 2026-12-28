@@ -68,6 +68,8 @@ import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
 import { exercises } from "../core/exercises";
 import { selectRange } from "./input/selection";
+import { KeySettings } from "./input/KeySettings";
+import { loadKeys, originalKey, resolveKey, visibleKey } from "./input/shortcuts";
 import { EventInspector } from "./input/EventInspector";
 import { EntryTools, type EntryMode } from "./input/EntryTools";
 import { addWrittenPitch, suggestedPitch, writingKey } from "./input/writing";
@@ -253,6 +255,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [toast, setToast] = useState("");
   const timer = useRef(0);
   const [input, setInput] = useState(defaults);
+  const [keyConfig,setKeyConfig]=useState(loadKeys);
   const [entryMode,setEntryMode]=useState<EntryMode>("write");
   const [firstTouch,setFirstTouch]=useState<Position|null>(null);
   const extension=useRef<{anchor:Position;tip:Position}|null>(null);
@@ -646,7 +649,27 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       try {
-        const command=writingKey(e,input);
+        const id=resolveKey(keyConfig,e);
+        const base=id && originalKey(id);
+        if (id==="help") {
+          e.preventDefault();
+          open("help");
+          return;
+        }
+        // A figura escolhida pelo teclado afeta a próxima nota. Um clique na
+        // paleta também pode redimensionar a seleção. Conservar essa diferença.
+        if (id && !base) {
+          const action=byId.get(id);
+          if (action) {
+            e.preventDefault();
+            choose(action);
+          }
+          return;
+        }
+        const command=base ? writingKey({
+          key:base.replace(/^Shift\+/,""),shiftKey:base.startsWith("Shift+"),
+          ctrlKey:false,metaKey:false,altKey:false,repeat:false,isComposing:false,
+        },input) : k==="escape"?writingKey(e,input):undefined;
         if (command?.kind==="pitch") {
           if (command.chord) change(d=>addWrittenPitch(d,pos,command.letter,offset));
           else {setPitch(suggestedPitch(p,pos,command.letter,offset)); open("pitch");}
@@ -683,8 +706,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
                 delete ev.accidental;
               }
           });
-        } else if (k === "?") open("help");
-        else return;
+        } else return;
         e.preventDefault();
       } catch (err) {
         e.preventDefault();
@@ -947,7 +969,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       </header>
       <main className="workspace" ref={workspace} onScroll={onScroll} aria-label="Partitura">
         <div className="paper-area">
-          {!printing && <EntryTools mode={entryMode} input={input} started={!!firstTouch} size={pos.ids.length} setMode={mode} onRead={()=>open("events")}/>}
+          {!printing && <EntryTools mode={entryMode} input={input} started={!!firstTouch} size={pos.ids.length} setMode={mode} writeKey={visibleKey(keyConfig,"mode-note")} onRead={()=>open("events")}/>}
           {(p.score.parts.length>1 || inst.strings || inst.percussion || twoHands) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
             {p.score.parts.length>1 && <select aria-label="Vista da partitura" value={partId ?? ""} onChange={e=>{
               const id = e.target.value;
@@ -1024,6 +1046,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       {palette && (
         <Palette
           active={active}
+          keys={keyConfig}
           onCommand={(cmd) => choose(cmd)}
           onClose={() => {
             setSearch(0);
@@ -1037,6 +1060,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         <Palette
           secondary
           active={active}
+          keys={keyConfig}
           onCommand={(cmd) => choose(cmd)}
           onClose={() => setSecond(false)}
           searchRequest={0}
@@ -1240,6 +1264,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             print={()=>{open(null);window.setTimeout(()=>window.print(),100);}}/>}
           {panel === "help" && (
             <>
+              <KeySettings config={keyConfig} onChange={setKeyConfig}/>
               <p>
                 Toque numa pausa para inserir a duração ativa. Toque numa nota para selecioná-la. Arraste um
                 sinal até a pauta ou escolha uma aba e toque no símbolo.
@@ -1249,23 +1274,25 @@ export function App({ account, interrupted }: { account: Account | null; interru
                   ["Ctrl / ⌘ K", "Buscar símbolo"],
                   ["Alt + 1 a 8", "Abrir a aba pela posição"],
                   ["Alt + clique", "Adicionar ou remover favorito"],
-                  ["Esc / N", "Selecionar ou escrever"],
-                  ["1 – 7", "Da semibreve à semifusa"],
-                  ["R / .", "Alternar pausa ou ponto de aumento"],
-                  ["A – G", "Prévia de nota"],
-                  ["Shift + A – G", "Acrescentar altura ao acorde"],
+                  ["Esc", "Selecionar"],
+                  ...(visibleKey(keyConfig,"mode-note")?[[visibleKey(keyConfig,"mode-note")!, "Escrever"]]:[]),
+                  ...([["duration-4","Semínima"],["mode-rest","Alternar pausa"],["dots-1","Alternar ponto de aumento"]]
+                    .flatMap(([id,label])=>{
+                      const key=visibleKey(keyConfig,id!);
+                      return key?[[key,label!]]:[];
+                    })),
                   ["Shift + clique ou ← →", "Estender ou encurtar o trecho"],
                   ["Ctrl / ⌘ + clique", "Alternar um evento da seleção"],
                   ["← →", "Percorrer eventos"],
                   ["Enter", "Propriedades do evento selecionado na pauta"],
                   ["↑ ↓", "Semitom · Shift para oitava"],
-                  ["Shift + clique", "Seleção múltipla"],
+                  ["Shift + clique", "Marcar os extremos da seleção"],
                   ["Ctrl / ⌘ C, V", "Copiar e colar na pausa"],
                   ["Delete", "Apagar ou ocultar pausa"],
                   ["Ctrl / ⌘ Z", "Desfazer · Shift para refazer"],
                   ["Espaço", "Reproduzir, pausar ou continuar"],
                 ].map(([k, v]) => (
-                  <div key={k}>
+                  <div key={v}>
                     <dt>{k}</dt>
                     <dd>{v}</dd>
                   </div>

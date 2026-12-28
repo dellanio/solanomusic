@@ -31,10 +31,12 @@ import {
   type Category,
   type Command,
 } from "./catalog";
+import { commandScope, visibleKey, type KeyConfig } from "./input/shortcuts";
 import "./palette.css";
 
 type PaletteProps = {
   active: string[];
+  keys: KeyConfig;
   onCommand: (item: Command) => void;
   onClose: () => void;
   searchRequest: number;
@@ -327,6 +329,7 @@ const groups = new Map(
 
 export function Palette({
   active,
+  keys,
   onCommand,
   onClose,
   searchRequest,
@@ -454,6 +457,7 @@ export function Palette({
 
   function button(item: Command, detailed = false) {
     const title = toolLabel(item, rest);
+    const key=visibleKey(keys,item.id);
     const pressed = active.includes(item.id);
     return (
       <button
@@ -465,7 +469,8 @@ export function Palette({
         aria-label={title}
         data-command={item.id}
         data-kind={item.kind}
-        title={title}
+        title={key?title+" · "+key:title}
+        aria-keyshortcuts={key}
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = "copy";
           event.dataTransfer.setData("text/plain", item.id);
@@ -480,7 +485,11 @@ export function Palette({
         {item.kind === "clef" && ["alto", "tenor"].includes(item.value) && (
           <small aria-hidden="true">{item.value === "alto" ? 3 : 4}</small>
         )}
-        {detailed && <span className="pa-description">{title}</span>}
+        {detailed && <span className="pa-description">
+          {title}
+          <span className="pa-scope">{commandScope(item)}{item.aliases && " · "+item.aliases}</span>
+        </span>}
+        {detailed && key && <kbd>{key}</kbd>}
       </button>
     );
   }
@@ -684,6 +693,7 @@ export function Palette({
                   ? "Encaixar à direita"
                   : "Enter confirma · Esc cancela"
               : toolLabel(featured, rest)}
+            {!pos.pending && visibleKey(keys,featured.id) && <kbd>{visibleKey(keys,featured.id)}</kbd>}
           </span>
           {favoriteButton(featured)}
         </div>

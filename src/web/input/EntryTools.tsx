@@ -8,8 +8,8 @@ const figures:Record<number,string>={
   32:"Fusa",64:"Semifusa",128:"Quartifusa",
 };
 
-export function EntryTools({mode,input,started,size,setMode,onRead}:{
-  mode:EntryMode;input:Input;started:boolean;size:number;setMode:(mode:EntryMode)=>void;onRead:()=>void;
+export function EntryTools({mode,input,started,size,setMode,onRead,writeKey}:{
+  mode:EntryMode;input:Input;started:boolean;size:number;setMode:(mode:EntryMode)=>void;onRead:()=>void;writeKey:string|undefined;
 }) {
   const label=mode==="range"?(started?"Escolha o fim":"Escolha o início"):
     mode==="select"?(size===1?"1 item":size+" itens"):
@@ -20,7 +20,7 @@ export function EntryTools({mode,input,started,size,setMode,onRead}:{
         title="Selecionar · Esc" aria-keyshortcuts="Escape" onClick={()=>setMode("select")}>
         <MousePointer2 size={16}/>Selecionar</button>
       <button type="button" aria-label="Escrever" aria-pressed={mode==="write"}
-        title="Escrever · N" onClick={()=>setMode("write")}>
+        title={writeKey?"Escrever · "+writeKey:"Escrever"} aria-keyshortcuts={writeKey} onClick={()=>setMode("write")}>
         <PenLine size={16}/>Escrever</button>
       <button type="button" aria-label="Selecionar trecho" aria-pressed={mode==="range"}
         title="Toque no início e no fim do trecho" onClick={()=>setMode(mode==="range"?"select":"range")}>
