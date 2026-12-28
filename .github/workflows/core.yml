@@ -26,6 +26,12 @@ jobs:
           .venv/bin/python tools/documentacao/gerar.py --conferir
       - run: npm test
       - run: npm run typecheck
+        if: success() || failure()
+      - name: Verificar a grade mesmo com falha na suíte isolada
+        if: failure()
+        run: |
+          npx vite build
+          npx vitest run tests/web/ensemble.browser.test.ts
       - run: npm run build
       - run: npm run test:web
       - run: npm run test:layout
@@ -35,6 +41,13 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           npx --yes firebase-tools@15.40.0 emulators:exec --project demo-solano --only auth,firestore 'npm run test:emulators'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: solanomusic-provas
+          if-no-files-found: ignore
+          path: build/qa/
+          retention-days: 14
       - name: Conferir a árvore após os testes
         if: always()
         run: |
