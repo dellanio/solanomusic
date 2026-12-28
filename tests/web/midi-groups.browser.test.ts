@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { unzipSync } from "fflate";
 import type { Page } from "playwright-core";
 import { expect, test } from "vitest";
@@ -32,10 +32,16 @@ test("SM-53 · em 360 px a oferta exige escolha e baixa a mesma revisão em dois
   await consent.check();
   expect(await zip.isEnabled()).toBe(true);
   expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await panel.locator('[data-output="mix"]').evaluate(el=>el.scrollIntoView({ block:"center", behavior:"instant" }));
+  await check(page, "midi-em-zip-mistura");
+  await mkdir("build/qa", { recursive:true });
+  await consent.evaluate(el=>el.scrollIntoView({ block:"center", behavior:"instant" }));
   await check(page, "midi-em-zip");
+  await page.screenshot({ path:"build/qa/midi-em-zip-360.png", scale:"css" });
   const [download] = await Promise.all([page.waitForEvent("download"), zip.tap()]);
   expect(download.suggestedFilename()).toBe("Teste vozes · grade · r18.zip");
-  const bytes = new Uint8Array(await readFile(await download.path()));
+  await download.saveAs("build/qa/midi-grupos.zip");
+  const bytes = new Uint8Array(await readFile("build/qa/midi-grupos.zip"));
   const ids = p.score.parts.map(part => part.id);
   const entries = unzipSync(bytes);
   expect(Object.keys(entries)).toEqual(["01 de 02 - r18.mid","02 de 02 - r18.mid"]);
@@ -50,6 +56,9 @@ test("SM-53 · em 360 px a oferta exige escolha e baixa a mesma revisão em dois
 test("SM-53 · trocar de parte, percurso ou trecho revoga o ZIP e quinze canais usam MIDI comum", () => scene(async page => {
   await page.setViewportSize({ width:1440, height:940 });
   const { p, panel, recording, consent, zip } = await prepare(page);
+  await mkdir("build/qa", { recursive:true });
+  await consent.evaluate(el=>el.scrollIntoView({ block:"center", behavior:"instant" }));
+  await page.screenshot({ path:"build/qa/midi-em-zip-1440.png", scale:"css" });
   await consent.check();
   const select = panel.getByLabel("Escopo da exportação");
   await select.selectOption(p.score.parts[3]!.id);
