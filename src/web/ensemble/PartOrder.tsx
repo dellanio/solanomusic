@@ -50,10 +50,10 @@ export function PartOrder({p,id,onMove,onSelect}:Props) {
         </select>
       </label>
       <button type="button" disabled={!destination} aria-label="Subir parte" onClick={()=>stage(destination-1)}>
-        <ArrowUp size={18}/>
+        <ArrowUp size={18}/><span>Subir parte</span>
       </button>
       <button type="button" disabled={destination===parts.length-1} aria-label="Descer parte" onClick={()=>stage(destination+1)}>
-        <ArrowDown size={18}/>
+        <ArrowDown size={18}/><span>Descer parte</span>
       </button>
     </div>
     <details ref={details} onToggle={e=>{if (!e.currentTarget.open) reset(false);}}>
@@ -70,14 +70,14 @@ export function PartOrder({p,id,onMove,onSelect}:Props) {
             apply();
           }
         }}
-        onClick={()=>{if (changed) apply();else details.current?.querySelector<HTMLButtonElement>("[data-part-target]")?.focus();}}
+        onClick={()=>details.current?.querySelector<HTMLButtonElement>("[data-part-target][aria-pressed=true]")?.focus()}
         onDragStart={e=>{
           dragging.current=true;
           e.dataTransfer.effectAllowed="move";
           e.dataTransfer.setData("application/x-solano-part","move");
         }}
         onDragEnd={()=>{if (dragging.current) reset(false);}}>
-        <GripVertical size={18}/> Mover parte {index+1}
+        <GripVertical size={18}/> Mover parte ativa
       </button>
       <div className="part-targets" role="group" aria-label="Posições de destino">
         {parts.map((part,i)=><button key={part.id} type="button" data-part-target={i+1}

@@ -13,7 +13,7 @@
 .part-order [data-part-target] {
   min-height:44px;
   min-width:44px;
-  border:1px solid #9ebbb5;
+  border:1px solid #648980;
   border-radius:8px;
   background:#fff;
   color:#163c3c;
@@ -33,3 +33,11 @@
 }
 .part-order-review ol { margin:6px 0 0; padding-inline-start:28px; }
 .part-order .ensemble-actions button { min-height:44px; padding:8px 10px; }
+
+.part-order .ordered-players button span { display:none; }
+@media (max-width:480px) {
+  .part-order .ordered-players { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .part-order .ordered-players label { grid-column:1/-1; }
+  .part-order .ordered-players button { display:flex; align-items:center; justify-content:center; gap:6px; }
+  .part-order .ordered-players button span { display:inline; font-size:14px; }
+}
