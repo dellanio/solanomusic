@@ -56,6 +56,8 @@ export async function startLocal() {
       VITE_FIREBASE_AUTH_DOMAIN: "demo-solano.firebaseapp.com",
       VITE_FIREBASE_AUTH_EMULATOR_HOST: authHost,
       VITE_GOOGLE_DRIVE_CLIENT_ID: "cliente-de-controle",
+      VITE_GOOGLE_PICKER_API_KEY: "chave-do-ensaio",
+      VITE_GOOGLE_PICKER_APP_ID: "1234567890",
     };
     let isolated = false;
     await build({

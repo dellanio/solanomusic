@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import type { Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import { parseProject, readProject, writeProject } from "../../src/core/archive";
@@ -118,6 +118,66 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await revision(page, 1);
     return new URL(r.url()).pathname.split("/")[2]!;
   }
+
+  test("SM-29/56 pasta de destino, seletor acessível e reenvio da cópia confirmada", async () => {
+    const page = await (await newDevice()).open();
+    await login(page, randomUUID());
+    await create(page, "Roteiro de ensaio");
+    await button(page, "Minhas partituras").click();
+    await action(page, "Drive").click();
+    const connect = action(page, "Conectar Google Drive");
+    await connect.click();
+    await dialog(page).getByText(/Autorização do Drive cancelada/).waitFor();
+    await connect.click();
+    const destination = page.getByRole("group", { name: "Destino no Drive" });
+    const choose = action(page, "Escolher pasta");
+    await destination.getByText("Meu Drive", { exact: true }).waitFor({ timeout: 3500 });
+    await choose.click({ timeout: 3500 });
+    await button(page, "Controle ensaio").click();
+    await destination.getByText("Pasta de ensaio", { exact: true }).waitFor();
+    await expect.poll(() => choose.evaluate(el => el === document.activeElement)).toBe(true);
+    await choose.click();
+    await button(page, "Controle cancelar").click();
+    await destination.getByText("Pasta de ensaio", { exact: true }).waitFor();
+    await dialog(page).getByText("Roteiro de ensaio · r1.solano", { exact: true }).waitFor();
+    await mkdir("build/qa", { recursive: true });
+    async function screenshots(prefix: string) {
+      for (const width of [1440, 360]) {
+        await page.setViewportSize({ width, height: width === 360 ? 800 : 900 });
+        await destination.scrollIntoViewIfNeeded();
+        await destination.getByText(/herdar.*permissões/i).waitFor();
+        expect(await dialog(page).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        expect(await destination.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        await page.screenshot({ path: "build/qa/" + prefix + "-" + width + ".png", animations: "disabled" });
+      }
+    }
+    await screenshots("pasta-drive");
+    const save = action(page, "Salvar cópia no Drive");
+    await save.click();
+    await dialog(page).getByText(/autorização do Drive expirou/i).waitFor();
+    await connect.click();
+    await save.click();
+    await dialog(page).getByText(/Cópia confirmada no Drive/).waitFor();
+    await action(page, "Fechar").click();
+    await button(page, "Exportar").click();
+    await action(page, "Google Drive").click();
+    await destination.getByText("Pasta de ensaio", { exact: true }).waitFor();
+    await choose.click();
+    await button(page, "Controle estudo").click();
+    await destination.getByText("Pasta de estudo", { exact: true }).waitFor();
+    await screenshots("pasta-exportar");
+    await action(page, "Salvar MIDI no Drive").click();
+    await button(page, "Exportar").click();
+    await dialog(page).getByText("Salvo no Drive · r1", { exact: true }).waitFor();
+    const data = await page.evaluate(() => window.driveTest);
+    expect(data.parents).toEqual({ "local-1": ["ensaio"], "local-2": ["estudo"] });
+    expect(data.names["local-1"]).toBe("Roteiro de ensaio · r1.solano");
+    expect(data.names["local-2"]).toMatch(/r1\.mid$/);
+    expect(data.actions.filter(item => item.startsWith("envio "))).toHaveLength(2);
+    await action(page, "Google Drive").click();
+    await action(page, "Usar Meu Drive").click();
+    await destination.getByText("Meu Drive", { exact: true }).waitFor();
+  }, 70000);
 
   test("I01 e I04 recusam o Drive, salvam, baixam e confirmam o envio interrompido sem duplicação", async () => {
     const owner = randomUUID();
