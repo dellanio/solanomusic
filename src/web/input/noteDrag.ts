@@ -45,7 +45,7 @@ export function dragNote(
   const head=area?.heads.find(h=>h.event.id===id);
   if (!area || !head || head.event.kind!=="note" || head.event.extra?.length ||
       head.event.crossStaff || head.event.hit || area.clef==="percussion") return;
-  const host=down.currentTarget;
+  const host:HTMLDivElement=down.currentTarget;
   const pointer=down.pointerId;
   const initial=svg.getScreenCTM();
   if(!initial) return;
