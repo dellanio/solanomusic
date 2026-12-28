@@ -1195,11 +1195,11 @@ export function App({ account, interrupted }: { account: Account | null; interru
           {announcement}
         </span>
         <button type="button" className="position" aria-label="Ir para compasso e tempo" aria-describedby="score-position"
-          title={(player.paused?announcement+" ":"")+"Ir para compasso e tempo · Ctrl+G"}
+          title={(player.paused||point.v.name?announcement+" ":"")+"Ir para compasso e tempo · Ctrl+G"}
           aria-keyshortcuts="Control+g Meta+g" onClick={()=>open("position")}>
           <span>{player.paused && <Pause size={12} fill="currentColor" aria-hidden="true"/>}Compasso {shown.number}</span>
           <span>Tempo {shown.beat}</span>
-          <span>{shown.voice}</span>
+          <span className="position-voice">{shown.voice}</span>
           {!paused && pos.ids.length > 1 && <span>{pos.ids.length} itens</span>}
         </button>
         <div className="zoom">
