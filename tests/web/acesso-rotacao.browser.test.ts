@@ -39,10 +39,18 @@ async function size(control:Locator) {
 test("SM-57 · abrir e girar conserva o cursor, o anúncio, o transporte e os alvos de toque",()=>scene(async page=>{
   await mkdir("build/qa",{recursive:true});
   const measurements=[];
-  for (const [width,height] of [[360,800],[800,360],[640,360],[720,540],[768,1024],[1024,768],[1440,1080]] as const) {
+  for (const [width,height] of [[360,800],[800,360],[568,320],[640,360],[720,540],[768,1024],[1024,768],[1440,1080]] as const) {
     await page.setViewportSize({width,height});
     await settle(page);
     const geometry=await cursor(page);
+    if (width===360) {
+      const toggle=button(page,"Altura escrita");
+      const inView=await toggle.evaluate(el=>{
+        const box=el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+      });
+      expect.soft(inView,"O primeiro ajuste de posição deve preservar o controle da altura").toBe(true);
+    }
     expect.soft(geometry.visible,"Cursor em "+width+" × "+height).toBe(true);
     expect.soft(geometry.overflow,"Rolagem da janela em "+width).toBe(0);
     expect.soft(await page.getByRole("status").filter({hasText:/Clarinete.*Compasso 2.*Tempo 3.*Voz 1/i}).count(),
@@ -84,6 +92,7 @@ for (const [width,height] of [[360,800],[800,360],[768,1024],[1024,768]] as cons
     await tap(accent);
     expect(await accent.getAttribute("aria-pressed")).toBe("true");
     expect(await button(page,"Desfazer").isVisible()).toBe(true);
+    if (width===800) await check(page,"paisagem-paleta");
     await tap(button(page,"Desfazer"));
     expect(await accent.getAttribute("aria-pressed")).toBe("false");
 
@@ -100,6 +109,7 @@ for (const [width,height] of [[360,800],[800,360],[768,1024],[1024,768]] as cons
     const instrument=form.getByRole("combobox",{name:"Instrumento"});
     expect(await size(instrument)).toBeGreaterThanOrEqual(44);
     await instrument.selectOption("duet");
+    if (width===800) await check(page,"paisagem-criar");
     await tap(button(page,"Criar partitura"));
     await form.waitFor({state:"hidden"});
     const clarinet=page.getByRole("button",{name:/Selecionar Clarinete/}).first();
@@ -110,6 +120,7 @@ for (const [width,height] of [[360,800],[800,360],[768,1024],[1024,768]] as cons
     const solo=panel.getByRole("checkbox",{name:"Solo 2"});
     await tap(solo.locator("xpath=ancestor::label[1]"));
     expect(await solo.isChecked()).toBe(true);
+    if (width===800) await check(page,"paisagem-mixagem");
     await tap(button(page,"Confirmar"));
     await panel.waitFor({state:"hidden"});
 
@@ -125,6 +136,7 @@ for (const [width,height] of [[360,800],[800,360],[768,1024],[1024,768]] as cons
     expect(await size(grid)).toBeGreaterThanOrEqual(44);
     await grid.selectOption("12");
     await review.getByText(/Nenhum ataque ou fim/).waitFor();
+    if (width===800) await check(page,"paisagem-importar");
     await tap(button(page,"Abrir cópia"));
     await review.waitFor({state:"hidden"});
     expect((await current(page)).score.parts[0]!.measures[0]!.voices[0]!.events[0]).toMatchObject({duration:[1,12]});
@@ -161,3 +173,29 @@ test("SM-57 · o teclado alcança os comandos em paisagem e volta ao acionador",
   await dialog(page,"Exportar").waitFor({state:"hidden"});
   await focus(exporting,"Retorno da exportação");
 }),40000);
+
+// As ferramentas ativas recebem o foco por dentro do retângulo colorido.
+// Calcular o contraste a partir das cores efetivamente usadas no navegador.
+test("SM-57 · o contorno de foco se destaca da ferramenta ativa",()=>scene(async page=>{
+  const control=button(page,"Semínima");
+  await tab(page,control);
+  expect(await control.getAttribute("aria-pressed")).toBe("true");
+  const contrast=await control.evaluate(el=>{
+    function luminance(rgb:string) {
+      const [r,g,b]=rgb.match(/\d+/g)!.map(s=>{
+        const c=Number(s)/255;
+        return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4;
+      });
+      return 0.2126*r!+0.7152*g!+0.0722*b!;
+    }
+    const style=getComputedStyle(el);
+    const surface=luminance(style.backgroundColor);
+    const edge=luminance(style.outlineColor);
+    const ink=luminance(style.color);
+    const ratio=(a:number,b:number)=>(Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+    return {outline:ratio(surface,edge),ink:ratio(surface,ink),width:parseFloat(style.outlineWidth)};
+  });
+  expect(contrast.width).toBeGreaterThanOrEqual(2);
+  expect(contrast.outline).toBeGreaterThanOrEqual(3);
+  expect(contrast.ink).toBeGreaterThanOrEqual(4.5);
+}),25000);
