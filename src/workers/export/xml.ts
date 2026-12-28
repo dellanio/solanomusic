@@ -1,8 +1,8 @@
 import { strToU8, zipSync } from "fflate";
 import { parseProject, type Project } from "../../core/archive";
-import type { Measure, MusicEvent } from "../../core/model";
+import { staffs, type Measure, type MusicEvent } from "../../core/model";
 import { transposeChord } from "../../core/harmony";
-import type { Fraction } from "../../core/time";
+import { compare, type Fraction } from "../../core/time";
 import { endingSpans, type EndingSpan } from "../../core/play/route";
 import { quarter, quarterRate, tempoUnits } from "../../core/play/tempo";
 import { navigation } from "../import/xml-form";
@@ -402,7 +402,41 @@ function metronome(bpm: number, unit: Fraction) {
     wrap("per-minute", bpm)), 1, 1, '<sound tempo="' + quarterRate(bpm, unit) + '"/>');
 }
 
-function writePart(project: Project, partIndex: number, output: OutputPart, alert: Warn, spans: Map<number, EndingSpan>) {
+type TempoPoint = { speed: number; unit: Fraction; restore: boolean };
+
+/** O andamento pertence à coluna da grade. Um instrumento pode receber
+ * o destino de uma curva cuja unidade foi escrita em outra parte. */
+function tempoPlan(project: Project, alert: Warn): TempoPoint[] {
+  const rows = staffs(project.score);
+  const starts = new Set(project.layouts.breaks);
+  let speed = project.layouts.bpm ?? 96;
+  let unit: Fraction = project.layouts.tempoUnit ?? quarter;
+  return rows[0]!.measures.map((primary, i) => {
+    const bars = rows.map(row => row.measures[i]!);
+    const mark = bars.find(bar => bar.bpm !== undefined);
+    const final = bars.find(bar => bar.tempoTo !== undefined)?.tempoTo;
+    const reset = !i || starts.has(primary.id);
+    if (reset) {
+      speed = project.layouts.bpm ?? 96;
+      unit = project.layouts.tempoUnit ?? quarter;
+    }
+    if (mark?.bpm) {
+      speed = mark.bpm;
+      unit = mark.tempoUnit ?? quarter;
+    }
+    if (bars.some(bar => (bar.bpm && (bar.bpm !== speed || compare(bar.tempoUnit ?? quarter, unit))) ||
+        (bar.tempoTo && bar.tempoTo !== final))) {
+      alert("c. " + (i + 1) + " — Andamentos conflitantes na grade. Confira o valor inicial e o final da curva.");
+    }
+    const restore = reset && !mark && (i > 0 || project.layouts.bpm !== undefined);
+    const point = { speed, unit, restore };
+    if (final) speed = final;
+    return point;
+  });
+}
+
+function writePart(project: Project, partIndex: number, output: OutputPart, alert: Warn,
+    spans: Map<number, EndingSpan>, plan: TempoPoint[]) {
   const part = project.score.parts[partIndex]!;
   const staves = [part, ...(part.staves ?? [])];
   // O MusicXML recomenda que as marcas de impressão da grade ocorram
@@ -414,8 +448,6 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
   const breaks = new Set(project.layouts.breaks);
   const keys = staves.map(() => keyFor("C", output.profile.percussion ? 0 : output.profile.writtenOffset));
   let printed = 0;
-  let speed = project.layouts.bpm ?? 96;
-  let unit: Fraction = project.layouts.tempoUnit ?? quarter;
   const words = new Map<number, boolean[]>();
   const named = new Set<number>();
   let xml = "";
@@ -439,11 +471,8 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
     body += attributes(bars, !i, divisions, profile, warn);
     const local = bars.find(bar => bar.bpm !== undefined);
     const target = bars.find(bar => bar.tempoTo !== undefined)?.tempoTo;
-    if (local?.bpm) {
-      speed = local.bpm;
-      unit = local.tempoUnit ?? quarter;
-    }
-    const bpm = local?.bpm ?? (!partIndex && !i ? project.layouts.bpm : undefined);
+    const { speed, unit, restore } = plan[i]!;
+    const bpm = local?.bpm ?? (!partIndex && restore ? speed : undefined);
     if (bpm || target) body += metronome(speed, unit);
     let finalTempo = "";
     if (target) {
@@ -454,7 +483,6 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
       body += direction(wrap("words", label), 1, 1).replace("<direction>", '<direction id="' + key + '-start">');
       finalTempo = metronome(target, unit).replace("<direction>", '<direction id="' + key + '-end">');
       warn(gradualPlayback);
-      speed = target;
     }
     for (const [s, bar] of bars.entries()) {
       if (bar.voices.length > 4) invalid("Mais de quatro vozes por pauta.");
@@ -516,6 +544,7 @@ export function writeXml(input: Project, target: XmlFormat = "musicxml"): Export
   const project = parseProject(input);
   const messages = warnings();
   const spans = endingSpans(project.score, project.layouts.breaks);
+  const plan = tempoPlan(project, messages.add);
   const profiles = new Map(project.instruments.map(p => [p.id, p]));
   let body = "";
   let headers = "";
@@ -523,7 +552,7 @@ export function writeXml(input: Project, target: XmlFormat = "musicxml"): Export
     const output: OutputPart = {
       partId: "P" + (index + 1), profile: profiles.get(part.instrumentId)!, devices: new Map(), crossing: 0, chords: 0,
     };
-    body += writePart(project, index, output, messages.add, spans);
+    body += writePart(project, index, output, messages.add, spans, plan);
     headers += describe(output);
     if (body.length + headers.length > maxXmlBytes) over();
   }

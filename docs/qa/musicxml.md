@@ -151,3 +151,17 @@ O controle de conjunto traz C/G em som real para os dois sopros. A [cifra em Mus
 Na [primeira prova de cifras](https://github.com/dellanio/solanomusic/actions/runs/52265274354/job/161628657531), o leitor mostrou C/G nas duas partes. A [nova leitura](https://github.com/dellanio/solanomusic/actions/runs/52265984509/job/161631008071) mostrou D/A no clarinete em Si♭ e A/E no sax alto em Mi♭. O piano manteve C. Os sete ataques do conjunto permaneceram iguais. O campo `chords` registra os textos encontrados no MEI pelo leitor em cada formato.
 
 Quando o intervalo por si só deixa ambígua a grafia original, o atributo `id` de `harmony` guarda uma referência à raiz e ao baixo. Por exemplo, Eb/Bb na parte em Si♭ vira F/C. A transposição inversa também permitiria D#/A#. Ao reabrir, o editor só recupera a referência se ela ainda produzir a cifra escrita no arquivo. Uma mudança feita em outro editor tem prioridade. Se esse editor remover o identificador, confira a grafia enarmônica.
+
+## Diagnósticos na reabertura
+
+Na [leitura inicial](https://github.com/dellanio/solanomusic/actions/runs/52269246187/job/161641826994), a conferência acusou falta de aviso no violão, no diagrama e na variação gradual. Na [nova passagem em XML e MXL](https://github.com/dellanio/solanomusic/actions/runs/52271121259/job/161648130944), os onze controles passaram com as três diferenças previstas. O roteiro exige que a escrita e a reabertura indiquem a parte e o compasso. O campo `SM_XML REVISAR` registra o efeito no Verovio 6.5.0 mesmo quando a cópia editável preserva o som.
+
+- Para conferir o violão, compare a altura real da corda solta mais o capotraste e a casa com a altura MIDI da nota. Se elas divergirem, a cópia mantém o som da nota. O aviso indica as duas alturas e a posição descartada. Se o leitor externo aplicar a transposição novamente ou ignorar o capotraste, compare com o MIDI gerado pelo SolanoMusic.
+- Para conferir uma variação gradual, compare o metrônomo inicial, a unidade e o destino. A curva usa o andamento da grade, inclusive quando outra parte traz a indicação anterior. A folha corrida reapresenta o andamento inicial no começo de cada exercício. A pausa de um segundo exige execução no SolanoMusic, áudio ou MIDI.
+- A indicação `rit.` ou `accel.` fica como texto se outro programa apagar as referências do par de metrônomos. Isso também acontece quando o sentido da variação diverge do valor final. Confira o andamento antes de ouvir a cópia.
+
+### Conferir o texto cantado
+
+O campo `SM_XML ESTROFES` lista as sílabas extraídas do MEI. Confira a posição de cada sílaba na palavra, o número da estrofe e o idioma. No controle com quintina, a elisão liga duas sílabas em português do Brasil e o segundo verso começa em francês. Nos dois controles vocais, o leitor indica o melisma de “Luz”.
+
+A leitura considera o [idioma padrão da letra](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/lyric-language/) e prioriza o idioma indicado diretamente no texto. Cada voz do compasso admite um idioma por estrofe. Se houver dois na mesma estrofe, confira o aviso e a primeira indicação preservada. Estrofes com identificação textual recebem posição numérica fixa na voz, mesmo quando só uma delas aparece na nota. Rótulos, letras ocultas e quebras de linha ou parágrafo exigem revisão. O aviso de melisma identifica a estrofe cuja [extensão](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/extend/) ficou incompleta, inclusive entre compassos.
