@@ -128,7 +128,7 @@ test("SM-38 · impede editar o perfil errado, retirar uma técnica usada ou sobr
   expect(()=>saveKit(p,part.id,edit({...revised,input:42}),true)).toThrow(/entrada/i);
   expect(()=>saveKit(p,part.id,edit({...revised,head:"X"}),true)).toThrow(/cabeça/i);
   expect(()=>saveKit(p,part.id,edit({...revised,midi:42}),true)).toThrow(/som|saída/i);
-  for (const fields of [{name:" "},{midi:128},{input:-1},{voice:5},{line:6}]) {
+  for (const fields of [{name:" "},{midi:128},{input:-1},{voice:9},{line:6}]) {
     expect(()=>saveKit(p,part.id,edit({...revised,...fields}),true)).toThrow();
   }
   expect(p).toEqual(before);
