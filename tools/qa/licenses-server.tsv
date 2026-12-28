@@ -120,7 +120,6 @@ node_modules/@opentelemetry/web-common/node_modules/@opentelemetry/resources	3.1
 node_modules/@opentelemetry/web-common/node_modules/@opentelemetry/sdk-logs	3.1.1	Apache-2.0	não
 node_modules/@opentelemetry/web-common/node_modules/@opentelemetry/sdk-trace	3.1.1	Apache-2.0	não
 node_modules/@oxc-project/types	0.139.0	MIT	não
-node_modules/@pdf-lib/fontkit	1.1.1	MIT	não
 node_modules/@pdf-lib/standard-fonts	1.0.0	MIT	não
 node_modules/@pdf-lib/upng	1.0.1	MIT	não
 node_modules/@protobufjs/aspromise	1.1.2	BSD-3-Clause	não

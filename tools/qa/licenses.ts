@@ -30,6 +30,8 @@ export function reviewModule(id: string) {
     const packages = path.slice(offset + "node_modules/".length).split("/node_modules/");
     const name = packages.map(p => p.split("/").slice(0, p.startsWith("@") ? 2 : 1).join("/"))
       .join("/node_modules/");
+    if (name === "@pdf-lib/fontkit")
+      throw new Error("O analisador de fontes é exclusivo do desenvolvimento. Retire-o da distribuição.");
     if (!Object.hasOwn(approved, name)) throw new Error("Pacote sem licença no inventário: " + name);
   }
   if (/\.(?:otf|ttf|ttc|eot|woff2?|sf[23z]|midi?|mxl|musicxml|wav|ogg|opus|mp3|m4a|aac|aiff?|flac)$/i.test(path) &&
@@ -77,14 +79,14 @@ export function notices() {
         !recorded.integrity || locked.integrity !== recorded.integrity) {
       throw new Error("O pacote diverge do inventário conferido: " + entry);
     }
+    // Manter a conferência histórica da ferramenta de desenvolvimento.
+    if (entry === "@pdf-lib/fontkit") continue;
     const label = info.name + "@" + info.version;
     credits.push(label + " · " + info.license);
     const files = readdirSync(path).filter(file =>
       /^(?:licen[cs]e|copying|notice|copyrightnotice)(?:\..+)?$/i.test(file)).sort();
     if (entry === "firebase" || entry.startsWith("@firebase/")) {
       add(label + " · Firebase JS SDK · Copyright 2017, 2019 Google LLC", read(join(directory, "firebase.txt")));
-    } else if (entry === "@pdf-lib/fontkit") {
-      add(label, read(join(directory, "fontkit.txt")));
     } else if (entry === "saxes") {
       add(label, read(join(directory, "saxes-6.0.0.txt")));
     } else if (!files.some(file => /^licen[cs]e/i.test(file))) {

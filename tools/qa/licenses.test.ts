@@ -57,7 +57,7 @@ test("editor e impressão incluem o mesmo inventário, inclusive nos workers", (
 
 test("nenhuma versão embarcada fica sem crédito, inclusive as duas versões de tslib", () => {
   const text = audit.notices();
-  for (const entry of packages) {
+  for (const entry of packages.filter(name => name !== "@pdf-lib/fontkit")) {
     const p = JSON.parse(readFileSync(join("node_modules", entry, "package.json"), "utf8"));
     expect(text, entry).toContain(p.name + "@" + p.version);
   }
@@ -66,7 +66,8 @@ test("nenhuma versão embarcada fica sem crédito, inclusive as duas versões de
       "Bravura", "Lora Project Authors", "Inter Project Authors", "Apache License",
       "Feather", "Alex Zhukov", "npm run build"]) expect(text).toContain(source);
   expect(text).not.toContain("firebase-admin@");
-  for (const file of ["saxes-6.0.0.txt", "firebase.txt", "fontkit.txt", "LGPL-3.0.txt"]) {
+  expect(text).not.toContain(readFileSync("tools/qa/licenses/fontkit.txt", "utf8").trim());
+  for (const file of ["saxes-6.0.0.txt", "firebase.txt", "LGPL-3.0.txt"]) {
     expect(text).toContain(readFileSync("tools/qa/licenses/" + file, "utf8").trim());
   }
   expect(text).toContain("This notice may not be removed");
@@ -77,7 +78,7 @@ test("nenhuma versão embarcada fica sem crédito, inclusive as duas versões de
 
 test("um módulo fora do inventário ou ativo musical sem ficha impede a distribuição", () => {
   for (const id of ["src/web/App.tsx", "\0vite/preload-helper.js", "src/press/main.ts",
-      "/app/node_modules/@pdf-lib/fontkit/dist/fontkit.es.js", "/app/node_modules/pdf-lib/node_modules/tslib/tslib.js",
+      "/app/node_modules/pdf-lib/node_modules/tslib/tslib.js",
       "C:\\src\\node_modules\\vexflow\\build\\esm\\src\\fonts\\bravura.js?raw",
       "/app/tools/documentacao/fontes/inter/Inter_400Regular.ttf?inline"]) {
     expect(() => audit.reviewModule(id)).not.toThrow();

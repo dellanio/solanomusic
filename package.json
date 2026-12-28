@@ -5,7 +5,6 @@
     "@breezystack/lamejs": "1.2.7",
     "@fontsource-variable/inter": "6.0.1",
     "@fontsource/lora": "6.0.1",
-    "@pdf-lib/fontkit": "1.1.1",
     "fflate": "0.8.3",
     "firebase": "13.5.1",
     "firebase-admin": "14.7.0",
@@ -20,6 +19,7 @@
     "zod": "3.25.76"
   },
   "devDependencies": {
+    "@pdf-lib/fontkit": "1.1.1",
     "@types/node": "22.20.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
