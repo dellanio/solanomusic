@@ -37,6 +37,9 @@ export function localDrive() {
             options.callback({ error: "access_denied" });
             return;
           }
+          // A entrada no Auth local usa o fetch nativo. Só habilitar a resposta
+          // de controle ao receber a autorização específica para o Drive.
+          window.fetch = interceptDrive;
           options.callback({ access_token: "local-" + audit.scopes.length, expires_in: 300, scope: options.scope });
         },
       };
@@ -47,9 +50,10 @@ export function localDrive() {
   let pending: Copy | undefined;
   const files = new Map<string, Copy>();
   const nativeFetch = window.fetch.bind(window);
-  window.fetch = async (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : String(input), location.href);
-    if (url.origin !== "https://www.googleapis.com") return nativeFetch(input, init);
+  const interceptDrive: typeof fetch = async (input, init) => {
+    const address = input instanceof Request ? input.url : String(input);
+    if (!address.startsWith("https://www.googleapis.com/")) return nativeFetch(input, init);
+    const url = new URL(address);
     const request = new Request(input, init);
     if (request.headers.get("Authorization") !== "Bearer local-" + audit.scopes.length)
       return new Response(null, { status: 401 });
