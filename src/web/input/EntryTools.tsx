@@ -1,19 +1,16 @@
 import { ListMusic, MousePointer2, PenLine, ScanLine } from "lucide-react";
+import { byId } from "../catalog";
 import type { Input } from "../edit";
 import "./entry.css";
 
 export type EntryMode="select"|"write"|"range";
-const figures:Record<number,string>={
-  1:"Semibreve",2:"Mínima",4:"Semínima",8:"Colcheia",16:"Semicolcheia",
-  32:"Fusa",64:"Semifusa",128:"Quartifusa",
-};
 
 export function EntryTools({mode,input,started,size,setMode,onRead,writeKey}:{
   mode:EntryMode;input:Input;started:boolean;size:number;setMode:(mode:EntryMode)=>void;onRead:()=>void;writeKey:string|undefined;
 }) {
   const label=mode==="range"?(started?"Escolha o fim":"Escolha o início"):
     mode==="select"?(size===1?"1 item":size+" itens"):
-    (input.rest?"Pausa · ":"")+(figures[input.unit]??"1/"+input.unit)+".".repeat(input.dots);
+    (input.rest?"Pausa · ":"")+(byId.get("duration-"+input.unit)?.label??"1/"+input.unit)+".".repeat(input.dots);
   return <div className="entry-tools" role="group" aria-label="Modo de edição">
     <div>
       <button type="button" aria-label="Selecionar" aria-pressed={mode==="select"}
