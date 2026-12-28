@@ -40,9 +40,51 @@ Na [verificação dos quatro arquivos de teste](https://github.com/dellanio/sola
 | [SM-38 e M09](../../tests/core/instruments/kit.test.ts) | Na mesma linha, a cabeça X ativa o chimbal fechado (42) e CX ativa o aberto (46). O mapa pessoal sobrevive à reabertura. Os 18 mapas P0 têm 58 técnicas no total. |
 | [Variantes](../../tests/core/instruments/variants.test.ts) | Conferir intervalos de escrita, avisos de extensão, nomes alternativos, ordens duplas, capotraste em acordes e remapeamento da entrada sem mudar o som de saída. |
 
-## Alcance da prova
+## Edição, tela, PDF e MIDI dos 66 perfis P0
 
-O roteiro segue as seções **Letra, cifras e notação instrumental**, **Como oferecer qualquer instrumento** e **O que muda ao trocar de tonalidade** da [especificação editável](../../tools/documentacao/conteudo.txt). As provas deste diretório verificam o núcleo. Para aprovar o fluxo de ponta a ponta, confira também os seguintes comportamentos na integração.
+Em 28 de dezembro de 2026, a [prova final](https://github.com/dellanio/solanomusic/actions/runs/52245769684/job/161565365704) confirmou os 66 casos nos cinco controles. As colunas dos arquivos TSV identificam o perfil, as quatro alturas ou chaves de golpe, o resultado por operação e o estado da revisão musical. O resultado abaixo corresponde ao trabalho específico de perfis em cada execução.
+
+| Execução e medição | Edição e reabertura | Tela | PDF escrito | PDF real | MIDI |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Antes do ajuste](medicoes/perfis-52243667537/perfis-p0.tsv) · `d853b1b` | 66 | 66 | 55 | 55 | 66 |
+| [Após o ajuste](https://github.com/dellanio/solanomusic/actions/runs/52245563882/job/161564707783) · `b3b2618` | 66 | 66 | 66 | 66 | 66 |
+| [Com leitura dos pixels da tela](medicoes/perfis-52245769684/perfis-p0.tsv) · `38a0a79` | 66 | 66 | 66 | 66 | 66 |
+
+### Por que onze PDFs de cada vista falharam na primeira leitura
+
+Em oboé, clarinete, fagote, saxofones soprano, alto e tenor, trompete, trompa, trombone, eufônio e tuba, a [primeira medição](https://github.com/dellanio/solanomusic/actions/runs/52243667537/job/161558693025) encontrou o contorno da cabeça entre 2,28 e 3,51 pontos à direita do centro calculado. A posição vertical coincidia. O agrupamento SVG da cabeça incluía o acidente à esquerda. Medir o grupo inteiro deslocava o centro usado pela seleção e pela TAB.
+
+A [prova comparativa](../../tests/web/anchor-head.browser.test.ts) usa um sustenido, uma repetição sem sinal, um bequadro e outro sustenido. Antes da correção, o [teste no navegador](https://github.com/dellanio/solanomusic/actions/runs/52245109587/job/161563257105) mediu desvios de −6,48 e −4,86 unidades SVG com os sinais. O desvio sem sinal foi inferior a 0,001. Em [engraveSvg.ts](../../src/web/engraveSvg.ts), o cálculo passou a medir o glifo da cabeça, com o grupo como alternativa quando o glifo está ausente. Na [nova comparação](https://github.com/dellanio/solanomusic/actions/runs/52245769684/job/161565365514), os quatro centros de seleção e TAB ficaram a menos de 0,001 unidade das cabeças. Os limites do leitor de PDF permanecem em 1,5 ponto na horizontal e 1,2 na vertical.
+
+### Dados verificados
+
+- O [teste do editor](../../tests/qa/perfis.browser.test.ts) lê as fichas abaixo e compara nomes e IDs com o catálogo P0. Confere clave, linhas, pauta dupla, intervalos cromático e diatônico, extensões, programa melódico ou percussão. Testa a classificação dos extremos e das duas alturas imediatamente externas.
+- Cada obra sintética tem um compasso e quatro semínimas, na ordem grave absoluto, grave sugerido, agudo sugerido e agudo absoluto. Extremos coincidentes se repetem. Para a percussão sem altura definida são as chaves extremas do mapa. O teste usa o comando de edição, verifica a imutabilidade do estado anterior e confere a revisão 4 após gravar e reabrir os bytes do arquivo `.solano`. Na pauta dupla, os dois primeiros ataques ficam na pauta inferior. Na TAB, cada posição deve produzir a altura original.
+- Para cada vista, o Chrome sem rede abre a obra e o serviço de impressão gera a parte. O teste confere identificação, quantidade de pautas, posição diatônica calculada a partir da altura e da clave, ou linha do golpe, e casas de TAB na tela e na prova. Na rodada final, o [leitor independente](../../tests/qa/perfis.py) procura tinta nas duas metades de cada cabeça nas 132 capturas de 1440 × 1080, excluindo a faixa central da linha da pauta.
+- O PyMuPDF abre os 132 PDFs A4, confere página única, título, instrumento, indicação de som real e ausência de imagens raster. Para cada cabeça, procura contorno preenchido na posição prevista e pelo menos oito amostras escuras na rasterização ampliada.
+- O MIDI deve permanecer idêntico em bytes ao alternar a vista. O Mido lê 66 arquivos de formato 1, confere regência e faixa da parte, nome, programa melódico ou canal 10, quatro ataques nas chaves e tempos esperados, liberações e duração total.
+
+### Limites e revisão musical
+
+A comparação usa as extensões propostas nas fichas e uma obra em Dó maior de concerto. Ainda é preciso validar com músicos a extensão, as variantes regionais, a escrita nas demais tonalidades, a praticabilidade das digitações, todas as técnicas de percussão e o timbre por escuta. A leitura das cabeças identifica presença e posição. A legibilidade, a grafia completa dos acidentes, a qualidade da impressão e a interação manual nos dispositivos exigem revisão própria. A prova cobre o comando de edição e a renderização em navegador, sem simular todas as entradas por toque, teclado ou instrumento externo. Os 128 candidatos P1 ficam fora dessa medição. Todas as fichas mantêm a revisão musical pendente.
+
+### Como repetir
+
+Na raiz do repositório, com Node.js 24, Python 3 e Chrome disponível, use os mesmos comandos do ensaio. Se o executável estiver em outro local, defina `CHROME_PATH`. A última etapa escreve `build/qa/perfis-p0.tsv`.
+
+```sh
+npm ci --ignore-scripts --no-fund --no-audit
+python3 -m venv .venv
+.venv/bin/python -m pip install pymupdf==1.26.6 mido==1.3.3
+npm run build
+npx vitest run tests/web/anchor-head.browser.test.ts
+npx vitest run tests/qa/perfis.browser.test.ts
+.venv/bin/python tests/qa/perfis.py
+```
+
+## Conferências complementares
+
+O roteiro segue as seções **Letra, cifras e notação instrumental**, **Como oferecer qualquer instrumento** e **O que muda ao trocar de tonalidade** da [especificação editável](../../tools/documentacao/conteudo.txt). Para aprovar o fluxo de ponta a ponta, confira também os seguintes comportamentos na integração.
 
 - Na criação e na troca de instrumentos, permitir o cadastro de uma variante pessoal, salvar a cópia e manter o original. Verificar o aviso de extensão antes de confirmar.
 - Em um instrumento transpositor, conferir armadura, nota e cifra nas vistas escrita e real, inclusive na impressão. Uma troca de vista precisa manter o MIDI real.
