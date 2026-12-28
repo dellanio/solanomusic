@@ -101,11 +101,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 07 08
 
 - **Aceite** — Clicar no tempo 3 a 100% e 200%, antes e depois de repaginar. As quatro tentativas retornam o mesmo compasso, voz e instante 1/2.
-- **Testes** — tests/web/range.browser, editor.browser, reading.browser e tests/layout/probe
-- **Resultado** — Seleção de cabeça na segunda voz, instante musical após redistribuição, intervalo por Shift, Ctrl ou dois toques em 360 px. A leitura em texto retorna ao evento escolhido.
-- **Evidências, commit e PR** — [Registro](aula.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [2adbd9b0](https://github.com/dellanio/solanomusic/commit/2adbd9b0d3d2d9f4aad9c3d000c8b43c47fb8700) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
-- **Pendências** — Toque emulado e teclado virtual do sistema de testes.
-- **Próxima ação** — Repetir pontaria e navegação em aparelhos físicos.
+- **Testes** — tests/web/foco-musical, foco-piano e pulso-leitura no Chromium
+- **Resultado** — Navegação por tempo fracionário, sistemas, páginas, Tab e pauta cruzada sem gravar notas com Enter em modo de leitura. A entrada explícita e o desfazer recuperam a pausa.
+- **Evidências, commit e PR** — [Registro](foco-musical.md) · [CI 52310974946](https://github.com/dellanio/solanomusic/actions/runs/52310974946) · commit [82220378](https://github.com/dellanio/solanomusic/commit/82220378114b92efd6c1af9ef69d6bdfedcdb689) · [PR #29](https://github.com/dellanio/solanomusic/pull/29)
+- **Pendências** — Ensaios por automação e inspeção, sem participantes ou leitor de tela físico.
+- **Próxima ação** — Conferir a locução e a navegação com músicos usando teclado e toque.
 
 ## 10 · Pré-visualizar oitava
 
@@ -629,11 +629,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 12 13 14 15 39 47 48 56
 
 - **Aceite** — Usar leitor de tela, teclado e um único toque sem arrastar. Concluir os cinco fluxos com foco visível, rótulos em português e zoom de 200%. Registrar exceções.
-- **Testes** — axe-core, leitura da pauta, atalhos, quatro larguras e toque no Chromium
-- **Resultado** — A conferência automática passou após corrigir a largura das abas, o nome do controle de leitura e o retorno do foco. Falta validação assistiva manual.
-- **Evidências, commit e PR** — [Registro](gestos.md) · [CI 52292741343](https://github.com/dellanio/solanomusic/actions/runs/52292741343) · commit [53e99885](https://github.com/dellanio/solanomusic/commit/53e99885709766f1034dc30390250ef54c81f5be) · [PR #13](https://github.com/dellanio/solanomusic/pull/13)
-- **Pendências** — O Chrome com toque emulado não substitui NVDA, VoiceOver, TalkBack, testes a 200% com tecnologia assistiva ou avaliação pelos participantes.
-- **Próxima ação** — Concluir auditoria manual dos cinco fluxos e da matriz de aparelhos.
+- **Testes** — Teclado e toque em orientações distintas, 25 estados axe, folha, adaptação e MIDI a 200%. Foco musical, mãos do piano e pulso no Chromium.
+- **Resultado** — Enter lê a voz de origem na pauta cruzada. O foco acompanha setas, rotação, abas da paleta e extremos do inspetor. Pausa, frações de tempo e nomes extensos continuam identificáveis. Passaram 126 testes no navegador.
+- **Evidências, commit e PR** — [Registro](foco-musical.md) · [CI 52310974946](https://github.com/dellanio/solanomusic/actions/runs/52310974946) · commit [82220378](https://github.com/dellanio/solanomusic/commit/82220378114b92efd6c1af9ef69d6bdfedcdb689) · [PR #29](https://github.com/dellanio/solanomusic/pull/29)
+- **Pendências** — Faltam leitores de tela, aparelhos físicos e a conferência manual do contraste. Fluxos de troca de parte e importação têm pendências de foco.
+- **Próxima ação** — Verificar o percurso completo com NVDA, VoiceOver e TalkBack, inclusive foco após corrigir um alerta de impressão.
 
 ## 58 · Medir resposta
 
