@@ -431,6 +431,9 @@ jobs:
           set -euo pipefail
           npm ci --ignore-scripts --no-fund --no-audit
           mkdir -p build/qa/origem
+          if [ "$id" = fontkit ]; then
+            npm view @pdf-lib/fontkit@1.1.1 version gitHead dist.integrity --json --registry=https://registry.npmjs.org/ --ignore-scripts | tee build/qa/origem/publicacao.json
+          fi
           base="$RUNNER_TEMP/$id"
           node tools/qa/licenca-fontes.mjs coletar "$id" "$base"
           docker build --iidfile "$base/image.id" -f tools/qa/licenca-deps.Dockerfile "$base/deps"
