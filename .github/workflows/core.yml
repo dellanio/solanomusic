@@ -43,6 +43,7 @@ jobs:
       - run: npm run test:layout
       - run: npm run test:reference
       - name: Validar a conta no Firebase local
+        if: ${{ !cancelled() }}
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
@@ -53,6 +54,14 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           npx --yes --package=firebase-tools@15.40.0 -- node tools/qa/recuperacao.mjs
+      - name: Conferir os vetores com MuPDF e Poppler
+        if: ${{ !cancelled() && hashFiles('build/qa/folha.pdf') != '' }}
+        run: |
+          if ! command -v pdftoppm > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          .venv/bin/python tools/qa/pdf.py
       - name: Provas visuais do ensaio sintético
         if: always()
         run: |
@@ -62,6 +71,8 @@ jobs:
           from pathlib import Path
           from PIL import Image
           for path in sorted(Path("build/qa").glob("*.png")):
+              if path.stem in ("mixer","dueto-768","dueto-1024","dueto-1440","conjunto","importacao-partitura","importacao-midi-360"):
+                  continue
               with Image.open(path) as source:
                   buf = BytesIO()
                   source.convert("RGB").save(buf, format="JPEG", quality=86, optimize=True)
@@ -178,6 +189,40 @@ jobs:
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: resposta-${{ matrix.width }}
+          path: build/qa/
+          if-no-files-found: ignore
+          retention-days: 14
+  browsers:
+    name: Outros navegadores
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar ensaio completo
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Fq '[navegadores]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Iniciar Firefox e WebKit em uma origem local
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit --engine-strict
+          npx vite build
+          npx playwright-core install --with-deps firefox webkit
+          npx vitest run tests/integration/browsers.browser.test.ts
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: outros-navegadores
           path: build/qa/
           if-no-files-found: ignore
           retention-days: 14

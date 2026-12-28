@@ -14,9 +14,11 @@ const artifact = createHash("sha256").update(readFileSync(html)).digest("hex");
 const entry = JSON.stringify({ project: medium(true), updated: 0 });
 const storageKey = "solano:obra:qa-media";
 const seed = `(() => {
+  if (location.protocol !== "file:" || sessionStorage.getItem("qa-media-inicializada")) return;
   const start = performance.now();
   localStorage.setItem("${storageKey}", ${JSON.stringify(entry)});
   localStorage.setItem("solano:atual", "qa-media");
+  sessionStorage.setItem("qa-media-inicializada", "1");
   window.fixtureMs = performance.now() - start;
 })();`;
 
@@ -47,10 +49,12 @@ async function measure(page: Page, cdp: CDPSession, width: number, run: number, 
   if (previous) {
     await page.reload({ waitUntil: "load" });
   } else {
-    const { identifier } = await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: seed });
+    await page.addInitScript({ content: seed });
     await page.goto(url, { waitUntil: "load" });
-    await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
   }
+  const seeded = await page.evaluate("typeof window.fixtureMs === 'number'");
+  assert.equal(seeded, !previous, "A obra deve ser preparada somente antes da primeira abertura.");
+  assert.equal(await page.evaluate("localStorage.getItem('solano:atual')"), "qa-media", "Obra local ausente.");
   await page.waitForFunction("window.qa?.openAt > 0");
   assert.equal(await page.evaluate("innerWidth"), width);
   const ready = await page.evaluate("window.qa.readyId");
@@ -133,6 +137,7 @@ async function audit(browser: Browser, width: number) {
       const message = String(error).split("\n")[0]!.slice(0, 240);
       errors.push("Rodada " + run + " · " + message);
       const state = await page.evaluate(`({
+        seeded: typeof window.fixtureMs === "number", selected: localStorage.getItem("solano:atual"),
         ready: document.readyState, title: document.querySelector(".piece")?.textContent,
         first: document.querySelector('[data-staff="part-0"] svg')?.getBoundingClientRect().toJSON(),
         glyphs: document.querySelectorAll('[data-staff="part-0"] .vf-notehead').length,
