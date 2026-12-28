@@ -196,6 +196,13 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await panel.getByRole("button", { name: /Segunda aba.*Revisão 3/ }).click();
     await button("Minhas partituras").click();
     await tab("Histórico").click();
+    const nameRevision = tab("Nomear revisão 2");
+    await panel.locator(".revision").filter({ hasText: "Revisão 2" }).waitFor();
+    expect(await nameRevision.count()).toBe(1);
+    await nameRevision.click();
+    await panel.getByLabel("Nome da revisão 2", { exact: true }).fill("Revisão para ensaio");
+    await tab("Guardar nome").click();
+    await panel.getByText("Revisão para ensaio", { exact: true }).waitFor();
     await panel
       .locator(".revision")
       .filter({ hasText: "Revisão 2" })
