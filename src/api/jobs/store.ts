@@ -13,6 +13,7 @@ const row = z.object({
   request: z.string().max(requestLimit),
   signature: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   attempts: z.number().int().min(0).max(2).optional(),
+  errorCode: z.enum(["timeout", "render_failed", "invalid_output", "interrupted"]).optional(),
   status: z.enum(["queued", "processing", "ready", "cancelled", "failed"]),
   expiresAt: time,
   deadline: time,
@@ -98,6 +99,7 @@ function interrupt(queue: Queue, job: Job, now: number) {
   if (job.status === "processing" && job.attempt && job.deadline > now)
     queue.draining = { attempt: job.attempt, until: job.deadline };
   job.status = "cancelled";
+  delete job.errorCode;
   job.warnings = [];
   seal(job);
 }
@@ -246,6 +248,7 @@ export class JobStore {
       if (active && active.deadline > now) return { blockedUntil: active.deadline };
       if (active && (active.attempts ?? 1) >= 2) {
         active.status = "failed";
+        active.errorCode = "interrupted";
         active.warnings = ["O processamento foi interrompido duas vezes. Faça um novo pedido."];
         seal(active);
         active = undefined;
@@ -284,6 +287,7 @@ export class JobStore {
 
   async finish(uid: string, work: Job, warnings: string[],
     file?: { bytes: Uint8Array; filename: string; bundle: boolean },
+    failure: NonNullable<Job["errorCode"]> = "render_failed",
   ) {
     const checksum = file ? digest(file.bytes) : "";
     await this.edit(uid, (queue, tx, now) => {
@@ -295,7 +299,10 @@ export class JobStore {
       job.status = "failed";
       seal(job);
       job.warnings = expired ? ["Tempo de processamento esgotado."] : warnings;
-      if (!file || expired) return;
+      if (!file || expired) {
+        job.errorCode = expired ? "timeout" : failure;
+        return;
+      }
       const { bytes } = file;
       job.filename = file.filename;
       job.bundle = file.bundle;

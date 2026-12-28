@@ -223,6 +223,7 @@ export class Jobs {
     let settled: Promise<void> | undefined;
     let file: ReturnType<typeof prepareFile> | undefined;
     let warnings: string[] = [];
+    let failure: NonNullable<Job["errorCode"]> = "render_failed";
     try {
       if (!renderer) throw new Error("Processador indisponível.");
       const work = async () => {
@@ -234,6 +235,7 @@ export class Jobs {
       const execution = work();
       settled = execution.then(() => undefined, () => undefined);
       const output = await Promise.race([execution, stopped]);
+      failure = "invalid_output";
       const result: Rendered = output instanceof Uint8Array ? { bytes: output } : output;
       if (!(result.bytes instanceof Uint8Array) || !result.bytes.length || result.bytes.length > this.maxBytes) {
         warnings = ["Arquivo vazio ou acima do limite de entrega."];
@@ -242,6 +244,7 @@ export class Jobs {
         file = prepareFile(request, job.jobId, result);
       }
     } catch {
+      if (signal.aborted) failure = "timeout";
       warnings = [signal.aborted ? invalidTime : "Não foi possível gerar esta entrega."];
     } finally {
       stopWatching();
@@ -257,6 +260,6 @@ export class Jobs {
       }
     }
     if (this.closed) return this.store.release(uid, job);
-    await this.store.finish(uid, job, warnings, file);
+    await this.store.finish(uid, job, warnings, file, failure);
   }
 }
