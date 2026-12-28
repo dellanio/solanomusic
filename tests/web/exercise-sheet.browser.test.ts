@@ -1,4 +1,5 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { writeProject, readProject } from "../../src/core/archive";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { PDFDocument } from "pdf-lib";
 import { expect, test } from "vitest";
 import { button, check, current, dialog, scene } from "./accessible";
@@ -52,7 +53,16 @@ test("SM-20 mover o quarto exercício pelo teclado ou arrastar só altera a orde
   await page.getByLabel("Exercício da exportação",{exact:true}).selectOption("2");
   const pdf=await download(page,"Baixar PDF");
   expect(pdf.name).toContain("Resposta");
-  expect((await PDFDocument.load(pdf.bytes)).getPageCount()).toBe(1);
+  const single=await PDFDocument.load(pdf.bytes);
+  expect(single.getPageCount()).toBe(1);
+  expect(single.getTitle()).toContain("Resposta");
+  await writeFile("build/qa/trecho.pdf",pdf.bytes);
+  await button(page,"Exportar").click();
+  const full=await download(page,"Baixar PDF");
+  const all=await PDFDocument.load(full.bytes);
+  expect(all.getPageCount()).toBe(1);
+  expect(all.getTitle()).toContain("Quatro motivos");
+  await writeFile("build/qa/exercicios.pdf",full.bytes);
 }),55000);
 
 test("SM-20 PNG, cópia de compassos e audição individual com toque em 360 px",()=>scene(async page=>{
@@ -73,7 +83,39 @@ test("SM-20 PNG, cópia de compassos e audição individual com toque em 360 px"
   expect([...png.bytes.slice(0,8)]).toEqual([137,80,78,71,13,10,26,10]);
   expect(png.bytes.readUInt32BE(16)).toBeGreaterThan(900);
   expect(png.bytes.length).toBeGreaterThan(4000);
+  await writeFile("build/qa/trecho.png",png.bytes);
   await button(page,"Ouvir exercício 5").tap();
   await settings.waitFor({state:"hidden"});
   await button(page,"Pausar").waitFor();
 },true),55000);
+
+test("SM-20 importar compassos como cópia independente preserva a origem e o arquivo nativo completo",()=>scene(async page=>{
+  const {list}=await start(page);
+  const before=await current(page);
+  const source=structuredClone(before);
+  source.score.id=crypto.randomUUID();
+  source.score.revision=18;
+  source.score.title="Exemplo de outra aula";
+  await list.getByText("Copiar compassos",{exact:true}).click();
+  const uploader=list.getByLabel("Outro projeto .solano",{exact:true});
+  await uploader.setInputFiles({name:"origem.solano",mimeType:"application/octet-stream",
+    buffer:Buffer.from(await writeProject(source))});
+  await list.getByText("Exemplo de outra aula · r18",{exact:true}).waitFor();
+  await list.getByLabel("Do compasso",{exact:true}).fill("3");
+  await list.getByLabel("Até o compasso",{exact:true}).fill("4");
+  await list.getByLabel("Título da cópia",{exact:true}).fill("Revisão");
+  await button(page,"Adicionar como exercício").click();
+  const after=await current(page);
+  expect(after.score.id).toBe(before.score.id);
+  expect(after.score.revision).toBe(before.score.revision+1);
+  expect(after.layouts.blocks?.at(-1)?.origin).toEqual({scoreId:source.score.id,revision:18,first:3,last:4});
+  const ids=after.score.parts.flatMap(part=>part.measures.map(m=>m.id));
+  expect(new Set(ids).size).toBe(ids.length);
+  await page.keyboard.press("Escape");
+  await button(page,"Exportar").click();
+  await page.getByLabel("Exercício da exportação",{exact:true}).selectOption("4");
+  const file=await download(page,"Baixar .solano");
+  const loaded=await readProject(new Uint8Array(file.bytes));
+  if (loaded.status==="unsupported") throw new Error(loaded.message);
+  expect(loaded.project).toEqual(after);
+}),55000);
