@@ -6,7 +6,7 @@ import {
 
 export type Typeface = "body" | "title" | "subtitle" | "music";
 export type Printable = {
-  type:"text"; x:number; y:number; font:Typeface; size:number; value:string; knockout?:boolean;
+  type:"text"; x:number; y:number; font:Typeface; size:number; value:string; knockout?:boolean; white?:boolean;
 } | {
   type:"path"; d:string; matrix:readonly [number,number,number,number,number,number];
   fill:boolean; stroke:number; white?:boolean;
@@ -83,6 +83,15 @@ export async function writePdf(title:string, pages:PageProof[], resources:Resour
         }
         let current=await font(item.font);
         if (!current.chars.has(cp)) current=await font("body");
+        if (cp===0x203f && !current.chars.has(cp)) {
+          // A elisão cantada tem a forma de um pequeno arco inferior.
+          const w=item.size*0.62;
+          page.drawSvgPath("M0 0 Q"+w/2+" "+item.size*0.34+" "+w+" 0",{
+            x, y:item.y-item.size*0.04, borderColor:ink, borderWidth:Math.max(0.35,item.size*0.07),
+          });
+          x+=w;
+          continue;
+        }
         if (!current.chars.has(cp)) missing(cp,index);
         const width=current.face.widthOfTextAtSize(ch,item.size);
         if (item.knockout) {
@@ -92,7 +101,7 @@ export async function writePdf(title:string, pages:PageProof[], resources:Resour
           page.setFont(current.face);
           activeFace=current.face;
         }
-        page.drawText(ch,{x,y:item.y,size:item.size,color:ink});
+        page.drawText(ch,{x,y:item.y,size:item.size,color:item.white?white:ink});
         x+=width;
       }
     }

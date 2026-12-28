@@ -24,6 +24,7 @@ import {
   VoltaType,
   type RenderContext,
 } from "vexflow/bravura";
+import { barLabels, diagramOnStaff, versesOnStaff, type BarLabel } from "./scoreLabels";
 import { beamRuns } from "../core/beaming";
 import { transposeChord } from "../core/harmony";
 import { tabForHeads } from "./ensemble/tablature";
@@ -261,9 +262,7 @@ function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area, offset:
   };
   if (event.kind === "note") {
     if (event.chord) label(transposeChord(event.chord,offset), false, false, true);
-    for (const verse of event.lyrics?.length ? event.lyrics : [event.lyric]) {
-      if (verse) label(verse, true);
-    }
+    if (event.diagram) above = diagramOnStaff(svg, event.diagram, event.id, x, above, area.left, area.right);
   }
   if (event.text) label(event.text, false);
   for (const id of labels) {
@@ -461,6 +460,7 @@ export function drawRow(
   instrument?: Instrument,
   staffSize = 7,
   showTab = true,
+  headers?: BarLabel[],
 ) {
   const plan = measurePlan(measures).map((bar,i)=>({...bar,...metrics?.[i]}));
   const totalWeight = plan.reduce((sum, m) => sum + m.weight, 0);
@@ -537,6 +537,18 @@ export function drawRow(
     top = Math.min(top, bounds.top);
     bottom = Math.max(bottom, bounds.bottom);
   }
+  const anchors = [];
+  for (const area of areas) {
+    const seen = new Set<string>();
+    for (const head of area.heads) {
+      const event = head.event;
+      if (event.kind !== "note" || (!event.lyrics?.length && !event.lyric) || seen.has(event.id)) continue;
+      seen.add(event.id);
+      anchors.push({event, voice:area.measure.voices.findIndex(v=>v.id===head.voiceId), x:head.x});
+    }
+  }
+  if (anchors.length) bottom = versesOnStaff(svg, anchors, areas[0]!.start, width-3, bottom);
+  top = barLabels(svg, headers, areas.map(a=>a.left), top);
   if (showTab && instrument?.strings?.length) bottom = tablature(svg,areas,instrument,bottom + 6);
   svg.setAttribute("viewBox", `0 ${top} ${width} ${bottom - top}`);
   svg.setAttribute("width", String(width));

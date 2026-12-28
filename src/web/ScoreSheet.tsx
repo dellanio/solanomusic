@@ -77,6 +77,17 @@ export function ScoreSheet({
   const layout = layoutFor(p,partId);
   const multi = p.score.parts.length > 1 && !partId;
   const instrument = instrumentFor(p,active.id);
+  const bars=p.score.parts[0]!.measures;
+  let currentNumber:number | undefined;
+  const headers=bars.map(bar=>{
+    if (bar.startNumber!==undefined) currentNumber=bar.startNumber;
+    const result={
+      ...(currentNumber!==undefined && !layout.hideNumbers ? {number:currentNumber} : {}),
+      ...(bar.bpm!==undefined ? {bpm:bar.bpm} : {}),
+    };
+    if (currentNumber!==undefined) currentNumber++;
+    return result;
+  });
   const subtitle = multi ? "Grade geral" : instrument.name;
   const dimensions = layout.paper === "Carta" ? [215.9,279.4] : [210,297];
   const [width,height] = layout.landscape ? dimensions.reverse() : dimensions;
@@ -125,6 +136,7 @@ export function ScoreSheet({
                   </button>}
                   <MusicStaff measures={staff.measures} printing={printing}
                     label={title} metrics={metrics} instrument={staff.instrument}
+                    headers={index===0 ? headers.slice(row.start,row.start+row.measures.length) : undefined}
                     staffSize={layout.staffSize ?? 7} showTab={layout.showTab !== false}
                     selected={selected} cursor={cursor} voice={shown}
                     offset={staff.offset} onPick={onPick}/>

@@ -64,6 +64,7 @@ export function measureProof(paper:HTMLElement, width:number, height:number): Pa
           const pos=el.getStartPositionOfChar(index).matrixTransform(matrix);
           const code=ch.codePointAt(0)!;
           items.push({type:"text",x:x0(pos.x),y:y0(pos.y),size,value:ch,
+            ...(style.fill==="rgb(255, 255, 255)"?{white:true}:{}),
             font:code>=0xe000&&code<=0xf8ff?"music":"body",
             ...(el.hasAttribute("data-tab-event")?{knockout:true}:{})});
           index+=ch.length;
