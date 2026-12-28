@@ -57,3 +57,36 @@ export function guideWords(p:Project,choices?:LyricGuide[]) {
   }
   return bars;
 }
+
+export type Extension={id:string; verse:number; to:number};
+
+/** Indexe pelo compasso da sílaba, antes de decidir a distribuição visual.
+ * Um "_" na mesma linha será unido no desenho normal. Se houver uma quebra
+ * entre os dois ataques, o primeiro traço precisa chegar à margem direita. */
+export function lyricExtensions(p:Project) {
+  const cuts=new Set(p.layouts.breaks);
+  const index=new Map<number,Extension[]>();
+  for(const line of staffs(p.score)) {
+    const previous=new Map<number,{id:string; bar:number}>();
+    for(const [bar,m] of line.measures.entries()) {
+      if(cuts.has(p.score.parts[0]!.measures[bar]!.id)) previous.clear();
+      for(const [position,voice] of m.voices.entries()) for(const e of voice.events) {
+        if(e.kind!=="note") continue;
+        const verses=e.lyrics?.length?e.lyrics:e.lyric?[e.lyric]:undefined;
+        if(!verses) continue;
+        for(const [i,text] of verses.entries()) {
+          if(!text) continue;
+          const lineId=position*16+i;
+          const from=previous.get(lineId);
+          if(text==="_" && from && from.bar<bar) {
+            const list=index.get(from.bar)??[];
+            list.push({id:from.id,verse:i+1,to:bar});
+            index.set(from.bar,list);
+          }
+          previous.set(lineId,{id:e.id,bar});
+        }
+      }
+    }
+  }
+  return index;
+}

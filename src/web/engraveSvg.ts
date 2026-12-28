@@ -1,4 +1,4 @@
-import type { GuideWord } from "../layout/lyric-guides";
+import type { GuideWord, Extension } from "../layout/lyric-guides";
 import {
   Accidental,
   Articulation,
@@ -517,6 +517,7 @@ export function drawRow(
   restCounts?:number[],
   positions?:LabelPosition[],
   guides?:GuideWord[][],
+  extensions?:Extension[],
 ) {
   const exceptions=positions?.length?new Map(positions.map(e=>[positionKey(e),e])):undefined;
   const plan = measurePlan(measures).map((bar,i)=>({...bar,...metrics?.[i]}));
@@ -631,7 +632,7 @@ export function drawRow(
     });
   });
   if (anchors.length||support.length)
-    bottom = versesOnStaff(svg, anchors, areas[0]!.start, width-3, bottom, support);
+    bottom = versesOnStaff(svg, anchors, areas[0]!.start, width-3, bottom, support, extensions);
   top = barLabels(svg, headers, areas.map(a=>a.left), top, width-3);
   if (showTab && instrument?.strings?.length) bottom = tablature(svg,areas,instrument,bottom + 6);
   svg.setAttribute("viewBox", `0 ${top} ${width} ${bottom - top}`);

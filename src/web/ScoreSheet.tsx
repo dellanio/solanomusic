@@ -174,6 +174,7 @@ export function ScoreSheet({
                     label={title} metrics={metrics} instrument={staff.instrument}
                     restCounts={row.slots?.map(s=>s.length)}
                     guides={index===0?row.guides:undefined}
+                    extensions={row.extensions}
                     positions={byEvent.size?staff.measures.flatMap(m=>m.voices.flatMap(v=>
                       v.events.flatMap(e=>byEvent.get(e.id)??[]))):undefined}
                     headers={index===0 ? row.slots?.map(s=>headers[s.index]!) ??

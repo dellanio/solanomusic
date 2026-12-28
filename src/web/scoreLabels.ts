@@ -1,4 +1,4 @@
-import type { GuideWord } from "../layout/lyric-guides";
+import type { GuideWord, Extension } from "../layout/lyric-guides";
 import type { EndingSpan } from "../core/play/route";
 import { quarter, tempoUnits } from "../core/play/tempo";
 import type { Fraction } from "../core/time";
@@ -74,7 +74,7 @@ type Lane = {voice:number; number:number; syllables:Syllable[]; guide?:{tag:stri
 /** Uma linha de base por voz e estrofe. Um melisma que começa antes da
  * quebra volta à margem útil e prossegue até o centro da última nota. */
 export function versesOnStaff(svg:SVGSVGElement, anchors:Anchor[], left:number, right:number, bottom:number,
-                              support:(GuideWord&{x:number})[]=[]) {
+                              support:(GuideWord&{x:number})[]=[], extensions:Extension[]=[]) {
   const lanes=new Map<string,Lane>();
   for (const {voice,event,x} of anchors) {
     if (event.kind!=="note") continue;
@@ -151,6 +151,15 @@ export function versesOnStaff(svg:SVGSVGElement, anchors:Anchor[], left:number, 
         label(svg,middle,y,"-",{"data-hyphen":entry.id});
         previous=middle+3;
       }
+    }
+    const last=lane.syllables.at(-1)!;
+    if(extensions.some(ex=>ex.id===last.id && ex.verse===lane.number)) {
+      const edge=right-2;
+      const segment=lastLine??add(svg,"line",{x1:Math.min(previous+3,edge-4),y1:y+2,y2:y+2,
+        stroke:ink,"stroke-width":1});
+      segment.setAttribute("x2",String(edge));
+      segment.setAttribute("data-extend-through",last.id);
+      segment.setAttribute("data-verse",String(lane.number));
     }
     y+=18;
   }

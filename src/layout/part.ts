@@ -3,7 +3,7 @@ import { parseProject, type Project, type Override } from "../core/archive";
 import { staffs, partFor, type Measure, type Part } from "../core/model";
 import { transposeChord } from "../core/harmony";
 import { printedHands } from "./piano";
-import { guideWords, type GuideWord } from "./lyric-guides";
+import { guideWords, lyricExtensions, type GuideWord, type Extension } from "./lyric-guides";
 import { containsCue, printSlots, type PrintSlot } from "./rests";
 import type { Instrument } from "../core/instruments/profile";
 
@@ -62,6 +62,7 @@ export type SystemRow = {
   group: number; first: boolean; start: number; measures: Measure[]; staves: StaffRow[];
   slots?:PrintSlot[];
   guides?:GuideWord[][];
+  extensions?:Extension[];
 };
 
 /** O editor conserva alvos por compasso. A prova pode agrupar as pausas de uma parte. */
@@ -90,6 +91,7 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
   }
   const collapsed=printing && layout.multiRest && (partId!==undefined || p.score.parts.length===1);
   const cues=guideWords(p,layout.lyricGuides);
+  const extenders=lyricExtensions(p);
   const places=collapsed ? printSlots(selectedStaves,staffs(p.score),i=>
     boundary(i)||cues.has(i)||cues.has(i-1)) : undefined;
   const lines = selectedStaves.map(staff => {
@@ -133,6 +135,9 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
     )).map(s=>s.partId) : []);
     const visible = layout.hideEmpty ? all.filter(s=>sounding.has(s.partId)) : all;
     const staves = visible.length ? visible : all;
+    const extensions:Extension[]=[];
+    if(extenders.size) for(let column=start;column<end;column++)
+      for(const entry of extenders.get(column)??[]) if(entry.to>=end) extensions.push(entry);
     const guides=cues.size ? (slots?.map(s=>s.index) ?? Array.from({length:end-start},(_,j)=>start+j))
       .map(col=>cues.get(col)??[]) : undefined;
     const extraLanes=guides ? new Set(guides.flat().map(g=>g.lane)).size : 0;
@@ -149,7 +154,8 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
       result.push(page);
       used = 0;
     }
-    page.push({first,group,start,measures:part.measures.slice(start,end),staves,...(slots?{slots}:{}),...(extraLanes?{guides:guides!}:{})});
+    page.push({first,group,start,measures:part.measures.slice(start,end),staves,...(slots?{slots}:{}),...(extraLanes?{guides:guides!}:{}),
+      ...(extensions.length?{extensions}:{})});
     used+=h;
     i=next;
   }

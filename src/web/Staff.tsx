@@ -1,4 +1,4 @@
-import type { GuideWord } from "../layout/lyric-guides";
+import type { GuideWord, Extension } from "../layout/lyric-guides";
 import { useLayoutEffect, useRef, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import type { LabelPosition } from "../core/indications";
 import type { Measure, Voice } from "../core/model";
@@ -19,6 +19,7 @@ export type StaffProps = {
   showTab?: boolean;
   headers?: BarLabel[] | undefined;
   guides?:GuideWord[][] | undefined;
+  extensions?:Extension[] | undefined;
   restCounts?:number[] | undefined;
   positions?:LabelPosition[] | undefined;
   staffSize?: number;
@@ -102,7 +103,7 @@ export function Staff(props: StaffProps) {
     current.current = props;
   });
   // Selection and playback can change without engraving the same score again.
-  const notation = JSON.stringify([props.measures, props.voice, props.offset, props.printing, props.instrument, props.metrics, props.staffSize, props.showTab, props.headers, props.restCounts, props.positions, props.guides]);
+  const notation = JSON.stringify([props.measures, props.voice, props.offset, props.printing, props.instrument, props.metrics, props.staffSize, props.showTab, props.headers, props.restCounts, props.positions, props.guides, props.extensions]);
   useLayoutEffect(() => {
     const node = host.current!;
     let active = true;
@@ -112,8 +113,8 @@ export function Staff(props: StaffProps) {
       const { measures, voice, offset, selected, cursor } = current.current;
       width = node.clientWidth;
       try {
-        const { printing, metrics, instrument, staffSize, showTab, headers, restCounts, positions, guides } = current.current;
-        row.current = drawRow(node, measures, voice, offset, printing, metrics, instrument, staffSize, showTab, headers, restCounts, positions, guides);
+        const { printing, metrics, instrument, staffSize, showTab, headers, restCounts, positions, guides, extensions } = current.current;
+        row.current = drawRow(node, measures, voice, offset, printing, metrics, instrument, staffSize, showTab, headers, restCounts, positions, guides, extensions);
         highlight(row.current, selected, cursor);
       } catch (error) {
         row.current = null;
