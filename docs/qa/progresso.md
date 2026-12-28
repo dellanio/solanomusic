@@ -585,11 +585,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 38 40 51
 
 - **Aceite** — Ler tipo 1 em Mido e em duas estações de áudio. 960 pulsos por semínima na base, canal 10 para percussão GM, alturas reais e nenhum ataque sem fim. I08.
-- **Testes** — tests/core/play/midi, tools/qa/midi.ts e tools/qa/midi.py
-- **Resultado** — Mido e Java Sound concordaram em 98 eventos. 35 ataques, 35 encerramentos, 960 PPQ e canal 10. Vistas idênticas.
-- **Evidências, commit e PR** — [Registro](intercambio.md) · [CI 52231216768](https://github.com/dellanio/solanomusic/actions/runs/52231216768) · commit [15530c6f](https://github.com/dellanio/solanomusic/commit/15530c6f41b2714edc9a0077a905aafe5831390b) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
-- **Pendências** — Faltam duas estações de áudio.
-- **Próxima ação** — Importar o controle em duas estações, conferir o mapa de andamento e o encerramento das notas.
+- **Testes** — I08, geração de MIDI, leitura Java Sound e transferência de ZIP com e sem autorização.
+- **Resultado** — No trecho com 15 vozes melódicas, 396 bytes idênticos à base. Com 16 vozes, dois arquivos sincronizados com 960 PPQ, 19.200 pulsos e cinco eventos de andamento. 83 pares completos e cinco golpes no canal 10.
+- **Evidências, commit e PR** — [Registro](midi-grupos.md) · [CI 52303866123](https://github.com/dellanio/solanomusic/actions/runs/52303866123) · commit [13aa7e34](https://github.com/dellanio/solanomusic/commit/13aa7e341d4a423a8a5313bb47870d4caa3e4239) · [PR #31](https://github.com/dellanio/solanomusic/pull/31)
+- **Pendências** — Os dois conjuntos precisam ser alinhados na estação, usando portas independentes. Drive simulado.
+- **Próxima ação** — Conferir o pacote no ensaio com duas estações e o provedor autorizado.
 
 ## 54 · Sintetizar áudio
 
