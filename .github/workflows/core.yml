@@ -41,6 +41,22 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           npx --yes firebase-tools@15.40.0 emulators:exec --project demo-solano --only auth,firestore 'npm run test:emulators'
+      - name: Provas visuais do ensaio sintético
+        if: always()
+        run: |
+          .venv/bin/python - <<'PY'
+          import base64
+          from io import BytesIO
+          from pathlib import Path
+          from PIL import Image
+          for path in sorted(Path("build/qa").glob("*.png")):
+              with Image.open(path) as source:
+                  buf = BytesIO()
+                  source.convert("RGB").save(buf, format="JPEG", quality=86, optimize=True)
+                  data = base64.b64encode(buf.getvalue()).decode()
+                  for i in range(0,len(data),3000):
+                      print("SM_IMAGE",path.stem,i,data[i:i+3000])
+          PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
