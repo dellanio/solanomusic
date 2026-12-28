@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { audioPlan, midiBytes, play, type PlaybackOptions } from "../../../src/web/playback";
+import { prepareStudy, pulses } from "../../../src/core/play/study";
 import { reference } from "../../workers/audio/sample";
 
 type Study = PlaybackOptions & {
@@ -286,4 +287,31 @@ test("o conjunto lê os grupos da pauta silenciada e rejeita agrupamentos incomp
     Object.assign(attempt.score.parts[0]!.measures[0]!, { groups });
     expect(() => audioPlan(attempt)).toThrow(/compasso 1.*agrupamento/i);
   }
+});
+
+test("anacruse isolada antes do pulso não bloqueia a preparação do laço", () => {
+  const p = score(1);
+  const m = p.score.parts[0]!.measures[0]!;
+  m.meter = [6,8];
+  m.pickup = [1,8];
+  m.voices[0]!.events[0]!.duration = [1,8];
+  const options = { loop: true, metronome: true };
+  const next = pulses(prepareStudy(p, options), options, 0).next();
+  expect(next.done).toBe(true);
+});
+
+test("cada ornamento pertence ao ataque para avançar e o guia só entra com o acorde", () => {
+  const p = score(2);
+  const first = p.score.parts[0]!.measures[0]!.voices[0]!.events[0]!;
+  Object.assign(first, { grace: [59,61], chord: "Am" });
+  const plan = prepareStudy(p, { guide: true });
+  const guide = plan.notes.filter(n => n.partId === "#guia");
+  expect(guide).toHaveLength(3);
+  expect(guide[0]!.start).toBeGreaterThan(0);
+  const { handle, advance, cursors } = prepare(p);
+  advance(0.08);
+  handle.next?.();
+  advance(0.2);
+  expect(cursors).toEqual(["n0","n0-1"]);
+  handle();
 });

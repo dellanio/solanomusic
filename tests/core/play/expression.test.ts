@@ -98,3 +98,19 @@ test("o plano avisa quando alturas ou durações faltam e separa sinais aproxima
   expect(plan.seconds).toBe(4);
   expect(audioPlan(p, { startMeasure: 1 }).notes.map(n => n.midi).slice(0,1)).toEqual([59]);
 });
+
+test("o metrônomo MIDI distingue semínima, semínima pontuada e subdivisão dos grupos irregulares", () => {
+  const { p, measures, events } = solo(3);
+  measures[0]!.meter = [3,4];
+  measures[1]!.meter = [6,8];
+  measures[2]!.meter = [7,8];
+  Object.assign(measures[2]!, { groups: [3,2,2] });
+  events[0]!.duration = [3,4];
+  events[1]!.duration = [3,4];
+  events[2]!.duration = [7,8];
+  const conductor = messages(midiBytes(p))[0]!;
+  expect(conductor.filter(e => e.type === 88).map(e => e.data)).toEqual([
+    [3,2,24,8],[6,3,36,8],[7,3,12,8],
+  ]);
+  expect(conductor.filter(e => e.type === 81)).toHaveLength(1);
+});
