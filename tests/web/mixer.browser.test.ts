@@ -1,0 +1,167 @@
+import { readFile } from "node:fs/promises";
+import type { Page } from "playwright-core";
+import { expect, test } from "vitest";
+import { button, current, scene } from "./accessible";
+import { openStored } from "./stored-project";
+import { staggered } from "../workers/audio/stagger";
+import { reference } from "../workers/audio/sample";
+
+// A página abre o HTML empacotado e o navegador fica sem rede durante o ensaio.
+async function grade(page: Page, p = staggered()) {
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await openStored(page, p);
+  await page.locator(".system").first().locator(".staff svg").nth(5).waitFor({ state: "attached" });
+  expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  return current(page);
+}
+const click = (page: Page, label: string) => button(page, label).first().click();
+const consent = (page: Page) => page.getByLabel(/Aceitar.*síntese/);
+
+async function decode(page: Page) {
+  await consent(page).check();
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 30000 }), click(page, "Baixar MP3"),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/grade.*\.mp3$/);
+  const bytes = await readFile(await download.path());
+  // Decodificador do navegador, independente do sintetizador e da biblioteca de MP3.
+  return page.evaluate(async data => {
+    const context = new OfflineAudioContext(2, 44100, 44100);
+    const buffer = await context.decodeAudioData(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer);
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
+    // Usar o miolo de cada colcheia para não confundir a latência do MP3 com o ataque.
+    const peaks = Array.from({ length: 9 }, (_, slot) => {
+      const offset = slot * 11025;
+      let peak = 0;
+      for (const channel of channels) {
+        for (let i = offset + 3200; i < offset + 5600; i++) peak = Math.max(peak, Math.abs(channel[i]!));
+      }
+      return peak;
+    });
+    return { seconds: buffer.duration, channels: buffer.numberOfChannels, peaks };
+  }, bytes.toString("base64"));
+}
+
+test("I07 · baixar o MP3 da grade após solar o sax e comparar as seis faixas com o solo", () => scene(async page => {
+  const before = await grade(page);
+  await click(page, "Mixagem");
+  await page.getByLabel("Solo 2").check();
+  await page.getByLabel("Silenciar 4").check();
+  await page.getByLabel("Modo leve").check();
+  await click(page, "Confirmar");
+  await click(page, "Exportar");
+  const output = page.locator('[data-output="mix"]');
+  const fullList = await output.innerText();
+  for (const instrument of before.instruments) expect(fullList).toContain(instrument.name);
+  const all = await decode(page);
+  expect(all.channels).toBe(2);
+  expect(Math.abs(all.seconds - 2.25)).toBeLessThan(0.1);
+  expect(all.peaks.slice(0, 6).every(n => n > 0.005), JSON.stringify(all)).toBe(true);
+  expect(Math.max(...all.peaks.slice(6))).toBeLessThan(0.0005);
+
+  await click(page, "Exportar");
+  await page.getByLabel("Mistura do MP3").selectOption("current");
+  expect(await output.innerText()).toBe("Sax alto em Mi♭");
+  const sax = await decode(page);
+  expect(sax.peaks[1]).toBeGreaterThan(0.005);
+  expect(Math.max(...sax.peaks.filter((_, i) => i !== 1))).toBeLessThan(0.0005);
+  expect(await current(page)).toEqual(before);
+}), 90000);
+
+type Output = { state: string; forms: string[]; stops: number };
+type Observed = Window & { audioReaders: () => Output[]; interrupt: () => Promise<void> };
+const read = (page: Page) => page.evaluate(() => (window as unknown as Observed).audioReaders());
+
+async function observe(page: Page) {
+  // Instrumentar apenas os comandos. Todos os nós e contextos continuam nativos.
+  await page.evaluate(() => {
+    const sessions: { device: AudioContext; forms: string[]; stops: number }[] = [];
+    const real = window.AudioContext;
+    window.AudioContext = class extends real {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        const item = { device: this, forms: [] as string[], stops: 0 };
+        sessions.push(item);
+        const create = this.createOscillator.bind(this);
+        this.createOscillator = () => {
+          const source = create();
+          const start = source.start.bind(source);
+          const stop = source.stop.bind(source);
+          source.start = time => { item.forms.push(source.type); start(time); };
+          source.stop = time => { item.stops++; stop(time); };
+          return source;
+        };
+      }
+    };
+    Object.assign(window, {
+      audioReaders: () => sessions.map(({ device, forms, stops }) => ({ state: device.state, forms, stops })),
+      interrupt: () => sessions.at(-1)!.device.suspend(),
+    });
+  });
+}
+
+test("I10 · testar a faixa muda, corrigir o timbre do coral sem tocar no perfil e conferir a saída", () => scene(async page => {
+  const p = staggered();
+  Object.assign(p.instruments[4]!, { name: "Coral", sound: "none" });
+  Object.assign(p.instruments[3]!, { name: "Cordas", program: 40 });
+  const before = await grade(page, p);
+  await observe(page);
+  await click(page, "Mixagem");
+  const channel = page.locator(".channel").nth(4);
+  const trySound = () => channel.getByRole("button", { name: "Testar" }).click();
+  await page.getByLabel("Solo 2").check();
+  await page.getByLabel("Silenciar 5").check();
+  await trySound();
+  expect(await read(page), "Sem timbre o teste deve explicar a causa antes de emitir som").toEqual([]);
+  expect(await channel.innerText()).toMatch(/sem timbre.*modo leve/is);
+
+  await page.getByLabel("Modo leve").check();
+  await trySound();
+  expect((await read(page)).at(-1)?.forms).toEqual(["sine"]);
+  expect(await page.getByLabel("Silenciar 5").isChecked()).toBe(true);
+  expect(await page.getByLabel("Solo 2").isChecked()).toBe(true);
+  await page.getByLabel("Modo leve").uncheck();
+  await channel.locator("select").selectOption("piano");
+  await trySound();
+  expect((await read(page)).at(-1)?.forms).toEqual(["triangle"]);
+  expect(await channel.innerText()).toMatch(/Cordas.*silenciad|silenciad.*Cordas/is);
+  await click(page, "Cancelar");
+  await expect.poll(async () => (await read(page)).every(o => o.state === "closed")).toBe(true);
+  expect((await read(page)).every(o => o.stops === 1)).toBe(true);
+
+  await click(page, "Mixagem");
+  expect(await page.getByLabel("Silenciar 5").isChecked()).toBe(false);
+  expect(await channel.locator("select").inputValue()).toBe("");
+  await channel.locator("select").selectOption("piano");
+  await click(page,"Confirmar");
+  await click(page, "Exportar");
+  const mp3 = button(page, "Baixar MP3");
+  await consent(page).check();
+  expect(await mp3.isDisabled()).toBe(true);
+  const panel = page.locator('section[aria-label="Gravação"]');
+  expect(await panel.innerText()).toMatch(/Coral.*sem timbre/is);
+  await page.getByLabel("Mistura do MP3").selectOption("current");
+  expect(await panel.innerText()).toMatch(/Coral.*Cordas/is);
+  const result = await decode(page);
+  expect(result.peaks[4]).toBeGreaterThan(0.005);
+  expect(await current(page)).toEqual(before);
+}), 60000);
+
+test("SM-41 · a grade continua após a suspensão do dispositivo e Parar encerra todas as notas", () => scene(async page => {
+  const p = reference(1);
+  p.layouts.bpm = 30;
+  await grade(page, p);
+  await observe(page);
+  await click(page, "Reproduzir");
+  await expect.poll(async () => (await read(page))[0]?.forms.length).toBe(6);
+  await page.evaluate(() => (window as unknown as Observed).interrupt());
+  const control = page.locator("button.transport");
+  await expect.poll(() => control.getAttribute("aria-label")).toBe("Continuar");
+  await control.click();
+  await expect.poll(async () => (await read(page))[1]?.forms.length).toBe(6);
+  await click(page, "Parar");
+  await expect.poll(async () => (await read(page)).map(o => [o.state,o.stops])).toEqual([
+    ["closed", 6], ["closed", 6],
+  ]);
+  expect(await control.getAttribute("aria-label")).toBe("Reproduzir");
+}), 30000);
