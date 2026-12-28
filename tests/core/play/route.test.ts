@@ -77,3 +77,24 @@ test("não funde a ligadura através do salto de repetição", () => {
   signs(measures[1]!, "tie");
   expect(attacks(midiBytes(p))).toEqual([[60, 60, 60, 60]]);
 });
+
+test("a barra dupla abre outro trecho mesmo dentro de um ritornelo externo", () => {
+  const { p, measures: m } = example(6);
+  m[0]!.bar = m[1]!.bar = "repeatStart";
+  m[2]!.bar = "repeatBoth";
+  m[4]!.bar = m[5]!.bar = "repeatEnd";
+  const section = [60, 61, 62, 61, 62, 63, 64, 63, 64, 65];
+  expect(attacks(midiBytes(p))).toEqual([[...section, ...section]]);
+});
+
+test("a segunda casa não herda timbre, andamento e dinâmica da primeira casa omitida", () => {
+  const { p, measures: m } = example(3);
+  p.layouts.bpm = 120;
+  Object.assign(m[1]!, { bpm: 60, bar: "repeatEnd" });
+  signs(m[1]!, "volta1", "program:72", "ff");
+  signs(m[2]!, "volta2");
+  const [conductor, track] = messages(midiBytes(p));
+  expect(conductor!.filter(e => e.type === 81).map(e => e.tick)).toEqual([0, 3840, 7680]);
+  expect(track!.filter(e => e.status === 192).map(e => e.data[0])).toEqual([0, 72, 0]);
+  expect(track!.filter(e => e.status === 144).map(e => e.data[1])).toEqual([77, 105, 77, 77]);
+});
