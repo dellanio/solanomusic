@@ -1,7 +1,7 @@
 name: Editor e núcleo musical
 on:
   pull_request:
-    branches: [main, feat/fase-1-nucleo-musical, feat/fase-2-editor]
+    branches: [main, 'feat/**']
   push:
     branches: [main]
 permissions:
@@ -19,8 +19,21 @@ jobs:
           node-version: '24.24.0'
           package-manager-cache: false
       - run: python3 tools/orca_setup.py
-      - run: npm run typecheck
+      - name: Conferir documentação e plano de 63 tarefas
+        run: |
+          python3 tools/documentacao/plano.py
+          python3 tools/documentacao/verificar_plano.py
+          .venv/bin/python tools/documentacao/gerar.py --conferir
+      - name: Conferir dependências de intercâmbio em cópia temporária
+        run: |
+          mkdir "$RUNNER_TEMP/deps"
+          cp package*.json "$RUNNER_TEMP/deps/"
+          cd "$RUNNER_TEMP/deps"
+          cp package-lock.json base.json
+          npm install --ignore-scripts --package-lock-only --no-audit --no-fund --save-exact saxes@6.0.0 @breezystack/lamejs@1.2.7 pdf-lib@1.17.1
+          node -e 'const base=require("./base.json").packages; for (const [k,v] of Object.entries(require("./package-lock.json").packages)) if(JSON.stringify(base[k])!==JSON.stringify(v)) console.log("SM_LOCK "+JSON.stringify([k,v]));'
       - run: npm test
+      - run: npm run typecheck
       - run: npm run build
       - run: npm run test:web
       - run: npm run test:layout
