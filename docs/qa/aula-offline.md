@@ -41,9 +41,11 @@ As imagens PNG ficam no artefato `solanomusic-provas` do trabalho `core`, em `bu
 
 | Estado | 360 × 800 | 1440 × 900 |
 | --- | --- | --- |
-| Transferência pendente e opção de cancelar | `aula-preparo-360.png` | `aula-preparo-1440.png` |
-| ZIP montado e orientação para conferir o PDF | `aula-pronta-360.png` | `aula-pronta-1440.png` |
+| Transferência pendente e opção de cancelar | [Abrir 360 px](telas/aula-preparo-360.jpg) | [Abrir 1440 px](telas/aula-preparo-1440.jpg) |
+| ZIP montado e orientação para conferir o PDF | [Abrir 360 px](telas/aula-pronta-360.jpg) | [Abrir 1440 px](telas/aula-pronta-1440.jpg) |
 
 ### Histórico de verificação
 
 A [primeira prova](https://github.com/dellanio/solanomusic/actions/runs/52272917012/job/161654080829) encontrou o ZIP com três arquivos e a ausência de cancelamento. A [prova de sessão](https://github.com/dellanio/solanomusic/actions/runs/52274783996/job/161660254892) mostrou que uma resposta lenta impedia o cancelamento imediato. A [prova de transferência parcial](https://github.com/dellanio/solanomusic/actions/runs/52275527854/job/161662695035) encontrou uma resposta incompleta que o analisador HTML aceitava. Na [execução com a correção](https://github.com/dellanio/solanomusic/actions/runs/52276624084/job/161666365718), as nove provas de revisão e sessão e os dois cenários de navegador passaram. O teste de identidade usa contas sintéticas e não certifica o acesso de uma conta Google real.
+
+A [prova de teclado](https://github.com/dellanio/solanomusic/actions/runs/52279328643/job/161675404607) mostrou que o foco ficava fora de **Cancelar preparo**. Na [nova rodada](https://github.com/dellanio/solanomusic/actions/runs/52280449369/job/161679168929), o Chrome conferiu as duas larguras, o espaço antes das outras ações, o cancelamento com **Enter** e o retorno do foco a **Preparar aula offline**. As capturas desta rodada registram o estado de transferência e a confirmação da entrega.

@@ -106,6 +106,11 @@ export function LibraryView({
   const [preparing, setPreparing] = useState("");
   const [expiredLesson, setExpiredLesson] = useState(false);
   const preparation = useRef<AbortController | null>(null);
+  const prepareButton = useRef<HTMLButtonElement>(null);
+  const [cancelled, setCancelled] = useState(false);
+  useEffect(() => {
+    if (cancelled && !busy) prepareButton.current?.focus();
+  }, [cancelled, busy]);
   useEffect(() => () => { preparation.current?.abort(); }, [account]);
   const [fetching, setFetching] = useState(false);
   const [acceptLoss, setAcceptLoss] = useState(false);
@@ -134,6 +139,7 @@ export function LibraryView({
       : "Não foi possível concluir. Confira a conexão e tente novamente.";
   function to(next: LibraryPage) {
     setTab(next);
+    setCancelled(false);
     setError("");
     setNote("");
     setLeave(false);
@@ -143,6 +149,7 @@ export function LibraryView({
   async function work(action: () => Promise<void> | void) {
     if (lock.current) return;
     lock.current = true;
+    setCancelled(false);
     setBusy(true);
     onLock(true);
     setError("");
@@ -233,7 +240,7 @@ export function LibraryView({
         }
       } catch (error) {
         if (controller.signal.aborted) {
-          setError("Preparo cancelado. Nenhum pacote foi baixado.");
+          setCancelled(true);
           return;
         }
         if (error instanceof LessonSessionError) setExpiredLesson(true);
@@ -270,7 +277,7 @@ export function LibraryView({
           </button>
         ))}
       </nav>
-      <div className="lib-body" aria-busy={fetching || busy}>
+      <div className="lib-body" aria-busy={!preparing && (fetching || busy)}>
         {note && (
           <div className="success-message" role="status">
             <Check size={18} />
@@ -279,9 +286,15 @@ export function LibraryView({
         )}
         {error && <p role="alert">{error}</p>}
         {sync?.error && <p role="alert">{sync.error}</p>}
-        {busy && <p role="status">{preparing || "Aguarde…"}</p>}
+        {busy && !preparing && <p role="status">Aguarde…</p>}
         {preparing && (
-          <Action run={() => preparation.current?.abort()}>Cancelar preparo</Action>
+          <div className="lib-section" style={{ marginBottom: 16 }}>
+            <p role="status" id="lesson-stage">{preparing}</p>
+            <button type="button" className="outline" autoFocus aria-describedby="lesson-stage"
+              onClick={() => preparation.current?.abort()}>
+              Cancelar preparo
+            </button>
+          </div>
         )}
         {fetching && !busy && <p role="status">Atualizando…</p>}
         <fieldset disabled={busy}>
@@ -732,10 +745,12 @@ export function LibraryView({
           )}
           {tab === "Biblioteca" && location.protocol !== "file:" && (
             <div className="lesson">
-              <Action run={() => void prepare()}>
+              <button type="button" className="outline" ref={prepareButton} onClick={() => void prepare()}
+                aria-describedby={cancelled ? "lesson-cancelled" : undefined}>
                 <Download size={19} />
                 Preparar aula offline
-              </Action>
+              </button>
+              {cancelled && <small id="lesson-cancelled" role="status">Preparo cancelado. Nenhum pacote foi baixado.</small>}
               <small>
                 Edição em tela · r{project.score.revision}. O ZIP inclui o editor, o projeto .solano, o PDF e as instruções.
                 Esses arquivos abrem sem login. Guarde o pacote em um aparelho pessoal.
