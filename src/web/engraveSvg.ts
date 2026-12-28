@@ -24,6 +24,7 @@ import {
   VoltaType,
   type RenderContext,
 } from "vexflow/bravura";
+import { beamRuns } from "../core/beaming";
 import { transposeChord } from "../core/harmony";
 import { tabForHeads } from "./ensemble/tablature";
 import type { Instrument } from "../core/instruments/profile";
@@ -120,7 +121,9 @@ function makeItem(
   centered: boolean,
   instrument?: Instrument,
 ): Item {
-  const duration = writtenDuration(event.duration, event.tuplet ? 3 : undefined);
+  const duration = event.ratio
+    ? writtenDuration([1, event.ratio.unit])
+    : writtenDuration(event.duration, event.tuplet ? 3 : undefined);
   const pitches =
     event.kind === "note"
       ? [event.midi, ...(event.extra ?? [])].map((midi, i) =>
@@ -330,25 +333,33 @@ function drawMeasure(
       lines.set(index, line);
       return item.note;
     });
-    const groups = new Map<string, StaveNote[]>();
+    const groups = new Map<string, { members: StaveNote[]; actual: number; normal: number }>();
     events.forEach((event, i) => {
       if (!event.tuplet) return;
-      const group = groups.get(event.tuplet) ?? [];
-      group.push(notes[i]!);
+      const group = groups.get(event.tuplet) ?? {
+        members: [], actual: event.ratio?.actual ?? 3, normal: event.ratio?.normal ?? 2,
+      };
+      group.members.push(notes[i]!);
       groups.set(event.tuplet, group);
     });
-    for (const group of groups.values()) {
-      if (group.length === 3) tuplets.push(new Tuplet(group, { numNotes: 3, notesOccupied: 2 }));
+    const runs = beamRuns(measure, events);
+    for (const run of runs) {
+      const members = run.map(i => notes[i]!);
+      // Uma duração importada pode não possuir grafia binária exata.
+      if (members.some(note => Number(note.getDuration()) < 8)) continue;
+      const forced = run.map(i => events[i]!).find(e => e.kind === "note" && e.stem);
+      if (forced?.kind === "note" && forced.stem)
+        for (const note of members) note.setStemDirection(forced.stem === "up" ? 1 : -1);
+      beams.push(new Beam(members, !multiple && !forced));
+    }
+    for (const { members, actual, normal } of groups.values()) {
+      if (members.length === actual) tuplets.push(new Tuplet(members, {
+        numNotes: actual, notesOccupied: normal, ratioed: normal !== 2,
+      }));
     }
     const meter = measure.meter.join("/");
     const vfVoice = new Voice(meter).setMode(Voice.Mode.SOFT).addTickables(notes);
     voices.push(vfVoice);
-    beams.push(
-      ...Beam.generateBeams(notes, {
-        groups: Beam.getDefaultBeamGroups(meter),
-        maintainStemDirections: multiple || events.some((e) => e.kind === "note" && !!e.stem),
-      }),
-    );
   });
   const formatter = new Formatter();
   formatter.joinVoices(voices).formatToStave(voices, stave);
