@@ -402,7 +402,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
     setRehearsal(defaultRehearsal);
     setInput(defaults);
     mode("write");
-    setState({ p: project, pos: cursorAt(project) });
+    const first=cursorAt(project);
+    readingAt.current=first;
+    setState({p:project,pos:first});
     open(null);
     setZoom(100);
     workspace.current?.scrollTo(0, 0);
@@ -578,12 +580,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
       if (cmd) choose(cmd, pos.ids.includes(eventId) && pos.ids.length > 1 ? pos : dest, midi);
       return;
     }
-    // Ler uma pausa com as setas não arma a escrita. N ou o comando
-    // Escrever volta a permitir a entrada explícita com Enter.
-    const reading=readingAt.current===pos && voiceId===pos.voiceId && eventId===point.e.id;
+    // Tab muda a pauta em foco sem alterar a seleção. Ler uma pausa com
+    // Tab ou as setas não arma a escrita. N permite gravar no ponto atual.
+    const otherEvent=voiceId!==pos.voiceId || eventId!==point.e.id;
     if (keyboard && !extend && entryMode!=="range" &&
-        (reading || (entryMode==="select" && pos.ids.includes(eventId)))) {
-      if (voiceId!==pos.voiceId || eventId!==point.e.id) select(dest);
+        (otherEvent || readingAt.current===pos || (entryMode==="select" && pos.ids.includes(eventId)))) {
+      if (otherEvent) select(dest);
       open("events");
       return;
     }
