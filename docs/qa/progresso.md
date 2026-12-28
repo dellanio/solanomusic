@@ -587,7 +587,7 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 - **Aceite** — Ler tipo 1 em Mido e em duas estações de áudio. 960 pulsos por semínima na base, canal 10 para percussão GM, alturas reais e nenhum ataque sem fim. I08.
 - **Testes** — I08 nos projetos nativos do LMMS 1.2.2 e Rosegarden 22.12.1, Mido e Java Sound
 - **Resultado** — As duas vistas têm os mesmos bytes. 35/35 pares de ataque e fim, 5 andamentos e 2 fórmulas preservados nas estações. Canal 10 presente no MIDI e confirmado no Rosegarden. O arquivo tem 960 pulsos por semínima.
-- **Evidências, commit e PR** — [Registro](../../tools/qa/estacoes/README.md) · [CI 52287756935](https://github.com/dellanio/solanomusic/actions/runs/52287756935) · commit [4b4f3bc8](https://github.com/dellanio/solanomusic/commit/4b4f3bc81cc55998ec943e22c3efc0de0db94003) · [PR #18](https://github.com/dellanio/solanomusic/pull/18)
+- **Evidências, commit e PR** — [Registro](intercambio.md) · [CI 52287756935](https://github.com/dellanio/solanomusic/actions/runs/52287756935) · commit [4b4f3bc8](https://github.com/dellanio/solanomusic/commit/4b4f3bc81cc55998ec943e22c3efc0de0db94003) · [PR #18](https://github.com/dellanio/solanomusic/pull/18)
 - **Pendências** — Ambos os leitores dividem o piano. LMMS usa o banco de bateria 128 sem comprovar canal de origem e mantém o último programa de clarinete. A troca de programa no Rosegarden exige prova.
 - **Próxima ação** — Validar a troca de instrumento na escuta e comunicar ao músico as limitações por versão.
 
