@@ -268,6 +268,30 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await parallel.getByRole("button", { name: "Conta e sincronização" }).click();
     await parallel.getByRole("button", { name: "Entrar com Google" }).waitFor();
     expect(await parallel.getByText("Segunda aba").count()).toBe(0);
+
+    // Reentrada e encerramento só na conta sintética criada neste teste.
+    // A configuração validada acima restringe a API e o provedor aos emuladores.
+    const [again] = await Promise.all([page.waitForEvent("popup"), tab("Entrar com Google").click()]);
+    await again.waitForURL("http://" + authHost + "/emulator/auth/handler**");
+    await again.getByText(email, { exact: true }).click();
+    await panel.getByText("Salvas na conta").waitFor();
+    await tab("Conta").click();
+    await panel.getByText(email, { exact: true }).waitFor();
+    await tab("Encerrar minha conta").click();
+    await panel.getByLabel(/Digite ENCERRAR/).fill("ENCERRAR");
+    const [reauth] = await Promise.all([page.waitForEvent("popup"), close.click()]);
+    await reauth.waitForURL("http://" + authHost + "/emulator/auth/handler**");
+    expect(new URL(reauth.url()).searchParams.get("providerId")).toBe("google.com");
+    const [closed] = await Promise.all([
+      page.waitForResponse(r => r.url() === api + "/account/close" && r.request().method() === "POST"),
+      reauth.getByText(email, { exact: true }).click(),
+    ]);
+    expect(closed.status()).toBe(200);
+    await panel.waitFor({ state: "hidden" });
+    await page.reload();
+    await button("Conta e sincronização").click();
+    await tab("Entrar com Google").waitFor();
+    expect(await page.getByText(email).count()).toBe(0);
     expect(errors).toEqual([]);
   },
   120000,
