@@ -188,6 +188,19 @@ export function expandRoute(score: Score, limit = 16384): number[] {
   return ordered(writtenBars(score, 96), limit);
 }
 
+/** Só as visitas que ainda contribuem para o estado da entrada. Uma volta
+ * restaura o que valia ao entrar no destino. Um salto adiante não acrescenta
+ * os compassos pulados. Cada índice entra e sai da pilha no máximo por visita. */
+function contextBefore(order: number[], from: number) {
+  const path: number[] = [];
+  for (let i = 0; i < from; i++) {
+    const index = order[i]!;
+    while (path.length && path.at(-1)! >= index) path.pop();
+    path.push(index);
+  }
+  return path;
+}
+
 export function performanceBars(
   score: Score, bpm: number, start: number, linear: boolean, endMeasure?: number, initialUnit: Fraction = quarter,
 ) {
@@ -214,7 +227,8 @@ export function performanceBars(
   let previous = -1;
   const played = new Map<number, { bpm: number; unit: Fraction }>();
   let unit = initialUnit;
-  return selected.map(index => {
+  const context = contextBefore(indices, from);
+  function enter(index: number) {
     const bar = bars[index]!;
     if (previous < 0 || index <= previous) {
       const prior = played.get(index);
@@ -229,8 +243,13 @@ export function performanceBars(
     previous = index;
     const stop = bar.tempoTo === undefined ? undefined : quarterRate(bar.tempoTo, unit);
     if (stop !== undefined) bpm = stop;
-    return { index, ...bar, ...initial, tempoTo: stop };
-  });
+    return { ...initial, tempoTo: stop };
+  }
+  // Restaurar andamento e unidade sem avançar o relógio nem emitir ataques.
+  for (const index of context) enter(index);
+  return selected.map((index, i) => ({
+    index, ...bars[index]!, ...enter(index), contextBars: i === 0 ? context : undefined,
+  }));
 }
 
 // O primeiro compasso inicia um bloco mesmo nos projetos que omitem a
@@ -268,7 +287,8 @@ export function playbackRoute(p: Project, start: number, linear: boolean, endMea
         localStart, linear, localEnd, layouts.tempoUnit);
       return bars.map(bar => {
         if (++size > 16384) invalid(bar.index, "limite de execução excedido. Revise as repetições.");
-        return { ...bar, index: first + bar.index, block, first };
+        const contextBars = bar.contextBars?.map(index => first + index);
+        return { ...bar, index: first + bar.index, block, first, contextBars };
       });
     } catch (error) {
       if (error instanceof RouteIssue) invalid(first + error.index, error.reason);

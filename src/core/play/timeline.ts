@@ -24,7 +24,10 @@ const levels = new Map(
 
 type Expression = { velocity: number; gate: number; program: number };
 type Tone = { ornament?: true; id: string; midi: number; start: number; end: number; velocity: number; program: number };
-type Run = { first: number; last: number; offset: Fraction; blockStart: number };
+type Run = {
+  first: number; last: number; offset: Fraction; blockStart: number;
+  contextBars: number[] | undefined;
+};
 
 export function tick(value: Fraction) {
   return Math.round((value[0] * 4 * ppq) / value[1]);
@@ -88,8 +91,9 @@ function voiceLine(staff: Measure[], ordinal: number, program: number, runs: Run
       entrances.clear();
       state.velocity = 77;
       state.program = program;
-      // Ao começar no meio de um exercício, restaurar só o estado local.
-      for (let i = blockStart; i < run.first; i++) {
+      // A mesma entrada que definiu o andamento determina o timbre e a
+      // dinâmica de cada voz. Uma casa omitida não muda nenhum dos três.
+      for (const i of run.contextBars ?? []) {
         entrances.set(i, { ...state });
         for (const event of staff[i]!.voices[ordinal]?.events ?? []) express(event, state);
       }
@@ -180,7 +184,7 @@ export function timing(
   const gaps: { at: number; end: number }[] = [];
   let offset: Fraction = [0, 1];
   let origin = 0;
-  const bars = route.map(({ index, meter, duration, bpm, groups, tempoTo, block, first }) => {
+  const bars = route.map(({ index, meter, duration, bpm, groups, tempoTo, block, first, contextBars }) => {
     const run = runs.at(-1);
     if (run && run.blockStart !== first) {
       // Duas semínimas a 120 por minuto dão um segundo no relógio e
@@ -197,7 +201,7 @@ export function timing(
     if (!prev || prev.meter[0] !== meter[0] || prev.meter[1] !== meter[1] || prev.clocks !== clocks)
       meters.push({ at, meter, clocks });
     if (run && run.blockStart === first && index === run.last + 1) run.last = index;
-    else runs.push({ first: index, last: index, offset, blockStart: first });
+    else runs.push({ first: index, last: index, offset, blockStart: first, contextBars });
     const position = offset;
     offset = sum([offset, duration]);
     const end = tick(offset);
