@@ -432,7 +432,7 @@ jobs:
           npm ci --ignore-scripts --no-fund --no-audit
           mkdir -p build/qa/origem
           if [ "$id" = fontkit ]; then
-            npm view @pdf-lib/fontkit@1.1.1 version gitHead dist.integrity --json --registry=https://registry.npmjs.org/ --ignore-scripts | tee build/qa/origem/publicacao.json
+            npm view @pdf-lib/fontkit@1.1.1 version gitHead dist.integrity time --json --registry=https://registry.npmjs.org/ --ignore-scripts | tee build/qa/origem/publicacao.json
           fi
           base="$RUNNER_TEMP/$id"
           node tools/qa/licenca-fontes.mjs coletar "$id" "$base"
@@ -440,11 +440,17 @@ jobs:
           status=0
           node tools/qa/licenca-fontes.mjs compilar "$id" "$base/fontes" "$(cat "$base/image.id")" > "build/qa/origem/$id.json" || status=$?
           cat "build/qa/origem/$id.json"
-          if [ "$status" = 2 ]; then
+          audit=0
+          if [ "$id" = fontkit ]; then
+            node tools/qa/fontkit.mjs "$base/fontes" "$(cat "$base/image.id")" > build/qa/origem/fontkit-auditoria.json || audit=$?
+            cat build/qa/origem/fontkit-auditoria.json
+          fi
+          if [ "$status" = 2 ] || [ "$audit" = 2 ]; then
             echo "::warning::O componente $id exige revisão de procedência antes de distribuir."
             echo "### Distribuição de $id bloqueada por divergência" >> "$GITHUB_STEP_SUMMARY"
-            exit 2
           fi
+          if [ "$status" != 0 ] && [ "$status" != 2 ]; then exit "$status"; fi
+          if [ "$audit" != 0 ]; then exit "$audit"; fi
           exit "$status"
       - name: Conservar medições do controle sintético
         if: always() && steps.mode.outputs.measure == 'true'
