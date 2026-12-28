@@ -97,6 +97,7 @@ def save_project(app, process, destination):
     # Fechar boas-vindas e o aviso de SoundFont, nunca aprovar erros de leitura.
     deadline = time.monotonic() + (77 if app == "lmms" else 28)
     seen, stable, sent, typed = [], time.monotonic(), 0, False
+    encoding_selected = False
     recovery = HOME / "lmms/recover.mmp"
     while time.monotonic() < deadline:
         time.sleep(0.25)
@@ -116,6 +117,18 @@ def save_project(app, process, destination):
             seen, stable = visible, now
         if not visible or now - stable < 0.65:
             continue
+        # O Rosegarden 22.12 pergunta a codificação de Si♭ e Mi♭ durante
+        # a importação. O painel de progresso e o diálogo usam o mesmo
+        # título. O segundo fica acima e inicia com a lista em foco.
+        dialogs = [wid for wid, title in visible if title == "Rosegarden"]
+        if app == "rosegarden" and len(dialogs) == 2 and not encoding_selected:
+            send(dialogs[-1], "Home")
+            xdo("type", "--clearmodifiers", "--delay", "40", "utf-8")
+            time.sleep(0.2)
+            capture("codificacao")
+            xdo("key", "Tab", "Return")
+            encoding_selected, stable = True, now
+            continue
         for wid, title in reversed(visible):
             label = title.lower()
             if "welcome" in label or "setup incomplete" in label:
@@ -130,7 +143,7 @@ def save_project(app, process, destination):
                 break
         else:
             if not typed and now - stable > 1.8 and now - sent > 3:
-                matches = [wid for wid, title in visible if app in title.lower()]
+                matches = [wid for wid, title in visible if f" - {app}" in title.lower()]
                 if matches:
                     send(matches[-1], "ctrl+shift+s")
                     sent = now
