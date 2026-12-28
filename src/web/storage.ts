@@ -1,32 +1,12 @@
 import type { Project } from "../core/archive";
 import { demo } from "./music";
-import { compact, entry, restore, type Listing } from "./storage-codec";
-
-export const prefix = "solano:obra:";
-const activeKey = "solano:atual";
-
-export function library() {
-  const items: Listing[] = [];
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key?.startsWith(prefix)) continue;
-      try {
-        const { id, title, updated } = entry(key.slice(prefix.length), localStorage.getItem(key));
-        items.push({ id, title, updated });
-      } catch {
-        /* Um item quebrado não deve esconder os demais. */
-      }
-    }
-  } catch {
-    /* Sem permissão de armazenamento local. */
-  }
-  return items.sort((a, b) => b.updated - a.updated);
-}
-
-export function loadScore(id: string) {
-  return restore(entry(id, localStorage.getItem(prefix + id)));
-}
+import { cardFor, type LibraryItem } from "../core/library";
+import { compact } from "./storage-codec";
+import { activeKey, editionDate, loadScore, prefix, selectedLocal } from "./cloud/local";
+export {
+  prefix, library, loadScore, localCatalog, organizeLocal, selectedLocal,
+  localTrash, trashLocal, recoverLocal, discardLocal,
+} from "./cloud/local";
 
 export function initial() {
   try {
@@ -46,9 +26,9 @@ export function initial() {
   return example;
 }
 
-function commit(id: string, text: string) {
+function commit(id: string, text: string, select: boolean) {
   const key = prefix + id;
-  const selecting = localStorage.getItem(activeKey) !== id;
+  const selecting = select && localStorage.getItem(activeKey) !== id;
   const previous = selecting ? localStorage.getItem(key) : null;
   // A substituição de uma única chave é atômica, inclusive se faltar espaço.
   localStorage.setItem(key, text);
@@ -66,18 +46,46 @@ function commit(id: string, text: string) {
 }
 
 export function save(project: Project) {
+  store(project, true);
+}
+
+export function renameLocal(item: LibraryItem, title: string) {
+  const project = selectedLocal(item);
+  const next = title.trim();
+  if (!next || next.length > 1024) throw new Error("Preencha um título de até 1.024 caracteres.");
+  if (project.score.title !== next) {
+    project.score.title = next;
+    project.score.revision++;
+    store(project, false);
+  }
+  return project;
+}
+
+function store(project: Project, select: boolean) {
   const { id, title } = project.score;
-  const updated = Date.now();
+  const updated = editionDate(id);
   const text = JSON.stringify({ project, updated });
   if (text.length <= 2 * 1024 * 1024) {
     try {
-      commit(id, text);
+      commit(id, text, select);
       return;
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "QuotaExceededError")) throw error;
     }
   }
-  commit(id, compact(text, { id, title, updated }));
+  const preview = { revision: project.score.revision, card: cardFor(project) };
+  const include = JSON.stringify(preview).length <= 16 * 1024;
+  const packed = compact(text, { id, title, updated, ...(include ? { preview } : {}) });
+  try {
+    commit(id, packed, select);
+  } catch (error) {
+    if (!include || !(error instanceof DOMException && error.name === "QuotaExceededError")) throw error;
+    // Reusar o conteúdo comprimido e seus verificadores, sem comprimir a
+    // obra inteira uma segunda vez quando só falta espaço para a ficha.
+    const minimal = JSON.parse(packed);
+    delete minimal.preview;
+    commit(id, JSON.stringify(minimal), select);
+  }
 }
 
 export function download(title: string, extension: string, bytes: Uint8Array) {

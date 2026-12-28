@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { ApiError, userPath, type Documents, type Transaction } from "../scores";
+import { ApiError, userPath, visible, type Documents, type Transaction } from "../scores";
 import { media, parseRequest, requestLimit, type ExportRequest } from "./contracts";
 
 const chunkBytes = 768 * 1024;
@@ -79,7 +79,8 @@ function missing(): never {
 export class JobStore {
   constructor(private readonly db: Documents, private readonly now: () => number) {}
 
-  private async edit<T>(uid: string, change: (jobs: Job[], tx: Transaction, now: number) => T): Promise<T> {
+  private async edit<T>(uid: string, change: (jobs: Job[], tx: Transaction, now: number) => T,
+    scoreId?: string): Promise<T> {
     const path = userPath(uid) + "/jobQueues/exports";
     for (;;) {
       const result = await this.db.atomic(async tx => {
@@ -93,6 +94,7 @@ export class JobStore {
           tx.write(path, { jobs });
           return { retry: true } as const;
         }
+        if (scoreId) await visible(tx, uid, scoreId);
         const before = JSON.stringify(jobs);
         const value = change(jobs, tx, now);
         if (JSON.stringify(jobs) !== before) tx.write(path, { jobs });
@@ -121,7 +123,31 @@ export class JobStore {
       };
       jobs.push(job);
       return job;
-    });
+    }, request.scoreId);
+  }
+
+  // A transação da lixeira invalida as entregas em todas as instâncias.
+  // A limpeza dos blocos pode prosseguir em transações menores.
+  async retire(tx: Transaction, uid: string, scoreId?: string) {
+    const path = userPath(uid) + "/jobQueues/exports";
+    const raw = await tx.read(path);
+    if (!raw) return [];
+    const { jobs } = state.parse(raw);
+    const retired: string[] = [];
+    for (const job of jobs) {
+      if (scoreId !== undefined && requestOf(job).scoreId !== scoreId) continue;
+      job.expiresAt = 0;
+      job.status = "cancelled";
+      job.attempt = "";
+      job.warnings = [];
+      retired.push(job.jobId);
+    }
+    if (retired.length) tx.write(path, { jobs });
+    return retired;
+  }
+
+  sweep(uid: string) {
+    return this.edit(uid, () => undefined);
   }
 
   get(uid: string, jobId: string) {

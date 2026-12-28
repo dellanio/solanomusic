@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useRef, useSyncExternalStore, type ReactNode } from "react";
 import {
   BookOpen,
   Check,
@@ -18,12 +18,17 @@ import {
   UserRound,
 } from "lucide-react";
 import { type Project, writeProject } from "../../core/archive";
-import { download, library, loadScore } from "../storage";
+import { download, localCatalog } from "../storage";
+import type { LibraryItem } from "../../core/library";
+import { Catalog } from "./Catalog";
 import { demo, uid } from "../music";
+import { PrivacyPanel, TrashPanel } from "./Trash";
+import { AccountData } from "./AccountData";
+import { NameRevision } from "./NameRevision";
 import type { Draft } from "../drafts";
 import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
-import { patchSummary, type Revision, type ScoreItem } from "./client";
+import { patchSummary, type Revision } from "./client";
 import { checkpoints, saveCheckpoint, restoreCheckpoint, copyOf } from "./checkpoints";
 import { lesson } from "./lesson";
 
@@ -103,7 +108,7 @@ export function LibraryView({
   const [remember, setRemember] = useState(false);
   const [leave, setLeave] = useState(false);
   const [reload, refresh] = useState(0);
-  const [scores, setScores] = useState<ScoreItem[]>([]);
+  const [scores, setScores] = useState<LibraryItem[]>([]);
   const [versions, setVersions] = useState<Revision[]>([]);
   const [local, setLocal] = useState<ReturnType<typeof checkpoints>>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -117,7 +122,8 @@ export function LibraryView({
   const drive = account?.drive;
   const previous = account?.lastDrive(id);
   const confirmed = !!sync?.base && !sync.pending && !sync.sending;
-  const guestItems = account ? [] : library();
+  const guestItems = useMemo(() => account || tab !== "Biblioteca" ? [] : localCatalog(),
+    [account, tab, reload, id, project.score.revision]);
   const unavailable = (err: unknown) =>
     err instanceof Error && err.name !== "ZodError" && err.name !== "TypeError"
       ? err.message
@@ -286,6 +292,9 @@ export function LibraryView({
               <Action run={importFile}>
                 <FileMusic />Importar MusicXML, MXL ou MIDI
               </Action>
+              {account && !account.trusted && error && (
+                <Action run={rescue}><Download size={18} />Baixar edição em memória</Action>
+              )}
               {drafts.length > 0 && account && (
                 <section className="lib-section">
                   <h3>Alterações pendentes</h3>
@@ -337,38 +346,31 @@ export function LibraryView({
                     </button>
                   )}
                 </div>
-                {account
-                  ? scores.map((it) => (
-                      <Item
-                        key={it.id}
-                        text={it.title}
-                        label={"Revisão " + it.revision + " · " + date(it.updated)}
-                        run={() => void work(() => openRemote(it.id))}
-                      />
-                    ))
-                  : guestItems.map((it) => (
-                      <Item
-                        key={it.id}
-                        text={it.title}
-                        label={date(it.updated)}
-                        run={() => void work(() => load(loadScore(it.id)))}
-                      />
-                    ))}
+                <Catalog account={account} items={account ? scores : guestItems}
+                  key={account?.id ?? "visitante"}
+                  activeId={id} load={load} openRemote={openRemote} unsavedGuest={unsavedGuest}
+                  work={work} notify={setNote} refresh={again}
+                  update={next => setScores(rows => rows.map(row => row.id === next.id ? next : row))} />
                 {!fetching && !error && !(account ? scores : guestItems).length && (
                   <p>Crie sua primeira partitura ou abra um arquivo .solano.</p>
                 )}
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={() => void work(() => {
+                    if (unsavedGuest) throw new Error("Baixe sua edição pendente antes de abrir o exemplo.");
+                    account?.sync.assertSwitchable();
+                    account?.sync.detach(id);
                     const d = demo();
                     d.score.id = uid();
-                    load(d);
-                  }}
+                    load(d, true);
+                  })}
                 >
                   <BookOpen size={19} />
                   Abrir exemplo de ritmo
                 </button>
               </section>
+              <Action run={create}><BookOpen size={18} />Modelos</Action>
+              <TrashPanel key={reload} account={account} work={work} notify={setNote} refresh={again} />
               <button type="button" className="help-link" onClick={help}>
                 Atalhos e ajuda
               </button>
@@ -410,17 +412,26 @@ export function LibraryView({
                   <>
                     <p>
                       {sync?.base
-                        ? "A restauração cria uma nova revisão. As anteriores permanecem disponíveis."
+                        ? "A restauração cria uma revisão. Guardamos as anteriores por 30 dias. A atual e as nomeadas permanecem até você excluí-las ou remover o nome."
                         : "Salve esta obra na conta para iniciar o histórico."}
                     </p>
                     {versions.map((it) => (
-                      <div key={it.revision} className="revision">
+                      <div key={it.revision + ":" + (it.name ?? "")} className="revision">
                         <span>
+                          {it.name && <b>{it.name}</b>}
                           {it.title}
                           <small>
                             Revisão {it.revision} · {date(it.updated)}
+                            {it.restoredFrom && " · Restaurada da revisão " + it.restoredFrom}
                           </small>
                         </span>
+                        <NameRevision item={it} disabled={!confirmed} save={label =>
+                          work(async () => {
+                            await account.api.nameRevision(id, it, sync!.base, label);
+                            setNote(label ? "Nome guardado no histórico." : "Prazo de retenção atualizado.");
+                            again();
+                          })
+                        } />
                         {it.revision === sync?.base ? (
                           <strong>Atual</strong>
                         ) : chooseRestore === it.revision ? (
@@ -538,6 +549,10 @@ export function LibraryView({
                   )}
                 </section>
               )}
+              {account && (
+                <PrivacyPanel account={account} work={work} notify={setNote} refresh={again} />
+              )}
+              {account && <AccountData key={account.id} account={account} work={work} notify={setNote} />}
               <section className="lib-section status-list">
                 <h3>Salvamento</h3>
                 <p>

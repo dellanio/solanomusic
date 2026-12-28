@@ -1,7 +1,6 @@
 import { chromium, type Page } from "playwright-core";
 import { expect, test } from "vitest";
-import { pathToFileURL } from "node:url";
-import { resolve } from "node:path";
+import { openStored, reloadStored } from "./stored-project";
 import { mkdir } from "node:fs/promises";
 import { parseProject } from "../../src/core/archive";
 import { createScore, writeAt } from "../../src/web/music";
@@ -16,13 +15,8 @@ async function fresh(page:Page, instrument:string) {
   writeAt(a!,[1,2],[1,2],67);
   writeAt(b!,[0,1],[1,2],69);
   writeAt(b!,[1,2],[1,2],67);
-  await page.addInitScript(p=>{
-    if (localStorage.getItem("solano:atual")) return;
-    localStorage.setItem("solano:atual",p.score.id);
-    localStorage.setItem("solano:obra:"+p.score.id, JSON.stringify({ project:p,updated:Date.now() }));
-  },parseProject(project));
   page.setDefaultTimeout(5000);
-  await page.goto(pathToFileURL(resolve("dist/index.html")).href);
+  await openStored(page,parseProject(project));
   await page.locator(".staff svg [data-event-id]").first().waitFor({state:"attached"});
   expect((await current(page)).score.id).toBe(project.score.id);
   return project;
@@ -90,8 +84,15 @@ test("SM-18 colagem, sobras e duas estrofes persistem na voz de origem a 360 pix
     expect(await box.innerText()).toContain("também grava a estrofe 1");
     await confirm(page);
     await saved(page,source.score.id,2);
-    await page.reload();
-    await page.locator(".staff svg [data-verse-number]").first().waitFor({state:"attached"});
+    const before = await current(page);
+    // Repetir a navegação sem reinstalar a amostra. A rota local também
+    // funciona com a rede desligada, como nas provas de toque e teclado.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt === 2) await page.context().setOffline(true);
+      await reloadStored(page,source.score.id);
+      await page.locator(".staff svg [data-verse-number]").first().waitFor({state:"attached"});
+      expect(await current(page)).toEqual(before);
+    }
     const restored=await current(page);
     expect(restored.score.revision).toBe(2);
     const measures=restored.score.parts[0]!.measures;

@@ -12,6 +12,21 @@ const manifest = z.object({
   version: z.literal(1), scoreId: identifier, head: positive, revisions: z.array(revision).min(1),
 }).strict();
 
+const selected = z.object({
+  revision: positive, name: z.string().trim().min(1).max(80).optional(), restoredFrom: positive.optional(),
+}).strict();
+const saved = revision.extend(selected.shape);
+const sparse = z.object({
+  version: z.literal(2), scoreId: identifier, head: positive, count: positive,
+  revisions: z.array(saved).min(1),
+}).strict().refine(value => value.count === value.revisions.length &&
+  value.head === value.revisions.at(-1)?.revision &&
+  value.revisions.every((entry, index, rows) =>
+    entry.revision > (rows[index - 1]?.revision ?? 0) &&
+    (entry.restoredFrom === undefined || entry.restoredFrom < entry.revision)),
+  "A seleção de revisões está incompleta ou fora de ordem.");
+export type Selection = z.infer<typeof selected>;
+
 export function checkEnvironment(env: NodeJS.ProcessEnv) {
   const stage = env.SOLANO_RECOVERY_STAGE;
   if ((stage !== "source" && stage !== "target") || env.K_SERVICE || env.NODE_ENV === "production" ||
@@ -36,32 +51,46 @@ async function readCopy(scoreId: string, bytes: Uint8Array) {
 }
 
 /** As posições no histórico da conta independem do contador de edições dentro da obra. */
-export async function describeBackup(scoreId: string, files: readonly Uint8Array[]) {
-  const revisions: z.infer<typeof revision>[] = [];
+export function describeBackup(scoreId: string, files: readonly Uint8Array[]): Promise<z.infer<typeof manifest>>;
+export function describeBackup(scoreId: string, files: readonly Uint8Array[],
+  keep: readonly Selection[]): Promise<z.infer<typeof sparse>>;
+export async function describeBackup(scoreId: string, files: readonly Uint8Array[], keep?: readonly Selection[]) {
+  if (keep && keep.length !== files.length) throw new Error("A seleção de revisões está incompleta.");
+  const revisions: z.infer<typeof saved>[] = [];
   for (const [index, bytes] of files.entries()) {
     await readCopy(scoreId, bytes);
-    revisions.push({ revision: index + 1, size: bytes.length, sha256: digest(bytes) });
+    const item = keep ? selected.parse(keep[index]) : { revision: index + 1 };
+    revisions.push({ ...item, size: bytes.length, sha256: digest(bytes) });
   }
+  if (keep) return sparse.parse({
+    version: 2, scoreId, head: revisions.at(-1)?.revision, count: files.length, revisions,
+  });
   return manifest.parse({ version: 1, scoreId, head: revisions.length, revisions });
 }
 
 /** Nenhum pedido de gravação antes de validar todas as revisões, inclusive a última. */
 export async function restoreBackup(
   value: unknown, files: readonly (Uint8Array | undefined)[],
-  save: (project: Project, revision: number) => Promise<void>,
+  save: (project: Project, revision: number, origin?: Selection) => Promise<void>,
 ): Promise<Project[]> {
-  const data = manifest.parse(value);
-  if (data.head !== files.length || data.head !== data.revisions.length) {
+  const data = z.union([manifest, sparse]).parse(value);
+  if (files.length !== data.revisions.length || (data.version === 1 && data.head !== files.length))
     throw new Error("O conjunto de revisões está incompleto.");
-  }
   const projects: Project[] = [];
   for (const [index, entry] of data.revisions.entries()) {
     const bytes = files[index];
-    if (entry.revision !== index + 1 || !bytes || bytes.length !== entry.size || digest(bytes) !== entry.sha256) {
+    if ((data.version === 1 && entry.revision !== index + 1) ||
+        !bytes || bytes.length !== entry.size || digest(bytes) !== entry.sha256) {
       throw new Error("Falha de integridade na revisão " + (index + 1) + ".");
     }
     projects.push(await readCopy(data.scoreId, bytes));
   }
-  for (const [index, project] of projects.entries()) await save(project, index + 1);
+  for (const [index, project] of projects.entries()) {
+    if (data.version === 1) await save(project, index + 1);
+    else {
+      const { size, sha256, ...origin } = data.revisions[index]!;
+      await save(project, origin.revision, origin);
+    }
+  }
   return projects;
 }

@@ -3,6 +3,8 @@ import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
 import { test, expect } from "vitest";
 import { initializeApp, deleteApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
+import { userPath } from "../../src/api/scores";
 import { getAuth } from "firebase-admin/auth";
 import { configuration } from "../../src/api/http";
 import { firebaseApi } from "../../src/api/firebase";
@@ -158,4 +160,62 @@ test.runIf(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMUL
     }
   },
   60000,
+);
+
+test.runIf(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST)(
+  "lixeira da conta no emulador elimina subcoleções e conserva a outra conta",
+  async () => {
+    const config = configuration({ ...process.env, ALLOWED_ORIGINS: "http://localhost:5173" });
+    expect(config.host).toBe("127.0.0.1");
+    const app = initializeApp({ projectId: config.projectId }, randomUUID());
+    const api = firebaseApi(app, config.origins);
+    api.listen(0, config.host);
+    await once(api, "listening");
+    try {
+      const [a, b] = await Promise.all([account(), account()]);
+      const origin = "http://127.0.0.1:" + (api.address() as AddressInfo).port;
+      const project = createScore("Controle de descarte", "flute", 1);
+      const path = "/scores/" + project.score.id;
+      const call = async (who: typeof a, url: string, payload?: object) => {
+        const result = await fetch(origin + url, {
+          headers: { Authorization: "Bearer " + who.idToken, "Content-Type": "application/json" },
+          ...(payload ? { method: "POST", body: JSON.stringify(payload) } : {}),
+        });
+        return { status: result.status, body: await result.json() };
+      };
+      for (const who of [a, b]) {
+        expect((await call(who, path + "/revisions", { project, base: 0, operationId: "r1" })).status).toBe(200);
+      }
+      const root = getFirestore(app).doc(userPath(a.localId) + "/scores/s_" + project.score.id);
+      const chunk = root.collection("revisions").doc("1").collection("solanoChunks").doc("0");
+      expect((await chunk.get()).exists).toBe(true);
+      const moved = await call(a, path + "/trash", { base: 1, operationId: "lixeira" });
+      expect(moved.status).toBe(200);
+      expect((await call(a, path + "/revisions/1")).status).toBe(404);
+      const purge = { base: 1, trashId: moved.body.trashId, confirm: "EXCLUIR" };
+      expect((await call(b, path + "/discard", purge)).status).not.toBe(200);
+      expect((await call(a, path + "/discard", purge)).status).toBe(200);
+      expect((await root.get()).exists).toBe(false);
+      expect((await chunk.get()).exists).toBe(false);
+      expect((await root.collection("operations").get()).empty).toBe(true);
+      expect((await call(b, path)).body).toMatchObject({ revision: 1, project });
+
+      expect((await call(a, path + "/revisions", { project, base: 0, operationId: "nova" })).status).toBe(200);
+      expect((await chunk.get()).exists).toBe(true);
+      const close = await call(a, "/account/close", { confirm: "ENCERRAR" });
+      expect(close.status).toBe(200);
+      expect((await root.get()).exists).toBe(false);
+      expect((await chunk.get()).exists).toBe(false);
+      expect((await call(a, path)).status).toBe(401);
+      await expect(getAuth(app).getUser(a.localId)).rejects.toMatchObject({ code: "auth/user-not-found" });
+      expect((await call(b, path)).body).toMatchObject({ revision: 1, project });
+    } finally {
+      const closed = once(api, "close");
+      api.close();
+      api.closeAllConnections();
+      await closed;
+      await deleteApp(app);
+    }
+  },
+  45000,
 );

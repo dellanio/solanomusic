@@ -2,6 +2,8 @@ import { deflateSync } from "fflate";
 import { crc32, extract } from "../core/zip";
 import { parseProject } from "../core/archive";
 import { identifier } from "../core/model";
+import { z } from "zod";
+import { cardSchema } from "../core/library";
 
 const limit = 16 * 1024 * 1024;
 const encodedLimit = 5 * 1024 * 1024;
@@ -11,7 +13,9 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 export type Listing = { id: string; title: string; updated: number };
-type Payload = Listing & { data: string; bytes: number; checksum: number };
+const preview = z.object({ revision: z.number().int().nonnegative().safe(), card: cardSchema }).strict();
+type Header = Listing & { preview?: z.infer<typeof preview> };
+type Payload = Header & { data: string; bytes: number; checksum: number };
 type Packed = Payload & ({ format: typeof encoding } | { format: typeof withIds; ids: string; idsChecksum: number });
 type Entry = Packed | (Listing & { format: "json"; project: unknown });
 
@@ -113,7 +117,7 @@ function reunite(body: Uint8Array, ids: Uint8Array, size: number) {
   return result;
 }
 
-export function compact(text: string, info: Listing, split = true): string {
+export function compact(text: string, info: Header, split = true): string {
   if (text.length > limit) throw new Error("A revisão local ultrapassa 16 MiB.");
   const bytes = encoder.encode(text);
   if (bytes.length > limit) throw new Error("A revisão local ultrapassa 16 MiB.");
@@ -157,6 +161,13 @@ export function entry(id: string, text: string | null): Entry {
     if (typeof raw.ids !== "string" || !raw.ids.length || raw.ids.length % 4 ||
         raw.data.length + raw.ids.length > encodedLimit || !checksum(raw.idsChecksum)) invalidIds();
   } else if (raw.ids !== undefined || raw.idsChecksum !== undefined) invalidIds();
+  // A ficha é uma projeção opcional. Uma ficha inválida nunca impede a
+  // abertura e a validação das partituras gravadas nas duas versões.
+  if (raw.preview !== undefined) {
+    const parsed = preview.safeParse(raw.preview);
+    if (parsed.success) raw.preview = parsed.data;
+    else delete raw.preview;
+  }
   return raw as Packed;
 }
 

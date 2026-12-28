@@ -1,7 +1,10 @@
 import { gzipSync } from "fflate";
+import { volumes } from "./portability";
+import type { DraftStore } from "../drafts";
 import { z } from "zod";
 import { parseProject, type Project } from "../../core/archive";
 import { identifier } from "../../core/model";
+import { cardFor, cardSchema, placement, type LibraryItem, type Placement } from "../../core/library";
 
 export function configFrom(env: Record<string, unknown>) {
   const value = (key: string) => (typeof env[key] === "string" ? (env[key] as string).trim() : "");
@@ -39,8 +42,18 @@ export function configFrom(env: Record<string, unknown>) {
 }
 export type Config = NonNullable<ReturnType<typeof configFrom>>;
 const receipt = z.object({ revision: z.number().int().positive(), updated: z.number().nonnegative() });
-const revision = receipt.extend({ title: z.string() });
+const revision = receipt.extend({
+  title: z.string(),
+  name: z.string().min(1).max(80).optional(),
+  restoredFrom: z.number().int().positive().optional(),
+});
 const item = revision.extend({ id: identifier });
+const trashed = item.extend({
+  trashId: identifier,
+  deletedAt: z.number().int().nonnegative().safe(),
+  expiresAt: z.number().int().positive().safe(),
+});
+export type TrashItem = z.infer<typeof trashed>;
 export type ScoreItem = z.infer<typeof item>;
 export type Revision = z.infer<typeof revision>;
 export type Remote = { project: Project; revision: number; updated: number };
@@ -57,6 +70,8 @@ export class ApiFailure extends Error {
           413: "O projeto excede o limite da biblioteca. Exporte uma cópia .solano.",
           400: "Não foi possível validar esta revisão.",
           422: "Confira o formato e as opções da exportação.",
+          423: "Encerramento iniciado. Confirme novamente na seção Conta para concluir a remoção.",
+          428: "Entre novamente pela mesma conta Google para confirmar.",
           429: "A fila da conta está cheia. Tente novamente mais tarde.",
           502: "O servidor entregou uma resposta incompatível.",
         } as Record<number, string>
@@ -205,8 +220,58 @@ export class CloudApi {
       return limitedBytes(response, 8 * 1024 * 1024);
     }, signal);
   }
-  async list() {
-    return z.object({ scores: z.array(item) }).parse(await this.request("/scores")).scores;
+  async account() {
+    return z.object({
+      id: z.string().min(1).max(128), email: z.string().max(512), provider: z.literal("google.com"),
+    }).parse(await this.request("/account"));
+  }
+  dataVolumes(store: DraftStore, limit?: number) {
+    return volumes(this, store, limit);
+  }
+  async closeAccount(confirm: string) {
+    const result = await this.request("/account/close", { confirm });
+    if (!z.object({ closed: z.literal(true) }).safeParse(result).success) throw new ApiFailure(502);
+  }
+  async list(): Promise<LibraryItem[]> {
+    const listed = item.extend({ card: cardSchema.optional() });
+    const { scores } = z.object({ scores: z.array(listed) }).parse(await this.request("/scores"));
+    const results: LibraryItem[] = [];
+    for (const value of scores) {
+      const card = value.card ?? cardFor((await this.read(value.id, value.revision)).project);
+      results.push({ ...value, card });
+    }
+    return results;
+  }
+  async organize(value: LibraryItem, fields: Placement) {
+    const result = item.extend({ card: cardSchema }).parse(await this.request(path(value.id) + "/organize", {
+      ...placement.parse(fields), base: value.revision, version: value.card.version,
+    }));
+    if (result.id !== value.id || result.revision !== value.revision) throw new ApiFailure(502);
+    return result;
+  }
+  async trashList() {
+    return z.object({ scores: z.array(trashed) }).parse(await this.request("/trash")).scores;
+  }
+  async moveToTrash(score: ScoreItem, operationId: string) {
+    const result = trashed.parse(await this.request(path(score.id) + "/trash", {
+      operationId, base: score.revision,
+    }));
+    if (result.id !== score.id || result.revision !== score.revision) throw new ApiFailure(502);
+    return result;
+  }
+  async restoreTrash(score: TrashItem, operationId: string) {
+    const result = item.parse(await this.request(path(score.id) + "/recover", {
+      operationId, base: score.revision, trashId: score.trashId,
+    }));
+    if (result.id !== score.id || result.revision !== score.revision) throw new ApiFailure(502);
+    return result;
+  }
+  async discardTrash(score: TrashItem, confirm: string) {
+    const result = await this.request(path(score.id) + "/discard", {
+      confirm, base: score.revision, trashId: score.trashId,
+    });
+    if (!z.object({ discarded: z.literal(true), id: z.literal(score.id) }).safeParse(result).success)
+      throw new ApiFailure(502);
   }
   async read(id: string, n?: number): Promise<Remote> {
     const result = receipt
@@ -222,6 +287,13 @@ export class CloudApi {
       .object({ revisions: z.array(revision) })
       .parse(await this.request(path(id) + "/revisions"))
       .revisions.sort((a, b) => b.revision - a.revision);
+  }
+  async nameRevision(id: string, row: Revision, base: number, label: string) {
+    const result = revision.parse(await this.request(path(id) + "/name", {
+      base, revision: row.revision, previous: row.name ?? "", label,
+    }));
+    if (result.revision !== row.revision || (result.name ?? "") !== label.trim()) throw new ApiFailure(502);
+    return result;
   }
   async append({ project, operationId, base }: Write) {
     return receipt.parse(

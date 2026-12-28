@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -93,6 +93,41 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     const panel = page.locator("dialog");
     const tab = (name: string) => panel.getByRole("button", { name, exact: true });
     const email = randomUUID() + "@example.com";
+
+    async function recordView(view: "biblioteca" | "privacidade") {
+      await mkdir("build/qa", { recursive: true });
+      const previous = page.viewportSize()!;
+      const body = panel.locator(".lib-body");
+      const top = await body.evaluate(el => el.scrollTop);
+      const name = view === "biblioteca" ? "Salvas na conta" : "Privacidade e armazenamento";
+      const heading = panel.getByRole("heading", { name, exact: true });
+      try {
+        await heading.waitFor();
+        await page.mouse.move(1, 1);
+        for (const width of [360, 1440]) {
+          await page.setViewportSize({ width, height: width === 360 ? 800 : 900 });
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+          });
+          // Rolar a seção real evita exibir o identificador da conta sintética.
+          await heading.evaluate(el => {
+            const parent = el.closest(".lib-body")!;
+            parent.scrollTop += el.getBoundingClientRect().top - parent.getBoundingClientRect().top - 10;
+          });
+          expect(await body.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+          await page.screenshot({
+            path: join("build/qa", view + "-" + width + ".png"),
+            animations: "disabled",
+            caret: "hide",
+            scale: "css",
+          });
+        }
+      } finally {
+        await page.setViewportSize(previous);
+        await body.evaluate((el, y) => { el.scrollTop = y; }, top);
+      }
+    }
 
     await page.goto(origin);
     await button("Conta e sincronização").click();
@@ -196,6 +231,13 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await panel.getByRole("button", { name: /Segunda aba.*Revisão 3/ }).click();
     await button("Minhas partituras").click();
     await tab("Histórico").click();
+    const nameRevision = tab("Nomear revisão 2");
+    await panel.locator(".revision").filter({ hasText: "Revisão 2" }).waitFor();
+    expect(await nameRevision.count()).toBe(1);
+    await nameRevision.click();
+    await panel.getByLabel("Nome da revisão 2", { exact: true }).fill("Revisão para ensaio");
+    await tab("Guardar nome").click();
+    await panel.getByText("Revisão para ensaio", { exact: true }).waitFor();
     await panel
       .locator(".revision")
       .filter({ hasText: "Revisão 2" })
@@ -220,7 +262,54 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await panel.waitFor({ state: "hidden" });
     await page.locator(".piece").filter({ hasText: "Arranjo a recuperar" }).waitFor();
     await page.locator(".cloud-trigger").getByText("Rev. 4").waitFor();
+    await button("Minhas partituras").click();
+    await panel.getByRole("button", { name: /Arranjo a recuperar.*Revisão 4/ }).waitFor();
+    const search = panel.getByRole("searchbox", { name: "Buscar partituras" });
+    expect(await search.count()).toBe(1);
+    await search.fill("arranjo a recuperar");
+    const article = panel.locator("article").filter({ hasText: "Arranjo a recuperar" });
+    await article.getByRole("button", { name: "Ações da partitura" }).click();
+    await tab("Mover e etiquetar").click();
+    await panel.getByLabel("Pasta", { exact: true }).fill("Ensaios");
+    await panel.getByLabel("Etiquetas separadas por vírgula").fill("São João, formação");
+    await tab("Guardar organização").click();
+    await article.getByRole("button", { name: "Adicionar aos favoritos" }).click();
+    await article.getByRole("button", { name: "Remover dos favoritos" }).waitFor();
+    await search.fill("sao joao");
+    await tab("Favoritos").click();
+    await panel.getByLabel("Filtrar por pasta").selectOption({ label: "Ensaios" });
+    expect(await article.locator("svg.score-thumb").count()).toBe(1);
+    await panel.getByRole("button", { name: /Arranjo a recuperar.*Revisão 4/ }).waitFor();
+    await recordView("biblioteca");
+    const trash = tab("Mover Arranjo a recuperar para a lixeira");
+    expect(await trash.count()).toBe(1);
+    await trash.click();
+    await tab("Cancelar envio").click();
+    await trash.click();
+    await tab("Confirmar envio à lixeira").click();
+    await panel.waitFor({ state: "hidden" });
+    await button("Minhas partituras").click();
+    await tab("Lixeira").click();
+    await tab("Restaurar Arranjo a recuperar").click();
+    await panel.getByRole("button", { name: /Arranjo a recuperar.*Revisão 4/ }).click();
+    await panel.waitFor({ state: "hidden" });
+    await page.locator(".cloud-trigger").getByText("Rev. 4").waitFor();
     await button("Conta e sincronização").click();
+    await recordView("privacidade");
+    await tab("Limpar cópias confirmadas").click();
+    await tab("Confirmar limpeza neste aparelho").click();
+    await panel.getByText(/Limpeza concluída/).waitFor();
+    const exportData = tab("Baixar meus dados");
+    expect(await exportData.count()).toBe(1);
+    const [archive] = await Promise.all([page.waitForEvent("download"), exportData.click()]);
+    expect(archive.suggestedFilename()).toMatch(/\.zip$/);
+    expect(await archive.failure()).toBeNull();
+    await tab("Encerrar minha conta").click();
+    const close = tab("Confirmar e entrar novamente");
+    expect(await close.isDisabled()).toBe(true);
+    await panel.getByLabel(/Digite ENCERRAR/).fill("ENCERRAR");
+    expect(await close.isEnabled()).toBe(true);
+    await tab("Cancelar encerramento").click();
     await tab("Sair da conta").click();
     await tab("Confirmar saída").click();
     await panel.waitFor({ state: "hidden" });
@@ -232,6 +321,30 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await parallel.getByRole("button", { name: "Conta e sincronização" }).click();
     await parallel.getByRole("button", { name: "Entrar com Google" }).waitFor();
     expect(await parallel.getByText("Segunda aba").count()).toBe(0);
+
+    // Reentrada e encerramento só na conta sintética criada neste teste.
+    // A configuração validada acima restringe a API e o provedor aos emuladores.
+    const [again] = await Promise.all([page.waitForEvent("popup"), tab("Entrar com Google").click()]);
+    await again.waitForURL("http://" + authHost + "/emulator/auth/handler**");
+    await again.getByText(email, { exact: true }).click();
+    await panel.getByText("Salvas na conta").waitFor();
+    await tab("Conta").click();
+    await panel.getByText(email, { exact: true }).waitFor();
+    await tab("Encerrar minha conta").click();
+    await panel.getByLabel(/Digite ENCERRAR/).fill("ENCERRAR");
+    const [reauth] = await Promise.all([page.waitForEvent("popup"), close.click()]);
+    await reauth.waitForURL("http://" + authHost + "/emulator/auth/handler**");
+    expect(new URL(reauth.url()).searchParams.get("providerId")).toBe("google.com");
+    const [closed] = await Promise.all([
+      page.waitForResponse(r => r.url() === api + "/account/close" && r.request().method() === "POST"),
+      reauth.getByText(email, { exact: true }).click(),
+    ]);
+    expect(closed.status()).toBe(200);
+    await panel.waitFor({ state: "hidden" });
+    await page.reload();
+    await button("Conta e sincronização").click();
+    await tab("Entrar com Google").waitFor();
+    expect(await page.getByText(email).count()).toBe(0);
     expect(errors).toEqual([]);
   },
   120000,

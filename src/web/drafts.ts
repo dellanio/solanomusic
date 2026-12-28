@@ -249,6 +249,70 @@ export class DraftStore {
     });
   }
 
+  /** Uma aba que atualizou a cópia entre a consulta e a gravação tem prioridade. */
+  async forgetConfirmed(id?: string) {
+    let removed = 0;
+    for (const row of await this.list()) {
+      if (row.operation || !row.base || (id !== undefined && row.project.score.id !== id)) continue;
+      try {
+        const remaining = await this.change(row.copyId, current =>
+          current && !current.operation && current.base > 0 && current.updated === row.updated &&
+          current.project.score.id === row.project.score.id ? undefined : current,
+        );
+        if (!remaining) removed++;
+      } catch (error) {
+        if (!(error instanceof DraftConflictError)) throw error;
+      }
+    }
+    return removed;
+  }
+
+  private eraseModels() {
+    try {
+      globalThis.localStorage?.removeItem("solano:formacoes:conta:" + this.uid);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  releaseSharedModels() {
+    if (!this.trusted) this.eraseModels();
+  }
+
+  // Uso exclusivo do encerramento confirmado. O índice inclui também uma
+  // eventual cópia inválida que não pôde ser interpretada por list().
+  eraseOwner() {
+    return this.enqueue(async () => {
+      this.memory.clear();
+      this.observed.clear();
+      const modelsRemoved = this.eraseModels();
+      const checkModels = () => {
+        if (!modelsRemoved) throw new Error("Limpe os dados deste site para remover os modelos locais.");
+      };
+      if (!globalThis.indexedDB) return checkModels();
+      const db = await openDatabase();
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction("drafts", "readwrite");
+          const table = tx.objectStore("drafts");
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(new Error("Não foi possível limpar as cópias neste aparelho."));
+          const keys = table.index("owner").openKeyCursor(this.uid);
+          keys.onsuccess = () => {
+            const cursor = keys.result;
+            if (!cursor) return;
+            table.delete(cursor.primaryKey);
+            cursor.continue();
+          };
+        });
+      } finally {
+        db.close();
+      }
+      checkModels();
+    });
+  }
+
   async discard(copyId: string): Promise<void> {
     await this.change(copyId, () => undefined);
   }
