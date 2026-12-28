@@ -265,3 +265,24 @@ dialog:has(.library-panel) form {
   min-height: 44px;
   padding-block: 8px;
 }
+
+.lib-body .revision {
+  flex-wrap: wrap;
+}
+.revision > span {
+  flex: 1 1 135px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.revision > span > b {
+  display: block;
+  color: var(--accent);
+}
+.revision .privacy-box {
+  order: 1;
+  width: 100%;
+}
+.revision .privacy-box button {
+  width: 100%;
+  margin: 0;
+}

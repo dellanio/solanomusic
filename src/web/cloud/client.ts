@@ -41,7 +41,11 @@ export function configFrom(env: Record<string, unknown>) {
 }
 export type Config = NonNullable<ReturnType<typeof configFrom>>;
 const receipt = z.object({ revision: z.number().int().positive(), updated: z.number().nonnegative() });
-const revision = receipt.extend({ title: z.string() });
+const revision = receipt.extend({
+  title: z.string(),
+  name: z.string().min(1).max(80).optional(),
+  restoredFrom: z.number().int().positive().optional(),
+});
 const item = revision.extend({ id: identifier });
 const trashed = item.extend({
   trashId: identifier,
@@ -268,6 +272,13 @@ export class CloudApi {
       .object({ revisions: z.array(revision) })
       .parse(await this.request(path(id) + "/revisions"))
       .revisions.sort((a, b) => b.revision - a.revision);
+  }
+  async nameRevision(id: string, row: Revision, base: number, label: string) {
+    const result = revision.parse(await this.request(path(id) + "/name", {
+      base, revision: row.revision, previous: row.name ?? "", label,
+    }));
+    if (result.revision !== row.revision || (result.name ?? "") !== label.trim()) throw new ApiFailure(502);
+    return result;
   }
   async append({ project, operationId, base }: Write) {
     return receipt.parse(

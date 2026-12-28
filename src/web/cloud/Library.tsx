@@ -22,6 +22,7 @@ import { download, library, loadScore } from "../storage";
 import { createScore, demo, uid } from "../music";
 import { MoveToTrash, PrivacyPanel, TrashPanel } from "./Trash";
 import { AccountData } from "./AccountData";
+import { NameRevision } from "./NameRevision";
 import type { Draft } from "../drafts";
 import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
@@ -423,17 +424,26 @@ export function LibraryView({
                   <>
                     <p>
                       {sync?.base
-                        ? "A restauração cria uma nova revisão. As anteriores permanecem disponíveis."
+                        ? "A restauração cria uma revisão. Guardamos as anteriores por 30 dias. A atual e as nomeadas permanecem até você excluí-las ou remover o nome."
                         : "Salve esta obra na conta para iniciar o histórico."}
                     </p>
                     {versions.map((it) => (
-                      <div key={it.revision} className="revision">
+                      <div key={it.revision + ":" + (it.name ?? "")} className="revision">
                         <span>
+                          {it.name && <b>{it.name}</b>}
                           {it.title}
                           <small>
                             Revisão {it.revision} · {date(it.updated)}
+                            {it.restoredFrom && " · Restaurada da revisão " + it.restoredFrom}
                           </small>
                         </span>
+                        <NameRevision item={it} disabled={!confirmed} save={label =>
+                          work(async () => {
+                            await account.api.nameRevision(id, it, sync!.base, label);
+                            setNote(label ? "Nome guardado no histórico." : "Prazo de retenção atualizado.");
+                            again();
+                          })
+                        } />
                         {it.revision === sync?.base ? (
                           <strong>Atual</strong>
                         ) : chooseRestore === it.revision ? (
