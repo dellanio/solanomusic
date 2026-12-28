@@ -6,6 +6,20 @@ import { previewTransposition, transposeMusic, transposeReference } from "../../
 import { pagePlan } from "../../src/layout/part";
 import { createScore, writeAt } from "../../src/web/music";
 
+test("avisos de ligadura e alcance MIDI identificam a referência impressa", () => {
+  const p = createScore("Referência", ["flute"], 2);
+  const bars = p.score.parts[0]!.measures;
+  for (const bar of bars) writeAt(bar.voices[0]!, [0, 1], [1, 1], 127);
+  bars[0]!.startNumber = 40;
+  bars[0]!.voices[0]!.events[0]!.marks = ["tie"];
+  const before = structuredClone(p);
+  expect(() => previewTransposition(p, { start: 1, semitones: -2 }))
+    .toThrow(/compassos 40 \(posição 1\) e 41 \(posição 2\)/);
+  expect(() => transposeMusic(p, { semitones: 2 }))
+    .toThrow(/compasso 40 \(posição 1\).*MIDI/);
+  expect(p).toEqual(before);
+});
+
 function sheet(named = false) {
   const p = createScore("Tonalidades da turma", ["kit", "piano", "clarinet"], 4);
   p.layouts.view = "concert";
