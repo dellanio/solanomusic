@@ -7,6 +7,7 @@ import { playbackWarnings } from "../../core/play/indications";
 import { resolveMix, type PlaybackOptions } from "../../core/play/mix";
 import { partView } from "../../layout/part";
 import { renderMp3 } from "../audio/encode";
+import { audioTracks } from "../audio/tracks";
 import { writeXml, writeXmlBlocks } from "./xml";
 
 import { artifact, type Artifact, type Frozen } from "./frozen";
@@ -22,7 +23,10 @@ export function soundNotes(p:Project,options:PlaybackOptions,mp3=false) {
   const tracks=resolveMix(p,options.mix,options.scope,options.parts);
   const bars=playbackRoute(p,options.startMeasure??0,Boolean(options.linear),options.endMeasure);
   const warnings=playbackWarnings(p,bars,tracks.map(item=>item.partId));
-  if(mp3) warnings.unshift("Síntese aproximada, 44,1 kHz, estéreo, 192 kbit/s.");
+  if (mp3) {
+    const report = audioTracks(p, options, bars, tracks);
+    warnings.unshift("Síntese aproximada, 44,1 kHz, estéreo, 192 kbit/s.", ...report.warnings);
+  }
   return warnings;
 }
 

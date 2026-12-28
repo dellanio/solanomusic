@@ -453,22 +453,22 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 36 40
 
 - **Aceite** — Desativar o banco principal e desligar a rede durante o ensaio preparado. Reproduzir com amostra autorizada ou identificar o recurso em falta. Não alterar o perfil final. I10.
-- **Testes** — tests/web/audio, playback, rehearsal.browser, tools/qa/light.ts
-- **Resultado** — 51 provas de reprodução, mixagem e ensaio passaram no núcleo. Um relógio em ticks atende clique, ornamentos, ataques, articulações e retorno à anacruse.
-- **Evidências, commit e PR** — [Registro](audio.md) · [CI 52239220249](https://github.com/dellanio/solanomusic/actions/runs/52239220249) · commit [f41ed099](https://github.com/dellanio/solanomusic/commit/f41ed099fb625a384bd456fade70c84817988d19) · [PR #5](https://github.com/dellanio/solanomusic/pull/5)
-- **Pendências** — Escuta em equipamento real e validação do conjunto de timbres.
-- **Próxima ação** — Conferir os controles de agrupamento e duração percentual e repetir a prova longa.
+- **Testes** — tests/web/audio/study, tests/web/mixer.browser e tests/web/rehearsal.browser
+- **Resultado** — A reprodução retorna à posição após suspender a saída. Avançar respeita o laço de pausas. Testar isola uma parte com seu timbre, volume e panorama.
+- **Evidências, commit e PR** — [Registro](ensaio.md) · [CI 52283291614](https://github.com/dellanio/solanomusic/actions/runs/52283291614) · commit [82d9cde7](https://github.com/dellanio/solanomusic/commit/82d9cde71deafe5ebc84e774179c7f0e784d0a08) · [PR #16](https://github.com/dellanio/solanomusic/pull/16)
+- **Pendências** — Falta ensaio com interrupção de dispositivo físico e escuta humana contínua.
+- **Próxima ação** — Confirmar alternância de dispositivos e a prova de cinco minutos no piloto.
 
 ## 42 · Separar solo e mistura
 
 **EM VALIDAÇÃO** · Dependências 41
 
 - **Aceite** — Solar o sax no ensaio e pedir exportação completa. Mistura completa lista seis partes. A opção de mistura atual lista apenas o solo. I07.
-- **Testes** — tests/web/audio/mix, ensemble.browser e tests/workers/audio
-- **Resultado** — Solo e silêncio por instrumento, timbre, panorama e volume. A mistura completa preserva as seis partes.
-- **Evidências, commit e PR** — [Registro](audio.md) · [CI 52230069061](https://github.com/dellanio/solanomusic/actions/runs/52230069061) · commit [d7842077](https://github.com/dellanio/solanomusic/commit/d784207719c58e62f68d402e60ae4eced6d8dff3) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
-- **Pendências** — Audição independente do arquivo entregue.
-- **Próxima ação** — Verificar I07 com a saída da interface.
+- **Testes** — tests/web/mixer.browser, tests/workers/audio/ensemble e decodificação Web Audio
+- **Resultado** — I07 passou com sinal nos seis intervalos da grade completa e apenas no segundo para o solo do sax. A prévia informa motivos de exclusão e substituições por faixa.
+- **Evidências, commit e PR** — [Registro](ensaio.md) · [CI 52283291614](https://github.com/dellanio/solanomusic/actions/runs/52283291614) · commit [82d9cde7](https://github.com/dellanio/solanomusic/commit/82d9cde71deafe5ebc84e774179c7f0e784d0a08) · [PR #16](https://github.com/dellanio/solanomusic/pull/16)
+- **Pendências** — Audição em equipamento físico e aprovação musical dos timbres pendentes.
+- **Próxima ação** — Repetir em notebook e telefone de referência.
 
 ## 43 · Isolar a leitura
 
@@ -596,11 +596,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 40 42 51
 
 - **Aceite** — Gerar PCM com solo local e perfil de exportação completo. Ouvir as seis partes. Sinalizar amostra ausente antes da entrega. Respeitar cauda e fim do trecho. I07.
-- **Testes** — tests/workers/audio, tools/qa/audio.ts e FFmpeg 6.1.1
-- **Resultado** — 30 renderizações com p95 de 6,822 s. MP3 decodificado a 44.100 Hz e 192 kbit/s, estéreo, erro de 47,14 ms.
-- **Evidências, commit e PR** — [Registro](audio.md) · [CI 52229730815](https://github.com/dellanio/solanomusic/actions/runs/52229730815) · commit [a0fe9b91](https://github.com/dellanio/solanomusic/commit/a0fe9b914c1d396efbbd029b25d94d59f6f0ee42) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
-- **Pendências** — Custo de produção, escuta e dispositivos reais.
-- **Próxima ação** — Conferir a prova de cinco minutos e o extrato do serviço.
+- **Testes** — tests/workers/audio/ensemble, tests/web/mixer.browser e SM_ENSAIO
+- **Resultado** — I07 e I10 verificaram presença na saída PCM e MP3. A prévia bloqueia o coral sem timbre. Com substituição por cordas, o quinto intervalo alcançou 0,083088 e as pausas ficaram em zero.
+- **Evidências, commit e PR** — [Registro](ensaio.md) · [CI 52283291614](https://github.com/dellanio/solanomusic/actions/runs/52283291614) · commit [82d9cde7](https://github.com/dellanio/solanomusic/commit/82d9cde71deafe5ebc84e774179c7f0e784d0a08) · [PR #16](https://github.com/dellanio/solanomusic/pull/16)
+- **Pendências** — A síntese é aproximada. Picos confirmam sinal, sem medir a fidelidade do som aos instrumentos.
+- **Próxima ação** — Coletar avaliação de escuta com o conjunto do piloto.
 
 ## 55 · Codificar MP3
 

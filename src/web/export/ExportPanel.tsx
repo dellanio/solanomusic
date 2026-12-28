@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Archive, AudioLines, Cloud, Download, FileCode2, FileMusic, FileText, ListMusic, Printer } from "lucide-react";
 import { exercises, isolateExercise } from "../../core/exercises";
 import type { Project } from "../../core/archive";
-import { resolveMix, type Mix } from "../../core/play/mix";
+import type { Mix } from "../../core/play/mix";
+import { audioTracks } from "../../workers/audio/tracks";
 import { playbackWarnings } from "../../core/play/indications";
 import { timing } from "../../core/play/timeline";
 import { clock } from "../../core/play/plan";
@@ -80,14 +81,30 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
   const active=p.score.parts.find(item=>item.id===part)??p.score.parts[0]!;
   const setting=layoutFor(p,partId);
   const pages=useMemo(()=>pagePlan(p,4,partId),[p,partId]);
-  const chosen=useMemo(()=>resolveMix(p,mix,scope,part?[part]:[]),[p,mix,scope,part]);
-  const [estimate,warnings]=useMemo(()=>{
+  // As partes retiradas da obra não acompanham um pedido de outra revisão.
+  const currentMix = useMemo((): Mix => {
+    const result: Mix = Object.create(null);
+    for (const item of p.score.parts) {
+      if (Object.hasOwn(mix,item.id)) result[item.id] = mix[item.id]!;
+    }
+    return result;
+  }, [p,mix]);
+  const {estimate, warnings, chosen, issues, changes} = useMemo(() => {
     try {
-      const {bars:route,tempos,ticks}=timing(p,clip?start-1:0,linear,clip?end-1:undefined);
-      const seconds=clock(tempos)(ticks);
-      return ["cerca de "+readable((seconds+0.25)*24000), chosen.length?playbackWarnings(p,route,chosen.map(t=>t.partId)):[]] as const;
-    } catch { return ["confira a ordem de execução",[]] as const; }
-  },[p,clip,start,end,linear,chosen]);
+      const {bars:route,tempos,ticks} = timing(p,clip?start-1:0,linear,clip?end-1:undefined);
+      const seconds = clock(tempos)(ticks);
+      const report = audioTracks(p, {mix:currentMix,scope,parts:part?[part]:[]}, route);
+      const chosen = report.heard;
+      return {
+        estimate: "cerca de " + readable((seconds + 0.25) * 24000), chosen,
+        changes: report.warnings, issues: report.issues,
+        warnings: chosen.length ? playbackWarnings(p,route,chosen.map(t=>t.partId)) : [],
+      };
+    } catch (err) {
+      return {estimate:"Revise a mistura e o trecho",chosen:[],changes:[],warnings:[],
+        issues:[err instanceof Error ? err.message : "Confira a ordem de execução."]};
+    }
+  },[p,clip,start,end,linear,currentMix,scope,part]);
   const toDrive=destination==="drive";
   const busy=delivery.status?.busy??false;
   function startExport(format:Format,allParts=false) {
@@ -104,7 +121,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
         ...(allParts?{allParts:true}:{}),
         ...(audio?{linear}:{}),
         ...(audio && clip?{startMeasure:start-1,endMeasure:end-1}:{}),
-        ...(format==="mp3"?{allowSubstitutes:allow,scope,mix}:{}),
+        ...(format==="mp3"?{allowSubstitutes:allow,scope,...(scope==="current"?{mix:currentMix}:{})}:{}),
       };
       const frozen=freezeExport(format==="solano"?nativeProject:p,options,revision);
       close();
@@ -118,7 +135,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
     const Icon=all?Archive:icons[format];
     const name=toDrive?"Salvar "+label+" no Drive":"Baixar "+label;
     return <button type="button" className="output-file" aria-label={name} title={name}
-      disabled={busy || (format==="mp3" && (!allow || !chosen.length)) || toDrive && !account?.drive}
+      disabled={busy || (format==="mp3" && (!allow || !chosen.length || issues.length>0)) || toDrive && !account?.drive}
       onClick={()=>startExport(format,all)}>
       <Icon size={20} aria-hidden="true"/>
       <span><b>{label}</b><small>{description}</small></span>
@@ -149,7 +166,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
       <label>Exercícios
         <select aria-label="Exercício da exportação" value={exercise} onChange={e=>{
           const next=Number(e.target.value);
-          setExercise(next);setError("");setClip(false);setStart(1);
+          setExercise(next);setError("");setAllow(false);setClip(false);setStart(1);
           const selected=blocks[next];
           setEnd(selected?selected.end-selected.first:full.score.parts[0]!.measures.length);
         }}>
@@ -160,7 +177,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
       {exercise>=0 && <p>Trecho gerado neste aparelho. Para imprimir só este exercício, use o PDF. O .solano guarda a folha inteira.</p>}
     </>}
     <label>Grade ou parte
-      <select aria-label="Escopo da exportação" value={part} onChange={e=>{setPart(e.target.value);setError("");}}>
+      <select aria-label="Escopo da exportação" value={part} onChange={e=>{setPart(e.target.value);setError("");setAllow(false);}}>
         <option value="">Grade geral · {p.score.parts.length} {p.score.parts.length===1?"parte":"partes"}</option>
         {p.score.parts.map((item,i)=><option key={item.id} value={item.id}>{i+1}. {instrumentFor(p,item.id).name}</option>)}
       </select>
@@ -190,7 +207,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
     <section aria-label="Gravação">
       <div className="output-heading"><h3>Áudio e MIDI</h3></div>
       <label>Mistura do MP3
-        <select value={scope} onChange={e=>setScope(e.target.value==="current"?"current":"full")}>
+        <select value={scope} onChange={e=>{setScope(e.target.value==="current"?"current":"full");setAllow(false);setError("");}}>
           <option value="full">Completa · ignorar solos e silêncios</option>
           <option value="current">Atual · como no ensaio</option>
         </select>
@@ -198,14 +215,18 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
       {warnings.length>0 && <details><summary>Interpretação do MP3 ({warnings.length})</summary>
         {warnings.map(text=><p key={text}>{text}</p>)}
       </details>}
-      <p data-output="mix">{chosen.length?chosen.map(t=>t.name).join(", "):"Nenhuma parte audível."}</p>
+      <div aria-live="polite">
+        <p data-output="mix">{chosen.length?chosen.map(t=>t.name).join(", "):"Nenhuma parte audível."}</p>
+        {issues.map((text,i)=><p role="alert" key={i}>{text}</p>)}
+        {changes.map(text=><p className="helper" key={text}>{text}</p>)}
+      </div>
       <details>
         <summary>{clip?"Compassos "+start+" a "+end:exercise>=0?"Exercício inteiro":"Obra inteira"} · {linear?"sem saltos":"com repetições"}</summary>
-        <label className="flag"><input type="checkbox" checked={linear} onChange={e=>setLinear(e.target.checked)}/>Ignorar repetições e saltos</label>
-        <label className="flag"><input type="checkbox" checked={clip} onChange={e=>setClip(e.target.checked)}/>Escolher trecho</label>
+        <label className="flag"><input type="checkbox" checked={linear} onChange={e=>{setLinear(e.target.checked);setAllow(false);}}/>Ignorar repetições e saltos</label>
+        <label className="flag"><input type="checkbox" checked={clip} onChange={e=>{setClip(e.target.checked);setAllow(false);}}/>Escolher trecho</label>
         {clip && <div className="output-grid">
-          <label>Do compasso<input type="number" min={1} max={bars} value={start} onChange={e=>setStart(+e.target.value)}/></label>
-          <label>Até o compasso<input type="number" min={1} max={bars} value={end} onChange={e=>setEnd(+e.target.value)}/></label>
+          <label>Do compasso<input type="number" min={1} max={bars} value={start} onChange={e=>{setStart(+e.target.value);setAllow(false);}}/></label>
+          <label>Até o compasso<input type="number" min={1} max={bars} value={end} onChange={e=>{setEnd(+e.target.value);setAllow(false);}}/></label>
         </div>}
       </details>
       <label className="flag"><input type="checkbox" checked={allow} onChange={e=>setAllow(e.target.checked)}/>

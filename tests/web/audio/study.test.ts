@@ -315,3 +315,95 @@ test("cada ornamento pertence ao ataque para avançar e o guia só entra com o a
   expect(cursors).toEqual(["n0","n0-1"]);
   handle();
 });
+
+test("I10 · interromper a saída guarda a posição e recupera só o restante da nota", () => {
+  const p = score(2);
+  const messages: string[] = [];
+  const options = { light: true, onInterrupted: (message: string) => messages.push(message) };
+  const { handle, advance, timers, cursors, device } = prepare(p, options);
+  advance(0.625); // 125 ms de antecedência e 500 ms da nota de dois segundos
+  const first = device();
+  const stale = first.onstatechange!;
+  first.state = "suspended";
+  stale();
+  expect(first.state).toBe("closed");
+  expect(timers.size).toBe(0);
+  expect(cursors).toEqual(["n0"]);
+  expect(messages.join(" ")).toMatch(/saída.*continuar/i);
+  handle.resume?.();
+  const current = device();
+  expect(current).not.toBe(first);
+  expect(current.sources).toHaveLength(1);
+  const remaining = current.sources[0]!;
+  expect(remaining.end - remaining.at).toBeCloseTo(1.5, 8);
+  stale();
+  advance(1.7);
+  expect(cursors).toEqual(["n0", "n0-1"]);
+  handle();
+  expect(current.state).toBe("closed");
+  expect(timers.size).toBe(0);
+  expect(cursors).toEqual(["n0", "n0-1", null]);
+});
+
+test("avançar em pausa encerra a nota atravessada e não anuncia duas vezes o destino", () => {
+  const p = reference(1);
+  p.score.parts.length = 2;
+  p.layouts.bpm = 120;
+  const second = p.score.parts[1]!.measures[0]!.voices[0]!;
+  second.events = [
+    { kind: "rest", hidden: false, id: "aguarde", start: [0,1], duration: [1,2] },
+    { ...second.events[0]!, start: [1,2], duration: [1,2] },
+  ];
+  const { handle, advance, cursors, device } = prepare(p);
+  advance(0.5);
+  handle.pause?.();
+  handle.next?.();
+  expect(cursors).toEqual(["n0", "n1"]);
+  handle.resume?.();
+  expect(device().sources).toHaveLength(1);
+  advance(0.2);
+  expect(cursors).toEqual(["n0", "n1"]);
+  advance(1);
+  expect(cursors).toEqual(["n0", "n1", null]);
+});
+
+test("no laço de pausas Avançar segue ao próximo compasso e reinicia o metrônomo", () => {
+  const p = score(2);
+  for (const [i, bar] of p.score.parts[0]!.measures.entries()) {
+    bar.voices[0]!.events = [
+      { kind: "rest", hidden: false, id: "pausa-" + i, start: [0,1], duration: [1,1] },
+    ];
+  }
+  const order: number[] = [];
+  const { handle, advance, device, cursors, timers } = prepare(p, {
+    metronome: true, loop: true, onMeasure: i => order.push(i),
+  });
+  advance(0.2);
+  const first = device();
+  expect(() => handle.next?.()).not.toThrow();
+  advance(0.2);
+  expect(first.state).toBe("closed");
+  expect(device().sources).toHaveLength(1);
+  expect(order).toEqual([0,1]);
+  handle.next?.();
+  advance(0.2);
+  expect(order).toEqual([0,1,0]);
+  expect(cursors).toEqual([]);
+  handle();
+  expect(timers.size).toBe(0);
+});
+
+test("a retomada deixa em silêncio o golpe de bateria já encerrado", () => {
+  const p = reference(1);
+  p.layouts.bpm = 120;
+  const { advance, handle, device, timers } = prepare(p, { light: true });
+  advance(0.625);
+  expect(device().sources).toHaveLength(6);
+  handle.pause?.();
+  handle.resume?.();
+  const remaining = device().sources;
+  expect(remaining).toHaveLength(5);
+  for (const tone of remaining) expect(tone.end - tone.at).toBeCloseTo(1.5, 8);
+  handle();
+  expect(timers.size).toBe(0);
+});

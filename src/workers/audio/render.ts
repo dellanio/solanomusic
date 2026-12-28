@@ -33,8 +33,8 @@ const reed = wave([1, 0.08, 0.35, 0.04, 0.12]);
 const brass = wave([1, 0.55, 0.26]);
 const vocal = wave([1, 0.19, 0.07]);
 
-function timbre(note: AudioNote, frequency: number, light: boolean) {
-  if (light || note.percussion || frequency * 5 >= rate / 2) return pure;
+function timbre(note: AudioNote, frequency: number) {
+  if (note.percussion || frequency * 5 >= rate / 2) return pure;
   if (note.program < 40) return keys;
   if (note.program < 52) return strings;
   if (note.program < 56) return vocal;
@@ -43,14 +43,14 @@ function timbre(note: AudioNote, frequency: number, light: boolean) {
   return pure;
 }
 
-function oscillator(note: AudioNote, musicSeconds: number, light: boolean) {
+function oscillator(note: AudioNote, musicSeconds: number) {
   const start = Math.round(note.start * rate);
   const length = note.percussion ? Math.min(0.14, note.end - note.start) : note.end - note.start;
   const body = Math.max(1, Math.round(length * rate));
   const tail = !note.percussion && note.end === musicSeconds ? Math.round(tailSeconds * rate) : 0;
   const end = start + body + tail;
   const frequency = 440 * 2 ** ((note.midi - 69) / 12);
-  const table = timbre(note, frequency, light);
+  const table = timbre(note, frequency);
   const step = (frequency * tableSize) / rate;
   const amplitude = (note.gain * note.velocity) / 127;
   const angle = ((note.pan + 1) * Math.PI) / 4;
@@ -94,7 +94,9 @@ function sample(value: number) {
 
 /** Fonte repetível. Só mantém os osciladores ativos e um bloco de mistura por canal. */
 export function renderPcm(project: Project, options: PlaybackOptions = {}): Pcm {
-  const plan = audioPlan(project, options);
+  // O modo leve pode emprestar um som à prévia. O arquivo só usa os
+  // perfis da obra ou um substituto escolhido na mistura atual.
+  const plan = audioPlan(project, { ...options, light: false });
   if (plan.seconds > 600 || plan.notes.length > 20000) {
     throw new Error("Para exportar áudio, use até 10 minutos e 20 mil ataques por trecho.");
   }
@@ -102,7 +104,6 @@ export function renderPcm(project: Project, options: PlaybackOptions = {}): Pcm 
   if (work > 7200) throw new Error("A polifonia excede o limite de áudio. Exporte em trechos.");
   const seconds = plan.seconds + tailSeconds;
   const frames = Math.ceil(seconds * rate);
-  const light = options.light === true;
 
   function* blocks(): Generator<PcmBlock> {
     const sumL = new Float64Array(blockSize);
@@ -113,7 +114,7 @@ export function renderPcm(project: Project, options: PlaybackOptions = {}): Pcm 
       const length = Math.min(blockSize, frames - offset);
       active = active.filter(voice => voice.end > offset);
       while (next < plan.notes.length && Math.round(plan.notes[next]!.start * rate) < offset + length) {
-        active.push(oscillator(plan.notes[next++]!, plan.seconds, light));
+        active.push(oscillator(plan.notes[next++]!, plan.seconds));
       }
       sumL.fill(0);
       sumR.fill(0);

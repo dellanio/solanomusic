@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { probeChannel } from "../audio/probe";
+import { muteReason } from "../../workers/audio/tracks";
 import type { Project } from "../../core/archive";
 import type { Mix } from "../playback";
 import { RouteIssue } from "../../core/play/route";
@@ -44,6 +46,8 @@ export function readRehearsal(p: Project, data: FormData): Rehearsal {
   const mix: Mix = Object.create(null);
   p.score.parts.forEach((part, i) => {
     const id = String(data.get("sound-" + i) ?? "");
+    if (id && !p.instruments.some(item => item.id === id && item.sound !== "none"))
+      throw new Error("Escolha um timbre disponível na faixa " + (i + 1) + ".");
     mix[part.id] = {
       solo: data.has("solo-" + i), mute: data.has("mute-" + i),
       volume: Number(data.get("level-" + i) ?? 100) / 100, pan: Number(data.get("pan-" + i)) / 100,
@@ -76,10 +80,49 @@ type Props = {
   current?: number;
   selection?: string[];
   onJump?: (index: number) => void;
+  onIsolate?: () => void;
 };
 
-export function Mixer({ p, volume, settings, current = 0, selection = [], onJump }: Props) {
-  const [reset, setReset] = useState(false);
+export function Mixer({ p, volume, settings, current = 0, selection = [], onJump, onIsolate }: Props) {
+  const [mix, setMix] = useState(settings.mix);
+  const [light, setLight] = useState(settings.light);
+  const [test, setTest] = useState<{ partId: string; message: string }>();
+  const cancel = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => cancel.current?.(), []);
+  const strip = (id: string): Mix[string] => (Object.hasOwn(mix, id) && mix[id]) || {};
+  const solo = p.score.parts.some(part => strip(part.id).solo);
+  function stopProbe() {
+    cancel.current?.();
+    cancel.current = undefined;
+    setTest(undefined);
+  }
+  function change(id: string, patch: Mix[string]) {
+    stopProbe();
+    const item = { ...strip(id), ...patch };
+    if (!item.instrument) delete item.instrument;
+    setMix({ ...mix, [id]: item });
+  }
+  function clear() {
+    stopProbe();
+    const next: Mix = Object.create(null);
+    for (const part of p.score.parts) next[part.id] = { ...strip(part.id), solo: false, mute: false };
+    setMix(next);
+  }
+  function tryChannel(part: Project["score"]["parts"][number]) {
+    stopProbe();
+    const report = (message: string) => {
+      cancel.current = undefined;
+      setTest({ partId: part.id, message });
+    };
+    try {
+      const active = probeChannel(p, part, strip(part.id), master / 100, light, () => onIsolate?.(), report);
+      cancel.current = active.cancel;
+      setTest({ partId: part.id, message: "Teste isolado. " + active.feedback + "." });
+    } catch (error) {
+      report(error instanceof Error && !(error instanceof DOMException)
+        ? error.message : "Ative o áudio e confira o dispositivo de saída.");
+    }
+  }
   const [master, setMaster] = useState(Math.round(volume * 100));
   const total = p.score.parts[0]!.measures.length;
   const [linear, setLinear] = useState(settings.linear);
@@ -126,10 +169,10 @@ export function Mixer({ p, volume, settings, current = 0, selection = [], onJump
 
   return <>
     <label>Volume geral · {master}%
-      <input type="range" name="value" min="0" max="100" value={master} onChange={e=>setMaster(+e.target.value)}/>
+      <input type="range" name="value" min="0" max="100" value={master} onChange={e=>{stopProbe();setMaster(+e.target.value);}}/>
     </label>
     <div className="ensemble-actions">
-      <label className="flag"><input type="checkbox" name="light" defaultChecked={settings.light}/>Modo leve</label>
+      <label className="flag"><input type="checkbox" name="light" checked={light} onChange={e=>{stopProbe();setLight(e.target.checked);}}/>Modo leve</label>
       <label className="flag"><input type="checkbox" name="linear" checked={linear}
         onChange={e => setLinear(e.target.checked)}/>Tocar sem saltos</label>
     </div>
@@ -181,33 +224,53 @@ export function Mixer({ p, volume, settings, current = 0, selection = [], onJump
       <p className="helper">A contagem usa um compasso. O metrônomo segue o andamento local.
         A velocidade e as guias de estudo não entram nos arquivos.</p>
     </details>
-    <p className="helper">O ensaio usa síntese aproximada. O MP3 inclui o conjunto completo, salvo se você escolher a mistura atual.</p>
+    <p className="helper">Testar isola a faixa e pausa a grade. O teste ignora solos e silêncios.
+      A mistura completa do MP3 usa os timbres originais.</p>
+    {light && <p className="helper">O modo leve usa som guia local, com até 24 notas simultâneas.
+      Essa redução vale só para o ensaio.</p>}
     {p.score.parts.map((part,i)=>{
-      const inst=instrumentFor(p,part.id);
-      const mix=Object.hasOwn(settings.mix,part.id)?settings.mix[part.id]:undefined;
+      const inst = instrumentFor(p,part.id);
+      const channel = strip(part.id);
+      const selected = channel.instrument ? p.instruments.find(item=>item.id===channel.instrument) : inst;
+      const missing = !selected || selected.sound === "none";
+      const reason = muteReason(channel,solo);
+      const status = test?.partId === part.id ? test.message : "";
       return <fieldset className="channel" key={part.id}>
         <legend>{i+1}. {inst.name}</legend>
-        <span className="helper">{soundFallback(inst)}</span>
+        <span className="helper">
+          {!selected ? "O timbre escolhido saiu da obra. Selecione outro."
+            : selected.sound === "none" ? "Perfil apenas para notação."
+            : (selected.id !== inst.id ? "Substituto · " + selected.name + ". " : "") + soundFallback(selected) + "."}
+          {missing && selected && !status && (light ? " Guia leve ativado." : " Escolha um substituto ou use o modo leve.")}
+          {reason && " Faixa " + reason + "."}
+          {channel.volume === 0 && " O teste usa 35% sem mudar o volume da faixa."}
+        </span>
         <div className="ensemble-actions">
-          <label key={"s"+reset} className="flag"><input type="checkbox" aria-label={"Solo "+(i+1)} name={"solo-"+i} defaultChecked={!reset && !!mix?.solo}/>Solo</label>
-          <label key={"m"+reset} className="flag"><input type="checkbox" aria-label={"Silenciar "+(i+1)} name={"mute-"+i} defaultChecked={!reset && !!mix?.mute}/>Silenciar</label>
-          <button type="button" className="outline" onClick={()=>previewTone(inst.kit?.[0]?.midi??60)}>Testar</button>
+          <label className="flag"><input type="checkbox" aria-label={"Solo "+(i+1)} name={"solo-"+i}
+            checked={!!channel.solo} onChange={e=>change(part.id,{solo:e.target.checked})}/>Solo</label>
+          <label className="flag"><input type="checkbox" aria-label={"Silenciar "+(i+1)} name={"mute-"+i}
+            checked={!!channel.mute} onChange={e=>change(part.id,{mute:e.target.checked})}/>Silenciar</label>
+          <button type="button" className="outline" onClick={()=>tryChannel(part)}>Testar</button>
+          {status && cancel.current && <button type="button" className="outline" onClick={stopProbe}>Parar teste</button>}
         </div>
+        {status && <p role="status">{status}</p>}
         <div className="form-grid">
-          <label>Volume<input name={"level-"+i} type="range" min={0} max={100} defaultValue={(mix?.volume??1)*100}/></label>
-          <label>Panorama<input name={"pan-"+i} type="range" min={-100} max={100} defaultValue={(mix?.pan??0)*100}/></label>
+          <label>Volume<input name={"level-"+i} type="range" min={0} max={100}
+            value={Math.round((channel.volume??1)*100)} onChange={e=>change(part.id,{volume:+e.target.value/100})}/></label>
+          <label>Panorama<input name={"pan-"+i} type="range" min={-100} max={100}
+            value={Math.round((channel.pan??0)*100)} onChange={e=>change(part.id,{pan:+e.target.value/100})}/></label>
         </div>
         <label>Timbre de ensaio
-          <select name={"sound-"+i} defaultValue={mix?.instrument??""}>
+          <select name={"sound-"+i} value={channel.instrument??""}
+            onChange={e=>change(part.id,{instrument:e.target.value})}>
             <option value="">Do instrumento</option>
-            {p.instruments.filter(item=>item.sound!=="none").map(item=><option key={item.id} value={item.id}>{item.name} · síntese</option>)}
+            {channel.instrument && missing && <option value={channel.instrument}>Timbre indisponível</option>}
+            {p.instruments.filter(item=>item.sound!=="none").map(item=>
+              <option key={item.id} value={item.id}>{item.name} · síntese</option>)}
           </select>
         </label>
       </fieldset>;
     })}
-    <button type="button" className="outline" onClick={e=>{
-      e.currentTarget.form?.querySelectorAll<HTMLInputElement>('[name^="solo-"], [name^="mute-"]').forEach(input=>{input.checked=false;});
-      setReset(true);
-    }}>Limpar solos e silêncios</button>
+    <button type="button" className="outline" onClick={clear}>Limpar solos e silêncios</button>
   </>;
 }

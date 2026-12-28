@@ -7,7 +7,7 @@ export { audioPlan, resolveMix, tailSeconds, type AudioNote, type Mix, type Play
 export { expandRoute } from "../core/play/route";
 export { midiBytes } from "../core/play/midi";
 
-function synth(
+export function synth(
   ctx: BaseAudioContext,
   note: AudioNote,
   time: number,
@@ -50,11 +50,13 @@ function synth(
   }
   osc.start(time);
   osc.stop(stop);
+  return osc;
 }
 
 export type LiveOptions = StudyOptions & {
   onMeasure?: (index: number) => void;
   onIssue?: (message: string) => void;
+  onInterrupted?: (message: string) => void;
 };
 export type Player = (() => void) & {
   pause: () => void;
@@ -122,6 +124,8 @@ export function play(
   let origin = 0;
   let anchor = -plan.countIn;
   let stopped = false;
+  let lastJump = 0;
+  let previewed = false;
 
   function position() {
     if (!context) return anchor;
@@ -157,18 +161,28 @@ export function play(
     let head = heads.next().value;
     let bar = bars.next().value;
     let beat = beats.next().value;
+    // Quando o músico avança em pausa, move() já atualiza o cursor.
+    // O som ainda deve entrar no instante escolhido ao continuar.
+    if (previewed) {
+      if (head && head.at === anchor) head = heads.next().value;
+      if (bar && bar.at === anchor) bar = bars.next().value;
+      previewed = false;
+    }
     if (continuing && anchor > 0) {
       // Só a continuação recupera a porção restante de uma nota longa.
       // Um salto explícito encerra tudo o que começou antes do destino.
       for (const note of notes) {
         if (note.start >= anchor) break;
+        if (note.start < lastJump) continue;
         if (note.end <= anchor || (note.percussion && anchor >= note.start + 0.14)) continue;
         const end = note.percussion ? Math.min(note.end, note.start + 0.14) : note.end;
         synth(ctx, { ...note, start: anchor, end }, origin + anchor, level, !!options.light);
       }
     }
+    const activationLimit = performance.now() + 4000;
     function update() {
       if (context !== ctx) return;
+      if (!activated && performance.now() >= activationLimit) return unavailable();
       const elapsed = ctx.currentTime - origin;
       const until = elapsed + ahead;
       while (sound && sound.at <= until) {
@@ -192,6 +206,11 @@ export function play(
     }
     function unavailable() {
       if (context !== ctx) return;
+      if ((activated || continuing) && options.onInterrupted) {
+        pause();
+        options.onInterrupted("Saída de áudio interrompida. Confira o dispositivo e toque em Continuar.");
+        return;
+      }
       stop();
       options.onIssue?.("Ativar áudio. Confira a saída e toque em Reproduzir para tentar novamente.");
     }
@@ -210,6 +229,7 @@ export function play(
   }
   function pause() {
     if (!context || stopped) return;
+    if (loop && context.currentTime - origin >= plan.seconds) lastJump = 0;
     anchor = position();
     release();
   }
@@ -220,9 +240,10 @@ export function play(
     if (stopped) return;
     const running = !!context;
     release();
-    anchor = time;
+    anchor = lastJump = time;
     if (running) begin();
     else {
+      previewed = true;
       const bar = plan.bars.find(b => b.start <= time && time < b.end);
       if (bar) options.onMeasure?.(bar.index);
       const target = onsets.find(note => note.start === time);
@@ -238,8 +259,13 @@ export function play(
     const current = position();
     const target = onsets.find(note => note.start > current + 1e-8);
     if (target) move(target.start);
-    else if (loop) move(onsets[0]!.start);
-    else stop();
+    else if (loop && onsets.length) move(onsets[0]!.start);
+    else if (!onsets.length) {
+      const nextBar = plan.bars.find(bar => bar.start > current + 1e-8);
+      if (nextBar) move(nextBar.start);
+      else if (loop) move(plan.bars[0]!.start);
+      else stop();
+    } else stop();
   }
   window.addEventListener?.("pagehide", stop);
   begin();
