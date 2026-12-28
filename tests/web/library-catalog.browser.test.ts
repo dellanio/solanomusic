@@ -56,13 +56,16 @@ test("a biblioteca local filtra, organiza e duplica a obra escolhida sem alterar
       const overflow = await page.locator("dialog, .lib-body, .library-panel").evaluateAll(
         items => items.map(node => node.scrollWidth - node.clientWidth));
       const details = overflow.some(Boolean) ? await page.locator(".lib-body").evaluate(body => {
-        const right = body.getBoundingClientRect().left + body.clientWidth - 6;
-        return Array.from(body.querySelectorAll("*"))
-          .filter(node => node.getBoundingClientRect().right > right + 0.5)
-          .slice(0, 18).map(node => [node.tagName, node.classList.value,
-            Math.round(node.getBoundingClientRect().right - right)]);
+        const right = body.getBoundingClientRect().left + body.clientWidth - body.scrollLeft;
+        const nodes = Array.from(body.querySelectorAll("*"))
+          .filter(node => node.getBoundingClientRect().right > right + 0.5 ||
+            (node.clientWidth && node.scrollWidth > node.clientWidth))
+          .slice(0, 16).map(node => [node.tagName, node.classList.value,
+            Math.round(node.getBoundingClientRect().right - right), node.scrollWidth - node.clientWidth]);
+        return { scrollLeft: body.scrollLeft, nodes };
       }) : [];
-      expect(overflow, width + " px " + JSON.stringify(details)).toEqual([0, 0, 0]);
+      // Verificar todas as larguras e as ações seguintes, preservando cada falha de geometria.
+      expect.soft(overflow, width + " px " + JSON.stringify(details)).toEqual([0, 0, 0]);
     }
     await page.setViewportSize({ width: 360, height: 780 });
     await tab("Guardar título").click();
