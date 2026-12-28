@@ -25,7 +25,7 @@ function MidiOptions({ midi, change }: { midi: MidiPreview; change: (grid: MidiG
       Quantização MIDI
       <select aria-label="Quantização MIDI" value={midi.grid} onChange={e => change(Number(e.target.value) as MidiGrid)}>
         {midi.alternatives.map(a => (
-          <option value={a.grid} key={a.grid}>{grids[a.grid]} · 1/{a.grid} · {amount(a.changed, "ajuste", "ajustes")}</option>
+          <option value={a.grid} key={a.grid}>{grids[a.grid]} · 1/{a.grid}</option>
         ))}
       </select>
     </label>
