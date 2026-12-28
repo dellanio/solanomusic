@@ -46,7 +46,7 @@ async function output(p: Project, options: Options) {
   return (await render(p, options)) as unknown as Output;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); });
 
 test("I07: mistura completa conserva as seis partes e a atual isola o sax com panorama", async () => {
   const p = parseProject(ensemble);
@@ -67,6 +67,8 @@ test("mudo e volume zero prevalecem sobre solo e evitam exportação silenciosa"
 test("I10: sinaliza a parte sem timbre antes de ouvir ou entregar o arquivo", async () => {
   const p = parseProject(ensemble);
   Object.assign(p.instruments[2]!, { sound: "none" });
+  vi.stubGlobal("AudioContext", Output);
+  vi.stubGlobal("window", { setInterval: () => 1, clearInterval() {} });
   expect(() => play(p, 1, () => {})).toThrow(/Flauta/);
   await expect(output(p, {})).rejects.toThrow(/Flauta/);
 });

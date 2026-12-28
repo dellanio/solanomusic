@@ -1,0 +1,74 @@
+import type { Project } from "../archive";
+import { ppq, timeline } from "./timeline";
+
+type MidiEvent = { at: number; data: number[] };
+
+function vlq(value: number): number[] {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 0x0fffffff) {
+    throw new RangeError("Intervalo fora dos limites MIDI.");
+  }
+  const bytes = [value & 127];
+  while ((value >>= 7)) bytes.unshift(128 | (value & 127));
+  return bytes;
+}
+
+function trackChunk(events: MidiEvent[], end: number): number[] {
+  // Em caso de rearticulação, liberar a tecla antes do próximo ataque.
+  events.sort((a, b) => a.at - b.at || (a.data[0]! >> 4 === 8 ? -1 : 0) - (b.data[0]! >> 4 === 8 ? -1 : 0));
+  const body: number[] = [];
+  let last = 0;
+  for (const e of events) {
+    body.push(...vlq(e.at - last));
+    for (const b of e.data) body.push(b);
+    last = e.at;
+  }
+  body.push(...vlq(Math.max(0, end - last)), 255, 47, 0);
+  const n = body.length;
+  return [77, 84, 114, 107, n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].concat(body);
+}
+
+function label(name: string): MidiEvent {
+  const bytes = new TextEncoder().encode(name);
+  return { at: 0, data: [255, 3, ...vlq(bytes.length), ...bytes] };
+}
+
+/** Standard MIDI File tipo 1, uma faixa por parte, com canal independente por voz. */
+export function midiBytes(p: Project, options: { linear?: boolean } = {}): Uint8Array<ArrayBuffer> {
+  const { tracks, tempos, ticks, meters } = timeline(p, 0, options.linear);
+  const count = tracks.length + 1;
+  const bytes = [77, 84, 104, 100, 0, 0, 0, 6, 0, 1, count >> 8, count & 255, ppq >> 8, ppq & 255];
+  const conductor = [label(p.score.title)];
+  for (const { at, bpm } of tempos) {
+    const us = Math.round(60_000_000 / bpm);
+    conductor.push({ at, data: [255, 81, 3, us >> 16, (us >> 8) & 255, us & 255] });
+  }
+  for (const { at, meter: [n, d] } of meters) {
+    const exponent = Math.log2(d);
+    if (!Number.isInteger(exponent) || n > 255)
+      throw new Error("Fórmula de compasso incompatível com MIDI.");
+    conductor.push({ at, data: [255, 88, 4, n, exponent, 24, 8] });
+  }
+  for (const b of trackChunk(conductor, ticks)) bytes.push(b);
+  let next = 0;
+  for (const track of tracks) {
+    const events = [label(track.name)];
+    for (const voice of track.voices) {
+      if (next === 9) next++;
+      const channel = track.percussion ? 9 : next++;
+      if (channel > 15)
+        throw new Error("O arquivo excede os 15 canais melódicos. Separe as partes em grupos.");
+      let program = voice[0]!.start === 0 ? voice[0]!.program : track.program;
+      if (!track.percussion) events.push({ at: 0, data: [192 + channel, program] });
+      for (const note of voice) {
+        if (!track.percussion && program !== note.program) {
+          program = note.program;
+          events.push({ at: note.start, data: [192 + channel, program] });
+        }
+        events.push({ at: note.start, data: [144 + channel, note.midi, note.velocity] });
+        events.push({ at: note.end, data: [128 + channel, note.midi, 0] });
+      }
+    }
+    for (const b of trackChunk(events, ticks)) bytes.push(b);
+  }
+  return Uint8Array.from(bytes);
+}
