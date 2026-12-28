@@ -106,6 +106,15 @@ test("M02 · a anacruse de 1/16 conserva o 4/4 e a posição dos ataques no comp
   // A fórmula 4/4 é desenhada com dois glifos timeSig4 da fonte SMuFL.
   const ink=await page.locator(".staff svg").first().textContent();
   expect(ink?.split("\uE084").length).toBeGreaterThanOrEqual(3);
+  // A aplicação troca a grade pela prova de impressão no próprio beforeprint.
+  await page.evaluate(()=>window.addEventListener("beforeprint",()=>{
+    const ink=document.querySelector("article.paper.proof .staff svg")?.textContent??"";
+    document.documentElement.dataset.fours=String(ink.split("\uE084").length-1);
+  },{once:true}));
+  const pdf=await page.pdf({preferCSSPageSize:true});
+  expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+  expect(await page.locator("html").getAttribute("data-fours")).toBe("2");
+  await page.locator("article.proof").first().waitFor({state:"hidden"});
   const {notes,tracks,quarter}=await midi(page);
   expect(notes[0]!.map(n=>n.beat)).toEqual([0.25,4.25]);
   // O condutor reafirma a fórmula no primeiro tempo forte após a anacruse.
@@ -397,6 +406,18 @@ async function verseInk(page:Page,ids:string[]) {
   const rows=await page.locator(".staff svg").evaluateAll(roots=>roots.map(root=>{
     const text=[...root.querySelectorAll("[data-syllable],[data-hyphen],[data-verse-number]")];
     const overlapping:string[]=[];
+    const misplaced:string[]=[];
+    const targets=[...root.querySelectorAll("[data-event-id]")];
+    // A coluna de cada sílaba curta deve conter o centro da nota a que pertence.
+    for (const item of root.querySelectorAll("[data-syllable],[data-melisma]")) {
+      const id=item.getAttribute("data-syllable")??item.getAttribute("data-melisma")!;
+      const note=targets.find(head=>head.getAttribute("data-event-id")===id);
+      if (!note) { misplaced.push(id); continue; }
+      const head=note.getBoundingClientRect();
+      const ink=item.getBoundingClientRect();
+      const x=head.left+head.width/2;
+      if (x<ink.left || x>ink.right || head.bottom>=ink.top) misplaced.push(id);
+    }
     for (const [i,item] of text.entries()) {
       const a=item.getBoundingClientRect();
       for (const other of text.slice(i+1)) {
@@ -407,7 +428,7 @@ async function verseInk(page:Page,ids:string[]) {
       }
     }
     return {
-      overlapping,
+      overlapping,misplaced,
       anchors:text.filter(t=>t.hasAttribute("data-syllable"))
         .map(t=>[t.getAttribute("data-syllable"),t.getAttribute("data-verse"),t.textContent]),
       hyphens:text.flatMap(t=>t.hasAttribute("data-hyphen")?[t.getAttribute("data-hyphen")]:[]),
@@ -415,6 +436,7 @@ async function verseInk(page:Page,ids:string[]) {
     };
   }));
   expect(rows.flatMap(row=>row.overlapping)).toEqual([]);
+  expect(rows.flatMap(row=>row.misplaced)).toEqual([]);
   const anchors=rows.flatMap(row=>row.anchors);
   for (const [i,verse] of [["Pa","ta","_","sol","Li","ma","_","luz"],["Ce","do","_","ar","Tu","bo","_","som"]].entries()) {
     expect(anchors.filter(a=>a[1]===String(i+1))).toEqual(

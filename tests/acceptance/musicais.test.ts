@@ -148,13 +148,30 @@ test("M10 · ao faltar a Coda, o planejamento, o áudio e o MIDI localizam o mes
   const sequence=[0,1,2,1,3,4,5,6,4,5,7];
   expect(timing(file).bars.map(bar=>bar.index)).toEqual(sequence);
   expect(attacks(file)).toEqual([sequence.map(i=>60+i)]);
-  const rendered=await renderPcm(file,{light:true});
+  const rendered=renderPcm(file,{light:true});
   expect(rendered.musicSeconds).toBeCloseTo(11*4*60/96,5);
+  // A amostra tem um ataque curto por compasso, em seno puro a 96 bpm.
+  // Medir 0,5 s no corpo de cada nota sem consultar o plano de síntese.
+  const rate=rendered.sampleRate;
+  const barFrames=rate*4*60/96;
+  const cycles=sequence.map(()=>0);
+  let frame=0,previous=0;
+  for (const block of rendered.blocks()) for (const sample of block.left) {
+    const bar=Math.floor(frame/barFrames);
+    const within=frame%barFrames;
+    if (within>=0.04*rate && within<0.54*rate && previous<=0 && sample>0)
+      cycles[bar]=cycles[bar]!+1;
+    previous=sample;
+    frame++;
+  }
+  expect(frame).toBe(rendered.frames);
+  const heard=cycles.map(n=>Math.round(69+12*Math.log2(2*n/440)));
+  expect(heard).toEqual(sequence.map(i=>60+i));
   delete file.score.parts[0]!.measures[7]!.voices[0]!.events[0]!.marks;
   const issue=/compasso 6.*Coda/i;
   expect(()=>timing(file)).toThrow(issue);
   expect(()=>midiBytes(file)).toThrow(issue);
-  await expect(renderPcm(file,{light:true})).rejects.toThrow(issue);
+  expect(()=>renderPcm(file,{light:true})).toThrow(issue);
   expect(attacks(file,true)).toEqual([[60,61,62,63,64,65,66,67]]);
 });
 
