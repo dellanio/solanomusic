@@ -41,7 +41,10 @@ function listing() {
       const item = localStorage.key(i);
       if (!item?.startsWith(prefix)) continue;
       try {
-        const { id, title, updated } = entry(item.slice(prefix.length), localStorage.getItem(item));
+        const raw = entry(item.slice(prefix.length), localStorage.getItem(item));
+        const { id, title, updated } = raw;
+        if (raw.format !== "json" && raw.preview)
+          cache.set(id, { updated, revision: raw.preview.revision, card: raw.preview.card });
         items.push({ id, title, updated });
       } catch {
         // Um item inválido não bloqueia as demais obras.
@@ -95,7 +98,14 @@ function describe(item: Listing): LibraryItem {
   if (meta?.updated === item.updated && !meta.trash)
     return { ...item, revision: meta.revision, card: meta.card };
   const recent = cache.get(item.id);
-  if (recent?.updated === item.updated) return { ...item, ...recent };
+  if (recent?.updated === item.updated) {
+    // A pasta e as etiquetas podem ter mudado desde a gravação musical.
+    const card = meta ? {
+      ...recent.card, favorite: meta.card.favorite, folder: meta.card.folder,
+      tags: meta.card.tags, version: meta.card.version,
+    } : recent.card;
+    return { ...item, card, revision: recent.revision };
+  }
   const project = loadScore(item.id);
   const value = { updated: item.updated, revision: project.score.revision, card: cardFor(project, meta?.card) };
   cache.set(item.id, value);

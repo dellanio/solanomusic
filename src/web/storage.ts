@@ -1,6 +1,6 @@
 import type { Project } from "../core/archive";
 import { demo } from "./music";
-import type { LibraryItem } from "../core/library";
+import { cardFor, type LibraryItem } from "../core/library";
 import { compact } from "./storage-codec";
 import { activeKey, editionDate, loadScore, prefix, selectedLocal } from "./cloud/local";
 export {
@@ -73,7 +73,19 @@ function store(project: Project, select: boolean) {
       if (!(error instanceof DOMException && error.name === "QuotaExceededError")) throw error;
     }
   }
-  commit(id, compact(text, { id, title, updated }), select);
+  const preview = { revision: project.score.revision, card: cardFor(project) };
+  const include = JSON.stringify(preview).length <= 16 * 1024;
+  const packed = compact(text, { id, title, updated, ...(include ? { preview } : {}) });
+  try {
+    commit(id, packed, select);
+  } catch (error) {
+    if (!include || !(error instanceof DOMException && error.name === "QuotaExceededError")) throw error;
+    // Reusar o conteúdo comprimido e seus verificadores, sem comprimir a
+    // obra inteira uma segunda vez quando só falta espaço para a ficha.
+    const minimal = JSON.parse(packed);
+    delete minimal.preview;
+    commit(id, JSON.stringify(minimal), select);
+  }
 }
 
 export function download(title: string, extension: string, bytes: Uint8Array) {
