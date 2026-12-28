@@ -1,6 +1,6 @@
 import type { Project } from "../../core/archive";
 import { staffs } from "../../core/model";
-import { type Fraction } from "../../core/time";
+import { compare, subtract, sum, type Fraction } from "../../core/time";
 import type { SystemRow } from "../../layout/part";
 import { missingGlyphs } from "../../layout/glyphs";
 import { instrumentFor } from "../music";
@@ -36,12 +36,33 @@ function locate(el:Element,book:PositionIndex,fallback:Anchor) {
   return book.bars.get(staff)?.[number?number-1:fallback.index] ?? fallback;
 }
 
-/** Uma pausa em qualquer uma das duas mãos não libera a outra para a virada. */
-function busyAtEdge(book:PositionIndex,p:Project,staffId:string,index:number,end:boolean) {
-  const staff=staffs(p.score).find(s=>s.id===staffId);
-  if(!staff || !book.bars.has(staffId)) return false;
-  const bar=staff.measures[index];
-  return bar?.voices.some(v=>(end?v.events.at(-1):v.events[0])?.kind==="note")??false;
+/** Tempo comum de silêncio entre duas páginas. Em piano, vale a entrada
+ * mais cedo e a soltura mais tarde, contando as duas mãos e todas as vozes. */
+function turnPause(p:Project,ids:Set<string>,index:number) {
+  let before:Fraction|undefined, after:Fraction|undefined;
+  for(const line of staffs(p.score)) {
+    if(!ids.has(line.id)) continue;
+    const bar=line.measures[index-1]!;
+    for(const v of bar.voices) {
+      const last=[...v.events].reverse().find(e=>e.kind==="note");
+      if(!last) continue;
+      const left=subtract(bar.pickup??bar.meter,sum([last.start,last.duration]));
+      if(!before || compare(left,before)<0) before=left;
+    }
+    for(const v of line.measures[index]!.voices) {
+      const first=v.events.find(e=>e.kind==="note");
+      if(first && (!after || compare(first.start,after)<0)) after=first.start;
+    }
+  }
+  if(!before || !after) return;
+  const rest=sum([before,after]);
+  if(!rest[0]) return "Virada sem descanso entre os compassos";
+  if(compare(rest,[1,4])<0) return "Virada com pouco descanso. Há menos de uma semínima de pausa";
+}
+
+export function textClipped(el:HTMLElement,style:CSSStyleDeclaration) {
+  return el.scrollWidth>el.clientWidth+1 && style.overflowX!=="visible" ||
+    el.scrollHeight>el.clientHeight+1 && style.overflowY!=="visible";
 }
 
 type Label={el:Element; box:DOMRect};
@@ -73,11 +94,9 @@ export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],indivi
       continue;
     }
     if(i>0 && individual && !first.first) {
-      const ids=Array.from(book.bars.keys()).filter(id=>
-        first.staves.some(s=>s.id===id) || pages[i-1]!.at(-1)!.staves.some(s=>s.id===id));
-      if(ids.some(id=>busyAtEdge(book,p,id,first.start-1,true)) &&
-        ids.some(id=>busyAtEdge(book,p,id,first.start,false)))
-        issue(initial,"Virada sem descanso entre os compassos");
+      const ids=new Set([...first.staves,...pages[i-1]!.at(-1)!.staves].map(s=>s.id));
+      const pause=turnPause(p,ids,first.start);
+      if(pause) issue(initial,pause);
     }
     const paper=sheet.getBoundingClientRect();
     const footer=sheet.querySelector(".folio")?.getBoundingClientRect();
@@ -115,8 +134,7 @@ export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],indivi
         range.selectNodeContents(el);
         bounds=range.getBoundingClientRect();
       }
-      const clipped=!svg && (el.scrollWidth>el.clientWidth+1 || el.scrollHeight>el.clientHeight+1) &&
-        (style.overflowX!=="visible" || style.overflowY!=="visible");
+      const clipped=!svg && textClipped(el,style);
       if(clipped || bounds.left<paper.left-tol || bounds.right>paper.right+tol ||
          bounds.top<paper.top-tol || bounds.bottom>paper.bottom+tol)
         issue(anchor,"Texto cortado ou fora da página",true,title);

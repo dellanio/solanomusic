@@ -4,6 +4,7 @@ import type { Project } from "../../core/archive";
 import { layoutFor, proofPlan } from "../../layout/part";
 import type { PageProof, Printable } from "../../workers/export/pdf";
 import { ScoreSheet } from "../ScoreSheet";
+import { textClipped } from "./checkProof";
 
 const points = 72/25.4;
 const ignore = () => {};
@@ -90,6 +91,7 @@ export function measureProof(paper:HTMLElement, width:number, height:number, inc
   for (const el of Array.from(paper.querySelectorAll<HTMLElement>(".piece,.instrument,.part-name,.folio,.exercise-number,.exercise-title,.later-title,.credits"))) {
     if (!includeFooter && el.classList.contains("folio")) continue;
     const style=getComputedStyle(el);
+    if(textClipped(el,style)) throw new Error("Texto cortado. Confira o título, os créditos e as margens na prova.");
     const size=css(style.fontSize);
     canvas.font=style.fontStyle+" "+style.fontWeight+" "+size+"px "+style.fontFamily;
     const measured=canvas.measureText("Ágj");
