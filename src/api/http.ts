@@ -1,3 +1,4 @@
+import { Trash } from "./trash";
 import { createServer, type IncomingMessage } from "node:http";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
@@ -94,7 +95,7 @@ async function jsonBody(
   }
 }
 
-async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, jobs: Jobs) {
+async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, jobs: Jobs, trash: Trash) {
   const { method, url } = req;
   if (method === "GET" && url === "/healthz") return { ok: true };
   const uid = await authenticate(req, verify);
@@ -105,8 +106,9 @@ async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, j
     if (method === "GET") return job[2] ? jobs.download(uid, id) : jobs.status(uid, id);
     if (method === "DELETE" && !job[2]) return jobs.cancel(uid, id);
   }
-  if (method === "GET" && url === "/scores") return { scores: await store.list(uid) };
-  const match = /^\/scores\/([^/?#]+)(?:\/(restore|revisions)(?:\/([1-9][0-9]*))?)?$/.exec(url ?? "");
+  if (method === "GET" && url === "/scores") return { scores: await trash.library(uid) };
+  if (method === "GET" && url === "/trash") return { scores: await trash.list(uid) };
+  const match = /^\/scores\/([^/?#]+)(?:\/(restore|revisions|trash|recover|discard)(?:\/([1-9][0-9]*))?)?$/.exec(url ?? "");
   if (match) {
     const [, raw, action, n] = match;
     let id: string;
@@ -115,7 +117,11 @@ async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, j
     } catch {
       throw new ApiError(400, "Identificador inválido.");
     }
-    if (method === "GET" && action !== "restore") {
+    if (method === "POST" && !n && (action === "trash" || action === "recover"))
+      return trash.change(uid, id, action, await jsonBody(req, requestLimit));
+    if (method === "POST" && !n && action === "discard")
+      return trash.discard(uid, id, await jsonBody(req, requestLimit));
+    if (method === "GET" && (!action || action === "revisions")) {
       if (action === "revisions" && !n) return { revisions: await store.history(uid, id) };
       return store.load(uid, id, n ? Number(n) : undefined);
     }
@@ -128,6 +134,7 @@ async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, j
 
 export function createApi(store: Scores, origins: string[], verify: VerifyToken, options: JobOptions = {}) {
   const jobs = new Jobs(store, options);
+  const trash = new Trash(store, jobs, options.now);
   return createServer({ requestTimeout: 30_000 }, async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Vary", "Origin");
@@ -145,7 +152,7 @@ export function createApi(store: Scores, origins: string[], verify: VerifyToken,
         res.writeHead(204).end();
         return;
       }
-      const result = await route(req, store, verify, jobs);
+      const result = await route(req, store, verify, jobs, trash);
       if (result instanceof Download) {
         res.setHeader("Content-Type", result.type);
         res.setHeader("Content-Disposition", 'attachment; filename="' + result.filename + '"');
