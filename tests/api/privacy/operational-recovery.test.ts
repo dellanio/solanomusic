@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test, vi } from "vitest";
 import { writeProject } from "../../../src/core/archive";
 import { describeBackup, restoreBackup } from "../../../tools/qa/recovery";
@@ -54,4 +55,23 @@ test.each([true, false])("SM-60 · um bloco vazio adicional invalida o índice d
   const response = await call(path);
   expect(response.status).toBe(500);
   expect(response.data).toMatchObject({ code: "revision_damaged", revision: 1 });
+});
+
+test("SM-60 · uma referência fora do lote detecta trocas de titulares ou do nome de uma revisão", async () => {
+  const { project } = await setup();
+  const original = await writeProject(project);
+  project.layouts.composer = "Identidade musical diferente";
+  const other = await writeProject(project);
+  const first = await describeBackup("pauta", [original], [{ revision: 3, name: "Aula" }]);
+  const second = await describeBackup("pauta", [other], [{ revision: 3, name: "Aula" }]);
+  const changed = { ...first, revisions: [{ ...first.revisions[0], name: "Outro nome" }] };
+  const reference = createHash("sha256").update(JSON.stringify(first)).digest("hex");
+  const save = vi.fn(async () => {});
+  const restore: (...args: [...Parameters<typeof restoreBackup>, string]) => Promise<unknown> = restoreBackup;
+  await expect(restore(second, [other], save, reference)).rejects.toThrow(/referência/i);
+  await expect(restore(changed, [original], save, reference)).rejects.toThrow(/referência/i);
+  await expect(restore(first, [original], save, "")).rejects.toThrow(/referência/i);
+  expect(save).not.toHaveBeenCalled();
+  await restore(first, [original], save, reference);
+  expect(save).toHaveBeenCalledTimes(1);
 });
