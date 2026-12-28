@@ -13,6 +13,15 @@ export type DriveItem = {
   requestId: string;
 };
 
+export type DriveArtifact = {
+  requestId: string;
+  scoreId: string;
+  revision: number;
+  name: string;
+  mime: string;
+  bytes: Uint8Array;
+};
+
 export class DriveChangedError extends Error {
   constructor() {
     super("A cópia do Drive mudou ou foi removida. Salve uma nova cópia para preservar a anterior.");
@@ -49,6 +58,24 @@ const file = z.object({
   }),
 });
 
+// Os arquivos finais não têm a propriedade "solano" dos projetos editáveis.
+const artifactFile = file.extend({
+  mimeType: z.string(),
+  appProperties: file.shape.appProperties.omit({ solano: true }).extend({
+    solanoArtifact: z.literal("1"),
+    revision: z.coerce.number().int().nonnegative().safe(),
+  }),
+});
+
+const extensions = new Map([
+  ["application/pdf", ".pdf"],
+  ["audio/mpeg", ".mp3"],
+  ["audio/midi", ".mid"],
+  ["application/vnd.recordare.musicxml+xml", ".musicxml"],
+  ["application/vnd.recordare.musicxml", ".mxl"],
+  ["application/zip", ".zip"],
+]);
+
 async function checksum(bytes: Uint8Array) {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)));
   return Array.from(hash, (n) => n.toString(16).padStart(2, "0")).join("");
@@ -72,7 +99,7 @@ const expired = () => new Error("A autorização do Drive expirou. Conecte novam
 const incomplete = () => new Error("Não foi possível confirmar a cópia. Tente novamente.");
 const tooBig = () => new Error("O arquivo do Drive ultrapassa o limite de 8 MiB.");
 
-async function readBytes(response: Response, signal: AbortSignal) {
+async function readBytes(response: Response, signal: AbortSignal, expectedSize?: number) {
   const reader = response.body?.getReader();
   if (!reader) throw incomplete();
   const chunks: Uint8Array<ArrayBuffer>[] = [];
@@ -82,8 +109,9 @@ async function readBytes(response: Response, signal: AbortSignal) {
     signal.throwIfAborted();
     if (done) break;
     size += value.byteLength;
-    if (size > 8 * 1024 * 1024) {
+    if (size > (expectedSize ?? 8 * 1024 * 1024)) {
       await reader.cancel();
+      if (expectedSize !== undefined) throw new DriveChangedError();
       throw tooBig();
     }
     chunks.push(value);
@@ -93,10 +121,13 @@ async function readBytes(response: Response, signal: AbortSignal) {
 
 type Reservation = { scoreId: string; revision: number; id?: string; writing?: Promise<DriveItem> };
 
+type ArtifactReservation = Reservation & { name: string; mime: string; checksum: string };
+
 export class DriveClient {
   #grant: Grant | undefined;
   #session = new AbortController();
   #reservations = new Map<string, Reservation>();
+  #artifacts = new Map<string, ArtifactReservation>();
 
   readonly #clientId: string;
   readonly #googleId: string;
@@ -132,6 +163,7 @@ export class DriveClient {
     this.#session.abort();
     this.#grant = undefined;
     this.#reservations.clear();
+    this.#artifacts.clear();
   }
 
   private session() {
@@ -243,6 +275,144 @@ export class DriveClient {
     grant.signal.throwIfAborted();
     if (result.status !== "ok") throw new Error(result.message);
     return result.project;
+  }
+
+  /** Envia a revisão pronta. A reautorização só ocorre em connect(), por gesto do usuário. */
+  async saveArtifact(input: DriveArtifact): Promise<DriveItem> {
+    const grant = this.session();
+    const { requestId, scoreId, revision, name, mime } = input;
+    const suffix = extensions.get(mime);
+    if (!requestKey.safeParse(requestId).success || !identifier.safeParse(scoreId).success ||
+        !Number.isSafeInteger(revision) || revision < 0) {
+      throw new Error("Identifique o pedido e a revisão da saída.");
+    }
+    if (!suffix || !name.toLowerCase().endsWith(suffix) ||
+        !name.slice(0, -suffix.length).trim() || /[\\/\p{Cc}]/u.test(name)) {
+      throw new Error("Confira o nome e o formato do arquivo de saída.");
+    }
+    if (!(input.bytes instanceof Uint8Array) || !input.bytes.length) {
+      throw new Error("O arquivo de saída está vazio.");
+    }
+
+    // Capturar antes do primeiro await. Não transferir nem reter o buffer do download local.
+    const data = new Uint8Array(input.bytes);
+    const digest = await checksum(data);
+    grant.signal.throwIfAborted();
+    let slot = this.#artifacts.get(requestId);
+    if (!slot) {
+      slot = { scoreId, revision, name, mime, checksum: digest };
+      this.#artifacts.set(requestId, slot);
+    }
+    if (slot.scoreId !== scoreId || slot.revision !== revision || slot.name !== name ||
+        slot.mime !== mime || slot.checksum !== digest) throw new DriveChangedError();
+    if (slot.writing) return slot.writing;
+    slot.writing = this.uploadArtifact(grant, requestId, slot, data);
+    try {
+      const item = await slot.writing;
+      grant.signal.throwIfAborted();
+      return item;
+    } finally {
+      delete slot.writing;
+    }
+  }
+
+  private async findArtifact(grant: Grant, requestId: string) {
+    const params = new URLSearchParams({
+      q: "trashed = false and appProperties has { key='solanoArtifact' and value='1' }" +
+         " and appProperties has { key='requestId' and value='" + requestId + "' }",
+      fields: "nextPageToken,incompleteSearch,files(" + fields + ")",
+      spaces: "drive",
+      pageSize: "2",
+    });
+    const seen = new Set<string>();
+    const matches: unknown[] = [];
+    while (true) {
+      const response = await this.request(grant, base + "/files?" + params);
+      const page = z.object({
+        files: z.array(z.unknown()),
+        nextPageToken: z.string().optional(),
+        incompleteSearch: z.boolean().optional(),
+      }).parse(await response.json());
+      grant.signal.throwIfAborted();
+      if (page.incompleteSearch || matches.length + page.files.length > 1) throw incomplete();
+      matches.push(...page.files);
+      if (!page.nextPageToken) return matches;
+      if (seen.has(page.nextPageToken)) throw incomplete();
+      seen.add(page.nextPageToken);
+      params.set("pageToken", page.nextPageToken);
+    }
+  }
+
+  private async uploadArtifact(
+    grant: Grant, requestId: string, slot: ArtifactReservation, data: Uint8Array<ArrayBuffer>,
+  ): Promise<DriveItem> {
+    const { name, mime, revision, scoreId } = slot;
+    const confirm = async (raw: unknown): Promise<DriveItem> => {
+      grant.signal.throwIfAborted();
+      const parsed = artifactFile.safeParse(raw);
+      if (!parsed.success) throw new DriveChangedError();
+      const { id, version, size, appProperties: props, mimeType, sha256Checksum } = parsed.data;
+      if ((slot.id && slot.id !== id) || name !== parsed.data.name || mimeType !== mime ||
+          size !== data.length || props.requestId !== requestId || props.revision !== revision ||
+          props.scoreId + props.scoreEnd !== scoreId || props.checksum !== slot.checksum) {
+        throw new DriveChangedError();
+      }
+      // A propriedade privada é declarada pelo cliente. Conferir também o conteúdo que o Drive recebeu.
+      let remote = sha256Checksum?.toLowerCase();
+      if (!remote) {
+        const response = await this.request(grant, base + "/files/" + id + "?alt=media");
+        const bytes = await readBytes(response, grant.signal, size);
+        if (bytes.length !== size) throw new DriveChangedError();
+        remote = await checksum(bytes);
+        grant.signal.throwIfAborted();
+      }
+      if (remote !== slot.checksum) throw new DriveChangedError();
+      slot.id = id;
+      return { id, name, version, scoreId, revision, requestId };
+    };
+
+    const matches = await this.findArtifact(grant, requestId);
+    if (matches.length) return confirm(matches[0]);
+    if (!slot.id) {
+      const ids = await this.request(grant, base + "/files/generateIds?count=1&space=drive&type=files");
+      slot.id = z.object({ ids: z.tuple([fileId]) }).parse(await ids.json()).ids[0];
+    }
+    const appProperties = {
+      solanoArtifact: "1",
+      checksum: slot.checksum,
+      requestId,
+      scoreId: scoreId.slice(0, 100),
+      revision: String(revision),
+      ...(scoreId.length > 100 ? { scoreEnd: scoreId.slice(100) } : {}),
+    };
+    try {
+      const start = await this.request(grant, origin + uploadPath + "?uploadType=resumable&fields=" + fields, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=UTF-8",
+          "X-Upload-Content-Type": mime,
+          "X-Upload-Content-Length": String(data.length),
+        },
+        body: JSON.stringify({ id: slot.id, name, mimeType: mime, appProperties }),
+      });
+      const location = start.headers.get("Location");
+      if (!location) throw incomplete();
+      const url = new URL(location);
+      if (url.origin !== origin || url.pathname !== uploadPath || !url.searchParams.get("upload_id")) {
+        throw incomplete();
+      }
+      const response = await this.request(grant, url.href, {
+        method: "PUT",
+        headers: { "Content-Type": mime },
+        body: data,
+      });
+      return confirm(await response.json());
+    } catch (error) {
+      if (!(error instanceof AlreadyExists)) throw error;
+      // O PUT anterior pode ter sido aceito antes do 401 e ainda não constar da busca.
+      const current = await this.request(grant, base + "/files/" + slot.id + "?fields=" + fields);
+      return confirm(await current.json());
+    }
   }
 
   async save(

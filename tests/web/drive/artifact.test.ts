@@ -5,7 +5,7 @@ import { parseProject } from "../../../src/core/archive";
 import { midiBytes } from "../../../src/core/play/midi";
 import { renderMp3 } from "../../../src/workers/audio/encode";
 import { writeXml } from "../../../src/workers/export/xml";
-import { DriveChangedError, DriveClient, type DriveItem } from "../../../src/web/drive";
+import { DriveChangedError, DriveClient } from "../../../src/web/drive";
 import ensemble from "../../fixtures/ensemble.json";
 
 const p = parseProject(ensemble);
@@ -16,12 +16,6 @@ const output = {
   requestId: "saida-1", scoreId: p.score.id, revision: 18,
   name: "Ensaio · conjunto · r18.mid", mime: "audio/midi", bytes: midiBytes(p),
 };
-
-type Artifact = Omit<typeof output, "bytes"> & { bytes: Uint8Array };
-function send(drive: DriveClient, input: Artifact) {
-  const api = drive as DriveClient & { saveArtifact?: (file: Artifact) => Promise<DriveItem> };
-  return api.saveArtifact?.(input) ?? drive.save(p, input.revision, input.requestId);
-}
 
 type Entry = {
   id: string; name: string; mimeType: string; appProperties: Record<string, string>;
@@ -96,7 +90,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 test("I04: só envia após consentimento drive.file da mesma conta, sem converter em .solano", async () => {
   const { state, files, consent, requests } = service();
   const drive = create();
-  await expect(send(drive, output)).rejects.toThrow(/conect/i);
+  await expect(drive.saveArtifact(output)).rejects.toThrow(/conect/i);
   expect(consent).toHaveLength(0);
   state.deny = true;
   await expect(drive.connect()).rejects.toThrow(/cancel/i);
@@ -107,7 +101,7 @@ test("I04: só envia após consentimento drive.file da mesma conta, sem converte
   state.email = email;
   await drive.connect();
   expect(consent.at(-1)).toMatchObject({ scope, login_hint: "conta-1", include_granted_scopes: false });
-  const item = await send(drive, output);
+  const item = await drive.saveArtifact(output);
   expect(item).toMatchObject({ name: output.name, revision: 18, scoreId: p.score.id });
   const file = files.get(item.id)!;
   expect(file.data).toEqual(output.bytes);
@@ -125,14 +119,14 @@ test.each([true, false])("401 após o PUT, sem duplicar mesmo com resultado de b
   await drive.connect();
   state.expire = true;
   const local = output.bytes.slice();
-  await expect(send(drive, output)).rejects.toThrow(/expir/i);
+  await expect(drive.saveArtifact(output)).rejects.toThrow(/expir/i);
   expect(drive.connected).toBe(false);
   expect(consent).toHaveLength(1);
   expect(output.bytes).toEqual(local);
   state.expire = false;
   state.hidden = !visible;
   await drive.connect();
-  const item = await send(drive, output);
+  const item = await drive.saveArtifact(output);
   expect(item).toMatchObject({ id: "drive-1", name: output.name });
   expect(files.size).toBe(1);
   expect(requests.filter(r => r.method === "PUT")).toHaveLength(1);
@@ -144,14 +138,14 @@ test("duplicatas se unem, mas reaproveitar o pedido com outro conteúdo é recus
   const { requests, files } = service();
   const drive = create();
   await drive.connect();
-  const [a, b] = await Promise.all([send(drive, output), send(drive, output)]);
+  const [a, b] = await Promise.all([drive.saveArtifact(output), drive.saveArtifact(output)]);
   expect(a).toEqual(b);
   const changed = { ...output, bytes: output.bytes.slice(0, -1) };
-  await expect(send(drive, changed)).rejects.toThrow();
+  await expect(drive.saveArtifact(changed)).rejects.toThrow();
   const another = create();
   await another.connect();
-  await expect(send(another, changed)).rejects.toThrow();
-  await expect(send(another, { ...output, name: "Outro · r18.mid" })).rejects.toThrow();
+  await expect(another.saveArtifact(changed)).rejects.toThrow();
+  await expect(another.saveArtifact({ ...output, name: "Outro · r18.mid" })).rejects.toThrow();
   expect(files.size).toBe(1);
   expect(requests.filter(r => r.method === "PUT")).toHaveLength(1);
 });
@@ -161,11 +155,11 @@ test("confirma o checksum calculado pelo Drive, inclusive quando só há bytes p
   const drive = create();
   await drive.connect();
   state.corrupt = true;
-  await expect(send(drive, output)).rejects.toBeInstanceOf(DriveChangedError);
+  await expect(drive.saveArtifact(output)).rejects.toBeInstanceOf(DriveChangedError);
   const file = files.get("drive-1")!;
   delete file.entry.sha256Checksum;
   file.data[0] = 0;
-  await expect(send(drive, output)).rejects.toBeInstanceOf(DriveChangedError);
+  await expect(drive.saveArtifact(output)).rejects.toBeInstanceOf(DriveChangedError);
 });
 
 test("envia PDF, MP3, MIDI, MusicXML, MXL e ZIP com MIME e nome da revisão", async () => {
@@ -185,7 +179,7 @@ test("envia PDF, MP3, MIDI, MusicXML, MXL e ZIP com MIME e nome da revisão", as
   ] as const;
   for (const [ext, mime, bytes] of formats) {
     const name = "Conjunto · r18." + ext;
-    const item = await send(drive, { ...output, requestId: "saida-" + ext, name, mime, bytes });
+    const item = await drive.saveArtifact({ ...output, requestId: "saida-" + ext, name, mime, bytes });
     const file = files.get(item.id)!;
     expect(file.entry).toMatchObject({ name, mimeType: mime });
     expect(await digest(file.data)).toBe(await digest(bytes));
@@ -197,10 +191,10 @@ test("rejeita nome, MIME e corpo inválidos e bloqueia a criação em busca inco
   const { state, files } = service();
   const drive = create();
   await drive.connect();
-  await expect(send(drive, { ...output, bytes: new Uint8Array() })).rejects.toThrow();
-  await expect(send(drive, { ...output, name: "../invalido.mid" })).rejects.toThrow();
-  await expect(send(drive, { ...output, mime: "text/html" })).rejects.toThrow();
+  await expect(drive.saveArtifact({ ...output, bytes: new Uint8Array() })).rejects.toThrow();
+  await expect(drive.saveArtifact({ ...output, name: "../invalido.mid" })).rejects.toThrow();
+  await expect(drive.saveArtifact({ ...output, mime: "text/html" })).rejects.toThrow();
   state.incomplete = true;
-  await expect(send(drive, output)).rejects.toThrow();
+  await expect(drive.saveArtifact(output)).rejects.toThrow();
   expect(files.size).toBe(0);
 });
