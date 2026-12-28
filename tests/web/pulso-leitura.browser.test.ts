@@ -134,6 +134,18 @@ for(const width of [360,1440]) {
     expect(await breve.getAttribute("aria-pressed")).toBe("true");
     expect.soft(await label.innerText()).toBe("Breve");
     await capture(page,"figura-breve",width);
+    await position(page);
+    if(width===360) {
+      await button(page,"Página").tap();
+      await button(page,"Entrada MIDI").tap();
+    } else await enter(page,button(page,"Entrada MIDI"));
+    const keyboard=dialog(page,"Entrada MIDI");
+    expect.soft(await keyboard.innerText()).toContain("Som real · Breve (2/1)");
+    expect.soft(await keyboard.innerText()).not.toContain("1/0.5");
+    expect(await keyboard.locator("output").innerText()).toContain("Compasso 41 · Tempo 2 + 1/3 · Voz 1");
+    await capture(page,"midi-breve",width);
+    await page.keyboard.press("Escape");
+    await keyboard.waitFor({state:"hidden"});
     await page.keyboard.press("r");
     expect.soft(await label.innerText()).toContain("Pausa · Breve");
     expect(await current(page)).toEqual(p);
