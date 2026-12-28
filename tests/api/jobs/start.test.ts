@@ -1,7 +1,9 @@
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { afterEach, expect, test, vi } from "vitest";
-import { createScore } from "../../../src/web/music";
+import { unzipSync, zipSync } from "fflate";
+import { readXml } from "../../../src/workers/import/xml";
+import { createScore, demo } from "../../../src/web/music";
 import { readProject, type Project } from "../../../src/core/archive";
 import type { JobOptions } from "../../../src/api/jobs/start";
 import { createApi } from "../../../src/api/http";
@@ -76,7 +78,7 @@ async function start(db = database(), options: JobOptions = {}) {
       const response = await call(path);
       expect(response.status).toBe(200);
       expect((await response.json()).status).toBe(status);
-    }, { interval: 10, timeout: 2500 });
+    }, { interval: 20, timeout: 6000 });
   }
   return { save, call, post, submit, waitFor };
 }
@@ -317,3 +319,99 @@ test("um trecho MP3 mantém a revisão inteira para calcular o andamento de entr
   await waitFor(path, "ready");
   expect(received).toEqual({ count: 6, revisionId: 1, options });
 });
+
+const entries = import.meta.glob<{ serverRenderers: NonNullable<JobOptions["renderers"]> }>(
+  "../../../src/api/jobs/render*.ts", { eager: true },
+);
+const serverRenderers = entries["../../../src/api/jobs/render.ts"]?.serverRenderers ?? {};
+
+test("SM-51 processadores de projeto e MIDI preservam a revisão e o escopo", async () => {
+  const { save, submit, call, waitFor } = await start(database(), { renderers: serverRenderers });
+  await save(1);
+  const native = await submit(request);
+  const midi = await submit({ ...request, format: "midi", parts: ["p0", "p1"], operationId: "faixas" });
+  await waitFor(native, "ready");
+  await waitFor(midi, "ready");
+  const copy = await call(native + "/download");
+  expect(copy.headers.get("content-disposition")).toMatch(/Ensaio.*r1\.solano/);
+  const reopened = await readProject(new Uint8Array(await copy.arrayBuffer()));
+  expect(reopened).toMatchObject({ status: "ok", project: { score: { revision: 1 } } });
+  const file = await call(midi + "/download");
+  expect(file.headers.get("content-type")).toBe("audio/midi");
+  expect(new DataView(await file.arrayBuffer()).getUint16(10)).toBe(3);
+}, 15_000);
+
+test.each(["musicxml", "mxl"])("SM-51 a entrega %s individual pode ser reaberta como uma parte", async format => {
+  const { save, submit, call, waitFor } = await start(database(), { renderers: serverRenderers });
+  await save(1);
+  const path = await submit({ ...request, format, parts: ["p0"] });
+  await waitFor(path, "ready");
+  const file = await call(path + "/download");
+  expect(file.headers.get("content-type")).toBe(format === "mxl"
+    ? "application/vnd.recordare.musicxml" : "application/vnd.recordare.musicxml+xml");
+  const loaded = readXml(new Uint8Array(await file.arrayBuffer()));
+  expect(loaded.project.score.parts).toHaveLength(1);
+  expect(loaded.project.instruments[0]?.writtenOffset).toBe(2);
+}, 12_000);
+
+test.each(["musicxml", "mxl"])("a folha de exercícios %s sai como ZIP com três documentos", async format => {
+  const db = database();
+  const project = demo();
+  await new Scores(db).save(owner, project.score.id, { project, base: 0, operationId: "salvar" });
+  const { submit, call, waitFor } = await start(db, { renderers: serverRenderers });
+  const path = await submit({ ...request, scoreId: project.score.id, format });
+  await waitFor(path, "ready");
+  const file = await call(path + "/download");
+  expect(file.headers.get("content-type")).toBe("application/zip");
+  expect(file.headers.get("content-disposition")).toMatch(/r1\.zip/);
+  const files = Object.entries(unzipSync(new Uint8Array(await file.arrayBuffer())));
+  expect(files).toHaveLength(3);
+  for (const [name, bytes] of files) {
+    expect(name.endsWith("." + format)).toBe(true);
+    expect(readXml(bytes).project.score.parts[0]!.measures).toHaveLength(4);
+  }
+}, 12_000);
+
+test("um adaptador de pacote PDF pode indicar ZIP sem expor caminhos no cabeçalho", async () => {
+  const { save, submit, call, waitFor } = await start(database(), {
+    renderers: { pdf: () => ({
+      bytes: zipSync({ "leia-me.txt": label }), mime: "application/zip", name: "../Pasta/Exercícios\r\nAula.zip",
+    }) },
+  });
+  await save(1);
+  const path = await submit({ ...request, format: "pdf" });
+  await waitFor(path, "ready");
+  const file = await call(path + "/download");
+  expect(file.headers.get("content-type")).toBe("application/zip");
+  expect(file.headers.get("content-disposition")).toMatch(/^attachment; filename="[^/\r\n"]+\.zip"$/);
+  expect(file.headers.get("content-disposition")).not.toContain("..");
+});
+
+test("SM-54 o MP3 exige aceite da síntese e entrega áudio com aviso de aproximação", async () => {
+  const { save, post, submit, call, waitFor } = await start(database(), { renderers: serverRenderers });
+  await save(1);
+  const audio = { ...request, format: "mp3", parts: ["p0"] };
+  const denied = await post(audio);
+  expect(denied.status).toBe(422);
+  expect(await denied.text()).toMatch(/síntese|timbre/i);
+  const path = await submit({ ...audio, options: { allowSubstitutes: true } });
+  await waitFor(path, "ready");
+  expect((await (await call(path)).json()).warnings.join(" ")).toMatch(/síntese/i);
+  const file = await call(path + "/download");
+  expect(file.headers.get("content-type")).toBe("audio/mpeg");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  expect(bytes.length).toBeGreaterThan(4096);
+  expect(bytes[0]).toBe(255);
+  expect(bytes[1]! & 224).toBe(224);
+}, 15_000);
+
+test("SM-54 permite interromper a codificação sem bloquear o laço HTTP", async () => {
+  const p = demo();
+  const controller = new AbortController();
+  const task = Promise.resolve(serverRenderers.mp3?.(p, {
+    ...request, scoreId: p.score.id, format: "mp3", parts: [], options: { allowSubstitutes: true },
+  }, controller.signal));
+  const stopped = expect(task).rejects.toMatchObject({ name: "AbortError" });
+  setImmediate(() => controller.abort());
+  await stopped;
+}, 10_000);
