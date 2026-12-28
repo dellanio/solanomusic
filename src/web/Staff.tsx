@@ -27,6 +27,7 @@ export type StaffProps = {
     extend: boolean,
     dropId?: string,
     multiple?: boolean,
+    keyboard?: boolean,
   ) => void;
 };
 
@@ -155,7 +156,7 @@ export function Staff(props: StaffProps) {
     if (!event) return;
     e.preventDefault();
     const pitch = realPitch(area.bottom - 2 * area.gap, area, offset);
-    onPick(line.id, start, event.kind === "note" ? event.midi : pitch, event.id, e.shiftKey);
+    onPick(line.id, start, event.kind === "note" ? event.midi : pitch, event.id, e.shiftKey, undefined, false, true);
   }
 
   return (
