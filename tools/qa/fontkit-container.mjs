@@ -25,11 +25,12 @@ function run(script, args, extra) {
 }
 
 function identify(root, paths) {
-  const { name, version, license } = json(join(root, "package.json"));
-  const notices = readdirSync(root).filter(path => /^(?:licen[cs]e|copying|notice)(?:\..*)?$/i.test(path)).sort();
+  const manifest = json(join(root, "package.json"));
+  const { name, version } = manifest;
+  const { license, notices } = labels(manifest, readdirSync(root));
   const files = sorted(paths);
   return {
-    name, version, license: typeof license === "string" ? license : null, notices, modules: files,
+    name, version, license, notices, modules: files,
     blobs: Object.fromEntries(files.map(file => [file, blob(readFileSync(join(root, file)))])),
   };
 }

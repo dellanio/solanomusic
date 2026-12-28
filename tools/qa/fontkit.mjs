@@ -159,7 +159,8 @@ function compile(source, image) {
     try {
       result = execFileSync("docker", args, {
         cwd: temp, env: { PATH: "/usr/local/bin:/usr/bin:/bin", HOME: temp },
-        input: readFileSync(join(here, "fontkit-container.mjs")),
+        input: Buffer.concat(["fontkit-labels.mjs", "fontkit-container.mjs"]
+          .map(file => readFileSync(join(here, file)))),
         stdio: ["pipe", "pipe", "pipe"], timeout: 420_000, maxBuffer: 12 * 1024 * 1024,
       });
     } catch (error) {

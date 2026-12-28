@@ -74,7 +74,7 @@ export function inspect(id, candidate) {
   };
 }
 
-async function fetchFile(id, file) {
+export async function fetchFile(id, file, pause = ms => new Promise(done => setTimeout(done, ms))) {
   const spec = origin(id);
   if (!allowed(spec, file)) throw new Error("Arquivo fora da seleção de software.");
   const url = "https://raw.githubusercontent.com/" + spec.repository + "/" + spec.revision + "/" + file;
@@ -85,7 +85,7 @@ async function fetchFile(id, file) {
     if (!response.ok) {
       await response.body?.cancel();
       if (attempt < 3 && [429, 502, 503, 504].includes(response.status)) {
-        await new Promise(done => setTimeout(done, 1000 * attempt));
+        await pause(1000 * attempt);
         continue;
       }
       throw new Error("Fonte indisponível para " + file + " (HTTP " + response.status + ").");
