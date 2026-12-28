@@ -4,6 +4,8 @@
 
 A [revisão medida](https://github.com/dellanio/solanomusic/commit/585f8f12fc64324966fb7579c7427e5326f633bf) complementa o [levantamento anterior](licencas.md). Preserva a regra de divergência de versão, o arquivo de dependências e as bibliotecas usadas pelo editor na coleta.
 
+**Atualização do editor.** O [experimento de impressão](#experimento-de-impressão-sem-o-analisador-em-produção) separou o analisador da aplicação distribuída e da imagem final. A divergência histórica do pacote permanece registrada. A prova técnica não libera por si só a publicação geral.
+
 ## O que a compilação comprova
 
 O [registro npm](medicoes/origem-52264839131/publicacao.json) data a publicação da 1.1.0 em 14 de novembro de 2020 e da 1.1.1 em 28 de novembro. A consulta à 1.1.1 não devolveu `gitHead`. O SHA-512 coincide com o [lock do projeto](../../package-lock.json) e já aparece no lock do pdf-lib na [versão 1.14.0](https://github.com/Hopding/pdf-lib/blob/c9577682b6176ead2bf5167418702db987e15b45/yarn.lock#L625-L628) e na [1.17.1](https://github.com/Hopding/pdf-lib/blob/4beebbef7a261ed0be089bb1d63a5b6e28cc488a/yarn.lock#L625-L628). Isso identifica os bytes referenciados pelos projetos. Falta o vínculo do publicador com o commit de lançamento.
@@ -81,3 +83,47 @@ Para repetir a compilação, a matriz `origem` do [workflow](../../.github/workf
 Após um [HTTP 503 durante a coleta do lamejs](https://github.com/dellanio/solanomusic/actions/runs/52262413956/job/161619301766), o [coletor](../../tools/qa/licenca-fontes.mjs) passou a limitar cada arquivo a cinco tentativas de 25 segundos para HTTP 429, respostas 5xx e expiração de tempo. A espera cresce de 1 a 8 segundos e respeita `Retry-After`. Acima de 30 segundos solicitados, a coleta falha. Após o terceiro erro, uma falha de servidor ou de tempo pode levar à [consulta do mesmo objeto Git](https://docs.github.com/en/rest/git/blobs#get-a-blob). Não se troca de rota por limite de frequência. Permanecem o limite de 512 KiB, a recusa de redirecionamentos e a rejeição imediata de bytes divergentes.
 
 A [nova compilação do lamejs](https://github.com/dellanio/solanomusic/actions/runs/52264839131/job/161627247911) conferiu as 40 entradas e gerou os [259.508 bytes esperados](medicoes/origem-52264839131/lamejs.json). O resultado se restringe ao módulo medido. Os demais requisitos de distribuição do codificador permanecem no [levantamento anterior](licencas.md).
+
+## Experimento de impressão sem o analisador em produção
+
+A [página de controle](../../tools/qa/pdf-fonts.test.ts) usa as três fontes TTF, caracteres compostos e decompostos, um pentagrama e símbolos musicais. A [referência](../../tools/qa/pdf-reference.json) veio da [execução anterior à alteração](https://github.com/dellanio/solanomusic/actions/runs/52269630234/job/161643105359). Os cinco testes falharam pelas razões esperadas. A versão anterior aceitava a troca de fontes, incorporava apenas um TTF completo e incluía o analisador na aplicação.
+
+### O que mudou no pacote
+
+O [plug-in do Vite](../../tools/qa/pdf-fonts.ts) confere o SHA-256 do módulo UMD reproduzido na auditoria antes de carregá-lo, e os SHA-256 de Inter regular, Lora regular, Lora negrito e Bravura antes de analisá-los. O resultado é um módulo virtual com dados comprimidos. Ele contém métricas, códigos e avanços por glifo, substituições de caracteres isolados e contornos SVG de Bravura. O editor continua usando a fonte musical autorizada para a tela.
+
+O [adaptador de impressão](../../src/workers/export/pdf-metrics.ts) confere as cópias de cada TTF, fornece as métricas ao pdf-lib 1.17.1 e incorpora o arquivo completo de cada face usada. O [exportador](../../src/workers/export/pdf.ts) continua a emitir um caractere NFC por vez e a desenhar símbolos como vetores. A adaptação é limitada a esse contrato do pdf-lib. Requer nova verificação ao mudar de versão, incorporar outras fontes ou introduzir composição de palavras inteiras. Fontes trocadas e glifos ausentes interrompem a operação.
+
+O [inventário de desenvolvimento](../../tools/qa/licenses/packages.json) preserva a entrada da biblioteca para reproduzir a prova histórica. A [verificação do Vite](../../tools/qa/licenses.ts) rejeita a entrada em qualquer módulo de produção, incluindo os processadores. Os avisos dos dois HTMLs continuam a identificar as fontes da aplicação. O [inventário de produção](../../tools/qa/licenses-server.tsv) passa de 301 para 300 candidatos no lock, com os mesmos 99 opcionais. O [Dockerfile](../../Dockerfile) instala somente as dependências de produção no estágio final e interrompe a preparação se encontrar o pacote do analisador em qualquer nível de `node_modules`.
+
+### Medição
+
+A [execução principal](https://github.com/dellanio/solanomusic/actions/runs/52270999917/job/161647716928) e a [prova na imagem sem rede](https://github.com/dellanio/solanomusic/actions/runs/52270999917/job/161647716737) passaram. Os [registros dos dois trabalhos](medicoes/pdf-fontes-52270999917.json) provêm da revisão `6cde0a3b`.
+
+| Medida | Versão anterior | Experimento |
+| --- | ---: | ---: |
+| Página de controle em PDF | 189.911 a 189.912 bytes | 326.943 bytes |
+| Elementos vetoriais no PDF | 14 | 14 |
+| Texto em NFC nos dois leitores | Referência | Igual |
+| Pixels RGB no MuPDF | 1.191 × 1.684 | SHA-256 idêntico |
+| Pixels RGB no Poppler | 1.191 × 1.684 | SHA-256 idêntico |
+| HTML do editor | 4.909,28 kB | 4.973,54 kB |
+| HTML do editor com gzip | 2.167,52 kB | 2.443,64 kB |
+| HTML de impressão | 4.270,33 kB | 4.334,60 kB |
+| HTML de impressão com gzip | 1.967,60 kB | 2.243,65 kB |
+
+A execução de referência gerou a página duas vezes. A segunda gravação alimentou os leitores. A imagem de produção, sob o usuário `node` e sem rede, também gerou um PDF de 145.271 bytes com seu próprio controle. O tamanho desse controle não é comparável ao da página A4 acima.
+
+Nos registros desta rodada, `pdfWorkers` conta somente blocos em base64 com o identificador de registro de fontes. O valor zero nos dois arquivos corresponde a JavaScript incorporado literalmente. A verificação posterior distingue `literal` de `pdfWorkersInBase64` e mantém a dupla inspeção dos HTMLs e módulos.
+
+A comparação é entre cada leitor e sua própria referência a 144 dpi. O texto extraído é normalizado em NFC e tem os espaços removidos para evitar diferenças de segmentação. A captura mede o desenho de uma página sintética. Não estabelece equivalência para qualquer partitura. Incorporar os TTF completos altera o tamanho e a estrutura do PDF.
+
+Para repetir, use as versões de Node, MuPDF e Poppler do [workflow](../../.github/workflows/core.yml). Na raiz do projeto, após preparar as dependências, execute os comandos abaixo.
+
+```sh
+./node_modules/.bin/vitest run tools/qa/pdf-fonts.test.ts tests/workers/pdf.test.ts tools/qa/licenses.test.ts
+npm run build
+.venv/bin/python tools/qa/pdf_fonts.py
+```
+
+A [prova dos leitores](../../tools/qa/pdf_fonts.py) exige os mesmos hashes RGB da referência, os mesmos caracteres, o mesmo papel e o mesmo número de vetores. Também procura os avisos das fontes e sequências de dados do analisador nos HTMLs e nos processadores PDF incorporados. O teste da imagem usa o assunto `[validar-imagem]` em um commit do PR, sem publicar a imagem. O ensaio histórico de origem continua disponível com `[conferir-fontes]`.
