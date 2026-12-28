@@ -1,9 +1,362 @@
-import type { Project } from "../../core/archive";
-import type { Counts, XmlReport } from "./diff";
-import type { XmlFormat } from "./limits";
+import { parseProject, type Project } from "../../core/archive";
+import type { Measure, MusicEvent } from "../../core/model";
+import { invalidTies } from "../../core/ties";
+import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
+import { countProject, diff, emptyCounts, type Counts, type XmlReport } from "./diff";
+import { inspectArchive, type XmlFormat } from "./limits";
+import { barline, directions } from "./xml-directions";
+import { XmlError, all, child, integer, invalid, over, required, tree, value, type Node } from "./xml-nodes";
+import { annotations, countNote, mark, readInstrument, readPitch, readTuning, type Context } from "./xml-notes";
+import { major, minor, readClef, warnings, type Warn } from "./xml-values";
 
 export type ImportedXml = { project: Project; format: XmlFormat; version: string; report: XmlReport };
+type Part = Project["score"]["parts"][number];
+type SourcePart = { meta: Node; measures: Node[] };
+type Staff = { measures: Measure[]; voices: Map<string, number> };
+type State = { meter: Fraction; divisions: number; staves: Staff[] };
 
-export function readXml(_bytes: Uint8Array, _reference?: Partial<Counts>): ImportedXml {
-  throw new Error("Conversão MusicXML ainda não implementada.");
+// Normalizar as duas organizações sem duplicar a árvore de notas.
+function parts(root: Node) {
+  const list = new Map<string, SourcePart>();
+  for (const meta of all(required(root, "part-list"), "score-part")) {
+    if (!meta.attrs.id || list.has(meta.attrs.id)) invalid("Identificação de parte ausente ou repetida.");
+    if (list.size >= 128) over("Partes demais no documento.");
+    list.set(meta.attrs.id, { meta, measures: [] });
+  }
+  const get = (node: Node) => list.get(node.attrs.id ?? "") ?? invalid("Parte sem cadastro.");
+  if (root.name === "score-timewise") {
+    let index = 0;
+    for (const measure of all(root, "measure")) {
+      const items = all(measure, "part");
+      if (items.length !== list.size) invalid("Parte ausente em compasso timewise.");
+      for (const node of items) {
+        const part = get(node);
+        if (part.measures.length !== index) invalid("Parte repetida em compasso timewise.");
+        part.measures.push({ ...measure, children: node.children });
+      }
+      index++;
+    }
+  } else {
+    for (const node of all(root, "part")) {
+      const part = get(node);
+      if (part.measures.length) invalid("Parte repetida.");
+      part.measures = all(node, "measure");
+      if (!part.measures.length) invalid("Parte sem compassos.");
+    }
+  }
+  const result = [...list.values()];
+  const count = result[0]?.measures.length;
+  if (!count || result.some(p => p.measures.length !== count)) invalid("Parte ausente ou quantidade de compassos divergente.");
+  if (count * result.length > 20000) over("Compassos demais no documento.");
+  return result;
+}
+
+function staffIndex(input: string | undefined, state: State) {
+  return integer(input ?? "1", 1, state.staves.length, "pauta") - 1;
+}
+
+function attributes(node: Node, bars: Measure[], index: number, state: State, context: Context) {
+  const { profile, warn } = context;
+  const divisions = value(node, "divisions");
+  if (divisions !== undefined) state.divisions = integer(divisions, 1, 1000000, "divisions");
+  if (child(node, "staves") && integer(value(node, "staves"), 1, 4, "pautas") !== bars.length) {
+    invalid("Mudança da quantidade de pautas incompatível.");
+  }
+  if (child(node, "time")) {
+    const meter = required(node, "time");
+    const beats = integer(required(meter, "beats").text.trim(), 1, 1024, "numerador do compasso");
+    const unit = integer(required(meter, "beat-type").text.trim(), 1, 1024, "denominador do compasso");
+    state.meter = [beats, unit];
+    for (const bar of bars) bar.meter = state.meter;
+  }
+  for (const item of all(node, "key")) {
+    const mode = value(item, "mode") ?? "major";
+    const fifths = integer(value(item, "fifths"), -7, 7, "armadura");
+    if (mode !== "minor" && mode !== "major") warn("Confira o modo da armadura.");
+    const targets = item.attrs.number ? [bars[staffIndex(item.attrs.number, state)]!] : bars;
+    for (const bar of targets) bar.key = (mode === "minor" ? minor : major)[fifths + 7]!;
+  }
+  for (const clef of all(node, "clef")) {
+    const i = staffIndex(clef.attrs.number, state);
+    const code = readClef(clef, warn);
+    bars[i]!.clef = code;
+    if (i === 0 && index === 0) profile.clef = code;
+  }
+  for (const details of all(node, "staff-details")) readTuning(details, context);
+  if (child(node, "transpose")) {
+    const item = required(node, "transpose");
+    if ((item.attrs.number && bars.length > 1) || child(item, "double")) invalid("Transposição por pauta incompatível.");
+    const chromatic = integer(value(item, "chromatic"), -48, 48, "transposição");
+    const octave = integer(value(item, "octave-change") ?? "0", -4, 4, "transposição de oitava");
+    const offset = -(chromatic + 12 * octave);
+    if (Math.abs(offset) > 48 || (index && profile.writtenOffset !== offset)) invalid("Mudança de transposição incompatível.");
+    profile.writtenOffset = offset;
+  }
+  for (const item of node.children) {
+    if (!["divisions", "staves", "time", "key", "clef", "staff-details", "transpose"].includes(item.name)) {
+      warn("Atributo sem equivalente — " + item.name + ".");
+    }
+  }
+}
+
+function duration(node: Node, state: State) {
+  const units = integer(required(node, "duration").text.trim(), 1, 100000000, "duração");
+  return fraction(units, 4 * state.divisions);
+}
+
+function complete(events: MusicEvent[], total: Fraction, id: () => string) {
+  const filled: MusicEvent[] = [];
+  let start: Fraction = [0, 1];
+  function gap(until: Fraction) {
+    if (compare(start, until) > 0) invalid("Sobreposição de notas na mesma voz.");
+    if (compare(start, until) < 0) {
+      filled.push({ id: id(), kind: "rest", hidden: true, start, duration: subtract(until, start) });
+    }
+  }
+  for (const e of events.sort((a, b) => compare(a.start, b.start))) {
+    gap(e.start);
+    filled.push(e);
+    start = sum([e.start, e.duration]);
+  }
+  gap(total);
+  return { id: id(), events: filled };
+}
+
+type Lane = { events: MusicEvent[]; grace: number[]; slash: boolean; triplet: MusicEvent[] };
+function tuplet(node: Node, lane: Lane, event: MusicEvent, { warn, id }: Context) {
+  const ratio = child(node, "time-modification");
+  if (ratio && value(ratio, "actual-notes") === "3" && value(ratio, "normal-notes") === "2") {
+    lane.triplet.push(event);
+    if (lane.triplet.length === 3) {
+      const key = id();
+      for (const e of lane.triplet) e.tuplet = key;
+      lane.triplet.length = 0;
+    }
+  } else {
+    if (ratio || lane.triplet.length) warn("Quiáltera incompleta ou diferente de 3 para 2. Duração preservada.");
+    lane.triplet.length = 0;
+  }
+}
+
+function convertBar(input: Node, index: number, state: State, context: Context) {
+  const { id, source, warn } = context;
+  const bars: Measure[] = state.staves.map(() => ({ id: id(), meter: state.meter, voices: [] }));
+  const tracks: Lane[][] = bars.map(() => []);
+  const signs = directions(context);
+  let cursor: Fraction = [0, 1];
+  let extent: Fraction = cursor;
+  let previous: { event: MusicEvent; lane: Lane } | undefined;
+  function advance(length: Fraction) {
+    cursor = sum([cursor, length]);
+    if (compare(cursor, state.meter) > 0) invalid("Evento ultrapassa a barra de compasso.");
+    if (compare(cursor, extent) > 0) extent = cursor;
+  }
+  function track(staff: number, voice: string): Lane {
+    const order = state.staves[staff]!.voices;
+    if (!order.has(voice)) {
+      if (order.size >= 4) invalid("Mais de quatro vozes por pauta.");
+      order.set(voice, order.size);
+      source.voices++;
+    }
+    return tracks[staff]![order.get(voice)!] ??= { events: [], grace: [], slash: false, triplet: [] };
+  }
+
+  for (const node of input.children) {
+    if (node.name === "attributes") {
+      if (extent[0]) invalid("Mudança de atributos no meio do compasso.");
+      attributes(node, bars, index, state, context);
+      continue;
+    }
+    if (node.name === "backup") {
+      const length = duration(node, state);
+      if (compare(length, cursor) > 0) invalid("Recuo antes do início do compasso.");
+      cursor = subtract(cursor, length);
+      previous = undefined;
+      continue;
+    }
+    if (node.name === "forward") {
+      const voice = value(node, "voice");
+      if (voice) track(staffIndex(value(node, "staff"), state), voice);
+      advance(duration(node, state));
+      previous = undefined;
+      continue;
+    }
+    if (node.name === "barline") {
+      barline(node, bars, warn);
+      continue;
+    }
+    const staff = staffIndex(value(node, "staff"), state);
+    if (node.name === "direction" || node.name === "harmony" || node.name === "sound") {
+      signs.read(node, staff, bars[staff]!, cursor, state.divisions);
+      continue;
+    }
+    if (node.name !== "note") {
+      if (node.name !== "print") warn("Elemento sem equivalente — " + node.name + ".");
+      continue;
+    }
+
+    if (node.children.filter(c => ["pitch", "rest", "unpitched"].includes(c.name)).length !== 1) {
+      invalid("Nota sem tipo de altura único.");
+    }
+    countNote(node, source);
+    const voice = value(node, "voice") || "1";
+    const lane = track(staff, voice);
+    const rest = child(node, "rest");
+    const grace = child(node, "grace");
+    const chord = child(node, "chord");
+    if (grace) {
+      if (rest || child(node, "duration")) invalid("Ornamento com duração ou pausa.");
+      if (chord || node.children.some(c => !["grace", "pitch", "type", "voice", "staff", "stem"].includes(c.name))) {
+        warn("Confira os sinais e acordes das notas de ornamento.");
+      }
+      if (lane.grace.length === 16) invalid("Mais de 16 notas de ornamento consecutivas.");
+      lane.grace.push(readPitch(node, context).midi);
+      lane.slash ||= grace.attrs.slash === "yes";
+      previous = undefined;
+      continue;
+    }
+
+    const length = duration(node, state);
+    if (chord) {
+      if (rest || !previous || previous.lane !== lane || previous.event.kind !== "note" ||
+          compare(length, previous.event.duration)) invalid("Acorde sem nota anterior de igual duração.");
+      const base = previous.event;
+      base.extra ??= [];
+      if (base.extra.length === 15) invalid("Mais de 16 notas no acorde.");
+      base.extra.push(readPitch(node, context).midi);
+      if (child(node, "lyric") || child(node, "notations") || child(node, "tie") || child(node, "unpitched")) {
+        warn("Confira as indicações individuais no acorde.");
+      }
+      continue;
+    }
+    const common = { id: id(), start: cursor, duration: length };
+    const event: MusicEvent = rest ?
+      { ...common, kind: "rest", hidden: node.attrs["print-object"] === "no" } :
+      { ...common, kind: "note", ...readPitch(node, context) };
+    if (lane.grace.length) {
+      if (event.kind === "note") {
+        event.grace = lane.grace;
+        mark(event, lane.slash ? "acciaccatura" : "appoggiatura");
+      } else warn("Ornamento sem nota de apoio.");
+      lane.grace = [];
+      lane.slash = false;
+    }
+    if (node.attrs["print-object"] === "no" && !rest) warn("Nota oculta na origem volta a ficar visível.");
+    for (const tag of node.children) {
+      if (!["pitch", "rest", "unpitched", "duration", "tie", "instrument", "voice", "type", "dot",
+          "accidental", "time-modification", "stem", "notehead", "staff", "notations", "lyric"].includes(tag.name)) {
+        warn("Confira o sinal — " + tag.name + ".");
+      }
+    }
+    tuplet(node, lane, event, context);
+    annotations(node, event, context);
+    lane.events.push(event);
+    signs.anchor(staff, voice, event);
+    previous = { event, lane };
+    advance(length);
+  }
+
+  if (!extent[0]) invalid("Compasso vazio ou sem duração.");
+  signs.finish();
+  const shorter = compare(extent, state.meter) < 0;
+  const pickup = shorter && (input.attrs.implicit === "yes" || (index === 0 && input.attrs.number === "0"));
+  if (shorter && !pickup) warn("Compasso incompleto. O tempo restante recebeu pausas ocultas.");
+  for (const [staff, bar] of bars.entries()) {
+    if (pickup) bar.pickup = extent;
+    const target = state.staves[staff]!;
+    for (let i = 0; i < Math.max(1, target.voices.size); i++) {
+      const lane = tracks[staff]![i];
+      if (lane?.grace.length) warn("Notas de ornamento sem nota de apoio.");
+      if (lane?.triplet.length) warn("Tercina incompleta. Durações preservadas.");
+      bar.voices.push(complete(lane?.events ?? [], bar.pickup ?? state.meter, id));
+    }
+    target.measures.push(bar);
+  }
+}
+
+function checkLinks(staff: Staff, warn: (index: number, message: string) => void) {
+  for (let i = 0; i < staff.voices.size; i++) {
+    const events = staff.measures.flatMap(m => m.voices[i]?.events ?? []);
+    const broken = new Set(invalidTies(events));
+    if (!broken.size) continue;
+    for (const [index, m] of staff.measures.entries()) {
+      for (const e of m.voices[i]?.events ?? []) {
+        if (!broken.has(e.id)) continue;
+        e.marks = e.marks!.filter(sign => sign !== "tie" && sign !== "slur");
+        warn(index, "Ligadura sem destino compatível na mesma voz.");
+      }
+    }
+  }
+}
+
+function convert(root: Node, reference?: Partial<Counts>) {
+  if (root.name !== "score-partwise" && root.name !== "score-timewise") invalid("Esperada partitura MusicXML partwise ou timewise.");
+  const version = root.attrs.version ?? "1.0";
+  if (version !== "4.0" && version !== "3.1") invalid("Versão MusicXML incompatível. Exporte em 4.0 ou 3.1.");
+  const sourceParts = parts(root);
+  const source = emptyCounts();
+  source.parts = sourceParts.length;
+  source.measures = sourceParts[0]!.measures.length;
+  const messages = warnings();
+  const work = child(root, "work");
+  const title = (work && value(work, "work-title")) || value(root, "movement-title") || "Partitura importada";
+  const project: Project = {
+    score: { id: crypto.randomUUID(), revision: 0, title, parts: [] },
+    instruments: [],
+    layouts: { view: "written", breaks: [] },
+  };
+  let serial = 0;
+  const id = () => "xml-" + ++serial;
+  for (const [partIndex, { meta, measures }] of sourceParts.entries()) {
+    const instrument = readInstrument(meta, id());
+    const { profile } = instrument;
+    project.instruments.push(profile);
+    const attrs = child(measures[0]!, "attributes");
+    const count = integer((attrs && value(attrs, "staves")) ?? "1", 1, 4, "pautas");
+    const staves: Staff[] = Array.from({ length: count }, () => ({ measures: [], voices: new Map() }));
+    const state: State = { meter: [4, 4], divisions: 1, staves };
+    if (count === 2) profile.grand = true;
+    const part: Part = { id: id(), instrumentId: profile.id, measures: staves[0]!.measures };
+    if (count > 1) part.staves = staves.slice(1).map(staff => ({ id: id(), measures: staff.measures }));
+    project.score.parts.push(part);
+    const location = (index: number) => profile.name + ", c. " + (index + 1) + " — ";
+    const alert = (index: number, message: string) => messages.add(location(index) + message);
+    if (!attrs || !child(attrs, "divisions")) alert(0, "Divisões ausentes. Adotada uma por semínima.");
+    if (!attrs || !child(attrs, "time")) alert(0, "Fórmula ausente. Adotado 4/4.");
+    if (!profile.percussion && all(meta, "midi-instrument").length > 1) alert(0, "Confira as mudanças de timbre.");
+    for (const [index, input] of measures.entries()) {
+      const warn: Warn = message => alert(index, message);
+      try {
+        convertBar(input, index, state, { ...instrument, id, warn, source });
+      } catch (error) {
+        const message = error instanceof XmlError ? error.message : "Tempo musical inválido.";
+        throw new XmlError(error instanceof XmlError ? error.status : 422, location(index) + message);
+      }
+      const m = part.measures[index]!;
+      const first = project.score.parts[0]!.measures[index]!;
+      if (compare(m.pickup ?? m.meter, first.pickup ?? first.meter) !== 0) {
+        invalid(location(index) + "Duração diferente nas partes.");
+      }
+      if (index === 0 && m.bpm && !project.layouts.bpm) project.layouts.bpm = m.bpm;
+      const print = child(input, "print");
+      if (!partIndex && (!index || print?.attrs["new-system"] === "yes" || print?.attrs["new-page"] === "yes")) {
+        project.layouts.breaks.push(m.id);
+      }
+    }
+    for (const staff of staves) checkLinks(staff, alert);
+  }
+  const validated = parseProject(project);
+  const report = diff(source, countProject(validated), reference);
+  report.warnings.push(...messages.list());
+  return { project: validated, version, report };
+}
+
+export function readXml(bytes: Uint8Array, reference?: Partial<Counts>): ImportedXml {
+  const { format, document } = inspectArchive(bytes);
+  try {
+    return { format, ...convert(tree(document), reference) };
+  } catch (error) {
+    if (error instanceof XmlError) throw error;
+    return invalid("Partitura incompatível com os limites do editor. O original foi preservado.");
+  }
 }
