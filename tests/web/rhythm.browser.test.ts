@@ -1,3 +1,4 @@
+import { mkdir } from "node:fs/promises";
 import { expect, test } from "vitest";
 import { scene, check, button, dialog, current, duet } from "./accessible";
 
@@ -32,6 +33,13 @@ test("SM-41 o teclado define andamento e grupos da grade e a duração tocada de
   await groups.fill("2+2");
   await form.getByLabel(/Duração tocada/).fill("72");
   await check(page,"andamento");
+  await mkdir("build/qa",{recursive:true});
+  for (const width of [1440,1024,768,360,720]) {
+    await page.setViewportSize({width,height:width===360?800:width===720?540:940});
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:"build/qa/andamento-"+width+".png",scale:"css"});
+  }
   await button(page,"Confirmar").click();
   await form.waitFor({state:"hidden"});
   const after=await current(page);
