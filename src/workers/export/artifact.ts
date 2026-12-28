@@ -1,7 +1,7 @@
 import { zipSync } from "fflate";
 import { writeProject, type Project } from "../../core/archive";
 import { exercises, isolateExercise } from "../../core/exercises";
-import { midiOutput } from "./midi";
+import { midiArtifact } from "./midi";
 import { playbackRoute } from "../../core/play/route";
 import { playbackWarnings } from "../../core/play/indications";
 import { resolveMix, type PlaybackOptions } from "../../core/play/mix";
@@ -48,10 +48,7 @@ export async function renderArtifact(f:Frozen): Promise<Artifact> {
   }
   switch (o.format) {
     case "solano":return artifact(f,await writeProject(p));
-    case "midi": {
-      const file=midiOutput(p,options,f.revision,o.midiGroups);
-      return artifact(f,file.bytes,[...file.warnings,...soundNotes(p,options)],file.mime==="application/zip");
-    }
+    case "midi":return midiArtifact(f,options,soundNotes(p,options));
     case "mp3": {
       if (!o.allowSubstitutes) throw new Error("Confirme a síntese aproximada.");
       if (o.mp3Clicks) options.mp3Clicks=o.mp3Clicks;

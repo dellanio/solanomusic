@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { writeProject, type Project } from "../../core/archive";
 import { identifier } from "../../core/model";
-import { midiBytes } from "../../core/play/midi";
+import { midiBytes, midiNotice } from "../../core/play/midi";
+import { midiArtifact } from "../../workers/export/midi";
 import { selectedMp3Clicks, type Mix, type Mp3Clicks } from "../../core/play/mix";
 import { ApiError } from "../scores";
 
@@ -20,6 +21,7 @@ export type ExportRequest = {
     view?: "concert" | "written";
     allowSubstitutes?: boolean;
     mp3Clicks?: Mp3Clicks;
+    midiGroups?: boolean;
     mix?: Mix;
     scope?: "full" | "current";
   };
@@ -54,8 +56,10 @@ export const media: Record<Format, [string, string]> = {
 export function prepareFile(request: ExportRequest, jobId: string, file: Rendered) {
   const { bytes, mime, name } = file;
   const [type, ext] = media[request.format];
-  const mayBundle = ["musicxml", "mxl", "pdf"].includes(request.format);
+  const grouped = request.format === "midi" && request.options.midiGroups === true;
+  const mayBundle = grouped || ["musicxml", "mxl", "pdf"].includes(request.format);
   const zip = bytes[0] === 80 && bytes[1] === 75 && bytes[2] === 3 && bytes[3] === 4;
+  if (request.format === "midi" && zip && !grouped) throw new Error("ZIP MIDI sem autorização.");
   const bundle = mayBundle && zip && (request.format !== "mxl" || mime === "application/zip");
   if (mime && mime !== (bundle ? "application/zip" : type)) {
     throw new Error("O tipo do resultado não corresponde ao pedido.");
@@ -88,6 +92,7 @@ const input = z.object({
     endMeasure: z.number().int().nonnegative().safe().optional(),
     view: z.enum(["concert", "written"]).optional(),
     allowSubstitutes: z.boolean().optional(),
+    midiGroups: z.boolean().optional(),
     mp3Clicks: z.object({
       countIn: z.boolean().optional(),
       metronome: z.boolean().optional(),
@@ -103,6 +108,10 @@ export function parseRequest(value: unknown): ExportRequest {
   if (!result.success) throw new ApiError(422, "Confira a revisão, o formato e as opções de exportação.");
   const { parts, options } = result.data;
   if (parts.length !== new Set(parts).size) throw new ApiError(422, "Escolha cada parte uma única vez.");
+  if (options.midiGroups !== undefined) {
+    if (result.data.format !== "midi") throw new ApiError(422, "Os conjuntos de canais exigem MIDI.");
+    if (!options.midiGroups) delete options.midiGroups;
+  }
   if (options.mp3Clicks) {
     if (result.data.format !== "mp3") throw new ApiError(422, "A contagem e o metrônomo exigem MP3.");
     const clicked = selectedMp3Clicks(options.mp3Clicks);
@@ -140,6 +149,12 @@ export function validateScope(project: Project, request: ExportRequest) {
       throw new ApiError(422, "Confira o primeiro e o último compasso do trecho nesta revisão.");
     }
   }
+  if (request.format === "midi" && !request.options.midiGroups) {
+    let notice;
+    try { notice = midiNotice(project, { ...request.options, parts: request.parts }); }
+    catch { throw new ApiError(422, "Confira o trecho e a ordem de execução."); }
+    if (notice) throw new ApiError(422, "Autorize os conjuntos MIDI em ZIP ou escolha menos partes.");
+  }
   if (request.format === "solano" && request.parts.length) {
     throw new ApiError(422, "O projeto editável reúne todas as partes da revisão.");
   }
@@ -154,6 +169,11 @@ export const defaults: Partial<Record<Format, Renderer>> = {
       ...(startMeasure === undefined ? {} : { startMeasure }),
       ...(endMeasure === undefined ? {} : { endMeasure }),
     };
-    return midiBytes(project, options);
+    if (!request.options.midiGroups) return midiBytes(project, options);
+    const selection = request.parts.length === 1 ? { partId:request.parts[0]! } : { allParts:request.parts.length > 1 };
+    return midiArtifact({
+      project, revision:request.revisionId, requestId:request.operationId,
+      options:{ format:"midi", midiGroups:true, ...selection },
+    }, options);
   },
 };

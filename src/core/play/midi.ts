@@ -1,6 +1,7 @@
 import type { Project } from "../archive";
 import { compare } from "../time";
-import { resolveMix, type PlaybackOptions } from "./mix";
+import { resolveMix, soundProfile, type PlaybackOptions } from "./mix";
+import { playbackRoute, staffMeasures } from "./route";
 import { ppq, timeline } from "./timeline";
 
 type MidiEvent = { at: number; data: number[] };
@@ -85,6 +86,28 @@ function arrange(widths: number[]) {
       (split ? " Há parte dividida entre arquivos por exceder 15 vozes." : "")
     : "";
   return { groups, warning };
+}
+
+/** A prévia conta as mesmas vozes com ataques do arquivo, sem alocar eventos MIDI.
+ * Repetições não multiplicam o número de canais e vozes só com pausas não ocupam um. */
+export function midiNotice(p: Project, options: MidiOptions = {}, route: readonly { index: number }[] =
+  playbackRoute(p, options.startMeasure ?? 0, Boolean(options.linear), options.endMeasure)) {
+  const bars = new Set(route.map(item => item.index));
+  const widths = resolveMix(p, {}, "full", options.parts).map(strip => {
+    if (soundProfile(p, strip.instrument).percussion) return 0;
+    const part = p.score.parts.find(item => item.id === strip.partId)!;
+    let width = 0;
+    for (const staff of staffMeasures(part)) {
+      const active = new Set<number>();
+      for (const i of bars) {
+        for (const [v, voice] of staff[i]!.voices.entries())
+          if (!active.has(v) && voice.events.some(e => e.kind === "note")) active.add(v);
+      }
+      width += active.size;
+    }
+    return width;
+  });
+  return arrange(widths).warning;
 }
 
 /** Todos os grupos usam o mesmo relógio, inclusive sinais escritos em partes omitidas. */
