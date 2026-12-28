@@ -44,7 +44,7 @@ export function clock(tempos: { at: number; bpm: number }[]) {
 }
 
 /** Plano puro em segundos. A amplitude de pico é gain × velocity / 127. */
-export function performancePlan(p: Project, options: PlaybackOptions) {
+export function performancePlan(p: Project, options: PlaybackOptions, pulseOnly = false) {
   const mix = resolveMix(p, options.mix, options.scope, options.parts);
   if (!mix.length) throw new Error("A mixagem está em silêncio. Revise os solos, os mudos e os volumes.");
   const { tracks, tempos, ticks, bars, gaps } = timeline(p, options.startMeasure, options.linear, mix, options.endMeasure);
@@ -65,7 +65,7 @@ export function performancePlan(p: Project, options: PlaybackOptions) {
       }
     }
   }
-  if (!notes.length) throw new Error("Insira uma nota para ouvir o trecho.");
+  if (!notes.length && !pulseOnly) throw new Error("Insira uma nota para ouvir o trecho.");
   notes.sort((a, b) => a.start - b.start);
   const ends = notes.map(note => note.end).sort((a, b) => a - b);
   let finished = 0;
@@ -74,7 +74,7 @@ export function performancePlan(p: Project, options: PlaybackOptions) {
     while (finished < ends.length && ends[finished]! <= note.start) finished++;
     peak = Math.max(peak, i + 1 - finished);
   }
-  const normal = Math.min(0.3, 0.9 / peak);
+  const normal = Math.min(0.3, 0.9 / Math.max(1, peak));
   for (const note of notes) note.gain *= normal;
   const warnings = playbackWarnings(p, bars, tracks.map(t => t.partId));
   return { bars, gaps, secondsAt, audio: { notes, seconds: secondsAt(ticks), substitutions: missing, warnings } };

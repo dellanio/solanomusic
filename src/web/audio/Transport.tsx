@@ -63,7 +63,7 @@ export function usePlayer(
     stop();
     notify(error instanceof Error ? error.message : "Ative o áudio e confira a saída de som.");
   }
-  function startPlayback(range=settings.range) {
+  function startPlayback(range=settings.range, pulseOnly=false) {
     try {
       if (session.current) {
         if (mode === "paused") {
@@ -100,7 +100,7 @@ export function usePlayer(
         const point = locations.get(id);
         if (point) markAt(point.index, point.start, id);
       }, range?.from ?? current, {
-        speed: settings.speed, loop: settings.loop, metronome: settings.metronome,
+        speed: settings.speed, loop: settings.loop, metronome: settings.metronome || pulseOnly,
         countIn: settings.countIn, guide: settings.guide, mix: settings.mix,
         light: settings.light, linear: settings.linear,
         ...(range ? { endMeasure: range.to } : {}),
@@ -117,7 +117,13 @@ export function usePlayer(
   return {
     active: mode !== "stopped", paused: mode === "paused", sounding: mark?.id ?? "",
     cursor: mark?.cursor, stop, togglePlay:()=>startPlayback(), next,
-    playRange(from:number,to:number){stop();startPlayback({from,to});},
+    playRange(from:number,to:number){
+      stop();
+      const empty=!staffs(p.score).some(staff=>staff.measures.slice(from,to+1)
+        .some(bar=>bar.voices.some(v=>v.events.some(e=>e.kind==="note"))));
+      if (empty) notify("Exercício só com pausas. O metrônomo vai marcar os tempos.");
+      startPlayback({from,to},empty);
+    },
   };
 }
 

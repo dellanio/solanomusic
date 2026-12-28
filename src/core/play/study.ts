@@ -122,7 +122,7 @@ function harmony(p: Project, notes: AudioNote[]) {
 
 export function prepareStudy(p: Project, options: StudyOptions) {
   const factor = studyFactor(options);
-  const plan = performancePlan(p, { scope: "current", ...options });
+  const plan = performancePlan(p, { scope: "current", ...options }, options.metronome === true);
   const normal = plan.audio;
   const scale = studyClock(factor, plan.secondsAt, plan.gaps);
   const bars = beatMap(plan.bars, plan.secondsAt, factor, scale);
