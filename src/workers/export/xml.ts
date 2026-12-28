@@ -1,12 +1,374 @@
-import type { Project } from "../../core/archive";
-import type { XmlFormat } from "../import/limits";
+import { strToU8, zipSync } from "fflate";
+import { parseProject, type Project } from "../../core/archive";
+import type { Measure, MusicEvent } from "../../core/model";
+import type { Fraction } from "../../core/time";
+import { maxXmlBytes, type XmlFormat } from "../import/limits";
+import { invalid, over } from "../import/xml-nodes";
+import {
+  accidentalNames, alteration, articulations, chordKinds, clefs, dynamics, heads, major, minor,
+  naturalMidi, ornaments, warnings, type Note, type Warn,
+} from "../import/xml-values";
 
 export type ExportedXml = { bytes: Uint8Array; warnings: string[] };
+type Instrument = Project["instruments"][number];
+type Device = { id: string; name: string; key?: number };
+type OutputPart = {
+  profile: Instrument;
+  partId: string;
+  devices: Map<string, Device>;
+};
+type VoiceContext = {
+  part: OutputPart;
+  divisions: number;
+  voice: number;
+  staff: number;
+  warn: Warn;
+  flats: boolean;
+};
 
-export function writeXml(_project: Project, _target?: XmlFormat): ExportedXml {
-  throw new Error("Saída MusicXML ainda não implementada.");
+const declaration = '<?xml version="1.0" encoding="UTF-8"?>\n';
+const wrap = (tag: string, body: string | number) => "<" + tag + ">" + body + "</" + tag + ">";
+
+function escaped(text: string) {
+  if (/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff\ud800-\udfff]/u.test(text)) invalid("O texto contém caracteres inválidos para XML.");
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\r", "&#13;");
 }
 
-export function writeXmlBlocks(_projects: Project[], _target?: XmlFormat): Array<ExportedXml & { name: string }> {
-  throw new Error("Saída MusicXML em blocos ainda não implementada.");
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
+function resolution(bars: Measure[]) {
+  let divisions = 1;
+  for (const bar of bars) for (const voice of bar.voices) for (const e of voice.events) {
+    const denominator = e.duration[1];
+    const unit = denominator / gcd(4, denominator);
+    divisions = divisions / gcd(divisions, unit) * unit;
+    if (!Number.isSafeInteger(divisions) || divisions > 1000000) invalid("Resolução rítmica incompatível com MusicXML.");
+  }
+  return divisions;
+}
+
+function ticks([n, d]: Fraction, divisions: number) {
+  const units = BigInt(n) * 4n * BigInt(divisions);
+  if (units % BigInt(d) || units / BigInt(d) > 100000000n) invalid("Duração incompatível com MusicXML.");
+  return wrap("duration", String(units / BigInt(d)));
+}
+
+function spelling(midi: number, flats: boolean, prefix = "", specific?: number) {
+  const possibilities = specific === undefined ? (flats ? [0, -1, 1] : [0, 1, -1]) : [specific];
+  for (const alter of possibilities) {
+    const base = midi - alter;
+    const step = naturalMidi.indexOf(base % 12);
+    const octave = Math.floor(base / 12) - 1;
+    if (step === -1 || octave < 0 || octave > 9) continue;
+    return wrap(prefix + "step", "CDEFGAB"[step]!) +
+      (alter ? wrap(prefix + "alter", alter) : "") + wrap(prefix + "octave", octave);
+  }
+  return "";
+}
+
+function pitched(midi: number, context: VoiceContext, accidental?: Note["accidental"]) {
+  const written = midi + context.part.profile.writtenOffset;
+  const contents = spelling(written, context.flats, "", accidental && alteration[accidental]);
+  if (contents) {
+    return { xml: wrap("pitch", contents), sign: accidental ? wrap("accidental", accidentalNames[accidental]) : "" };
+  }
+  const fallback = spelling(written, context.flats);
+  if (!fallback) invalid("Altura escrita fora das oitavas 0 a 9 do MusicXML.");
+  context.warn("Acidente incompatível com a altura. Som preservado.");
+  return { xml: wrap("pitch", fallback), sign: "" };
+}
+
+function unpitched(midi: number, note: Note, context: VoiceContext) {
+  const { profile, partId, devices } = context.part;
+  const hit = profile.kit?.find(item => note.hit && midi === note.midi ? item.id === note.hit :
+    item.midi === midi && item.head === (note.head ?? "normal"));
+  const deviceKey = hit ? "id-" + hit.id : "midi-" + midi;
+  if (!devices.has(deviceKey)) {
+    devices.set(deviceKey, { id: partId + "-I" + (devices.size + 1), key: midi, name: hit?.name ?? "Golpe " + midi });
+  }
+  const position = 2 * (hit?.line ?? Math.ceil((profile.lines ?? 5) / 2));
+  if (!hit) context.warn("Golpe sem linha no mapa. Confira a posição na pauta.");
+  if (position >= 42) context.warn("Linha de percussão acima do limite de exibição. Som preservado.");
+  const display = position >= 42 ? "<unpitched/>" : wrap("unpitched",
+    wrap("display-step", "CDEFGAB"[position % 7]!) + wrap("display-octave", 4 + Math.floor(position / 7)));
+  return { xml: display, device: '<instrument id="' + devices.get(deviceKey)!.id + '"/>' };
+}
+
+function describe({ profile, partId, devices }: OutputPart) {
+  if (!devices.size && !profile.percussion) devices.set("main", { id: partId + "-I1", name: profile.name });
+  const list = [...devices.values()];
+  const instruments = list.map(d => '<score-instrument id="' + d.id + '">' +
+    wrap("instrument-name", escaped(d.name)) + "</score-instrument>").join("");
+  const midi = list.map(d => {
+    const body = (d.key !== undefined ? wrap("midi-channel", 10) : "") +
+      (profile.program !== undefined ? wrap("midi-program", profile.program + 1) : "") +
+      (d.key !== undefined ? wrap("midi-unpitched", d.key + 1) : "");
+    return body ? '<midi-instrument id="' + d.id + '">' + body + "</midi-instrument>" : "";
+  }).join("");
+  return '<score-part id="' + partId + '">' + wrap("part-name", escaped(profile.name)) +
+    (profile.abbr ? wrap("part-abbreviation", escaped(profile.abbr)) : "") + instruments + midi + "</score-part>";
+}
+
+function settings(profile: Instrument, warn: Warn) {
+  const strings = profile.strings?.map((midi, index, all) => {
+    const open = spelling(midi, false, "tuning-");
+    if (!open) invalid("Afinação fora da extensão escrita em MusicXML.");
+    return '<staff-tuning line="' + (all.length - index) + '">' + open + "</staff-tuning>";
+  }).join("") ?? "";
+  const details = (profile.lines ? wrap("staff-lines", profile.lines) : "") + strings +
+    (profile.capo ? wrap("capo", profile.capo) : "");
+  let result = details ? wrap("staff-details", details) : "";
+  const offset = -profile.writtenOffset;
+  if (offset) {
+    const octave = Math.trunc(offset / 12);
+    const dia = "writtenDiatonic" in profile && typeof profile.writtenDiatonic === "number"
+      ? wrap("diatonic", -profile.writtenDiatonic - 7 * octave) : "";
+    result += wrap("transpose", dia + wrap("chromatic", offset % 12) + (octave ? wrap("octave-change", octave) : ""));
+  }
+  if (profile.sound === "none") warn("O editor de destino pode atribuir um timbre à pauta sem som.");
+  if (profile.frets && profile.frets !== 24) warn("Confira o limite de casas da TAB no editor de destino.");
+  if ("pairs" in profile && profile.pairs) warn("Confira as ordens duplas do instrumento no destino.");
+  return result;
+}
+
+function attributes(bars: Measure[], first: boolean, divisions: number, profile: Instrument, warn: Warn) {
+  const number = (i: number) => bars.length > 1 ? ' number="' + (i + 1) + '"' : "";
+  const keys = bars.map((bar, i) => {
+    if (!bar.key) return "";
+    const mode = bar.key.endsWith("m") ? "minor" : "major";
+    const pos = (mode === "minor" ? minor : major).indexOf(bar.key);
+    if (pos === -1) {
+      warn("Armadura sem equivalente — " + bar.key + ".");
+      return "";
+    }
+    return "<key" + number(i) + ">" + wrap("fifths", pos - 7) + wrap("mode", mode) + "</key>";
+  }).join("");
+  const [beats, unit] = bars[0]!.meter;
+  if (bars.some(b => b.meter[0] !== beats || b.meter[1] !== unit)) invalid("Fórmulas diferentes nas pautas da parte.");
+  const time = wrap("time", wrap("beats", beats) + wrap("beat-type", unit));
+  const signs = bars.map((bar, i) => {
+    const code = bar.clef ?? (first ? (i ? "bass" : profile.clef ?? (profile.percussion ? "percussion" : "treble")) : undefined);
+    if (!code) return "";
+    const [sign, line] = clefs[code];
+    return "<clef" + number(i) + ">" + wrap("sign", sign) + (line ? wrap("line", line) : "") + "</clef>";
+  }).join("");
+  return wrap("attributes", wrap("divisions", divisions) + keys + time +
+    (first && bars.length > 1 ? wrap("staves", bars.length) : "") + signs + (first ? settings(profile, warn) : ""));
+}
+
+function direction(type: string, voice: number, staff: number, sound = "") {
+  return wrap("direction", wrap("direction-type", type) + wrap("voice", voice) + wrap("staff", staff) + sound);
+}
+
+function harmony(text: string, { voice, staff, warn }: VoiceContext) {
+  const match = /^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/.exec(text);
+  const kind = match ? new Map(Object.entries(chordKinds)).get(match[3]!) : undefined;
+  if (!match || !kind) {
+    warn("Cifra sem equivalente, enviada como texto — " + text + ".");
+    return direction(wrap("words", escaped(text)), voice, staff);
+  }
+  const name = (part: string, step: string, alter: string | undefined) => wrap(part,
+    wrap(part + "-step", step) + (alter ? wrap(part + "-alter", alter === "#" ? 1 : -1) : ""));
+  return wrap("harmony", name("root", match[1]!, match[2]) + wrap("kind", kind) +
+    (match[4] ? name("bass", match[4], match[5]) : "") + wrap("staff", staff));
+}
+
+function verses(note: Note, previous: MusicEvent | undefined) {
+  const rows = note.lyrics ?? (note.lyric ? [note.lyric] : []);
+  const before = previous?.kind === "note" ? previous.lyrics ?? [previous.lyric] : [];
+  return rows.map((text, i) => {
+    if (!text) return "";
+    const hyphen = text.endsWith("-");
+    const starts = before[i]?.endsWith("-");
+    const syllabic = starts ? (hyphen ? "middle" : "end") : (hyphen ? "begin" : "single");
+    const body = text === "_" ? "<extend/>" : wrap("syllabic", syllabic) + wrap("text", escaped(hyphen ? text.slice(0, -1) : text));
+    return '<lyric number="' + (i + 1) + '">' + body + "</lyric>";
+  }).join("");
+}
+
+const figures = ["breve", "whole", "half", "quarter", "eighth", "16th", "32nd", "64th", "128th", "256th", "512th", "1024th"];
+function figure(event: MusicEvent, warn: Warn) {
+  const [n, d] = event.duration;
+  const length = n / d * (event.tuplet ? 1.5 : 1);
+  for (let dots = 0; dots <= 3; dots++) {
+    const index = Math.log2((2 - 2 ** -dots) / length) + 1;
+    if (Number.isInteger(index) && figures[index]) return wrap("type", figures[index]!) + "<dot/>".repeat(dots);
+  }
+  if (event.kind === "note") warn("Figura sem tipo gráfico exato. Duração preservada.");
+  return "";
+}
+
+const articulationMap = new Map(Object.entries(articulations));
+const ornamentMap = new Map(Object.entries(ornaments));
+const empty = (name: string) => "<" + name + "/>";
+const type = (tag: string, value: string) => "<" + tag + ' type="' + value + '"/>';
+const has = (e: MusicEvent | undefined, sign: string) => e?.marks?.includes(sign);
+const contains = (e: MusicEvent | undefined, midi: number) => e?.kind === "note" && (e.midi === midi || e.extra?.includes(midi));
+
+function signs(event: MusicEvent, previous: MusicEvent | undefined, next: MusicEvent | undefined, context: VoiceContext) {
+  const { voice, staff, warn } = context;
+  let before = event.text ? direction(wrap("words", escaped(event.text)), voice, staff) : "";
+  if (event.kind === "note" && event.chord) before += harmony(event.chord, context);
+  let notation = "";
+  let arts = "";
+  let embellishments = "";
+  if (has(previous, "slur") && previous?.kind === "note" && event.kind === "note") notation += type("slur", "stop");
+  for (const sign of event.marks ?? []) {
+    if (dynamics.has(sign)) before += direction(wrap("dynamics", empty(sign)), voice, staff);
+    else if (articulationMap.has(sign)) arts += empty(articulationMap.get(sign)!);
+    else if (ornamentMap.has(sign)) embellishments += empty(ornamentMap.get(sign)!);
+    else if (sign === "segno" || sign === "coda") before += direction(empty(sign), voice, staff);
+    else if (sign === "fermata") notation += empty(sign);
+    else if (sign === "arpeggio") notation += "<arpeggiate/>";
+    else if (sign === "slur" && event.kind === "note" && next?.kind === "note") notation += type("slur", "start");
+    else if (sign === "tie" && event.kind === "note" &&
+        [event.midi, ...(event.extra ?? [])].some(midi => contains(next, midi))) continue;
+    else if ((sign === "acciaccatura" || sign === "appoggiatura") && event.kind === "note" && event.grace?.length) continue;
+    else warn("Sinal sem equivalente ou sem destino — " + sign + ".");
+  }
+  if (arts) notation += wrap("articulations", arts);
+  if (embellishments) notation += wrap("ornaments", embellishments);
+  if (event.tuplet && event.tuplet !== previous?.tuplet) notation += type("tuplet", "start");
+  if (event.tuplet && event.tuplet !== next?.tuplet) notation += type("tuplet", "stop");
+  return { before, notation };
+}
+
+function technical(tab: Note["tab"] | null) {
+  return tab ? wrap("technical", wrap("string", tab.string) + wrap("fret", tab.fret)) : "";
+}
+
+function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: MusicEvent | undefined, context: VoiceContext) {
+  const { part, voice, staff, warn, divisions } = context;
+  const { before, notation } = signs(e, previous, next, context);
+  const duration = ticks(e.duration, divisions);
+  const appearance = wrap("voice", voice) + figure(e, warn);
+  const where = wrap("staff", staff);
+  const ratio = e.tuplet ? "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>" : "";
+  if (e.kind === "rest") {
+    return before + (e.hidden ? '<note print-object="no">' : "<note>") +
+      "<rest/>" + duration + appearance + ratio + where + (notation ? wrap("notations", notation) : "") + "</note>";
+  }
+  let output = before;
+  for (const midi of e.grace ?? []) {
+    const slash = has(e, "acciaccatura") ? "yes" : "no";
+    output += wrap("note", '<grace slash="' + slash + '"/>' + pitched(midi, context).xml +
+      wrap("voice", voice) + "<type>eighth</type>" + where);
+  }
+  for (const [index, midi] of [e.midi, ...(e.extra ?? [])].entries()) {
+    const sound = part.profile.percussion ? unpitched(midi, e, context) : pitched(midi, context, index ? undefined : e.accidental);
+    const stop = has(previous, "tie") && contains(previous, midi);
+    const start = has(e, "tie") && contains(next, midi);
+    const ties = (tag: string) => (stop ? type(tag, "stop") : "") + (start ? type(tag, "start") : "");
+    const stem = e.stem ? wrap("stem", e.stem) : "";
+    const head = e.head ? wrap("notehead", heads[e.head]) : "";
+    const tabs = "extraTabs" in e && Array.isArray(e.extraTabs) ? e.extraTabs : [];
+    const extras = ties("tied") + (index ? "" : notation) + technical(index ? tabs[index - 1] : e.tab);
+    output += wrap("note", (index ? "<chord/>" : "") + sound.xml + duration + ties("tie") +
+      ("device" in sound ? sound.device : "") + appearance + ("sign" in sound ? sound.sign : "") +
+      ratio + stem + head + where + (extras ? wrap("notations", extras) : "") + (index ? "" : verses(e, previous)));
+  }
+  return output;
+}
+
+function ending(style: Measure["bar"]) {
+  if (style === "repeatEnd" || style === "repeatBoth") return '<barline location="right"><repeat direction="backward"/></barline>';
+  if (style === "double" || style === "end") return '<barline location="right">' +
+    wrap("bar-style", style === "end" ? "light-heavy" : "light-light") + "</barline>";
+  return "";
+}
+
+function writePart(project: Project, partIndex: number, output: OutputPart, alert: Warn) {
+  const part = project.score.parts[partIndex]!;
+  const staves = [part, ...(part.staves ?? [])];
+  const breaks = new Set(project.layouts.breaks);
+  const keys = staves.map(() => "C");
+  let xml = "";
+  const { profile } = output;
+  for (const [i, primary] of part.measures.entries()) {
+    const bars = staves.map(s => s.measures[i]!);
+    const warn: Warn = message => alert(profile.name + ", c. " + (i + 1) + " — " + message);
+    const divisions = resolution(bars);
+    let body = i && bars.some(b => breaks.has(b.id)) ? '<print new-system="yes"/>' : "";
+    if (primary.bar === "repeatStart" || primary.bar === "repeatBoth") {
+      body += '<barline location="left"><repeat direction="forward"/></barline>';
+    }
+    body += attributes(bars, !i, divisions, profile, warn);
+    const bpm = primary.bpm ?? (!partIndex && !i ? project.layouts.bpm : undefined);
+    if (bpm) {
+      body += direction(wrap("metronome", "<beat-unit>quarter</beat-unit>" + wrap("per-minute", bpm)),
+        1, 1, '<sound tempo="' + bpm + '"/>');
+    }
+    for (const [s, bar] of bars.entries()) {
+      if (bar.voices.length > 4) invalid("Mais de quatro vozes por pauta.");
+      if (bar.key) keys[s] = bar.key;
+      const signature = keys[s]!;
+      const flats = (signature.endsWith("m") ? minor : major).indexOf(signature) < 7;
+      if (s && ((bar.bpm && bar.bpm !== bpm) || (bar.bar && bar.bar !== primary.bar))) {
+        warn("Andamento ou barra da pauta adicional difere da principal.");
+      }
+      for (const [v, voice] of bar.voices.entries()) {
+        const number = s * 4 + v + 1;
+        if (v || s) body += wrap("backup", ticks(primary.pickup ?? primary.meter, divisions));
+        if (!v && bar.rehearsal) body += direction(wrap("rehearsal", escaped(bar.rehearsal)), number, s + 1);
+        const context: VoiceContext = { part: output, divisions, staff: s + 1, voice: number, flats, warn };
+        const measures = staves[s]!.measures;
+        for (const [j, e] of voice.events.entries()) {
+          const previous = voice.events[j - 1] ?? measures[i - 1]?.voices[v]?.events.at(-1);
+          const next = voice.events[j + 1] ?? measures[i + 1]?.voices[v]?.events[0];
+          body += writeEvent(e, previous, next, context);
+          if (body.length > maxXmlBytes) over();
+        }
+      }
+    }
+    xml += '<measure number="' + (i + 1) + '"' + (primary.pickup ? ' implicit="yes"' : "") + ">" +
+      body + ending(primary.bar) + "</measure>";
+    if (xml.length > maxXmlBytes) over();
+  }
+  return '<part id="' + output.partId + '">' + xml + "</part>";
+}
+
+function packageMxl(bytes: Uint8Array) {
+  const manifest = declaration + '<container><rootfiles><rootfile full-path="score.musicxml" ' +
+    'media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>';
+  const mime = strToU8("application/vnd.recordare.musicxml");
+  const container = strToU8(manifest);
+  if (bytes.length + mime.length + container.length > maxXmlBytes) over();
+  const data = zipSync({
+    mimetype: [mime, { level: 0 }],
+    "META-INF/container.xml": container,
+    "score.musicxml": bytes,
+  }, { mtime: new Date(2000, 0, 1) });
+  if (data.length > maxXmlBytes) over();
+  return data;
+}
+
+export function writeXml(input: Project, target: XmlFormat = "musicxml"): ExportedXml {
+  const project = parseProject(input);
+  const messages = warnings();
+  const profiles = new Map(project.instruments.map(p => [p.id, p]));
+  let body = "";
+  let headers = "";
+  for (const [index, part] of project.score.parts.entries()) {
+    const output: OutputPart = {
+      partId: "P" + (index + 1), profile: profiles.get(part.instrumentId)!, devices: new Map(),
+    };
+    body += writePart(project, index, output, messages.add);
+    headers += describe(output);
+    if (body.length + headers.length > maxXmlBytes) over();
+  }
+  const title = wrap("work", wrap("work-title", escaped(project.score.title)));
+  const xml = declaration + '<score-partwise version="4.0">' + title + wrap("part-list", headers) + body + "</score-partwise>";
+  const bytes = strToU8(xml);
+  if (bytes.length > maxXmlBytes) over();
+  return { bytes: target === "mxl" ? packageMxl(bytes) : bytes, warnings: messages.list() };
+}
+
+export function writeXmlBlocks(projects: Project[], target: XmlFormat = "musicxml"): Array<ExportedXml & { name: string }> {
+  const width = Math.max(2, String(projects.length).length);
+  return projects.map((project, i) => ({
+    name: String(i + 1).padStart(width, "0") + "." + target,
+    ...writeXml(project, target),
+  }));
 }
