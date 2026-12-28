@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Artifact, Frozen } from "../../workers/export/frozen";
 import type { Account } from "../cloud/session";
-import { downloadFile, produce } from "./deliver";
+import { downloadFile, produce, verifyLocal } from "./deliver";
 import { exportFromAccount } from "../cloud/exports";
 
 export type Destination = "download" | "drive";
@@ -61,10 +61,8 @@ export function useDelivery(account:Account|null, notice:(text:string)=>void) {
       await new Promise<void>(resolve=>window.setTimeout(resolve,0));
       signal.throwIfAborted();
       if (task.remote && !account) throw new Error("Entre na conta ou gere o arquivo neste aparelho.");
-      if(prepared && (task.remote || prepared.requestId!==task.frozen.requestId ||
-          prepared.revision!==task.frozen.revision || prepared.scoreId!==task.frozen.project.score.id))
-        throw new Error("A cópia preparada pertence a outro pedido. Confira o arquivo novamente.");
-      const file=prepared ?? (task.remote && account
+      if (prepared && task.remote) throw new Error("Escolha uma cópia local ou um novo pedido na conta.");
+      const file=prepared ? verifyLocal(task.frozen,prepared) : (task.remote && account
         ? await exportFromAccount(account.api,task.frozen,signal,update)
         : await produce(task.frozen,signal,update));
       signal.throwIfAborted();
