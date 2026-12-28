@@ -2,6 +2,7 @@
 import argparse
 import base64
 from collections import Counter
+from fractions import Fraction
 import hashlib
 from http.client import IncompleteRead
 from importlib.metadata import version
@@ -48,6 +49,13 @@ EXPECTED = {
         [[(1, 0, 12, 48), (5, 0, 12, 36)]], [[(1, 0, 12, 60)]], [[(1, 0, 12, 38)]],
     ],
 }
+
+
+EXPECTED["diagrama"] = EXPECTED["cordas"]
+EXPECTED["quintina"] = [[[
+    *((1, Fraction(3 * n, 5), Fraction(3, 5), None if n == 2 else 64) for n in range(5)),
+    *EXPECTED["versos"][0][0][1:],
+], EXPECTED["versos"][0][1]]]
 
 
 def require(valid, message):
@@ -141,8 +149,7 @@ def timeline(doc):
                         offset = int(transpose.findtext("chromatic")) + 12 * int(transpose.findtext("octave-change", "0"))
                 if element.tag not in {"backup", "forward", "note"}:
                     continue
-                length, remainder = divmod(int(element.findtext("duration", "0")) * 3, divisions)
-                require(not remainder, "Resolução inesperada")
+                length = Fraction(int(element.findtext("duration", "0")) * 3, divisions)
                 if element.tag in {"backup", "forward"}:
                     cursor += -length if element.tag == "backup" else length
                     continue
@@ -178,7 +185,18 @@ def notation(name, doc):
         require(len(set(q("//slur[@type='start']/@number"))) == 2 and len(q("//slur[@type='stop']")) == 2,
                 "Ligaduras de expressão entre compassos")
         require(q("//tie/@type") == q("//tied/@type") == ["start", "stop"], "Ligadura de duração")
-    if name == "cordas":
+    if name == "quintina":
+        group = q("//time-modification[actual-notes=5 and normal-notes=4 and normal-type='16th']")
+        require(len(group) == 5 and len(q("//note[rest and time-modification]")) == 1, "Quintina com pausa")
+        require(q("//lyric/elision/text()") == ["‿"], "Elisão da estrofe")
+        langs = [item.get("{http://www.w3.org/XML/1998/namespace}lang") for item in q("//note[1]/lyric/text")]
+        require(langs[:3] == ["pt-BR", "pt-BR", "fr"], "Idiomas das estrofes")
+    if name == "diagrama":
+        require(q("//frame/frame-strings/text()") == ["6"], "Extensão do diagrama")
+        require(q("//frame-note[barre/@type='start']/string/text()") == ["6"] and
+                q("//frame-note[barre/@type='stop']/string/text()") == ["1"], "Direção da pestana")
+        require(len(q("//frame-note/fingering")) == 6, "Dedilhado no diagrama")
+    if name in ("cordas", "diagrama"):
         require(q("//staff-lines/text()") == ["6"] and q("//line-detail[@print-object='no']/@line") == ["6"],
                 "Linhas visíveis e cordas")
         strings = {int(n.get("line")): pitch(n, "tuning-") for n in q("//staff-tuning")}
@@ -244,7 +262,9 @@ def reader_differences(name, data):
         compare("slur", mei["slur"], 2)
         compare("tie", mei["tie"], 1)
         compare("lyrics", sorted(data["lyrics"]), sorted(["Ne", "ve", "Luz", "Sol", "a", "zul"]))
-    if name == "cordas":
+    if name == "quintina":
+        compare("tuplet", mei["tuplet"], 1)
+    if name in ("cordas", "diagrama"):
         compare("tab.course/tab.fret", sorted(data["tablature"]), [["1", "0"], ["2", "8"], ["4", "10"]])
     if name == "bateria":
         compare("grace", data["grace"], 1)
@@ -252,6 +272,8 @@ def reader_differences(name, data):
         # O segundo ataque de Sol em versos é uma continuação de ligadura.
         expected = {"marcos": [53, 55, 57], "versos": [48, 50, 60, 62, 64, 65, 67, 69], "cordas": [62, 66, 69],
                     "bateria": [36, 37, 38, 42, 42, 46], "conjunto": [36, 38, 48, 60, 60, 60, 72]}
+        expected["diagrama"] = expected["cordas"]
+        expected["quintina"] = [48, 50, 62, 64, 64, 64, 64, 64, 65, 67, 69]
         compare("midi", sorted(event[1] for event in data["attacks"]), expected[name])
     return warnings
 
@@ -336,7 +358,8 @@ def audit():
             print("SM_XML LEITOR", name, json.dumps(data, ensure_ascii=False), flush=True)
             for item in record["readerDifferences"]:
                 print("SM_XML REVISAR", name, json.dumps(item, ensure_ascii=False), flush=True)
-                require(name == "cordas" and item["field"] == "midi", "Diferença inesperada no Verovio")
+                require(name in ("cordas", "diagrama") and item["field"] == "midi"
+                        and item["observed"] == [48, 52, 55], "Diferença inesperada no Verovio")
         check("reader", reader)
 
     def compare_tab():

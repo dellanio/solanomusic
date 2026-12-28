@@ -4,12 +4,13 @@ import { countProject } from "../../src/workers/import/diff";
 import { readXml } from "../../src/workers/import/xml";
 import { writeXml } from "../../src/workers/export/xml";
 import { controls } from "../../tests/workers/xml/controls";
+import { diagram, fiveInFour } from "../../tests/workers/xml/advanced-controls";
 
 // Sem argumentos de entrada. Somente controles internos entram nos artefatos.
 const directory = "build/qa/xml";
 mkdirSync(directory, { recursive: true });
 const checks = [];
-for (const [name, create] of Object.entries(controls)) {
+for (const [name, create] of Object.entries({ ...controls, diagrama: diagram, quintina: fiveInFour })) {
   const project = create();
   const expected = countProject(project);
   for (const format of ["musicxml", "mxl"] as const) {
