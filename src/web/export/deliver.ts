@@ -41,7 +41,7 @@ async function printVersion(f:Frozen,signal:AbortSignal) {
   return artifact(f,pdf);
 }
 
-export async function produce(f:Frozen,signal:AbortSignal,stage:(step:string)=>void):Promise<Artifact> {
+export async function produce(f:Frozen,signal:AbortSignal,stage:(step:string)=>void,ids?:string[]):Promise<Artifact> {
   signal.throwIfAborted();
   if (f.options.format!=="pdf") {
     stage(f.options.format==="mp3"?"Gerando áudio":"Gerando arquivo");
@@ -52,7 +52,7 @@ export async function produce(f:Frozen,signal:AbortSignal,stage:(step:string)=>v
     return printVersion(f,signal);
   }
   const entries:Record<string,Uint8Array>={};
-  const parts=f.project.score.parts;
+  const parts=f.project.score.parts.filter(part=>!ids?.length || ids.includes(part.id));
   for (const [i,part] of parts.entries()) {
     stage("Parte "+(i+1)+" de "+parts.length);
     const result=await printVersion({...f,options:{format:"pdf",partId:part.id}},signal);
