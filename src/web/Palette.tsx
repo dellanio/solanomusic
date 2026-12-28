@@ -32,6 +32,7 @@ import {
   type Command,
 } from "./catalog";
 import { commandScope, visibleKey, type KeyConfig } from "./input/shortcuts";
+import { startSymbol } from "./input/symbolDrag";
 import "./palette.css";
 
 type PaletteProps = {
@@ -475,10 +476,7 @@ export function Palette({
         data-kind={item.kind}
         title={key?title+" · "+key:title}
         aria-keyshortcuts={key}
-        onDragStart={(event) => {
-          event.dataTransfer.effectAllowed = "copy";
-          event.dataTransfer.setData("text/plain", item.id);
-        }}
+        onDragStart={event => startSymbol(item,event.dataTransfer)}
         onClick={(event) => (event.altKey ? toggleFavorite(item) : run(item))}
         onMouseEnter={() => setPreview(item)}
         onFocus={() => setPreview(item)}

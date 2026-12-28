@@ -4,6 +4,7 @@ import { compare, sum, type Fraction } from "../core/time";
 import { beatAt, pitchAt } from "./engrave";
 import type { Instrument } from "../core/instruments/profile";
 import type { BarLabel } from "./scoreLabels";
+import { activeSymbol, clearTarget, endSymbol, possibleDestination, showTarget } from "./input/symbolDrag";
 import { drawRow, highlight, type RowMetric } from "./engraveSvg";
 
 export type StaffProps = {
@@ -138,10 +139,34 @@ export function Staff(props: StaffProps) {
     props.onPick(voiceId, time, midi, id, e.shiftKey, command, e.ctrlKey || e.metaKey);
   }
 
-  function drop(e: DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    const command = e.dataTransfer.getData("text/plain");
-    if (command) pick(e, command);
+  function destination(event: DragEvent<HTMLDivElement>, drop: boolean) {
+    const data = event.dataTransfer;
+    const item = activeSymbol(data,drop);
+    const view = row.current;
+    if (!view || props.printing || !item) return;
+    const hit = location(view,event.clientX,event.clientY,props.voice,props.offset);
+    if (!hit) return;
+    const target = view.areas.flatMap(a=>a.heads).find(h=>h.event.id===hit.id);
+    if (!target || !possibleDestination(item,target.event)) return;
+    return {view,item,hit};
+  }
+
+  function over(event: DragEvent<HTMLDivElement>) {
+    const target = destination(event,false);
+    if (!target) {
+      if (row.current) clearTarget(row.current.svg);
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect="copy";
+    showTarget(target.view.svg,target.hit.id);
+  }
+
+  function drop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const target = destination(event,true);
+    endSymbol();
+    if (target) pick(event,target.item.id);
   }
 
   function enter(e: KeyboardEvent<HTMLDivElement>) {
@@ -169,8 +194,10 @@ export function Staff(props: StaffProps) {
       style={{ width: "100%", minWidth: 0, cursor: "crosshair", userSelect: "none" }}
       onClick={(e) => pick(e)}
       onKeyDown={enter}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("text/plain")) e.preventDefault();
+      onDragOver={over}
+      onDragLeave={event=>{
+        if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+        if (row.current) clearTarget(row.current.svg);
       }}
       onDrop={drop}
     />
