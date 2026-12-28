@@ -91,9 +91,25 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
   return n;
 });
 
+// Cada tabela avança o mesmo CRC-32 do ZIP por mais um byte. O laço
+// principal lê quatro de uma vez, mesmo em uma subarray não alinhada.
+function nextCrcTable(previous: Uint32Array) {
+  return Uint32Array.from(previous, value => (value >>> 8) ^ crcTable[value & 255]!);
+}
+const crc2 = nextCrcTable(crcTable);
+const crc3 = nextCrcTable(crc2);
+const crc4 = nextCrcTable(crc3);
+
 export function crc32(bytes: Uint8Array) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let crc = 0xffffffff;
-  for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255]!;
+  let i = 0;
+  for (; i + 3 < bytes.length; i += 4) {
+    const word = crc ^ view.getUint32(i, true);
+    crc = crc4[word & 255]! ^ crc3[(word >>> 8) & 255]! ^
+      crc2[(word >>> 16) & 255]! ^ crcTable[word >>> 24]!;
+  }
+  for (; i < bytes.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]!) & 255]!;
   return (crc ^ 0xffffffff) >>> 0;
 }
 
