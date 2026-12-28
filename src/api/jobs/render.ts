@@ -1,5 +1,6 @@
 import { Worker } from "node:worker_threads";
 import type { Project } from "../../core/archive";
+import { missingTrack } from "../../workers/audio/tracks";
 import { resolveMix } from "../../core/play/mix";
 import { ApiError } from "../scores";
 import type { ExportRequest, Format, Renderer, Rendered } from "./contracts";
@@ -8,7 +9,10 @@ function validateAudio(project: Project, request: ExportRequest) {
   if (!request.options.allowSubstitutes) throw new ApiError(422, "Confirme os timbres de síntese aproximada.");
   const tracks = resolveMix(project, request.options.mix, request.options.scope, request.parts);
   if (!tracks.length) throw new ApiError(422, "Confira os solos, os mudos e os volumes desta mistura.");
-  if (tracks.some(track => project.instruments.find(p => p.id === track.instrument)?.sound === "none")) {
+  let missing;
+  try { missing = missingTrack(project, request.options, tracks); }
+  catch { throw new ApiError(422, "Confira o trecho e a ordem de execução."); }
+  if (missing) {
     throw new ApiError(422, "Há partes sem timbre. Escolha um substituto ou silencie essas partes.");
   }
 }

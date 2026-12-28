@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { probeChannel } from "../audio/probe";
-import { muteReason } from "../../workers/audio/tracks";
+import { muteReason, partsWithNotes } from "../../workers/audio/tracks";
 import type { Project } from "../../core/archive";
 import type { Mix } from "../playback";
 import { RouteIssue } from "../../core/play/route";
@@ -133,7 +133,7 @@ export function Mixer({ p, volume, settings, current = 0, selection = [], onJump
     let last = 0;
     return p.score.parts[0]!.measures.map(m => last = m.startNumber ?? last + 1);
   }, [p]);
-  const { route, warnings, issue, jumps } = useMemo(() => {
+  const { route, warnings, issue, jumps, active } = useMemo(() => {
     try {
       const order = studyBars(p, {
         linear, startMeasure: range ? Number(from) - 1 : current,
@@ -145,10 +145,10 @@ export function Mixer({ p, volume, settings, current = 0, selection = [], onJump
         return [{ step: i + 1, from: bar.index, to: next.index }];
       });
       return { route: order.map(bar => numbers[bar.index]).join(" → "), warnings: playbackWarnings(p, order),
-        issue: undefined, jumps };
+        issue: undefined, jumps, active: partsWithNotes(p, order) };
     } catch (err) {
       return { route: err instanceof Error ? err.message : "Confira as repetições.", warnings: [], jumps: [],
-        issue: err instanceof RouteIssue ? err : undefined };
+        issue: err instanceof RouteIssue ? err : undefined, active: undefined };
     }
   }, [p, current, range, linear, from, to, numbers]);
 
@@ -222,7 +222,7 @@ export function Mixer({ p, volume, settings, current = 0, selection = [], onJump
         <label className="flag"><input type="checkbox" name="guide" defaultChecked={settings.guide}/>Guia de cifras</label>
       </div>
       <p className="helper">A contagem usa um compasso. O metrônomo segue o andamento local.
-        A velocidade e as guias de estudo não entram nos arquivos.</p>
+        Escolha esses cliques em Exportar para incluí-los no MP3. A velocidade e o guia de cifras valem só para o ensaio.</p>
     </details>
     <p className="helper">Testar isola a faixa e pausa a grade. O teste ignora solos e silêncios.
       A mistura completa do MP3 usa os timbres originais.</p>
@@ -234,6 +234,7 @@ export function Mixer({ p, volume, settings, current = 0, selection = [], onJump
       const selected = channel.instrument ? p.instruments.find(item=>item.id===channel.instrument) : inst;
       const missing = !selected || selected.sound === "none";
       const reason = muteReason(channel,solo);
+      const rests = active && !active.has(part.id);
       const status = test?.partId === part.id ? test.message : "";
       return <fieldset className="channel" key={part.id}>
         <legend>{i+1}. {inst.name}</legend>
@@ -241,7 +242,8 @@ export function Mixer({ p, volume, settings, current = 0, selection = [], onJump
           {!selected ? "O timbre escolhido saiu da obra. Selecione outro."
             : selected.sound === "none" ? "Perfil apenas para notação."
             : (selected.id !== inst.id ? "Substituto · " + selected.name + ". " : "") + soundFallback(selected) + "."}
-          {missing && selected && !status && (light ? " Guia leve ativado." : " Escolha um substituto ou use o modo leve.")}
+          {rests && " Só pausas neste trecho."}
+          {!rests && missing && selected && !status && (light ? " Guia leve ativado." : " Escolha um substituto ou use o modo leve.")}
           {reason && " Faixa " + reason + "."}
           {channel.volume === 0 && " O teste usa 35% sem mudar o volume da faixa."}
         </span>
