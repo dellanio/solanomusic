@@ -2,26 +2,24 @@ import type { Measure, MusicEvent, Voice } from "../core/model";
 import type { Project } from "../core/archive";
 import { compare, fraction, subtract, sum, type Fraction } from "../core/time";
 import { insert } from "../core/insert";
-import { validateScore } from "../core/model";
+import { partFor, staffs, validateScore, type Staff, type Part } from "../core/model";
+import { catalog, profile, type Instrument } from "../core/instruments/profile";
 
 export const uid = () => crypto.randomUUID();
-export const instruments = [
-  ["clarinet", "Clarinete em Si♭", 2],
-  ["flute", "Flauta", 0],
-  ["piano", "Piano", 0],
-  ["violin", "Violino", 0],
-  ["cello", "Violoncelo", 0],
-  ["alto", "Sax alto em Mi♭", 9],
-  ["tenor", "Sax tenor em Si♭", 14],
-  ["trumpet", "Trompete em Si♭", 2],
-  ["bass", "Contrabaixo", 12],
-  ["guitar", "Violão", 12],
-  ["voice", "Voz", 0],
-  ["kit", "Percussão", 0],
-] as const;
-export function profile(key: string) {
-  const [id, name, writtenOffset] = instruments.find((i) => i[0] === key) ?? instruments[0];
-  return { id, name, writtenOffset };
+export { profile };
+export const instruments = catalog.map(p => [p.id, p.name, p.writtenOffset] as const);
+
+export function instrumentFor(p: Project, staffId: string) {
+  const part = partFor(p.score, staffId);
+  const current = p.instruments.find(i => i.id === part.instrumentId);
+  if (!current) throw new Error("Perfil da pauta indisponível.");
+  return current;
+}
+
+export function staffOf(p: Project, voiceId: string) {
+  const staff = staffs(p.score).find(s => s.measures.some(m => m.voices.some(v => v.id === voiceId)));
+  if (!staff) throw new Error("Escolha uma voz da grade.");
+  return staff;
 }
 export const ratio = (f: Fraction) => f[0] / f[1];
 export const lengthOf = (m: Measure) => m.pickup ?? m.meter;
@@ -43,15 +41,46 @@ export function blank(meter: Fraction = [4, 4], count = 4): Measure {
     })),
   };
 }
-export function createScore(title: string, instrument: string, count = 8): Project {
-  const p = profile(instrument);
-  const measures = Array.from({ length: count }, () => blank());
-  if (["bass", "cello", "kit"].includes(p.id)) measures[0]!.clef = p.id === "kit" ? "percussion" : "bass";
-  return {
-    score: { id: uid(), title, revision: 0, parts: [{ id: uid(), instrumentId: p.id, measures }] },
-    instruments: [p],
-    layouts: { view: "written", bpm: 96, breaks: [measures[0]!.id] },
+function blankStaff(reference: Measure[], clef: Measure["clef"]): Staff {
+  const measures = reference.map((m, index) => {
+    const result = blank(m.meter, 4);
+    if (m.pickup) {
+      result.pickup = m.pickup;
+      for (const v of result.voices) v.events[0]!.duration = m.pickup;
+    }
+    if (m.key) result.key = m.key;
+    if (m.bar) result.bar = m.bar;
+    if (m.bpm) result.bpm = m.bpm;
+    if (!index && clef) result.clef = clef;
+    return result;
+  });
+  return { id: uid(), measures };
+}
+
+export function addPart(p: Project, item: Instrument, reference = p.score.parts[0]?.measures) {
+  if (!reference?.length) throw new Error("Faltam os compassos de referência.");
+  const profile = p.instruments.find(i => i.id === item.id);
+  const inst = profile ?? structuredClone(item);
+  if (!profile) p.instruments.push(inst);
+  const part: Part = { ...blankStaff(reference, inst.clef), instrumentId: inst.id };
+  if (inst.grand) part.staves = [blankStaff(reference, "bass")];
+  p.score.parts.push(part);
+  return part;
+}
+
+export function createScore(title: string, instrument: string | string[], count = 8): Project {
+  const keys = typeof instrument === "string" ? [instrument] : instrument;
+  if (!Number.isInteger(count) || count < 1 || count > 4096 || !keys.length)
+    throw new Error("Escolha instrumentos e uma quantidade válida de compassos.");
+  const p: Project = {
+    score: { id: uid(), title, revision: 0, parts: [] },
+    instruments: [],
+    layouts: { view: "written", bpm: 96, breaks: [] },
   };
+  const grid = Array.from({ length: count }, () => blank());
+  for (const key of keys) addPart(p, profile(key), grid);
+  p.layouts.breaks = [p.score.parts[0]!.measures[0]!.id];
+  return p;
 }
 
 // Exercícios de pulsação originais. Os inteiros expressam colcheias, o sinal indica pausas.
@@ -147,7 +176,7 @@ export function duplicate(p: Project, index: number) {
   setGroups(p, groups);
 }
 export function locate(p: Project, voiceId: string, at: Fraction) {
-  for (const m of p.score.parts[0]!.measures) {
+  for (const m of staffOf(p, voiceId).measures) {
     const v = m.voices.find((v) => v.id === voiceId);
     if (v) {
       const e = v.events.find(
@@ -238,7 +267,7 @@ export function resize(v: Voice, e: MusicEvent, duration: Fraction) {
 
 const dynamics = new Set(["pppp", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "ffff", "sfz", "fp"]);
 export function allEvents(p: Project) {
-  return p.score.parts[0]!.measures.flatMap((m) => m.voices.flatMap((v) => v.events));
+  return staffs(p.score).flatMap(s => s.measures.flatMap(m => m.voices.flatMap(v => v.events)));
 }
 export function mark(p: Project, ids: string[], sign: string) {
   const selected = allEvents(p).filter((e) => ids.includes(e.id));
