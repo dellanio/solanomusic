@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { renderPcm, type Pcm } from "../../../src/workers/audio/render";
 import { freezeExport, renderArtifact } from "../../../src/workers/export/artifact";
-import { staggered } from "./stagger";
+import { audioTracks } from "../../../src/workers/audio/tracks";
+import { delayedVoice, staggered } from "./stagger";
 
 function peaks(pcm: Pcm) {
   const slots = Array<number>(9).fill(0);
@@ -37,6 +38,33 @@ test("I10 · o modo leve do ensaio não autoriza um timbre ausente no PCM final"
   expect(accepted[4]).toBeGreaterThan(500);
   expect(p.instruments[4]!.sound).toBe("none");
 });
+
+test("o trecho sem notas da voz dispensa esse timbre e inclui pautas adicionais na verificação", async () => {
+  const p = delayedVoice();
+  const options = { format: "mp3" as const, allowSubstitutes: true, endMeasure: 0 };
+  const report = () => audioTracks(p, options, [{ index: 0 }]);
+  expect(report().issues).toEqual([]);
+  expect(report().heard).toHaveLength(5);
+  expect(report().warnings.join(" ")).toMatch(/Voz.*só pausas/);
+  const file = await renderArtifact(freezeExport(p, options));
+  expect(Math.abs(file.bytes.length / 24000 - 2.75)).toBeLessThan(0.1);
+  expect(file.warnings.join(" ")).toMatch(/Voz.*só pausas/);
+  expect(() => freezeExport(p, { ...options, endMeasure: 1 })).toThrow(/Voz.*sem timbre/);
+
+  const voice = p.score.parts[4]!;
+  const measures = structuredClone(voice.measures);
+  for (const m of measures) {
+    m.id += "-extra";
+    for (const v of m.voices) {
+      v.id += "-extra";
+      for (const event of v.events) event.id += "-extra";
+    }
+  }
+  measures[0]!.voices[0]!.events = [{ ...measures[1]!.voices[0]!.events[0]!, id: "entrada" }];
+  voice.staves = [{ id: "extra", measures }];
+  expect(report().issues.join(" ")).toMatch(/Voz.*sem timbre/);
+  expect(() => freezeExport(p, options)).toThrow(/Voz.*sem timbre/);
+}, 30000);
 
 test("I10 · a entrega conserva o aviso de substituição e identifica a faixa silenciada", async () => {
   const p = staggered();

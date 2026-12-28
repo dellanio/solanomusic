@@ -3,7 +3,7 @@ import type { Locator, Page } from "playwright-core";
 import { expect, test } from "vitest";
 import { button, current, scene } from "./accessible";
 import { openStored } from "./stored-project";
-import { staggered } from "../workers/audio/stagger";
+import { delayedVoice, staggered } from "../workers/audio/stagger";
 import { reference } from "../workers/audio/sample";
 
 // A página abre o HTML empacotado e o navegador fica sem rede durante o ensaio.
@@ -27,7 +27,7 @@ async function snapshot(page: Page, target: Locator, name: string, width: number
   await page.screenshot({path:"build/qa/ensaio-" + name + "-" + width + ".png",animations:"disabled"});
 }
 
-async function decode(page: Page, scenario: string) {
+async function decode(page: Page, scenario: string, seconds = 2.25) {
   await consent(page).check();
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 30000 }), click(page, "Baixar MP3"),
@@ -48,12 +48,21 @@ async function decode(page: Page, scenario: string) {
       }
       return peak;
     });
-    return { seconds: buffer.duration, channels: buffer.numberOfChannels, peaks };
+    // Janelas de 100 ms incluem o atraso do codificador e os 35 ms de clique.
+    const clicks = Array.from({ length: Math.floor(buffer.duration * 2) }, (_, i) => {
+      const start = i * 22050;
+      let max = 0;
+      for (const channel of channels) {
+        for (let j = start; j < start + 4410; j++) max = Math.max(max, Math.abs(channel[j]!));
+      }
+      return max;
+    });
+    return { seconds: buffer.duration, channels: buffer.numberOfChannels, peaks, clicks };
   }, bytes.toString("base64"));
   console.info("SM_ENSAIO", JSON.stringify({ scenario, bytes: bytes.length, ...result }));
   expect(result.channels).toBe(2);
-  expect(Math.abs(result.seconds - 2.25)).toBeLessThan(0.1);
-  expect(Math.max(...result.peaks.slice(6))).toBeLessThan(0.0005);
+  expect(Math.abs(result.seconds - seconds)).toBeLessThan(0.1);
+  if (seconds === 2.25) expect(Math.max(...result.peaks.slice(6))).toBeLessThan(0.0005);
   return result;
 }
 
@@ -80,6 +89,66 @@ test("I07 · baixar o MP3 da grade após solar o sax e comparar as seis faixas c
   expect(Math.max(...sax.peaks.filter((_, i) => i !== 1))).toBeLessThan(0.0005);
   expect(await current(page)).toEqual(before);
 }), 90000);
+
+test("a estimativa e o MP3 seguem a escolha de cliques independente do ensaio", () => scene(async page => {
+  const before = await grade(page);
+  await click(page, "Mixagem");
+  await page.getByText("Ordem de execução e velocidade", { exact: true }).click();
+  for (const name of ["metronome", "countIn", "guide"])
+    await page.locator('[name="' + name + '"]').check();
+  await click(page, "Confirmar");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await click(page, "Exportar");
+  const count = page.getByLabel("Contagem inicial no MP3", { exact: true });
+  const meter = page.getByLabel("Metrônomo no MP3", { exact: true });
+  expect(await count.count()).toBe(1);
+  expect(await count.isChecked()).toBe(false);
+  expect(await meter.isChecked()).toBe(false);
+  const estimate = () => button(page, "Baixar MP3").locator("small").innerText();
+  expect(await estimate()).toBe("cerca de 54 kB");
+  await meter.check();
+  expect(await estimate()).toBe("cerca de 54 kB");
+  await count.check();
+  expect(await estimate()).toBe("cerca de 102 kB");
+  await snapshot(page, count, "cliques", 360);
+  expect(await page.evaluate("document.documentElement.scrollWidth")).toBe(360);
+  const audio = await decode(page, "contagem e metrônomo", 4.25);
+  expect(audio.clicks).toHaveLength(8);
+  expect(audio.clicks.slice(0, 4).every(n => n > 0.01)).toBe(true);
+  expect(audio.clicks[0]).toBeGreaterThan(audio.clicks[1]!);
+  // O quarto tempo da música só tem pausa nas seis faixas de controle.
+  expect(audio.clicks[7]).toBeGreaterThan(0.01);
+  expect(Math.max(...audio.peaks.slice(0, 8))).toBeLessThan(0.0005);
+  expect(audio.peaks[8]).toBeGreaterThan(0.005);
+  expect(await current(page)).toEqual(before);
+}), 60000);
+
+test("o diagnóstico distingue a faixa em pausa do timbre que falta depois de B", () => scene(async page => {
+  await grade(page, delayedVoice());
+  await click(page, "Mixagem");
+  const voice = page.locator("fieldset.channel").nth(4);
+  await page.getByText("Ordem de execução e velocidade", { exact: true }).click();
+  await page.locator('[name="range"]').check();
+  await page.locator('[name="from"]').fill("1");
+  await page.locator('[name="to"]').fill("1");
+  expect(await voice.innerText()).toMatch(/só pausas neste trecho/i);
+  await snapshot(page, voice, "pausas", 1440);
+  await page.locator('[name="to"]').fill("2");
+  expect(await voice.innerText()).not.toMatch(/só pausas neste trecho/i);
+  expect(await voice.innerText()).toMatch(/substituto/i);
+  await click(page, "Cancelar");
+
+  await click(page, "Exportar");
+  const panel = page.locator('section[aria-label="Gravação"]');
+  await consent(page).check();
+  expect(await button(page, "Baixar MP3").isDisabled()).toBe(true);
+  await panel.locator("summary").filter({hasText:/Obra inteira/}).click();
+  await page.getByLabel("Escolher trecho").check();
+  await page.getByLabel("Até o compasso").fill("1");
+  await consent(page).check();
+  expect(await panel.innerText()).toMatch(/Voz.*só pausas neste trecho/i);
+  expect(await button(page, "Baixar MP3").isEnabled()).toBe(true);
+}), 35000);
 
 type Output = { state: string; forms: string[]; stops: number };
 type Observed = Window & { audioReaders: () => Output[]; interrupt: () => Promise<void> };

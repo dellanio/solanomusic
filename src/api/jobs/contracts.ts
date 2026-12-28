@@ -2,7 +2,7 @@ import { z } from "zod";
 import { writeProject, type Project } from "../../core/archive";
 import { identifier } from "../../core/model";
 import { midiBytes } from "../../core/play/midi";
-import type { Mix } from "../../core/play/mix";
+import { selectedMp3Clicks, type Mix, type Mp3Clicks } from "../../core/play/mix";
 import { ApiError } from "../scores";
 
 const formats = z.enum(["solano", "midi", "musicxml", "mxl", "pdf", "mp3"]);
@@ -19,6 +19,7 @@ export type ExportRequest = {
     endMeasure?: number;
     view?: "concert" | "written";
     allowSubstitutes?: boolean;
+    mp3Clicks?: Mp3Clicks;
     mix?: Mix;
     scope?: "full" | "current";
   };
@@ -89,6 +90,10 @@ const input = z.object({
     endMeasure: z.number().int().nonnegative().safe().optional(),
     view: z.enum(["concert", "written"]).optional(),
     allowSubstitutes: z.boolean().optional(),
+    mp3Clicks: z.object({
+      countIn: z.boolean().optional(),
+      metronome: z.boolean().optional(),
+    }).strict().optional(),
     mix: z.record(identifier.refine(key => key !== "__proto__"), strip).optional(),
     scope: z.enum(["full", "current"]).optional(),
   }).strict().default({}),
@@ -100,6 +105,12 @@ export function parseRequest(value: unknown): ExportRequest {
   if (!result.success) throw new ApiError(422, "Confira a revisão, o formato e as opções de exportação.");
   const { parts, options } = result.data;
   if (parts.length !== new Set(parts).size) throw new ApiError(422, "Escolha cada parte uma única vez.");
+  if (options.mp3Clicks) {
+    if (result.data.format !== "mp3") throw new ApiError(422, "A contagem e o metrônomo exigem MP3.");
+    const clicked = selectedMp3Clicks(options.mp3Clicks);
+    delete options.mp3Clicks;
+    Object.assign(options, clicked);
+  }
   if (options.mix) {
     const keys = Object.keys(options.mix).sort();
     if (keys.length > 64) throw new ApiError(422, "Selecione até 64 canais de mixagem.");

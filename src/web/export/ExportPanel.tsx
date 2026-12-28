@@ -2,11 +2,13 @@ import { useMemo, useState } from "react";
 import { Archive, AudioLines, Cloud, Download, FileCode2, FileMusic, FileText, ListMusic, Printer } from "lucide-react";
 import { exercises, isolateExercise } from "../../core/exercises";
 import type { Project } from "../../core/archive";
-import type { Mix } from "../../core/play/mix";
+import { selectedMp3Clicks, type Mix, type Mp3Clicks } from "../../core/play/mix";
+import { Mp3ClickOptions } from "../audio/Mp3Clicks";
+import { countInSeconds } from "../../core/play/study";
 import { audioTracks } from "../../workers/audio/tracks";
 import { playbackWarnings } from "../../core/play/indications";
 import { timing } from "../../core/play/timeline";
-import { clock } from "../../core/play/plan";
+import { clock, tailSeconds } from "../../core/play/plan";
 import { layoutFor, pagePlan } from "../../layout/part";
 import { freezeExport, type Format, type OutputOptions } from "../../workers/export/frozen";
 import type { Account } from "../cloud/session";
@@ -71,6 +73,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
   const [destination,setDestination]=useState<Destination>("download");
   const [remote,setRemote]=useState(()=>Boolean(confirmed && navigator.onLine));
   const [allow,setAllow]=useState(false);
+  const [mp3Clicks,setMp3Clicks]=useState<Mp3Clicks>({});
   const [linear,setLinear]=useState(false);
   const [clip,setClip]=useState(false);
   const [start,setStart]=useState(1);
@@ -92,11 +95,11 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
   const {estimate, warnings, chosen, issues, changes} = useMemo(() => {
     try {
       const {bars:route,tempos,ticks} = timing(p,clip?start-1:0,linear,clip?end-1:undefined);
-      const seconds = clock(tempos)(ticks);
+      const seconds = clock(tempos)(ticks) + (mp3Clicks.countIn ? countInSeconds(route[0]!) : 0);
       const report = audioTracks(p, {mix:currentMix,scope,parts:part?[part]:[]}, route);
       const chosen = report.heard;
       return {
-        estimate: "cerca de " + readable((seconds + 0.25) * 24000), chosen,
+        estimate: "cerca de " + readable((seconds + tailSeconds) * 24000), chosen,
         changes: report.warnings, issues: report.issues,
         warnings: chosen.length ? playbackWarnings(p,route,chosen.map(t=>t.partId)) : [],
       };
@@ -104,7 +107,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
       return {estimate:"Revise a mistura e o trecho",chosen:[],changes:[],warnings:[],
         issues:[err instanceof Error ? err.message : "Confira a ordem de execução."]};
     }
-  },[p,clip,start,end,linear,currentMix,scope,part]);
+  },[p,clip,start,end,linear,currentMix,scope,part,mp3Clicks.countIn]);
   const toDrive=destination==="drive";
   const busy=delivery.status?.busy??false;
   function startExport(format:Format,allParts=false) {
@@ -121,7 +124,8 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
         ...(allParts?{allParts:true}:{}),
         ...(audio?{linear}:{}),
         ...(audio && clip?{startMeasure:start-1,endMeasure:end-1}:{}),
-        ...(format==="mp3"?{allowSubstitutes:allow,scope,...(scope==="current"?{mix:currentMix}:{})}:{}),
+        ...(format==="mp3"?{allowSubstitutes:allow,scope,...selectedMp3Clicks(mp3Clicks),
+          ...(scope==="current"?{mix:currentMix}:{})}:{}),
       };
       const frozen=freezeExport(format==="solano"?nativeProject:p,options,revision);
       close();
@@ -209,7 +213,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
       <label>Mistura do MP3
         <select value={scope} onChange={e=>{setScope(e.target.value==="current"?"current":"full");setAllow(false);setError("");}}>
           <option value="full">Completa · ignorar solos e silêncios</option>
-          <option value="current">Atual · como no ensaio</option>
+          <option value="current">Atual · usar a mixagem do ensaio</option>
         </select>
       </label>
       {warnings.length>0 && <details><summary>Interpretação do MP3 ({warnings.length})</summary>
@@ -229,6 +233,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
           <label>Até o compasso<input type="number" min={1} max={bars} value={end} onChange={e=>{setEnd(+e.target.value);setAllow(false);}}/></label>
         </div>}
       </details>
+      <Mp3ClickOptions value={mp3Clicks} onChange={setMp3Clicks}/>
       <label className="flag"><input type="checkbox" checked={allow} onChange={e=>setAllow(e.target.checked)}/>
         Aceitar timbres de síntese aproximada no MP3</label>
       <div className="output-grid">

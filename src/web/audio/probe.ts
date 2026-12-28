@@ -1,7 +1,7 @@
 import type { Project } from "../../core/archive";
 import { soundProfile, type Mix } from "../../core/play/mix";
 import { staffMeasures } from "../../core/play/route";
-import { synth } from "../playback";
+import { openOutput, synth } from "../playback";
 
 type Part = Project["score"]["parts"][number];
 
@@ -32,7 +32,9 @@ export function probeChannel(
   const label = light ? "Guia do modo leve" : profile.name;
   const feedback = label + (pitch === undefined ? " · nota de referência" : " · primeira nota da faixa");
   isolate();
-  const ctx = new AudioContext();
+  const activate = "Ativar áudio. Confira a saída e toque em Testar para tentar novamente.";
+  const ctx = openOutput(activate);
+  let started = ctx.state === "running";
   let closed = false;
   let timer: number | undefined;
   let source: OscillatorNode | undefined;
@@ -51,7 +53,7 @@ export function probeChannel(
   function unavailable() {
     if (closed) return;
     cancel();
-    finish("Teste interrompido. Confira a saída de áudio e tente novamente.");
+    finish(started ? "Teste interrompido. Confira a saída de áudio e tente novamente." : activate);
   }
   try {
     const at = ctx.currentTime + 0.025;
@@ -66,7 +68,6 @@ export function probeChannel(
       finish("Teste concluído. " + feedback + ".");
     };
     window.addEventListener("pagehide", cancel);
-    let started = ctx.state === "running";
     ctx.onstatechange = () => {
       if (ctx.state === "running") started = true;
       else if (started || ctx.state === "closed") unavailable();

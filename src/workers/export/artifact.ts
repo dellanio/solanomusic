@@ -25,7 +25,12 @@ export function soundNotes(p:Project,options:PlaybackOptions,mp3=false) {
   const warnings=playbackWarnings(p,bars,tracks.map(item=>item.partId));
   if (mp3) {
     const report = audioTracks(p, options, bars, tracks);
-    warnings.unshift("Síntese aproximada, 44,1 kHz, estéreo, 192 kbit/s.", ...report.warnings);
+    const clicks = [
+      options.mp3Clicks?.countIn && "contagem inicial",
+      options.mp3Clicks?.metronome && "metrônomo",
+    ].filter(Boolean).join(" e ");
+    const choice = clicks ? " Inclui " + clicks + "." : "";
+    warnings.unshift("Síntese aproximada, 44,1 kHz, estéreo, 192 kbit/s." + choice, ...report.warnings);
   }
   return warnings;
 }
@@ -46,6 +51,7 @@ export async function renderArtifact(f:Frozen): Promise<Artifact> {
     case "midi":return artifact(f,midiBytes(p,options),soundNotes(p,options));
     case "mp3": {
       if (!o.allowSubstitutes) throw new Error("Confirme a síntese aproximada.");
+      if (o.mp3Clicks) options.mp3Clicks=o.mp3Clicks;
       return artifact(f,renderMp3(p,options),soundNotes(p,options,true));
     }
     case "musicxml":

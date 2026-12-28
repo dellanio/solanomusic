@@ -1,5 +1,6 @@
+import { missingTrack } from "../audio/tracks";
 import { parseProject, type Project } from "../../core/archive";
-import { resolveMix, type Mix } from "../../core/play/mix";
+import { resolveMix, type Mix, type Mp3Clicks } from "../../core/play/mix";
 
 export const mediaTypes = {
   solano:["application/octet-stream","solano"],
@@ -17,6 +18,7 @@ export type OutputOptions = {
   partId?:string;
   allParts?:boolean;
   allowSubstitutes?:boolean;
+  mp3Clicks?:Mp3Clicks;
   scope?:"full"|"current";
   mix?:Mix;
   linear?:boolean;
@@ -44,7 +46,7 @@ export function freezeExport(p:Project,options:OutputOptions,revision=p.score.re
     if (!options.allowSubstitutes) throw new Error("Confirme o uso de timbres de síntese aproximada.");
     const tracks=resolveMix(project,options.mix,options.scope).filter(t=>!options.partId||options.partId===t.partId);
     if (!tracks.length) throw new Error("Não há parte audível na mistura escolhida.");
-    const missing=tracks.find(t=>project.instruments.find(i=>i.id===t.instrument)?.sound==="none");
+    const missing=missingTrack(project,options,tracks);
     if (missing) throw new Error(missing.name+" está sem timbre. Escolha um substituto ou silencie a parte na mistura atual.");
   }
   return {project,options:structuredClone(options),revision,requestId};

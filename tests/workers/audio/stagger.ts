@@ -21,3 +21,13 @@ export function staggered() {
   });
   return parseProject(p);
 }
+
+/** A voz só entra no segundo compasso. O timbre não está disponível. */
+export function delayedVoice() {
+  const p = reference(2);
+  p.instruments[4]!.sound = "none";
+  p.score.parts[4]!.measures[0]!.voices[0]!.events = [
+    { kind: "rest", hidden: false, id: "espera", start: [0,1], duration: [1,1] },
+  ];
+  return parseProject(p);
+}

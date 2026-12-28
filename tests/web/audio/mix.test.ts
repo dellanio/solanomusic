@@ -8,6 +8,7 @@ type Options = {
   scope?: "full" | "current";
   mix?: Record<string, { mute?: boolean; solo?: boolean; volume?: number; pan?: number }>;
   light?: boolean;
+  mp3Clicks?: { countIn?: boolean; metronome?: boolean };
 };
 
 // Captura o que foi enviado à saída Web Audio em Node, sem dispositivo de som.
@@ -84,6 +85,16 @@ test("I10: o substituto leve funciona sem rede e preserva a decisão de exporta�
   await expect(output(p, {})).rejects.toThrow(/Flauta/);
   const muted = await output(p, { scope: "current", mix: { p2: { mute: true } } });
   expect(muted.starts).toHaveLength(5);
+});
+
+test("a prévia offline do arquivo conserva a contagem explícita e a cauda", async () => {
+  const p = parseProject(ensemble);
+  p.layouts.bpm = 120;
+  const result = await output(p, { mp3Clicks: { countIn: true, metronome: true } });
+  expect(result.frames).toBe(4.25 * 44100);
+  expect(result.starts.sort((a, b) => a - b)).toEqual([
+    0, 0.5, 1, 1.5, ...Array(6).fill(2), 2, 2.5, 3, 3.5,
+  ]);
 });
 
 test("a síntese segue a pulsação local inclusive depois de uma ligadura, com cauda e estéreo", async () => {

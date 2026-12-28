@@ -8,7 +8,19 @@ export type Mix = Record<string, {
   instrument?: string;
 }>;
 
+export type Mp3Clicks = { countIn?: boolean | undefined; metronome?: boolean | undefined };
+
+/** Escolha exclusiva da entrega. A ausência de cliques preserva pedidos antigos. */
+export function selectedMp3Clicks(choice?: Mp3Clicks) {
+  const countIn = choice?.countIn === true;
+  const metronome = choice?.metronome === true;
+  return countIn || metronome ? {
+    mp3Clicks: { ...(countIn ? { countIn } : {}), ...(metronome ? { metronome } : {}) },
+  } : {};
+}
+
 export type PlaybackOptions = {
+  mp3Clicks?: Mp3Clicks;
   mix?: Mix;
   scope?: "full" | "current";
   light?: boolean;

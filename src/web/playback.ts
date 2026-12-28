@@ -1,6 +1,6 @@
 import type { Project } from "../core/archive";
-import { audioPlan, tailSeconds, type AudioNote, type PlaybackOptions } from "../core/play/plan";
-import { prepareStudy, pulses, type StudyOptions } from "../core/play/study";
+import { tailSeconds, type AudioNote, type PlaybackOptions } from "../core/play/plan";
+import { audiblePulses, outputPlan, prepareStudy, type Click, type StudyOptions } from "../core/play/study";
 import { lightNotes } from "./audio/light";
 
 export { audioPlan, resolveMix, tailSeconds, type AudioNote, type Mix, type PlaybackOptions } from "../core/play/plan";
@@ -63,19 +63,27 @@ export type Player = (() => void) & {
   resume: () => void;
   next: () => void;
   seek: (measure: number) => void;
+  rewind: () => void;
 };
 
-function click(ctx: AudioContext, at: number, strong: boolean, volume: number) {
+const activate = "Ativar áudio. Confira a saída e toque em Reproduzir para tentar novamente.";
+
+export function openOutput(message = activate) {
+  try { return new AudioContext(); }
+  catch { throw new Error(message); }
+}
+
+function click(ctx: BaseAudioContext, at: number, beat: Click, volume: number) {
   const source = ctx.createOscillator();
   const amp = ctx.createGain();
-  source.frequency.setValueAtTime(strong ? 1320 : 880, at);
+  source.frequency.setValueAtTime(beat.hz, at);
   amp.gain.setValueAtTime(0, at);
-  amp.gain.linearRampToValueAtTime((strong ? 0.055 : 0.035) * volume, at + 0.002);
-  amp.gain.linearRampToValueAtTime(0, at + 0.035);
+  amp.gain.linearRampToValueAtTime(beat.gain * volume, at + Math.min(0.002, beat.duration / 2));
+  amp.gain.linearRampToValueAtTime(0, at + beat.duration);
   source.connect(amp);
   amp.connect(ctx.destination);
   source.start(at);
-  source.stop(at + 0.035);
+  source.stop(at + beat.duration);
 }
 
 // Cada visita soma a duração exata do ciclo. Não se concatena uma segunda
@@ -150,13 +158,13 @@ export function play(
     onNote(null);
   }
   function start(continuing = false) {
-    const ctx = new AudioContext();
+    const ctx = openOutput();
     context = ctx;
     origin = ctx.currentTime + lead - anchor;
     const queue = visits(notes, anchor, plan.seconds, loop);
     const heads = visits(onsets, anchor, plan.seconds, loop);
     const bars = visits(plan.bars, anchor, plan.seconds, loop);
-    const beats = pulses(plan, options, anchor);
+    const beats = audiblePulses(plan, options, anchor);
     let sound = queue.next().value;
     let head = heads.next().value;
     let bar = bars.next().value;
@@ -190,7 +198,7 @@ export function play(
         sound = queue.next().value;
       }
       while (beat && beat.at <= until) {
-        click(ctx, origin + beat.at, beat.strong, level);
+        click(ctx, origin + beat.at, beat, level);
         beat = beats.next().value;
       }
       while (context === ctx) {
@@ -212,7 +220,7 @@ export function play(
         return;
       }
       stop();
-      options.onIssue?.("Ativar áudio. Confira a saída e toque em Reproduzir para tentar novamente.");
+      options.onIssue?.(activate);
     }
     let activated = ctx.state === "running";
     ctx.onstatechange = () => {
@@ -269,12 +277,12 @@ export function play(
   }
   window.addEventListener?.("pagehide", stop);
   begin();
-  return Object.assign(stop, { pause, resume, seek, next });
+  return Object.assign(stop, { pause, resume, seek, next, rewind: () => move(0) });
 }
 
 /** O arquivo completo nunca herda solo, mudo ou redução de polifonia da prévia. */
 export async function renderAudio(p: Project, options: PlaybackOptions = {}): Promise<AudioBuffer> {
-  const { notes, seconds } = audioPlan(p, options);
+  const { notes, seconds, clicks } = outputPlan(p, options);
   if (seconds > 600 || notes.length > 20000) {
     throw new Error("Para exportar áudio local, use até 10 minutos e 20 mil ataques por trecho.");
   }
@@ -284,5 +292,6 @@ export async function renderAudio(p: Project, options: PlaybackOptions = {}): Pr
     const tail = note.end === seconds ? tailSeconds : 0;
     synth(context, note, note.start, 1, !!options.light, tail);
   }
+  for (const beat of clicks()) click(context, beat.at, beat, 1);
   return context.startRendering();
 }
