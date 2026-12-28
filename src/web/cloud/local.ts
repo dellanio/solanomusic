@@ -13,7 +13,7 @@ const record = z.object({
   trash: marker.optional(),
 }).strict();
 type RecordItem = z.infer<typeof record>;
-type Deleted = Listing & z.infer<typeof marker>;
+type Deleted = Listing & z.infer<typeof marker> & { revision: number };
 const cache = new Map<string, Pick<RecordItem, "updated" | "revision" | "card">>();
 
 function changed(): never {
@@ -61,7 +61,7 @@ function scan() {
       const meta = state(item.id);
       if (!meta?.trash || meta.updated !== item.updated) active.push(item);
       else {
-        const deleted = { ...item, ...meta.trash };
+        const deleted = { ...item, ...meta.trash, revision: meta.revision };
         if (deleted.expiresAt > Date.now()) trash.push(deleted);
         else remove(deleted);
       }

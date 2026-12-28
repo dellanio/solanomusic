@@ -2,6 +2,7 @@ import { strToU8, zipSync } from "fflate";
 import { writeProject } from "../../core/archive";
 import type { DraftStore } from "../drafts";
 import type { CloudApi } from "./client";
+import type { LibraryItem } from "../../core/library";
 
 const bytesLimit = 16 * 1024 * 1024;
 const maxFiles = 64;
@@ -17,8 +18,8 @@ type File = {
 };
 export type Volume = { bytes: Uint8Array; number: number; more: boolean };
 
-async function* projects(api: CloudApi, store: DraftStore) {
-  for (const item of await api.list()) {
+async function* projects(api: CloudApi, store: DraftStore, items: LibraryItem[]) {
+  for (const item of items) {
     const history = await api.history(item.id);
     if (!history.some(row => row.revision === item.revision))
       throw new Error("A biblioteca mudou durante a exportação. Inicie a cópia novamente.");
@@ -46,6 +47,9 @@ export async function* volumes(api: CloudApi, store: DraftStore, limit = maxFile
   if (!Number.isInteger(limit) || limit < 1 || limit > maxFiles) throw new RangeError("Limite inválido.");
   const account = await api.account();
   if (store.uid !== account.id) throw new Error("A sessão mudou. Reabra sua conta antes de baixar os dados.");
+  const items = await api.list();
+  const organization = items.map(({ id, card: { folder, tags, favorite } }) =>
+    ({ id, folder, tags, favorite }));
   const trash = (await api.trashList()).map(({ id, title, revision, updated, deletedAt, expiresAt }) =>
     ({ id, title, revision, updated, deletedAt, expiresAt }));
   const created = new Date().toISOString();
@@ -56,7 +60,7 @@ export async function* volumes(api: CloudApi, store: DraftStore, limit = maxFile
   let entries: Record<string, Uint8Array> = {};
   function packageVolume(more: boolean): Volume {
     const manifest = {
-      format: "solanomusic-account", version: 1, number, more, created, account, trash, files,
+      format: "solanomusic-account", version: 1, number, more, created, account, organization, trash, files,
       scope: "Revisões disponíveis e edições pendentes deste aparelho. Restaure obras da lixeira para incluir seu conteúdo.",
     };
     const header = strToU8(JSON.stringify(manifest, null, 2));
@@ -68,7 +72,7 @@ export async function* volumes(api: CloudApi, store: DraftStore, limit = maxFile
     size = 0;
     return { number: number++, bytes, more };
   }
-  for await (const { project, ...meta } of projects(api, store)) {
+  for await (const { project, ...meta } of projects(api, store, items)) {
     const bytes = await writeProject(project);
     if (files.length && (files.length >= limit || size + bytes.byteLength > bytesLimit))
       yield packageVolume(true);

@@ -21,7 +21,9 @@ test("a biblioteca local filtra, organiza e duplica a obra escolhida sem alterar
     const tab = (name: string) => panel.getByRole("button", { name, exact: true });
     const search = panel.getByRole("searchbox", { name: "Buscar partituras" });
     await page.goto(url);
-    await button("Salvar").click();
+    await button("Minhas partituras").waitFor();
+    // Em 360 px a barra recolhe o botão Salvar. O atalho continua disponível.
+    await page.keyboard.press("Control+s");
     const before = await page.evaluate(() => {
       const id = localStorage.getItem("solano:atual");
       return JSON.parse(localStorage.getItem("solano:obra:" + id)!).project;
@@ -61,11 +63,11 @@ test("a biblioteca local filtra, organiza e duplica a obra escolhida sem alterar
     await tab("Ações da partitura").click();
     await tab("Duplicar").click();
     await panel.waitFor({ state: "hidden" });
-    await button("Renomear partitura").getByText("Linha de estudo (cópia)").waitFor();
     const copy = await page.evaluate(() => {
       const id = localStorage.getItem("solano:atual");
       return JSON.parse(localStorage.getItem("solano:obra:" + id)!).project;
     });
+    expect(copy.score.title).toBe("Linha de estudo (cópia)");
     expect(copy.score.id).not.toBe(before.score.id);
     expect(copy.score.parts).toEqual(before.score.parts);
     await button("Minhas partituras").click();

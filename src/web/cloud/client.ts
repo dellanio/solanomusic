@@ -4,6 +4,7 @@ import type { DraftStore } from "../drafts";
 import { z } from "zod";
 import { parseProject, type Project } from "../../core/archive";
 import { identifier } from "../../core/model";
+import { cardFor, cardSchema, placement, type LibraryItem, type Placement } from "../../core/library";
 
 export function configFrom(env: Record<string, unknown>) {
   const value = (key: string) => (typeof env[key] === "string" ? (env[key] as string).trim() : "");
@@ -231,8 +232,22 @@ export class CloudApi {
     const result = await this.request("/account/close", { confirm });
     if (!z.object({ closed: z.literal(true) }).safeParse(result).success) throw new ApiFailure(502);
   }
-  async list() {
-    return z.object({ scores: z.array(item) }).parse(await this.request("/scores")).scores;
+  async list(): Promise<LibraryItem[]> {
+    const listed = item.extend({ card: cardSchema.optional() });
+    const { scores } = z.object({ scores: z.array(listed) }).parse(await this.request("/scores"));
+    const results: LibraryItem[] = [];
+    for (const value of scores) {
+      const card = value.card ?? cardFor((await this.read(value.id, value.revision)).project);
+      results.push({ ...value, card });
+    }
+    return results;
+  }
+  async organize(value: LibraryItem, fields: Placement) {
+    const result = item.extend({ card: cardSchema }).parse(await this.request(path(value.id) + "/organize", {
+      ...placement.parse(fields), base: value.revision, version: value.card.version,
+    }));
+    if (result.id !== value.id || result.revision !== value.revision) throw new ApiFailure(502);
+    return result;
   }
   async trashList() {
     return z.object({ scores: z.array(trashed) }).parse(await this.request("/trash")).scores;
