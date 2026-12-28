@@ -130,6 +130,12 @@ test("SM-57 · Enter sobre uma pausa na escrita permite ler sem gravar altura im
   await page.keyboard.press("Escape");
   await at(page,2);
   expect(await current(page)).toEqual(p);
+  // N dá uma ordem explícita de escrita mesmo quando as setas precederam a ação.
+  await page.keyboard.press("n");
+  await page.keyboard.press("Enter");
+  expect((await current(page)).score.parts[0]!.measures[1]!.voices[0]!.events[0]).toMatchObject({kind:"note",duration:[1,4]});
+  await page.keyboard.press("Control+z");
+  expect(await current(page)).toEqual(p);
 }),30000);
 
 test("SM-57 · os extremos da leitura mantêm o foco e recusam outro avanço",()=>scene(async page=>{
@@ -159,6 +165,18 @@ test("SM-57 · Alt+2 foca Sinais e a saída da paleta devolve o teclado à pauta
   const signs=page.getByRole("tab",{name:"Sinais",exact:true});
   await settle(page);
   await focus(signs,"Aba Sinais");
+  for (const [key,name] of [[8,"Favoritos"],[1,"Notas"],[2,"Sinais"]] as const) {
+    await page.keyboard.press("Alt+"+key);
+    const active=page.getByRole("tab",{name,exact:true});
+    await settle(page);
+    await focus(active,"Aba selecionada no teclado · "+name);
+    const inside=await active.evaluate(el=>{
+      const b=el.getBoundingClientRect();
+      const viewport=el.closest('[role="tablist"]')!.getBoundingClientRect();
+      return b.left>=viewport.left && b.right<=viewport.right;
+    });
+    expect.soft(inside,"A aba "+name+" deve ficar inteira na faixa visível").toBe(true);
+  }
   await page.keyboard.press("Control+k");
   const search=page.getByRole("searchbox",{name:"Pesquisar símbolo"});
   await search.waitFor();
