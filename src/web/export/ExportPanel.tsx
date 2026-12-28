@@ -1,0 +1,199 @@
+import { useMemo, useState } from "react";
+import { Archive, AudioLines, Cloud, Download, FileCode2, FileMusic, FileText, ListMusic, Printer } from "lucide-react";
+import type { Project } from "../../core/archive";
+import { resolveMix, type Mix } from "../../core/play/mix";
+import { performanceBars } from "../../core/play/route";
+import { layoutFor, pagePlan } from "../../layout/part";
+import { freezeExport, type Format, type OutputOptions } from "../../workers/export/frozen";
+import type { Account } from "../cloud/session";
+import { preloadDrive } from "../drive";
+import { instrumentFor, ratio } from "../music";
+import { ScoreSheet } from "../ScoreSheet";
+import { downloadFile } from "./deliver";
+import type { Delivery, Destination } from "./useDelivery";
+import "./export.css";
+
+type Props={
+  p:Project;
+  partId:string|undefined;
+  mix:Mix;
+  account:Account|null;
+  confirmed:number|undefined;
+  delivery:Delivery;
+  close:()=>void;
+  drive:()=>void;
+  print:()=>void;
+  layout:()=>void;
+};
+
+const sizes=new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1});
+const readable=(bytes:number)=>bytes<1000000?sizes.format(Math.ceil(bytes/1000))+" kB":sizes.format(bytes/1e6)+" MB";
+const labels={solano:".solano",midi:"MIDI",mp3:"MP3",pdf:"PDF",musicxml:"MusicXML",mxl:"MXL"};
+const icons={solano:FileMusic,midi:ListMusic,mp3:AudioLines,pdf:FileText,musicxml:FileCode2,mxl:Archive};
+const noop=()=>{};
+
+function Receipt({delivery}:{delivery:Delivery}) {
+  const item=delivery.status;
+  if (!item) return null;
+  const {file,task}=item;
+  const retry=!item.busy && (item.error || item.stage==="Pronto para enviar");
+  return <section className="receipt" aria-label="Última exportação">
+    <strong role="status">{item.stage} · r{task.frozen.revision}</strong>
+    <small>{file?file.name+" · "+readable(file.bytes.length):task.frozen.project.score.title+" · "+labels[task.frozen.options.format]}</small>
+    {item.error && <p role="alert">{item.error}</p>}
+    {file && file.warnings.length>0 && <details><summary>Avisos da exportação ({file.warnings.length})</summary>
+      <ul>{file.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul>
+    </details>}
+    <div className="pair">
+      {file && <button type="button" className="outline" onClick={()=>downloadFile(file)}>Baixar a mesma revisão</button>}
+      {retry && <button type="button" className="primary" onClick={delivery.again}>
+        {file?"Conectar e enviar ao Drive":"Repetir esta revisão"}</button>}
+      {!item.sending && <button type="button" onClick={delivery.cancel}>{item.busy?"Cancelar exportação":"Dispensar"}</button>}
+    </div>
+  </section>;
+}
+
+export function ExportPanel({p,partId:initial,mix,account,confirmed,delivery,close,drive,print,layout}:Props) {
+  const [part,setPart]=useState(initial??"");
+  const partId=part||undefined;
+  const [showProof,setShowProof]=useState(false);
+  const [scope,setScope]=useState<"full"|"current">("full");
+  const [destination,setDestination]=useState<Destination>("download");
+  const [allow,setAllow]=useState(false);
+  const [linear,setLinear]=useState(false);
+  const [clip,setClip]=useState(false);
+  const [start,setStart]=useState(1);
+  const bars=p.score.parts[0]!.measures.length;
+  const [end,setEnd]=useState(bars);
+  const [error,setError]=useState("");
+  const revision=confirmed??p.score.revision;
+  const active=p.score.parts.find(item=>item.id===part)??p.score.parts[0]!;
+  const setting=layoutFor(p,partId);
+  const pages=useMemo(()=>pagePlan(p,4,partId),[p,partId]);
+  const chosen=useMemo(()=>resolveMix(p,mix,scope,part?[part]:[]),[p,mix,scope,part]);
+  const estimate=useMemo(()=>{
+    try {
+      const route=performanceBars(p.score,p.layouts.bpm??96,clip?start-1:0,linear,clip?end-1:undefined);
+      const seconds=route.reduce((n,bar)=>n+ratio(bar.duration)*240/bar.bpm,0);
+      return "cerca de "+readable((seconds+0.25)*24000);
+    } catch { return "confira a ordem de execução"; }
+  },[p,clip,start,end,linear]);
+  const toDrive=destination==="drive";
+  const busy=delivery.status?.busy??false;
+  function startExport(format:Format,allParts=false) {
+    setError("");
+    const audio=format==="midi"||format==="mp3";
+    try {
+      if (toDrive && format==="solano") {drive();return;}
+      if (toDrive && !account?.drive) throw new Error("Conecte uma conta com Drive ou escolha Baixar.");
+      if (audio && clip && (!Number.isInteger(start)||!Number.isInteger(end)||start<1||end>bars||start>end))
+        throw new Error("Escolha o primeiro e o último compasso do trecho.");
+      const options:OutputOptions={
+        format,
+        ...(partId && format!=="solano" && !allParts?{partId}:{}),
+        ...(allParts?{allParts:true}:{}),
+        ...(audio?{linear}:{}),
+        ...(audio && clip?{startMeasure:start-1,endMeasure:end-1}:{}),
+        ...(format==="mp3"?{allowSubstitutes:allow,scope,mix}:{}),
+      };
+      const frozen=freezeExport(p,options,revision);
+      close();
+      void delivery.run({frozen,destination});
+    } catch(e) {
+      setError(e instanceof Error && e.name!=="ZodError"?e.message:"Confira as opções da exportação.");
+    }
+  }
+  function action(format:Format,description:string,all=false) {
+    const label=all?"Partes em ZIP":labels[format];
+    const Icon=all?Archive:icons[format];
+    const name=toDrive?"Salvar "+label+" no Drive":"Baixar "+label;
+    return <button type="button" className="output-file" aria-label={name} title={name}
+      disabled={busy || (format==="mp3" && (!allow || !chosen.length)) || toDrive && !account?.drive}
+      onClick={()=>startExport(format,all)}>
+      <Icon size={20} aria-hidden="true"/>
+      <span><b>{label}</b><small>{description}</small></span>
+      {toDrive?<Cloud size={17}/>:<Download size={17}/>}
+    </button>;
+  }
+  return <div className="export-panel">
+    <div className="export-target">
+      <strong>{confirmed?"Conta":"Neste aparelho"} · r{revision}</strong>
+      <div role="group" aria-label="Destino">
+        <button type="button" aria-pressed={!toDrive} onClick={()=>{setDestination("download");setError("");}}>Baixar</button>
+        <button type="button" aria-pressed={toDrive} onClick={()=>{
+          setDestination("drive");setError("");
+          if (account?.drive && !account.drive.connected) void preloadDrive().catch(e=>setError(e.message));
+        }}>Google Drive</button>
+      </div>
+    </div>
+    {toDrive && (account?.drive ? <p>{account.email} · Meu Drive
+      {!account.drive.connected && " · Conecte o Drive para enviar a cópia pronta."}</p> :
+      <button type="button" className="outline" onClick={drive}>Configurar Google Drive</button>)}
+    <Receipt delivery={delivery}/>
+    {error && <p role="alert">{error}</p>}
+    <label>Grade ou parte
+      <select aria-label="Escopo da exportação" value={part} onChange={e=>{setPart(e.target.value);setError("");}}>
+        <option value="">Grade geral · {p.score.parts.length} {p.score.parts.length===1?"parte":"partes"}</option>
+        {p.score.parts.map((item,i)=><option key={item.id} value={item.id}>{i+1}. {instrumentFor(p,item.id).name}</option>)}
+      </select>
+    </label>
+    <section aria-label="Impressão">
+      <div className="output-heading"><h3>Impressão</h3>
+        <button type="button" aria-expanded={showProof} onClick={()=>setShowProof(x=>!x)}>
+          {showProof?"Ocultar prova":"Ver prova"}</button>
+      </div>
+      <p>{setting.paper??"A4"} · {setting.landscape?"paisagem":"retrato"} · {setting.margin??15} mm · {p.layouts.view==="written"?"altura escrita":"som real"}
+        {partId && " · tom "+(pages[0]?.[0]?.staves[0]?.measures[0]?.key??"C")}</p>
+      {showProof && <div className="export-preview" role="region" tabIndex={0} aria-label="Prova de impressão">
+        <div inert className="proof-scale">
+          <ScoreSheet project={p} pages={pages} partId={partId} active={active} printing={true}
+            voice={0} cursor={null} selected={[]} onPick={noop} onStaff={noop} onTitle={noop} onInstrument={noop}/>
+        </div>
+      </div>}
+      <div className="output-grid">
+        {action("pdf",pages.length+(pages.length===1?" página":" páginas"))}
+        {p.score.parts.length>1? action("pdf","Um PDF por parte",true):
+          <button className="output-file" type="button" aria-label="Imprimir PDF" onClick={print}>
+            <Printer size={20}/><span>Imprimir<small>Vista atual</small></span></button>}
+      </div>
+      {p.score.parts.length>1 && <button type="button" className="link-output" aria-label="Imprimir PDF"
+        onClick={print}><Printer size={16}/>Imprimir a vista aberta no editor</button>}
+    </section>
+    <section aria-label="Gravação">
+      <div className="output-heading"><h3>Áudio e MIDI</h3></div>
+      <label>Mistura do MP3
+        <select value={scope} onChange={e=>setScope(e.target.value==="current"?"current":"full")}>
+          <option value="full">Completa · ignorar solos e silêncios</option>
+          <option value="current">Atual · como no ensaio</option>
+        </select>
+      </label>
+      <p data-output="mix">{chosen.length?chosen.map(t=>t.name).join(", "):"Nenhuma parte audível."}</p>
+      <details>
+        <summary>{clip?"Compassos "+start+" a "+end:"Obra inteira"} · {linear?"sem saltos":"com repetições"}</summary>
+        <label className="flag"><input type="checkbox" checked={linear} onChange={e=>setLinear(e.target.checked)}/>Ignorar repetições e saltos</label>
+        <label className="flag"><input type="checkbox" checked={clip} onChange={e=>setClip(e.target.checked)}/>Escolher trecho</label>
+        {clip && <div className="output-grid">
+          <label>Do compasso<input type="number" min={1} max={bars} value={start} onChange={e=>setStart(+e.target.value)}/></label>
+          <label>Até o compasso<input type="number" min={1} max={bars} value={end} onChange={e=>setEnd(+e.target.value)}/></label>
+        </div>}
+      </details>
+      <label className="flag"><input type="checkbox" checked={allow} onChange={e=>setAllow(e.target.checked)}/>
+        Aceitar timbres de síntese aproximada no MP3</label>
+      <div className="output-grid">
+        {action("midi","Tipo 1 · som real")}
+        {action("mp3",estimate)}
+      </div>
+      <p>MP3 em estéreo · 44,1 kHz · 192 kbit/s</p>
+    </section>
+    <section aria-label="Arquivos editáveis">
+      <div className="output-heading"><h3>Continuar editando</h3></div>
+      <div className="output-grid">
+        {action("musicxml","Versão 4.0")}
+        {action("mxl","XML compactado")}
+      </div>
+      {p.layouts.breaks.length>1 && <p>Um XML ou MXL por exercício, reunidos em ZIP.</p>}
+      {action("solano","Projeto completo com todas as partes")}
+    </section>
+    <button type="button" className="link-output" onClick={layout}>Ajustar papel e quebras da vista atual</button>
+  </div>;
+}

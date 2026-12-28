@@ -16,13 +16,18 @@ test("I06 o PDF direto tem as páginas e o papel da prova, sem cursor ou control
   try {
     await page.goto(pathToFileURL(resolve("dist/index.html")).href);
     await page.locator(".staff svg").first().waitFor();
-    console.log("SM_GLYPH",await page.locator(".staff svg").first().evaluate(svg=>JSON.stringify({
-      tags:[...new Set(Array.from(svg.querySelectorAll("*"),el=>el.tagName))],
-      texts:Array.from(svg.querySelectorAll("text")).slice(0,4).map(el=>[el.outerHTML.slice(0,140),getComputedStyle(el).fontFamily,getComputedStyle(el).fontSize]),
-      path:svg.querySelector("path")?.outerHTML.slice(0,260),
-    })));
+    page.on("console",msg=>{ if (msg.type()==="error") console.log("Navegador",msg.text().slice(0,300)); });
+    await page.evaluate(()=>{
+      new MutationObserver(()=>{
+        const message=document.querySelector(".notice")?.textContent;
+        if(message) console.info("Saída",message);
+      }).observe(document.body,{childList:true,subtree:true});
+    });
+    page.on("console",msg=>{ if (msg.text().startsWith("Saída ")) console.log(msg.text().slice(0,160)); });
     await click("Exportar");
     expect(await page.getByRole("button",{name:"Baixar PDF",exact:true}).count()).toBe(1);
+    await mkdir("build/qa",{recursive:true});
+    await page.screenshot({path:"build/qa/exportar.png",animations:"disabled"});
     const [pdf]=await Promise.all([page.waitForEvent("download",{timeout:25000}),click("Baixar PDF")]);
     const bytes=await readFile(await pdf.path());
     const doc=await PDFDocument.load(bytes);

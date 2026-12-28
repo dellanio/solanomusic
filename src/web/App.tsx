@@ -12,13 +12,11 @@ import {
   Guitar,
   KeyboardMusic,
   Library,
-  ListMusic,
   Minus,
   Music2,
   Pause,
   Play,
   Plus,
-  Printer,
   Redo2,
   Save,
   Search,
@@ -33,8 +31,10 @@ import {
   MonitorCheck,
   Keyboard,
 } from "lucide-react";
+import { useDelivery } from "./export/useDelivery";
+import { ExportPanel } from "./export/ExportPanel";
 import { ImportPanel } from "./import/ImportPanel";
-import { parseProject, writeProject, type Project } from "../core/archive";
+import { parseProject, type Project } from "../core/archive";
 import { type Fraction } from "../core/time";
 import { displayPitch } from "../core/pitch";
 import { transposeChord } from "../core/harmony";
@@ -55,7 +55,7 @@ import { ScoreSheet } from "./ScoreSheet";
 import { Keyboard as MidiKeyboard } from "./input/Keyboard";
 import { stepInput } from "./input/midi";
 import { instrumentFor, staffOf, appendExercise } from "./music";
-import { initial, library, save, download, prefix } from "./storage";
+import { initial, library, save, prefix } from "./storage";
 import {
   allEvents,
   createScore,
@@ -70,7 +70,7 @@ import {
   validate,
 } from "./music";
 import { defaults, edit, notesOf, checkTies, put, selectedPosition, startAt, type Position } from "./edit";
-import { midiBytes, play } from "./playback";
+import { play } from "./playback";
 
 const titles = {
   library: "Minhas partituras",
@@ -294,6 +294,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setToast(""), 3100);
   }
+  const delivery=useDelivery(account,notify);
   function open(which: Panel | null) {
     setIssue("");
     if (which !== "import") setSource(null);
@@ -623,20 +624,6 @@ export function App({ account, interrupted }: { account: Account | null; interru
     setSource(file);
     open("import");
   }
-  async function deliver(kind: "mid" | "solano" | "pdf") {
-    try {
-      if (kind === "pdf") {
-        open(null);
-        window.setTimeout(() => window.print(), 100);
-        return;
-      }
-      const data = kind === "mid" ? midiBytes(p) : await writeProject(p);
-      download(p.score.title, kind, data);
-      open(null);
-    } catch (err) {
-      fail(err);
-    }
-  }
   function submit(data: FormData) {
     const get = (field: string) => String(data.get(field) ?? "").trim();
     const value = get("value");
@@ -828,7 +815,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             Salvar
           </Tool>
           <Tool name="Exportar" cls="primary export" click={() => open("export")}>
-            <Download size={18} /> Exportar <ChevronDown size={15} />
+            <Download size={18} /> {delivery.status?.busy?"Gerando…":"Exportar"} <ChevronDown size={15} />
           </Tool>
           <Tool
             name="Conta e sincronização"
@@ -1118,30 +1105,11 @@ export function App({ account, interrupted }: { account: Account | null; interru
               </Tool>
             </>
           )}
-          {panel === "export" && (
-            <div className="works">
-              <Tool name="Baixar .solano" click={() => void deliver("solano")}>
-                <Download />
-                Projeto editável (.solano)
-              </Tool>
-              <Tool name="Google Drive" click={() => shelf("Drive")}>
-                <Cloud />
-                Google Drive
-              </Tool>
-              <Tool name="Baixar MIDI" click={() => void deliver("mid")}>
-                <ListMusic />
-                Arquivo MIDI (.mid)
-              </Tool>
-              <Tool name="Imprimir PDF" click={() => void deliver("pdf")}>
-                <Printer />
-                Imprimir ou salvar em PDF
-              </Tool>
-              <p>
-                Para gerar o PDF, escolha “Salvar como PDF” na janela de impressão e desative os cabeçalhos do
-                navegador.
-              </p>
-            </div>
-          )}
+          {panel === "export" && <ExportPanel
+            p={p} partId={partId} account={account} delivery={delivery} mix={rehearsal.mix}
+            confirmed={sync?.base && !sync.pending && !sync.sending ? sync.base : undefined}
+            close={()=>open(null)} drive={()=>shelf("Drive")} layout={()=>open("settings")}
+            print={()=>{open(null);window.setTimeout(()=>window.print(),100);}}/>}
           {panel === "help" && (
             <>
               <p>
