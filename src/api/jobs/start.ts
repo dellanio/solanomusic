@@ -1,6 +1,6 @@
 import { ApiError, type Scores } from "../scores";
-import { defaults, media, parseRequest, validateScope, type Format, type JobOptions, type Renderer } from "./contracts";
-import { artifactLimit, describe, jobLimit, JobStore, requestOf, type Job } from "./store";
+import { defaults, parseRequest, prepareFile, validateScope, type Rendered, type Format, type JobOptions, type Renderer } from "./contracts";
+import { artifactLimit, describe, fileInfo, jobLimit, JobStore, requestOf, type Job } from "./store";
 
 export type { ExportRequest, Format, JobOptions, Renderer } from "./contracts";
 
@@ -43,9 +43,11 @@ export class Jobs {
 
   async enqueue(uid: string, input: unknown) {
     const request = parseRequest(input);
-    if (!this.renderers[request.format]) throw new ApiError(422, "Formato indisponível neste serviço.");
+    const renderer = this.renderers[request.format];
+    if (!renderer) throw new ApiError(422, "Formato indisponível neste serviço.");
     const { project } = await this.scores.load(uid, request.scoreId, request.revisionId);
     validateScope(project, request);
+    renderer.validate?.(project, request);
     const job = await this.store.enqueue(uid, request, this.maxPending, this.ttl);
     this.schedule(uid);
     return describe(job);
@@ -67,9 +69,8 @@ export class Jobs {
 
   async download(uid: string, id: string) {
     const { job, bytes } = await this.store.download(uid, id);
-    const { format, revisionId } = requestOf(job);
-    const [type, extension] = media[format];
-    return new Download(bytes, type, "solano-r" + revisionId + "-" + id + "." + extension);
+    const { mime, name } = fileInfo(job);
+    return new Download(bytes, mime, name);
   }
 
   // A fila de dados é persistida. Aqui ficam apenas UIDs e sinais de interrupção locais.
@@ -116,7 +117,7 @@ export class Jobs {
     const stopped = new Promise<never>((_, reject) => {
       signal.addEventListener("abort", () => reject(new Error(invalidTime)), { once: true });
     });
-    let bytes: Uint8Array | undefined;
+    let file: ReturnType<typeof prepareFile> | undefined;
     let warnings: string[] = [];
     try {
       if (!renderer) throw new Error("Processador indisponível.");
@@ -127,18 +128,18 @@ export class Jobs {
         return renderer(project, request, signal);
       };
       const output = await Promise.race([work(), stopped]);
-      const result: { bytes: Uint8Array; warnings?: string[] } = output instanceof Uint8Array ? { bytes: output } : output;
+      const result: Rendered = output instanceof Uint8Array ? { bytes: output } : output;
       if (!(result.bytes instanceof Uint8Array) || !result.bytes.length || result.bytes.length > this.maxBytes) {
         warnings = ["Arquivo vazio ou acima do limite de entrega."];
       } else {
         warnings = (result.warnings ?? []).slice(0, 8).map(text => text.slice(0, 240));
-        bytes = Uint8Array.from(result.bytes);
+        file = prepareFile(request, job.jobId, result);
       }
     } catch {
       warnings = [signal.aborted ? invalidTime : "Não foi possível gerar esta entrega."];
     } finally {
       clearTimeout(timer);
     }
-    await this.store.finish(uid, job, warnings, bytes);
+    await this.store.finish(uid, job, warnings, file);
   }
 }

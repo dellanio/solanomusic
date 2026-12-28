@@ -7,6 +7,7 @@ import { createScore, demo } from "../../../src/web/music";
 import { readProject, type Project } from "../../../src/core/archive";
 import type { JobOptions } from "../../../src/api/jobs/start";
 import { createApi } from "../../../src/api/http";
+import { serverRenderers } from "../../../src/api/jobs/render";
 import { Scores, type Documents } from "../../../src/api/scores";
 import ensemble from "../../fixtures/ensemble.json";
 
@@ -320,11 +321,6 @@ test("um trecho MP3 mantém a revisão inteira para calcular o andamento de entr
   expect(received).toEqual({ count: 6, revisionId: 1, options });
 });
 
-const entries = import.meta.glob<{ serverRenderers: NonNullable<JobOptions["renderers"]> }>(
-  "../../../src/api/jobs/render*.ts", { eager: true },
-);
-const serverRenderers = entries["../../../src/api/jobs/render.ts"]?.serverRenderers ?? {};
-
 test("SM-51 processadores de projeto e MIDI preservam a revisão e o escopo", async () => {
   const { save, submit, call, waitFor } = await start(database(), { renderers: serverRenderers });
   await save(1);
@@ -408,7 +404,7 @@ test("SM-54 o MP3 exige aceite da síntese e entrega áudio com aviso de aproxim
 test("SM-54 permite interromper a codificação sem bloquear o laço HTTP", async () => {
   const p = demo();
   const controller = new AbortController();
-  const task = Promise.resolve(serverRenderers.mp3?.(p, {
+  const task = Promise.resolve(serverRenderers.mp3(p, {
     ...request, scoreId: p.score.id, format: "mp3", parts: [], options: { allowSubstitutes: true },
   }, controller.signal));
   const stopped = expect(task).rejects.toMatchObject({ name: "AbortError" });

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ApiError, userPath, type Documents, type Transaction } from "../scores";
-import { parseRequest, requestLimit, type ExportRequest } from "./contracts";
+import { media, parseRequest, requestLimit, type ExportRequest } from "./contracts";
 
 const chunkBytes = 768 * 1024;
 export const artifactLimit = 8 * 1024 * 1024;
@@ -18,6 +18,8 @@ const row = z.object({
   warnings: z.array(z.string().max(240)).max(8),
   chunks: z.number().int().nonnegative().max(maxChunks),
   digest: z.string().max(64),
+  filename: z.string().max(160).regex(/^[A-Za-z0-9 _-]+\.[a-z0-9]+$/).optional(),
+  bundle: z.boolean().optional(),
 }).strict();
 
 export type Job = z.infer<typeof row>;
@@ -30,12 +32,21 @@ export function requestOf(job: Job) {
   return parseRequest(JSON.parse(job.request));
 }
 
+export function fileInfo(job: Job) {
+  const { format, revisionId } = requestOf(job);
+  const [mime, extension] = media[format];
+  return {
+    mime: job.bundle ? "application/zip" : mime,
+    name: job.filename ?? "solano-r" + revisionId + "-" + job.jobId + "." + extension,
+  };
+}
+
 export function describe(job: Job) {
   const { scoreId, revisionId, format, parts } = requestOf(job);
   const { jobId, status, expiresAt, warnings } = job;
   return {
     jobId, scoreId, revisionId, format, parts, status, expiresAt, warnings, stage: stages[status],
-    ...(status === "ready" ? { download: "/jobs/" + jobId + "/download" } : {}),
+    ...(status === "ready" ? { download: "/jobs/" + jobId + "/download", ...fileInfo(job) } : {}),
   };
 }
 
@@ -51,6 +62,8 @@ function clear(tx: Transaction, uid: string, job: Job) {
   }
   job.chunks = 0;
   job.digest = "";
+  delete job.filename;
+  delete job.bundle;
 }
 
 function digest(bytes: Uint8Array) {
@@ -141,8 +154,10 @@ export class JobStore {
     });
   }
 
-  async finish(uid: string, work: Job, warnings: string[], bytes?: Uint8Array) {
-    const checksum = bytes ? digest(bytes) : "";
+  async finish(uid: string, work: Job, warnings: string[],
+    file?: { bytes: Uint8Array; filename: string; bundle: boolean },
+  ) {
+    const checksum = file ? digest(file.bytes) : "";
     await this.edit(uid, (jobs, tx, now) => {
       const job = jobs.find(item => item.jobId === work.jobId);
       // Uma conclusão tardia não substitui um cancelamento nem uma nova tentativa.
@@ -152,7 +167,10 @@ export class JobStore {
       job.attempt = "";
       job.deadline = 0;
       job.warnings = expired ? ["Tempo de processamento esgotado."] : warnings;
-      if (!bytes || expired) return;
+      if (!file || expired) return;
+      const { bytes } = file;
+      job.filename = file.filename;
+      job.bundle = file.bundle;
       job.chunks = Math.ceil(bytes.length / chunkBytes);
       job.digest = checksum;
       for (let i = 0; i < job.chunks; i++) {

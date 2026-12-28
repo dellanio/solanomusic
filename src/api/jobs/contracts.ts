@@ -24,10 +24,12 @@ export type ExportRequest = {
   };
 };
 
-type Output = Uint8Array | { bytes: Uint8Array; warnings?: string[] };
-export type Renderer = (
-  project: Project, request: ExportRequest, signal: AbortSignal,
-) => Output | Promise<Output>;
+export type Rendered = { bytes: Uint8Array; warnings?: string[]; name?: string; mime?: string };
+type Output = Uint8Array | Rendered;
+export interface Renderer {
+  (project: Project, request: ExportRequest, signal: AbortSignal): Output | Promise<Output>;
+  validate?(project: Project, request: ExportRequest): void;
+}
 
 export interface JobOptions {
   renderers?: Partial<Record<Format, Renderer>>;
@@ -46,6 +48,24 @@ export const media: Record<Format, [string, string]> = {
   pdf: ["application/pdf", "pdf"],
   mp3: ["audio/mpeg", "mp3"],
 };
+
+/** O nome sugerido nunca pode alterar o caminho, o cabeçalho ou o formato da resposta. */
+export function prepareFile(request: ExportRequest, jobId: string, file: Rendered) {
+  const { bytes, mime, name } = file;
+  const [type, ext] = media[request.format];
+  const mayBundle = ["musicxml", "mxl", "pdf"].includes(request.format);
+  const zip = bytes[0] === 80 && bytes[1] === 75 && bytes[2] === 3 && bytes[3] === 4;
+  const bundle = mayBundle && zip && (request.format !== "mxl" || mime === "application/zip");
+  if (mime && mime !== (bundle ? "application/zip" : type)) {
+    throw new Error("O tipo do resultado não corresponde ao pedido.");
+  }
+  const extension = bundle ? "zip" : ext;
+  const revision = "r" + request.revisionId;
+  const stem = name?.replace(/\.[^.]*$/, "").normalize("NFD").replace(/\p{M}/gu, "")
+    .replaceAll("♭", "b").replace(/[^A-Za-z0-9_-]+/g, " ").trim().slice(0, 110).trim();
+  const base = stem ? (stem.endsWith(revision) ? stem : stem + " " + revision) : "solano-" + revision + "-" + jobId;
+  return { bytes: Uint8Array.from(bytes), filename: base + "." + extension, bundle };
+}
 
 const strip = z.object({
   solo: z.boolean().optional(),

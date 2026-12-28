@@ -7,3 +7,8 @@
 !src/api/**/*.ts
 !src/core/
 !src/core/**/*.ts
+!src/layout/
+!src/layout/**/*.ts
+!src/workers/
+!src/workers/*/
+!src/workers/**/*.ts
