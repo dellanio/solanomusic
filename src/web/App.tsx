@@ -213,6 +213,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
     return { p, pos: cursorAt(p) };
   });
   const { p, pos } = state;
+  // A leitura da vista muda a prova de impressão, sem criar outra revisão na conta.
+  const [readView,setReadView] = useState<Project["layouts"]["view"]|null>(null);
+  const display = useMemo<Project>(() => !readView || readView===p.layouts.view ? p :
+    { ...p, layouts:{...p.layouts,view:readView} }, [p,readView]);
   const past = useRef<Snapshot[]>([]),
     future = useRef<Snapshot[]>([]);
   const [panel, setPanel] = useState<Panel | null>(account || interrupted ? "library" : null);
@@ -244,13 +248,13 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const ms = staff.measures;
   const inst = instrumentFor(p,staff.id);
   const partId = single ? part.id : undefined;
-  const offset = p.layouts.view === "written" ? inst.writtenOffset : 0;
+  const offset = display.layouts.view === "written" ? inst.writtenOffset : 0;
   const point = locate(p, pos.voiceId, pos.start);
   const voice = point.m.voices.indexOf(point.v);
   const columns = mobile ? width < 540 ? 2 : 3 : second && width < 1130 ? 2 : 4;
-  const printPages = useMemo(()=>pagePlan(p,4,partId),[p,partId]);
-  const pages = useMemo(()=>printing || columns===4 ? printPages : pagePlan(p,columns,partId,true),
-    [p,columns,printing,partId,printPages]);
+  const printPages = useMemo(()=>pagePlan(display,4,partId),[display,partId]);
+  const pages = useMemo(()=>printing || columns===4 ? printPages : pagePlan(display,columns,partId,true),
+    [display,columns,printing,partId,printPages]);
   const preceding = ms.slice(0,ms.indexOf(point.m)+1).reverse();
   const attributes = {
     key:keyFor(preceding.find(m=>m.key)?.key ?? "C",offset),
@@ -340,6 +344,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     future.current = [];
     clipboard.current = null;
     setSingle(false);
+    setReadView(null);
     setRehearsal(defaultRehearsal);
     setInput(defaults);
     setState({ p: project, pos: cursorAt(project) });
@@ -808,19 +813,15 @@ export function App({ account, interrupted }: { account: Account | null; interru
                 {i+1}. {instrumentFor(p,item.id).name}
               </option>)}
             </select>}
-            <button type="button" aria-pressed={p.layouts.view==="concert"}
-              onClick={()=>{
-                const next:Project={...p,layouts:{...p.layouts,view:p.layouts.view==="concert"?"written":"concert"}};
-                setState({p:next,pos});
-                persist(next);
-              }}>
-              {p.layouts.view==="concert" ? "Som real" : "Escrita"}
+            <button type="button" aria-pressed={display.layouts.view==="concert"}
+              onClick={()=>setReadView(display.layouts.view==="concert"?"written":"concert")}>
+              {display.layouts.view==="concert" ? "Som real" : "Escrita"}
             </button>
             {inst.strings && <button onClick={()=>open("tuning")}>Afinação e TAB</button>}
             {inst.kit && <button onClick={()=>open("hit")}>Mapa de percussão</button>}
             <button type="button" aria-label="Editar formação" onClick={()=>open("instruments")}><Plus size={16}/><span className="mode-text">Instrumento</span></button>
           </div>}
-          <ScoreSheet project={p} pages={pages} partId={partId} active={staff}
+          <ScoreSheet project={display} pages={pages} partId={partId} active={staff}
             printing={printing} voice={voice} onPick={pick} onStaff={chooseStaff}
             selected={printing ? [] : sounding ? [sounding] : pos.ids}
             cursor={printing ? null : player.cursor ?? pos}
@@ -1069,7 +1070,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             </>
           )}
           {panel === "export" && <ExportPanel
-            p={p} partId={partId} account={account} delivery={delivery} mix={rehearsal.mix}
+            p={display} nativeProject={p} partId={partId} account={account} delivery={delivery} mix={rehearsal.mix}
             confirmed={account?.sync.confirmedRevision(p.score.id)}
             close={()=>open(null)} drive={()=>shelf("Drive")} layout={()=>open("settings")}
             print={()=>{open(null);window.setTimeout(()=>window.print(),100);}}/>}
