@@ -1,4 +1,11 @@
+import type { Instrument } from "./instruments/profile";
+
 type Profile = { writtenOffset: number };
+
+/** O formato inicial identificava a bateria só pelo ID do instrumento. */
+export function unpitched(instrument: Pick<Instrument, "id" | "version" | "percussion">) {
+  return instrument.percussion ?? (instrument.id === "kit" && instrument.version === undefined);
+}
 export type View = "written" | "concert";
 
 const names = ["Dó", "Dó♯", "Ré", "Ré♯", "Mi", "Fá", "Fá♯", "Sol", "Sol♯", "Lá", "Lá♯", "Si"] as const;

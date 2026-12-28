@@ -1,5 +1,6 @@
 import { parseProject, type Project } from "../archive";
 import { partFor, staffs, type Measure, type Staff, type Voice } from "../model";
+import { unpitched } from "../pitch";
 import { invalidTies } from "../ties";
 import { compare, subtract, type Fraction } from "../time";
 import {
@@ -109,7 +110,7 @@ export function previewRegion(p: Project, area: RegionSelection, action: RegionA
     const input = all[first + row]!;
     const output = all[dest + row]!;
     const from = profile(p, input), to = profile(p, output);
-    const delta = copy?.pitch === "written" && !from.percussion ? from.writtenOffset - to.writtenOffset : 0;
+    const delta = copy?.pitch === "written" && !unpitched(from) ? from.writtenOffset - to.writtenOffset : 0;
     const bars = output.measures.slice();
     changed.set(output, bars);
     for (let v = 0; v < voices; v++) {
@@ -165,7 +166,6 @@ export function previewRegion(p: Project, area: RegionSelection, action: RegionA
       let items: Entry[];
       if (copy) {
         overwritten(destWindow, stats);
-        guardJumps(source.entries);
         items = duplicate(source.entries, from, to, wanted, delta, stats);
         overlay(destWindow.entries, items, layers.filter(k => !wanted.has(k)), stats);
       } else {

@@ -3,7 +3,7 @@ import { type ChordSpelling, transposeChord, transposeHarmony } from "./harmony"
 import { checkRange, type Instrument } from "./instruments/profile";
 import { chordTabs } from "./instruments/tab";
 import type { MusicEvent, Part, Staff } from "./model";
-import { toWritten } from "./pitch";
+import { toWritten, unpitched } from "./pitch";
 
 export type Direction = "up" | "down" | "nearest";
 type Scope = {
@@ -107,8 +107,7 @@ function tracks(p: Project, partId?: string) {
   for (const part of parts) {
     const instrument = profiles.get(part.instrumentId);
     if (!instrument) throw new Error("Perfil da parte indisponível.");
-    // Na primeira versão, a bateria era identificada somente pelo ID.
-    if (instrument.percussion ?? (instrument.id === "kit" && instrument.version === undefined)) continue;
+    if (unpitched(instrument)) continue;
     pitched.push({ part, instrument });
   }
   if (!pitched.length) throw new Error("A seleção só contém percussão sem altura definida.");

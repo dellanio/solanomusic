@@ -1,6 +1,8 @@
 import { transposeHarmony } from "../harmony";
 import { checkRange, type Instrument } from "../instruments/profile";
 import { chordTabs } from "../instruments/tab";
+import { isMeasureSign } from "../measure-signs";
+import { unpitched } from "../pitch";
 import type { MusicEvent } from "../model";
 import { isLink, newId, type Entry } from "./interval";
 import type { Layer, RegionPreview } from "./region";
@@ -13,8 +15,8 @@ export type Changes = {
 
 const dynamics = new Set(["pppp", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "ffff", "sfz", "fp",
   "cresc", "dim", "crescendo", "diminuendo"]);
-const structural = new Set(["segno", "coda", "fine", "dc", "ds", "toCoda", "volta1", "volta2"]);
-const layerOf = (m: string): Layer => isLink(m) || m === "appoggiatura" || m === "acciaccatura"
+const layerOf = (m: string): Layer => isLink(m) || m.startsWith("program:") ||
+  m === "appoggiatura" || m === "acciaccatura"
   ? "notes" : dynamics.has(m) ? "dynamics" : "articulations";
 const fields = {
   text: ["text", "lyric", "lyrics"],
@@ -22,10 +24,10 @@ const fields = {
 } as const;
 const hasData = (e: MusicEvent, layer: Layer) =>
   (layer === "text" || layer === "chords") ? fields[layer].some(k => Object.hasOwn(e, k)) :
-  e.marks?.some(m => !structural.has(m) && layerOf(m) === layer);
+  e.marks?.some(m => !isMeasureSign(m) && layerOf(m) === layer);
 
 export function guardJumps(entries: Entry[]) {
-  if (entries.some(item => item.event.marks?.some(m => structural.has(m)))) {
+  if (entries.some(item => item.event.marks?.some(m => isMeasureSign(m)))) {
     throw new Error("A região contém um sinal de salto. Preserve a marca antes de substituir ou mover o trecho.");
   }
 }
@@ -34,7 +36,7 @@ function strip(event: MusicEvent, wanted: Set<Layer>) {
   for (const layer of ["text", "chords"] as const) {
     if (!wanted.has(layer)) for (const key of fields[layer]) Reflect.deleteProperty(event, key);
   }
-  const keep = event.marks?.filter(m => !structural.has(m) && wanted.has(layerOf(m)));
+  const keep = event.marks?.filter(m => !isMeasureSign(m) && wanted.has(layerOf(m)));
   if (keep?.length) event.marks = keep;
   else delete event.marks;
 }
@@ -69,8 +71,8 @@ export function overlay(source: Entry[], dest: Entry[], wanted: Layer[], stats: 
           if (event.chordReview) stats.warnings.add("Confira a cifra e a digitação após a mudança de altura.");
         }
       } else {
-        const marks = (event.marks ?? []).filter(m => structural.has(m) || layerOf(m) !== layer);
-        event.marks = [...marks, ...item.event.marks!.filter(m => !structural.has(m) && layerOf(m) === layer)];
+        const marks = (event.marks ?? []).filter(m => isMeasureSign(m) || layerOf(m) !== layer);
+        event.marks = [...marks, ...item.event.marks!.filter(m => !isMeasureSign(m) && layerOf(m) === layer)];
       }
     }
     match.event = event;
@@ -80,10 +82,10 @@ export function overlay(source: Entry[], dest: Entry[], wanted: Layer[], stats: 
 
 function pitches(e: Extract<MusicEvent, { kind: "note" }>, from: Instrument, to: Instrument,
   delta: number, stats: Changes) {
-  if (!!from.percussion !== !!to.percussion) {
+  if (unpitched(from) !== unpitched(to)) {
     throw new Error("A cópia entre percussão e uma pauta com altura exige escolher o golpe de destino.");
   }
-  if (to.percussion) {
+  if (unpitched(to)) {
     const head = e.head ?? "normal";
     const matches = to.kit?.filter(hit => hit.midi === e.midi && hit.head === head) ?? [];
     const match = matches.find(hit => hit.id === e.hit) ?? (matches.length === 1 ? matches[0] : undefined);
@@ -135,6 +137,8 @@ export function duplicate(
     if (event.tuplet && oldGroup !== event.tuplet) group = newId();
     oldGroup = event.tuplet;
     if (event.tuplet) event.tuplet = group;
+    if (event.marks?.some(isMeasureSign))
+      stats.warnings.add("Os sinais de salto, casas e repetições permanecem apenas na origem.");
     strip(event, wanted);
     if (event.kind === "note") pitches(event, from, to, delta, stats);
     result.push({ event, offset: item.offset, languages: wanted.has("text") ? item.languages : undefined });
