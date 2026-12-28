@@ -87,3 +87,17 @@ test("SM-46 · sem andamento sonoro definido, considerar a posição do metrôno
   expect(project.score.parts[0]!.measures[0]).toMatchObject({ bpm: 60, tempoUnit: [1, 2] });
   expect(report.warnings.join(" ")).toMatch(/metrônomo escrito/i);
 });
+
+test.each([["segno", "1"], ["coda", "2"]])(
+  "SM-46 · um único alvo %s com desenho deslocado não cria um segundo destino para o salto", (sign, token) => {
+    const direction = "<direction><direction-type><" + sign + "/></direction-type>" + visual +
+      "<sound " + sign + '="' + token + '"/></direction>';
+    const { project, report } = readXml(score(measure(attributes + direction + note + note)));
+    const events = project.score.parts[0]!.measures[0]!.voices[0]!.events;
+    expect(events[0]!.marks).toContain(sign);
+    expect(events[1]!.marks ?? []).not.toContain(sign);
+    expect(report.warnings.join(" ")).toMatch(/c\. 1.*escrita e som.*posições diferentes/i);
+    const xml = strFromU8(writeXml(project).bytes);
+    expect(xml.split("<" + sign + "/>")).toHaveLength(2);
+  },
+);
