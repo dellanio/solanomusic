@@ -35,9 +35,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **CONCLUÍDA** · Dependências 02
 
 - **Aceite** — Em 4/4 vazio, inserir 1/4 no início 1/2 da voz 2. Pausas 1/2 e 1/4 cercam a nota. A voz 1 permanece intacta. M01 e M03.
-- **Testes** — npm run check e tests/core
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-1.md) · [CI 52237802997](https://github.com/dellanio/solanomusic/actions/runs/52237802997) · commit [d93ea4a2](https://github.com/dellanio/solanomusic/commit/d93ea4a2dd9d025a9faafdea7a91f5afbd0ae03b) · [PR #1](https://github.com/dellanio/solanomusic/pull/1)
+- **Testes** — npm run check e tests/core e M01 no Chromium com conferência do arquivo
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência. M01 passou na bateria de 11 percursos e 6 provas de arquivo.
+- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
 - **Pendências** — Nenhuma no contrato isolado. Conferir os fluxos completos na revisão integrada.
 - **Próxima ação** — Manter no conjunto de regressões em cada revisão.
 
@@ -101,9 +101,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 07 08
 
 - **Aceite** — Clicar no tempo 3 a 100% e 200%, antes e depois de repaginar. As quatro tentativas retornam o mesmo compasso, voz e instante 1/2.
-- **Testes** — tests/web/range.browser, editor.browser, reading.browser e tests/layout/probe
-- **Resultado** — Seleção de cabeça na segunda voz, instante musical após redistribuição, intervalo por Shift, Ctrl ou dois toques em 360 px. A leitura em texto retorna ao evento escolhido.
-- **Evidências, commit e PR** — [Registro](aula.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [2adbd9b0](https://github.com/dellanio/solanomusic/commit/2adbd9b0d3d2d9f4aad9c3d000c8b43c47fb8700) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — tests/web/range.browser, editor.browser, reading.browser e tests/layout/probe e M03 no Chromium com conferência do arquivo
+- **Resultado** — Seleção de cabeça na segunda voz, instante musical após redistribuição, intervalo por Shift, Ctrl ou dois toques em 360 px. A leitura em texto retorna ao evento escolhido. M03 passou na bateria de 11 percursos e 6 provas de arquivo.
+- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
 - **Pendências** — Toque emulado e teclado virtual do sistema de testes.
 - **Próxima ação** — Repetir pontaria e navegação em aparelhos físicos.
 
@@ -167,9 +167,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **IMPLEMENTADA** · Dependências 03 04
 
 - **Aceite** — Adicionar 1/16 a uma obra já preenchida. O primeiro compasso parcial aceita só 1/16. Seguintes e fórmula 4/4 intactos. M02.
-- **Testes** — npm run check e test:web
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
+- **Testes** — npm run check e test:web e M02 no Chromium com conferência do arquivo
+- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência. M02 passou na bateria de 11 percursos e 6 provas de arquivo.
+- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
 - **Pendências** — Repetir no conjunto integrado.
 - **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
 
@@ -178,9 +178,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 03 04
 
 - **Aceite** — Ligar duas notas de mesma altura de dois modos. Prolongamento gera um ataque, expressão gera dois. Remover âncora sinaliza vínculo inválido. M04.
-- **Testes** — tests/core/ties, overbar e tests/web/overbar.browser
-- **Resultado** — Prolongamento e expressão distintos. Divisão de mínima no quarto tempo, cancelamento, confirmação, oitava voz e proteção de conflitos.
-- **Evidências, commit e PR** — [Registro](escrita.md) · [CI 52246526490](https://github.com/dellanio/solanomusic/actions/runs/52246526490) · commit [55222ed9](https://github.com/dellanio/solanomusic/commit/55222ed9ba117ce5e02126e962c66fc6b50f47d5) · [PR #6](https://github.com/dellanio/solanomusic/pull/6)
+- **Testes** — tests/core/ties, overbar e tests/web/overbar.browser e M04 no Chromium com conferência do arquivo
+- **Resultado** — Prolongamento e expressão distintos. Divisão de mínima no quarto tempo, cancelamento, confirmação, oitava voz e proteção de conflitos. M04 passou na bateria de 11 percursos e 6 provas de arquivo.
+- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
 - **Pendências** — Confirmar toque e legibilidade em aparelhos físicos.
 - **Próxima ação** — Repetir com teclado, toque e leitor de tela no piloto.
 
@@ -189,9 +189,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 03 04
 
 - **Aceite** — Copiar o segundo tempo numa voz diferente e repetir com grupo incompleto. Tercina inteira mantém 3 para 2 e duração total. Grupo cortado pede decisão. M05.
-- **Testes** — tests/core/selection-region, polyphony e polyphony-expression, tests/web/region.browser e polyphony.browser
-- **Resultado** — Prévia de região, recusa de grupo incompleto, preservação de ataques e efeitos entre compassos. A fusão recusa perda de sinais, letra ou digitação.
-- **Evidências, commit e PR** — [Registro](polifonia.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [d7430d11](https://github.com/dellanio/solanomusic/commit/d7430d11e3eae57e8bd8f83f77a6ed9b3a26ebd4) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — tests/core/selection-region, polyphony e polyphony-expression, tests/web/region.browser e polyphony.browser e M05 no Chromium com conferência do arquivo
+- **Resultado** — Prévia de região, recusa de grupo incompleto, preservação de ataques e efeitos entre compassos. A fusão recusa perda de sinais, letra ou digitação. M05 passou na bateria de 11 percursos e 6 provas de arquivo.
+- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
 - **Pendências** — Revisão de legibilidade e escuta por músico ainda não realizada.
 - **Próxima ação** — Comparar a distribuição de hastes e a expressão antes e depois da fusão.
 
@@ -200,9 +200,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 09 16
 
 - **Aceite** — Colar duas estrofes com hífen, melisma e pausas. Sílabas pulam pausas e permanecem no evento correspondente ao repaginar. M11.
-- **Testes** — tests/core/lyrics, lyrics-paste, tests/workers/xml/lyric-diagnostics e leitura MEI
-- **Resultado** — Mantém posição das estrofes e os idiomas indicados. A prova externa confere elisão, melisma e sílabas. Extensões sem apoio geram aviso com número de estrofe.
-- **Evidências, commit e PR** — [Registro](musicxml.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [8f1e79cb](https://github.com/dellanio/solanomusic/commit/8f1e79cb81aab2b834f152a8561a59958f4c6d22) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — tests/core/lyrics, lyrics-paste, tests/workers/xml/lyric-diagnostics e leitura MEI e M11 no Chromium com conferência do arquivo
+- **Resultado** — Mantém posição das estrofes e os idiomas indicados. A prova externa confere elisão, melisma e sílabas. Extensões sem apoio geram aviso com número de estrofe. M11 passou na bateria de 11 percursos e 6 provas de arquivo.
+- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
 - **Pendências** — Mudança de idioma na mesma estrofe dentro do compasso exige revisão. Concluir prova de tinta da letra repaginada.
 - **Próxima ação** — Repetir M11 e conferir colisões em coro denso.
 
@@ -409,9 +409,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 36
 
 - **Aceite** — Trocar afinação mantendo ora a casa, ora a altura. Preservar a opção pedida, indicar posições impossíveis e emitir um só ataque. M07.
-- **Testes** — tests/core/instruments/tab, tests/web/courses, tab.browser, courses.browser e Verovio
-- **Resultado** — Pares de cordas, posições impossíveis, manutenção de som ou casa e uma emissão MIDI por ataque. Reabertura nativa verificada.
-- **Evidências, commit e PR** — [Registro](ordens.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [8ed08aec](https://github.com/dellanio/solanomusic/commit/8ed08aec9244e0cf83bf648df001cf3bb9b9b110) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — tests/core/instruments/tab, tests/web/courses, tab.browser, courses.browser e Verovio e M07 no Chromium com conferência do arquivo
+- **Resultado** — Pares de cordas, posições impossíveis, manutenção de som ou casa e uma emissão MIDI por ataque. Reabertura nativa verificada. M07 passou na bateria de 11 percursos e 6 provas de arquivo.
+- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
 - **Pendências** — O Verovio 6.5.0 pode ignorar o capotraste ou aplicar novamente a transposição de uma TAB. Há aviso localizado.
 - **Próxima ação** — Repetir com violonista e outros leitores antes de certificar o intercâmbio.
 
@@ -420,9 +420,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 36
 
 - **Aceite** — Tocar dois golpes na mesma linha com cabeças diferentes. Os dois sons são distintos. Pré-escuta não grava e o mapa é recuperado ao reabrir. M09.
-- **Testes** — tests/core/instruments/kit, percussion, tests/web/percussion.browser e ensemble.browser
-- **Resultado** — Mapas por instrumento, pré-escuta e edição de golpes sem alterar partes vizinhas. Cadastro de uma a cinco linhas e leitura de perfis anteriores.
-- **Evidências, commit e PR** — [Registro](percussao.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [92af7687](https://github.com/dellanio/solanomusic/commit/92af7687acb4658af9099d5464579a03f68cc954) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — tests/core/instruments/kit, percussion, tests/web/percussion.browser e ensemble.browser e M09 no Chromium com conferência do arquivo
+- **Resultado** — Mapas por instrumento, pré-escuta e edição de golpes sem alterar partes vizinhas. Cadastro de uma a cinco linhas e leitura de perfis anteriores. M09 passou na bateria de 11 percursos e 6 provas de arquivo.
+- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
 - **Pendências** — A técnica sonora usa aproximações. Revisão de kits físicos pendente.
 - **Próxima ação** — Conferir com percussionista e controlador General MIDI.
 
@@ -442,9 +442,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 16 17
 
 - **Aceite** — Testar duas casas, Coda válida e Coda ausente. Sequência igual à referência. Destino ausente interrompe com localização e impede laço infinito. M10.
-- **Testes** — tests/core/play/route-tempo, exercises, exercise-order, tests/web/route-tempo.browser
-- **Resultado** — Casas extensas, destinos de salto, Coda ausente, pulsação pontuada, variação gradual e reinício por exercício. MIDI, áudio e reprodução seguem a ordem comum.
-- **Evidências, commit e PR** — [Registro](aula.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [f9662dc7](https://github.com/dellanio/solanomusic/commit/f9662dc7580f85032c8f295398ac694781bb80e6) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — tests/core/play/route-tempo, exercises, exercise-order, tests/web/route-tempo.browser e M10 no Chromium com conferência do arquivo
+- **Resultado** — Casas extensas, destinos de salto, Coda ausente, pulsação pontuada, variação gradual e reinício por exercício. MIDI, áudio e reprodução seguem a ordem comum. M10 passou na bateria de 11 percursos e 6 provas de arquivo.
+- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
 - **Pendências** — Outro leitor pode tocar uma rampa como degrau. Ver relatório de MusicXML.
 - **Próxima ação** — Comparar fraseado em ensaio e estações de áudio.
 
@@ -552,9 +552,9 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 06 07 36
 
 - **Aceite** — Editar nota na parte e depois mover uma quebra de página. A nota muda na grade. A quebra fica só na parte. Restaurar layout preserva a correção. M06.
-- **Testes** — tests/layout/part, tests/web/cross-staff.browser, ensemble.browser e tools/qa/pdf.py
-- **Resultado** — Edição compartilhada com a grade, quebras próprias, restauração de layout e cabeça de nota do piano selecionável na mão de destino sem duplicar o som.
-- **Evidências, commit e PR** — [Registro](pauta-cruzada.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [bc6a1c2a](https://github.com/dellanio/solanomusic/commit/bc6a1c2aaa7adea33071bbb54cd21f9725275a27) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — tests/layout/part, tests/web/cross-staff.browser, ensemble.browser e tools/qa/pdf.py e M06 no Chromium com conferência do arquivo
+- **Resultado** — Edição compartilhada com a grade, quebras próprias, restauração de layout e cabeça de nota do piano selecionável na mão de destino sem duplicar o som. M06 passou na bateria de 11 percursos e 6 provas de arquivo.
+- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
 - **Pendências** — Faltam conferência editorial densa e impressão de mesa.
 - **Próxima ação** — Repetir M06 e I06 com ajustes de página independentes.
 
