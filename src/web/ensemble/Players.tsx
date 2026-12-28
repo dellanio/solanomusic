@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ArrowDown, ArrowUp, Keyboard, Volume2 } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Keyboard, Volume2 } from "lucide-react";
 import type { Project } from "../../core/archive";
 import { searchProfiles, soundFallback, validateProfile, type Instrument } from "../../core/instruments/profile";
 import { setHit, hitById, previewHit } from "../../core/instruments/kit";
@@ -7,60 +7,99 @@ import { chordTabs, positions } from "../../core/instruments/tab";
 import { addPart, instrumentFor, locate, uid } from "../music";
 import { put, type Position, type Input } from "../edit";
 import { displayPitch } from "../../core/pitch";
-import { replaceInstrument, tunePart } from "./formation";
+import { replaceInstrument, tunePart, type KeepPitch } from "./formation";
+import { PartOrder } from "./PartOrder";
+import { ChangePreview } from "./ChangePreview";
+import { loadProfiles, ProfileShelf } from "./ProfileShelf";
+import { profileStoreKey, readPersonalProfiles } from "./personalProfiles";
+import type { Owner } from "../library/newScore";
 import "./controls.css";
 
 type Context = { p: Project; id: string };
 type Props = Context & {
+  owner?:Owner;
   onMove:(delta:number)=>void;
   onSelect:(partId:string)=>void;
-  onOpen:(panel:"midi"|"tuning"|"hit")=>void;
+  onOpen:(panel:"midi"|"tuning"|"hit"|"assignments")=>void;
 };
 
-export function Players({p,id,onOpen,onMove,onSelect}: Props) {
+const folded=(value:string)=>value.normalize("NFD").replace(/\p{M}/gu,"").toLocaleLowerCase("pt-BR").trim();
+function choices(p:Project,query:string,profiles:Instrument[]) {
+  const key=folded(query);
+  const matches=(item:Instrument)=>[item.name,item.abbr,item.family,item.variant,item.region,...item.aliases??[]]
+    .some(value=>value && folded(value).includes(key));
+  const embedded=new Map(p.instruments.map(item=>[item.id,item]));
+  const options=searchProfiles(query).map(item=>({key:item.id,item:embedded.get(item.id)??item,personal:false}));
+  for (const item of p.instruments) {
+    if (!options.some(option=>option.key===item.id) && matches(item))
+      options.unshift({key:item.id,item,personal:false});
+  }
+  for (const item of profiles) if (matches(item)) options.push({key:"personal:"+item.id,item,personal:true});
+  return options;
+}
+
+export function Players(props: Props) {
+  return <PlayerEditor key={profileStoreKey(props.owner)??"shared"} {...props}/>;
+}
+
+function PlayerEditor({p,id,onOpen,onMove,onSelect,owner}: Props) {
+  const [profiles,setProfiles]=useState(()=>loadProfiles(owner));
+  const [keep,setKeep]=useState<KeepPitch>("concert");
+  const fields=useRef<HTMLDivElement>(null);
+  const [draft,setDraft]=useState<Instrument>();
   const [query,setQuery]=useState("");
   const [action,setAction]=useState("replace");
   const current=instrumentFor(p,id);
   const [choice,setChoice]=useState(current.id);
-  const options=searchProfiles(query);
-  if (!query && !options.some(i=>i.id===current.id)) options.unshift(current);
-  const chosen=options.find(i=>i.id===choice) ?? (choice==="custom" ? null : options[0]);
-  const index=p.score.parts.findIndex(part=>part.id===id);
+  const options=useMemo(()=>choices(p,query,profiles.items),[p,query,profiles]);
+  const option=options.find(candidate=>candidate.key===choice) ?? (choice==="custom" ? undefined : options[0]);
+  const chosen=option?.item;
+  function readCustom() {
+    const form=fields.current?.closest("form");
+    if (!form) return;
+    try { setDraft(custom(new FormData(form))); }
+    catch { setDraft(undefined); }
+  }
+  useLayoutEffect(()=>{ if (!chosen) readCustom(); },[chosen,query]);
+  const destination=chosen??draft;
   return <>
     <div className="ensemble-actions">
       <button type="button" className="outline" onClick={()=>onOpen("midi")}><Keyboard size={18}/> Entrada MIDI</button>
+      <button type="button" className="outline" onClick={()=>onOpen("assignments")}>Músicos e trocas</button>
       {current.strings && <button type="button" className="outline" onClick={()=>onOpen("tuning")}>Afinação e TAB</button>}
       {current.kit && <button type="button" className="outline" onClick={()=>onOpen("hit")}>Mapa de percussão</button>}
     </div>
-    {p.score.parts.length>1 && <div className="ordered-players">
-      <label>Parte ativa
-        <select value={id} onChange={e=>onSelect(e.target.value)}>
-          {p.score.parts.map((part,i)=><option value={part.id} key={part.id}>{i+1}. {instrumentFor(p,part.id).name}</option>)}
-        </select>
-      </label>
-      <button type="button" disabled={!index} aria-label="Subir parte" onClick={()=>onMove(-1)}><ArrowUp size={18}/></button>
-      <button type="button" disabled={index===p.score.parts.length-1} aria-label="Descer parte" onClick={()=>onMove(1)}><ArrowDown size={18}/></button>
-    </div>}
+    {p.score.parts.length>1 && <PartOrder p={p} id={id} onMove={onMove} onSelect={onSelect}/>}
+    <ProfileShelf owner={owner} current={current} profiles={profiles} update={next=>{
+      setProfiles(next);setChoice(current.id);setQuery("");setKeep("concert");
+    }}/>
     <label>Formação
-      <select name="action" value={action} onChange={e=>setAction(e.target.value)}>
+      <select name="action" value={action} onChange={e=>{setAction(e.target.value);setKeep("concert");}}>
         <option value="replace">Editar instrumento ativo</option>
         <option value="add">Adicionar instrumento à grade</option>
       </select>
     </label>
     <label>Buscar instrumento
       <input name="instrumentQuery" type="search" autoComplete="off" value={query}
-        onChange={e=>{setQuery(e.target.value); setChoice(searchProfiles(e.target.value)[0]?.id ?? "custom");}}
+        onChange={e=>{
+          setQuery(e.target.value);setKeep("concert");
+          setChoice(choices(p,e.target.value,profiles.items)[0]?.key??"custom");
+        }}
         placeholder="Ex. sax alto ou violão"/>
     </label>
     <label>Instrumento
-      <select name="instrument" value={chosen?.id ?? "custom"} onChange={e=>setChoice(e.target.value)}>
-        {options.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}
+      <select name="instrument" value={option?.key??"custom"} onChange={e=>{
+        setChoice(e.target.value);setKeep("concert");
+      }}>
+        {options.map(({key,item,personal})=><option key={key} value={key}>
+          {item.name}{personal ? " · pessoal" : ""}
+        </option>)}
         <option value="custom">Criar instrumento…</option>
       </select>
     </label>
     {chosen ? <p className="helper">{chosen.family && chosen.family+" · "}{soundFallback(chosen)}
       {chosen.low !== undefined && chosen.high !== undefined && <> · Extensão {displayPitch(chosen.low,chosen,"concert")} a {displayPitch(chosen.high,chosen,"concert")}</>}</p> :
-      <div className="form-grid">
+      <div className="form-grid" ref={fields} onChange={readCustom}>
         <label className="wide">Nome<input name="custom" maxLength={80} required defaultValue={query}/></label>
         <label>Abreviação<input name="abbr" maxLength={20}/></label>
         <label>Família<input name="family" maxLength={60}/></label>
@@ -80,11 +119,14 @@ export function Players({p,id,onOpen,onMove,onSelect}: Props) {
         <label className="wide">Casas para TAB<input name="frets" type="number" min={1} max={48} defaultValue={22}/></label>
       </div>}
     {action==="replace" && chosen?.id!==current.id && <label>Ao trocar
-      <select name="keep">
+      <select name="keep" value={keep} onChange={e=>setKeep(e.target.value==="written"?"written":"concert")}>
         <option value="concert">Manter a altura real</option>
         <option value="written">Manter a escrita e alterar o som</option>
       </select>
     </label>}
+    {action==="replace" && destination && destination.id!==current.id &&
+      <ChangePreview key={JSON.stringify([p.score.revision,id,destination.id,keep])}
+        p={p} id={id} current={current} next={destination} keep={keep}/>}
     <label>Altura na pauta
       <select name="view" defaultValue={p.layouts.view}>
         <option value="written">Escrita</option><option value="concert">Som real</option>
@@ -109,13 +151,19 @@ function custom(data: FormData) {
   });
 }
 
-export function updatePlayers(p: Project,id:string,data:FormData) {
+export function updatePlayers(p: Project,id:string,data:FormData,owner?:Owner) {
+  if (data.has("pendingPartMove")) throw new Error("Aplique ou cancele a nova ordem antes de continuar.");
   const key=String(data.get("instrument"));
-  const item = key==="custom" ? custom(data) : p.instruments.find(i=>i.id===key) ??
-    searchProfiles("").find(i=>i.id===key);
+  const personal=key.startsWith("personal:");
+  const item=key==="custom" ? custom(data) : personal ?
+    readPersonalProfiles(owner).find(i=>"personal:"+i.id===key) :
+    p.instruments.find(i=>i.id===key) ?? searchProfiles("").find(i=>i.id===key);
   if (!item) throw new Error("Escolha um instrumento disponível.");
+  const embedded=p.instruments.find(i=>i.id===item.id);
+  if (personal && embedded && JSON.stringify(validateProfile(embedded))!==JSON.stringify(item))
+    throw new Error("Este perfil tem uma versão diferente na obra. Salve uma nova cópia pessoal.");
   const part = data.get("action")==="add" ? addPart(p,item) :
-    replaceInstrument(p,id,item,data.get("keep")==="written"?"written":"concert");
+    replaceInstrument(p,id,item,data.get("keep")==="written"?"written":"concert",data.get("confirmChange")==="on");
   p.layouts.view = data.get("view")==="concert" ? "concert" : "written";
   return part;
 }

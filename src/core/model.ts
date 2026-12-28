@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { tempoUnits } from "./play/tempo";
+import { playerSchema, playerSpanSchema, validatePlayers } from "./instruments/player-data";
 import { validateCrossStaff } from "./instruments/cross-staff";
 import { chordFields } from "./chord-data";
 import { compare, fraction, sum, type Fraction } from "./time";
@@ -54,6 +55,7 @@ const voice = z.object({
   lyricLanguages: z.array(z.string().max(35).regex(/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/).nullable()).max(16).optional(),
 }).strict();
 const measure = z.object({
+  players: z.array(playerSpanSchema).min(1).max(64).optional(),
   pickup: duration.optional(),
   startNumber: natural.max(999999).optional(),
   bpm: positive.min(20).max(320).optional(),
@@ -72,6 +74,7 @@ const part = z.object({
   id: identifier, instrumentId: identifier, measures: z.array(measure).min(1),
 }).strict();
 const scoreSchema = z.object({
+  players: z.array(playerSchema).min(1).max(256).optional(),
   id: identifier, title: z.string().max(1024), revision: natural,
   parts: z.array(part).min(1),
 }).strict();
@@ -114,6 +117,7 @@ export function collectIds(score: Score) {
   const explicitGroups = new Set<string>();
   natural.parse(score.revision);
   unique(score.id);
+  for (const player of score.players ?? []) unique(player.id);
   for (const staff of staffs(score)) {
     unique(staff.id);
     for (const measure of staff.measures) {
@@ -181,6 +185,7 @@ export function validateGrid(score: Score) {
         throw new Error("Tempos incompatíveis na grade no compasso " + (index + 1) + ".");
     }
   }
+  validatePlayers(score);
 }
 
 export function validateScore(score: Score) {

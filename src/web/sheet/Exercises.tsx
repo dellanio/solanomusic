@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Copy, Download, GripVertical, Image, Play, Plus } from "lucide-react";
 import type { Project } from "../../core/archive";
 import { copyExercise, exercises, isolateExercise, renameExercise } from "../../core/exercises";
@@ -6,6 +6,7 @@ import type { Position } from "../edit";
 import { appendExercise, duplicate, reorder } from "../music";
 import { exerciseImage, saveImage } from "./png";
 import { readSelection } from "./selection";
+import { PlayerTransfer, transferOrigins } from "./PlayerTransfer";
 import "./exercises.css";
 
 type Props={
@@ -19,7 +20,7 @@ type Props={
 const reason=(err:unknown)=>err instanceof Error && err.name!=="ZodError" ? err.message :
   "A mudança deixa o trecho incompleto. Confira as ligaduras, repetições e indicações.";
 
-function CopyMeasures({p,insert}:{p:Project;insert:(source:Project,first:number,last:number,title:string)=>boolean}) {
+function CopyMeasures({p,insert}:{p:Project;insert:(source:Project,first:number,last:number,title:string,prepared?:Project)=>boolean}) {
   const [source,setSource]=useState<Project>();
   const [first,setFirst]=useState("1"), [last,setLast]=useState("1");
   const [title,setTitle]=useState("");
@@ -30,6 +31,18 @@ function CopyMeasures({p,insert}:{p:Project;insert:(source:Project,first:number,
   useEffect(()=>()=>active.current?.abort(),[]);
   const score=source??p;
   const bound=score.score.parts[0]!.measures.length;
+  const from=Number(first)-1, to=Number(last)-1;
+  const origins=useMemo(()=>transferOrigins(source,from,to),[source,from,to]);
+
+  function add(prepared?:Project) {
+    if (!insert(score,from,to,title,prepared)) return;
+    setTitle("");
+    fileInput.current!.closest("details")!.open=false;
+    if (prepared) {
+      fileInput.current!.value="";
+      void open();
+    }
+  }
 
   async function open(file?:File) {
     active.current?.abort();
@@ -66,12 +79,11 @@ function CopyMeasures({p,insert}:{p:Project;insert:(source:Project,first:number,
       <label>Até o compasso<input type="number" min={1} max={bound} value={last} onChange={e=>setLast(e.target.value)}/></label>
     </div>
     <label>Título da cópia<input maxLength={80} value={title} onChange={e=>setTitle(e.target.value)}/></label>
-    <button type="button" className="primary" disabled={reading||!!error} onClick={e=>{
-      if (insert(score,Number(first)-1,Number(last)-1,title)) {
-        setTitle("");
-        e.currentTarget.closest("details")!.open=false;
-      }
-    }}>Adicionar como exercício</button>
+    {source && origins.length ? <PlayerTransfer key={first+":"+last} p={p} source={source}
+      first={from} last={to} title={title} origins={origins} add={add}/> :
+      <button type="button" className="primary" disabled={reading||!!error} onClick={()=>add()}>
+        Adicionar como exercício
+      </button>}
   </details>;
 }
 
@@ -128,8 +140,10 @@ export function Exercises({p,staffId,partId,change,listen}:Props) {
   return <section ref={root} className="exercise-list" aria-label="Exercícios da folha">
     <h3>Exercícios da folha</h3>
     <p>Arraste a alça ou use as setas para ordenar. A pausa entre exercícios é de 1 segundo.</p>
-    <CopyMeasures p={p} insert={(source,first,last,title)=>update(
-      d=>copyExercise(d,source,first,last,title),"Cópia independente adicionada.",items.length)}/>
+    <CopyMeasures p={p} insert={(source,first,last,title,prepared)=>update(d=>{
+      if (prepared) Object.assign(d,structuredClone(prepared));
+      else copyExercise(d,source===p?d:source,first,last,title);
+    },"Cópia independente adicionada.",items.length)}/>
     <div className="exercise-status">
       <span role="status">{drag!==undefined && destination!==undefined ?
         "Mover "+(drag+1)+" para a posição "+(destination+1):status}</span>

@@ -1,4 +1,5 @@
 import { parseProject, type ExerciseBlock, type Project } from "./archive";
+import { assertPlayerTransfer, playersInView } from "./instruments/player-data";
 import { mapStaffs, staffs, type Measure, type Staff } from "./model";
 import { quarter } from "./play/tempo";
 import { invalidTies } from "./ties";
@@ -31,7 +32,7 @@ export function isolateExercise(p:Project,index:number):Project {
   if (!selection) throw new Error("Escolha um exercício da folha.");
   const {first,end,block}=selection;
   const parts=mapStaffs(p.score,s=>s.measures.slice(first,end));
-  const score={...p.score,parts,title:block.title||p.score.title+" · Exercício "+(index+1)};
+  const score=playersInView({...p.score,parts,title:block.title||p.score.title+" · Exercício "+(index+1)});
   const ids=new Set(staffs(score).flatMap(s=>s.measures.map(m=>m.id)));
   const layouts={...p.layouts,breaks:[parts[0]!.measures[0]!.id],blocks:[block]};
   if (layouts.overrides) layouts.overrides=layouts.overrides.map(o=>({
@@ -95,7 +96,8 @@ function context(source:Project,line:Staff,first:number,last:number,group:number
 
 /** A origem é uma referência de procedência. Nenhum evento volta a ser lido
  * dela depois da cópia. Os limites passados pela interface são inclusivos. */
-export function copyExercise(target:Project,source:Project,first:number,last:number,name:string) {
+export function copyExercise(target:Project,source:Project,first:number,last:number,name:string,
+  playerMap?:ReadonlyMap<string,string>) {
   const item=exercises(source).find(s=>s.first<=first && s.end>first);
   if (!item || !Number.isInteger(first) || !Number.isInteger(last) || first>last || last>=item.end)
     throw new Error("Escolha compassos de um único exercício.");
@@ -112,11 +114,14 @@ export function copyExercise(target:Project,source:Project,first:number,last:num
     return !a || !b || a.id!==b.id || a.writtenOffset!==b.writtenOffset ||
       a.capo!==b.capo || String(a.strings)!==String(b.strings) || JSON.stringify(a.kit)!==JSON.stringify(b.kit);
   })) throw new Error("Use uma obra com os mesmos instrumentos, afinações e pautas, na mesma ordem.");
+  const mapping=assertPlayerTransfer(target.score,source.score,first,last,playerMap);
   const sources=staffs(source.score);
   let i=0;
-  const next=mapStaffs(target.score,line=>[
-    ...line.measures,...context(source,sources[i++]!,first,last,item.first),
-  ]);
+  const next=mapStaffs(target.score,line=>{
+    const copied=context(source,sources[i++]!,first,last,item.first);
+    for (const bar of copied) for (const span of bar.players ?? []) span.playerId=mapping.get(span.playerId)!;
+    return [...line.measures,...copied];
+  });
   const id=next[0]!.measures[parts[0]!.measures.length]!.id;
   const block:ExerciseBlock={id:crypto.randomUUID(),title,origin:{
     scoreId:source.score.id,revision:source.score.revision,first:first+1,last:last+1,

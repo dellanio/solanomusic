@@ -70,6 +70,7 @@ import { selectRange } from "./input/selection";
 import { KeySettings } from "./input/KeySettings";
 import { loadKeys, originalKey, resolveKey, visibleKey } from "./input/shortcuts";
 import { EventInspector } from "./input/EventInspector";
+import { PlayerAssignments } from "./ensemble/PlayerAssignments";
 import { EntryTools, type EntryMode } from "./input/EntryTools";
 import { addWrittenPitch, previewAnchor, suggestedPitch, writingKey } from "./input/writing";
 import { PitchPreview } from "./input/PitchPreview";
@@ -96,6 +97,7 @@ const titles = {
   import: "Importar partitura",
   create: "Nova partitura",
   instruments: "Instrumentos",
+  assignments: "Músicos e trocas",
   mixer: "Mixagem",
   midi: "Entrada MIDI",
   tuning: "Afinação e TAB",
@@ -819,7 +821,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       if (panel==="settings" || panel==="import" || panel==="export") return;
-      if (panel==="midi" || panel==="measures" || panel==="span" || panel==="region" || panel==="polyphony" || panel==="events") return;
+      if (panel==="midi" || panel==="measures" || panel==="span" || panel==="region" || panel==="polyphony" || panel==="events" || panel==="assignments") return;
       if (panel === "mixer") {
         setRehearsal(readRehearsal(p,data));
         setVolume(Number(value) / 100);
@@ -891,7 +893,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             return startAt(d);
           }
           case "instruments": {
-            const next=updatePlayers(d,part.id,data);
+            const next=updatePlayers(d,part.id,data,account);
             if (!staffs(d.score).some(s=>s.id===staff.id) || next.id!==part.id) {
               return {voiceId:next.measures[count-1]!.voices[0]!.id,start:[0,1],ids:[]};
             }
@@ -1214,10 +1216,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
               } catch (err) { fail(err); }
             }}/>}
           {panel === "create" && <NewScoreFields key={account?.id??"local"} current={p} owner={account}/>}
-          {panel === "instruments" && <Players p={p} id={part.id} key={part.id}
+          {panel === "instruments" && <Players p={p} id={part.id} owner={account} key={part.id}
             onMove={delta=>{try{change(d=>movePart(d,part.id,delta));}catch(err){fail(err);}}}
             onSelect={id=>chooseStaff(id,count-1)}
             onOpen={open}/>}
+          {panel==="assignments" && <PlayerAssignments p={p} partId={part.id} index={count-1}
+            onApply={({project})=>{ remember({p:project,pos}); open(null); }} onCancel={()=>open(null)}/>}
           {panel==="tuning" && <CourseTuning p={p} id={part.id} pos={pos}/>}
           {panel==="hit" && <Percussion p={p} partId={part.id} onSound={previewTone}/>}
           {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids}
@@ -1301,6 +1305,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
               <Tool name="Região" cls="outline" click={()=>open("region")}>Região</Tool>
               <Tool name="Filtrar e fundir vozes" cls="outline" click={()=>open("polyphony")}>
                 Filtrar e fundir vozes
+              </Tool>
+              <Tool name="Músicos e trocas" cls="outline" click={()=>open("assignments")}>
+                Músicos e trocas
               </Tool>
               <LayoutSettings p={p} partId={partId}
                 onApply={form=>{try{change(d=>updateLayout(d,partId,form));open(null);}catch(err){fail(err);}}}
@@ -1408,7 +1415,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
               concertKey={preceding.find(m=>m.key)?.key ?? "C"} byDegree={byDegree}/>
           )}
           {issue && <p role="alert">{issue}</p>}
-          {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region", "polyphony", "events"].includes(panel) && (
+          {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region", "polyphony", "events", "assignments"].includes(panel) && (
             <div className="modal-actions">
               <button type="button" onClick={() => open(null)}>
                 Cancelar

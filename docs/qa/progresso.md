@@ -398,11 +398,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 05 08
 
 - **Aceite** — Cadastrar instrumento ausente e repetir sem amostra aprovada. Reabrir nome, clave, linhas, transposição e extensão. Indicar o substituto sonoro. Repetir por perfil P0.
-- **Testes** — tests/qa/perfis.browser.test.ts, tests/qa/perfis.py e tests/web/anchor-head.browser.test.ts
-- **Resultado** — 66/66 nos testes de edição, reabertura, posição e tinta em tela, PDF e MIDI. 128 fichas P1 separadas do catálogo ativo.
-- **Evidências, commit e PR** — [Registro](perfis.md) · [CI 52245769684](https://github.com/dellanio/solanomusic/actions/runs/52245769684) · commit [38a0a790](https://github.com/dellanio/solanomusic/commit/38a0a79000e2de7ddfa5eefc705c42bf9a5986df) · [PR #6](https://github.com/dellanio/solanomusic/pull/6)
-- **Pendências** — 0/66 fichas com parecer presencial de instrumentista. Timbres sintetizados e declarados como aproximação.
-- **Próxima ação** — Validar os extremos, golpes, ortografia e timbre de cada ficha com a equipe musical.
+- **Testes** — 66 perfis na prova técnica, conjunto de referência, troca, ordem e isolamento dos perfis em navegador e armazenamentos de teste
+- **Resultado** — A grade se reordena sem separar as mãos do piano. Troca com prévia da escrita ou som, alerta de extensão, proteção de TAB, perfis por dono e limpeza com aviso de falha. 690 testes principais e 85 no navegador.
+- **Evidências, commit e PR** — [Registro](troca-instrumentos.md) · [CI 52288128503](https://github.com/dellanio/solanomusic/actions/runs/52288128503) · commit [9a6f8168](https://github.com/dellanio/solanomusic/commit/9a6f8168a5744f0ceef3a5e3e828bc2e309a4344) · [PR #14](https://github.com/dellanio/solanomusic/pull/14)
+- **Pendências** — 0/66 pareceres musicais humanos. Faltam aparelhos físicos, acessibilidade assistiva e parecer de músicos e professores.
+- **Próxima ação** — Aplicar a ficha musical por instrumento e homologar a recuperação das contas no dispositivo da escola.
 
 ## 37 · Vincular a TAB
 

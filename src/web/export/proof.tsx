@@ -85,7 +85,7 @@ export function measureProof(paper:HTMLElement, width:number, height:number, inc
   // Usar retângulos das linhas de texto evita incluir botões, foco ou cursor.
   const canvas=document.createElement("canvas").getContext("2d")!;
   const range=document.createRange();
-  for (const el of Array.from(paper.querySelectorAll<HTMLElement>(".piece,.instrument,.part-name,.folio,.exercise-number,.exercise-title,.later-title,.credits"))) {
+  for (const el of Array.from(paper.querySelectorAll<HTMLElement>(".piece,.instrument,.part-name,.folio,.exercise-number,.exercise-title,.later-title,.credits,.player-cue"))) {
     if (!includeFooter && el.classList.contains("folio")) continue;
     const style=getComputedStyle(el);
     const size=css(style.fontSize);
@@ -107,7 +107,7 @@ export function measureProof(paper:HTMLElement, width:number, height:number, inc
         if (rect.left<box.left-1||rect.right>box.right+1||rect.bottom>box.bottom+1)
           throw new Error("Há um texto fora do papel. Ajuste o tamanho do título ou das margens.");
         items.push({
-          type:"text", font:el.classList.contains("part-name")?"body":style.fontWeight==="700"?"title":"subtitle",
+          type:"text", font:el.matches(".part-name,.player-cue")?"body":style.fontWeight==="700"?"title":"subtitle",
           value:value.slice(start,i),x:x0(rect.left),y:y0(rect.top+(rect.height+ascent-descent)/2),size:size*k,
         });
       }
