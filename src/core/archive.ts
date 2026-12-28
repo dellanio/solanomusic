@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { directory, extract } from "./zip";
 import { z } from "zod";
-import { identifier, parseScore, staffs, partFor, validateGrid } from "./model";
+import { identifier, tempoUnit, parseScore, staffs, partFor, validateGrid } from "./model";
 import { instrumentSchema } from "./instruments/profile";
 import { validateTab } from "./instruments/tab";
 import { hitById } from "./instruments/kit";
@@ -35,6 +35,7 @@ const layout = z.object({
   composer: z.string().max(120).optional(),
   arranger: z.string().max(120).optional(),
   bpm: z.number().int().min(20).max(320).optional(),
+  tempoUnit: tempoUnit.optional(),
   view: z.enum(["concert", "written"]), breaks: z.array(identifier),
 }).strict();
 const projectSchema = z.object({

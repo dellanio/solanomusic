@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tempoUnits } from "./play/tempo";
 import { chordFields } from "./chord-data";
 import { compare, fraction, sum, type Fraction } from "./time";
 
@@ -7,6 +8,8 @@ const natural = z.number().int().nonnegative().safe();
 const positive = natural.positive();
 const position = z.tuple([natural, positive]).readonly();
 const duration = z.tuple([positive, positive]).readonly();
+export const tempoUnit = duration.refine(([n,d]) => tempoUnits.some(({value}) => n === value[0] && d === value[1]),
+  "Unidade de andamento inválida.");
 
 export const insertion = z.object({
   id: identifier,
@@ -51,6 +54,8 @@ const measure = z.object({
   pickup: duration.optional(),
   startNumber: natural.max(999999).optional(),
   bpm: positive.min(20).max(320).optional(),
+  tempoUnit: tempoUnit.optional(),
+  tempoTo: positive.min(20).max(320).optional(),
   groups: z.array(positive.max(64)).min(1).max(64).optional(),
   clef: z.enum(["treble", "bass", "alto", "tenor", "percussion"]).optional(),
   key: z.string().regex(/^[A-G][b#]?m?$/).optional(),
