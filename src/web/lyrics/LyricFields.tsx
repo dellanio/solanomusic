@@ -2,10 +2,10 @@ import { useId, useMemo, useState } from "react";
 import { staffs, type MusicEvent, type Score } from "../../core/model";
 import { addLyrics, previewLyrics, verseText, type LyricPlan } from "../../core/lyrics";
 
-type Props = { score: Score; voiceId: string; event: MusicEvent };
+type Props = { score: Score; voiceId: string; event: MusicEvent; breaks?:readonly string[] };
 type Draft = { value:string; language:string };
 
-export function applyLyrics(score:Score, voiceId:string, eventId:string, data:FormData):Score {
+export function applyLyrics(score:Score, voiceId:string, eventId:string, data:FormData, breaks?:readonly string[]):Score {
   const selected=Number(data.get("verse"));
   let result=score;
   // Uma única ação no histórico. Cada distribuição cria cópias imutáveis.
@@ -14,7 +14,7 @@ export function applyLyrics(score:Score, voiceId:string, eventId:string, data:Fo
     const language=data.get(lang);
     try {
       result=addLyrics(result,voiceId,eventId,verse,String(data.get(field) ?? ""),
-        language===null ? undefined : String(language));
+        language===null ? undefined : String(language),breaks);
     } catch (error) {
       const cause=error instanceof Error ? error.message : "Confira o texto.";
       throw new Error("Estrofe "+verse+". "+cause);
@@ -29,11 +29,11 @@ export function applyLyrics(score:Score, voiceId:string, eventId:string, data:Fo
   return result;
 }
 
-function preview({score,voiceId,event}:Props, verse:number, text:string):LyricPlan|string {
+function preview({score,voiceId,event,breaks}:Props, verse:number, text:string):LyricPlan|string {
   if (event.kind!=="note") return "Selecione uma nota para iniciar a estrofe.";
   if (!text.trim()) return "Ao digitar ou colar, confira aqui as sílabas e as notas de destino.";
   try {
-    return previewLyrics(score,voiceId,event.id,verse,text);
+    return previewLyrics(score,voiceId,event.id,verse,text,breaks);
   } catch (error) {
     return error instanceof Error ? error.message : "Confira a letra.";
   }
@@ -119,6 +119,7 @@ export function LyricFields(props:Props) {
     <p id={id} style={{fontSize:14}}>
       Use espaço entre palavras, hífen entre sílabas, ~ para elisão e _ para prolongar.
       A letra pula pausas e continuações ligadas.
+      {(props.breaks?.length??0)>1 && " Cada estrofe termina no exercício atual."}
     </p>
     <Distribution page={page} setPage={setPage} plan={preview(props,verse,draft.value)}/>
     {pending.length>0 && <p style={{fontSize:14}} aria-live="polite">

@@ -126,7 +126,7 @@ export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],indivi
         seenFaces.set(key,missing);
       }
       for(const code of missing) issue(anchor,"O PDF não tem “"+String.fromCodePoint(parseInt(code.slice(2),16))+"” (glifo "+code+"). Troque o caractere",true,title);
-      if(svg && !el.matches("[data-annotation],[data-syllable]")) continue;
+      if(svg && !el.matches("[data-annotation],[data-syllable],[data-lyric-guide],[data-guide-label]")) continue;
       const rect=el.getBoundingClientRect();
       let bounds=rect;
       if(!svg) {

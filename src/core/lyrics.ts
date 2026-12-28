@@ -1,6 +1,6 @@
 import { staffs, mapStaffs, validateScore, type Voice, type Score, type MusicEvent } from "./model";
 
-type Line = { voice: Voice; measure: number };
+type Line = { voice: Voice; measure: number; printed?:number };
 type Anchor = {
   eventId: string;
   voiceId: string;
@@ -47,7 +47,7 @@ function plan(line: Line[], startId:string, verse:number, text:string): LyricPla
   let previousMeasure=0, available=0;
   let active=false;
   let lastSyllable:string|undefined;
-  for (const {voice, measure} of line) {
+  for (const {voice, measure, printed} of line) {
     if (measure !== previousMeasure+1) {
       previous=undefined;
       lastSyllable=undefined;
@@ -65,7 +65,7 @@ function plan(line: Line[], startId:string, verse:number, text:string): LyricPla
           const syllable=tokens[available++];
           if (syllable !== undefined) {
             const anchor:Anchor={
-              eventId:event.id, voiceId:voice.id, measure, attack, syllable, melisma:syllable==="_",
+              eventId:event.id, voiceId:voice.id, measure:printed??measure, attack, syllable, melisma:syllable==="_",
             };
             if (before) anchor.previous=before;
             if (anchor.melisma) {
@@ -84,28 +84,38 @@ function plan(line: Line[], startId:string, verse:number, text:string): LyricPla
 }
 
 /** Cada compasso tem IDs próprios. O índice da voz só vale dentro da mesma pauta. */
-function selection(score:Score, voiceId:string, startId:string) {
+function selection(score:Score, voiceId:string, startId:string, breaks:readonly string[]=[]) {
+  const starts=new Set(breaks);
+  const timeline=score.parts[0]!.measures;
+  const begins=(index:number)=>Boolean(timeline[index] && starts.has(timeline[index]!.id));
   for (const staff of staffs(score)) {
-    for (const measure of staff.measures) {
+    for (const [index,measure] of staff.measures.entries()) {
       const ordinal=measure.voices.findIndex(v=>v.id===voiceId);
       if (ordinal<0) continue;
       if (!measure.voices[ordinal]!.events.some(e=>e.id===startId)) {
         throw new Error("Escolha uma nota inicial desta voz.");
       }
-      // Incluir o compasso anterior permite reconhecer uma continuação na primeira nota.
+      // As quebras são IDs da primeira pauta. A mesma coluna delimita
+      // cada voz das demais pautas, inclusive a mão esquerda do piano.
+      let first=index;
+      while(first>0 && !begins(first)) first--;
+      let printed=0;
       const line:Line[]=[];
-      staff.measures.forEach((m,i)=>{
+      for(const [i,m] of staff.measures.entries()) {
+        printed=m.startNumber??printed+1;
+        if(i<first) continue;
+        if(i>index && begins(i)) break;
         const voice=m.voices[ordinal];
-        if (voice) line.push({voice,measure:i+1});
-      });
+        if(voice) line.push({voice,measure:i+1,printed});
+      }
       return {staff,line};
     }
   }
   throw new Error("A voz selecionada não existe.");
 }
 
-export function previewLyrics(score:Score,voiceId:string,startId:string,verse:number,text:string):LyricPlan {
-  return plan(selection(score,voiceId,startId).line,startId,verse,text);
+export function previewLyrics(score:Score,voiceId:string,startId:string,verse:number,text:string,breaks?:readonly string[]):LyricPlan {
+  return plan(selection(score,voiceId,startId,breaks).line,startId,verse,text);
 }
 
 function distribute(line:Line[],startId:string,verse:number,text:string,language?:string) {
@@ -153,9 +163,9 @@ export function assignLyrics(voice:Voice,verse:number,text:string,language?:stri
 }
 
 export function addLyrics(
-  score:Score, voiceId:string, startId:string, verse:number, text:string, language?:string,
+  score:Score, voiceId:string, startId:string, verse:number, text:string, language?:string, breaks?:readonly string[],
 ):Score {
-  const {staff,line}=selection(score,voiceId,startId);
+  const {staff,line}=selection(score,voiceId,startId,breaks);
   const updates=distribute(line,startId,verse,text,language);
   const measures=staff.measures.map(m=>m.voices.some(v=>updates.has(v.id))
     ? {...m, voices:m.voices.map(v=>updates.get(v.id) ?? v)}

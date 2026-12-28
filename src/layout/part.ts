@@ -7,6 +7,7 @@ import { playersInView } from "../core/instruments/player-data";
 import { playerPlans, type PlayerCue } from "../core/instruments/players";
 import { compare, fraction } from "../core/time";
 import { measureNumber } from "../core/measures";
+import { guideWords, lyricExtensions, type GuideWord, type Extension } from "./lyric-guides";
 import { containsCue, printSlots, type PrintSlot } from "./rests";
 import type { Instrument } from "../core/instruments/profile";
 
@@ -28,7 +29,11 @@ export function partView(p: Project, partId: string): Project {
   };
   const score=playersInView({...p.score,parts:[part]});
   if (layouts.overrides) {
-    const scoped=layouts.overrides.filter(item=>item.partId===partId);
+    const scoped=layouts.overrides.filter(item=>item.partId===partId).map(item=>{
+      // Uma parte extraída não possui as pautas de origem da referência.
+      const {lyricGuides,...own}=item;
+      return own;
+    });
     const positions=layoutFor(p).positions;
     if (positions?.length) scoped.push({positions});
     layouts.overrides=checkPositions(score,{overrides:scoped},true).overrides
@@ -61,6 +66,8 @@ export type SystemRow = {
   cues?: string[];
   group: number; first: boolean; start: number; measures: Measure[]; staves: StaffRow[];
   slots?:PrintSlot[];
+  guides?:GuideWord[][];
+  extensions?:Extension[];
 };
 
 /** Ler as trocas na grade completa para preservar a origem da indicação na
@@ -114,7 +121,10 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
     return ids.has(main[index]!.id) || pages.has(id) || starts.has(id);
   }
   const collapsed=printing && layout.multiRest && (partId!==undefined || p.score.parts.length===1);
-  const places=collapsed ? printSlots(selectedStaves,staffs(p.score),boundary) : undefined;
+  const lyricCues=guideWords(p,layout.lyricGuides);
+  const extenders=lyricExtensions(p);
+  const places=collapsed ? printSlots(selectedStaves,staffs(p.score),i=>
+    boundary(i)||lyricCues.has(i)||lyricCues.has(i-1)) : undefined;
   const lines = selectedStaves.map(staff => {
     const owner = partFor(p.score,staff.id);
     const instrument = p.instruments.find(i => i.id===owner.instrumentId)!;
@@ -157,6 +167,12 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
     )).map(s=>s.partId) : []);
     const visible = layout.hideEmpty ? all.filter(s=>sounding.has(s.partId)) : all;
     const staves = visible.length ? visible : all;
+    const extensions:Extension[]=[];
+    if(extenders.size) for(let column=start;column<end;column++)
+      for(const entry of extenders.get(column)??[]) if(entry.to>=end) extensions.push(entry);
+    const guides=lyricCues.size ? (slots?.map(s=>s.index) ?? Array.from({length:end-start},(_,j)=>start+j))
+      .map(col=>lyricCues.get(col)??[]) : undefined;
+    const extraLanes=guides ? new Set(guides.flat().map(g=>g.lane)).size : 0;
     const cues:string[]=[];
     for(let i=start;i<end;i++) cues.push(...(marks.get(i)??[]));
     const cueHeight = cues.reduce((mm,label)=>mm+5*Math.max(1,Math.ceil(label.length/64)),0);
@@ -165,7 +181,7 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
       const diagrams = s.measures.some(m=>m.voices.some(v=>v.events.some(e=>e.kind==="note" && e.diagram)));
       const tab = layout.showTab === false ? 0 : (s.instrument.strings?.length ?? 0)*2.2;
       return height + (layout.staffSize ?? 7)*3.4 + (layout.staffGap ?? 2) + tab + verses*3.5 + (diagrams?16:0);
-    },0) + (layout.systemGap ?? 4) +
+    },0) + extraLanes*3.5 + (layout.systemGap ?? 4) +
       (first && p.layouts.blocks?.[group]?.title ? 8 : 0);
     let page = result.at(-1)!;
     if (page.length && (pages.has(part.measures[start]!.id) || used+h>maxHeight || page.length === 4)) {
@@ -173,7 +189,8 @@ export function pagePlan(p: Project, width: number, partId?: string, narrow = fa
       result.push(page);
       used = 0;
     }
-    page.push({first,group,start,measures:part.measures.slice(start,end),staves,...(slots?{slots}:{}),...(cues.length?{cues}:{})});
+    page.push({first,group,start,measures:part.measures.slice(start,end),staves,...(slots?{slots}:{}),...(cues.length?{cues}:{}),...(extraLanes?{guides:guides!}:{}),
+      ...(extensions.length?{extensions}:{})});
     used+=h;
     i=next;
   }

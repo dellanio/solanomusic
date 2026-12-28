@@ -12,6 +12,10 @@ const maxBytes = 8 * 1024 * 1024;
 export const maxProjectBytes = 16 * 1024 * 1024;
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
+const lyricGuide=z.object({
+  staffId:identifier, voice:z.number().int().min(1).max(8), verse:z.number().int().min(1).max(16),
+}).strict();
+export type LyricGuide=z.infer<typeof lyricGuide>;
 const override = z.object({
   partId: identifier.optional(),
   systemBreaks: z.array(identifier).optional(),
@@ -26,6 +30,7 @@ const override = z.object({
   showTab: z.boolean().optional(),
   hideEmpty: z.boolean().optional(),
   studyParts: z.array(identifier).min(1).max(64).optional(),
+  lyricGuides:z.array(lyricGuide).min(1).max(16).optional(),
   multiRest: z.boolean().optional(),
   positions: z.array(positionRule).max(8192).optional(),
   align: z.enum(["top","center","justify"]).optional(),
@@ -112,6 +117,15 @@ export function parseProject(value: unknown) {
     owners.add(item.partId);
     const part = item.partId ? score.parts.find(p => p.id === item.partId) : score.parts[0];
     if (!part) throw new Error("Parte de diagramação inexistente.");
+    if(item.lyricGuides) {
+      const choices=new Set<string>();
+      for(const line of item.lyricGuides) {
+        const key=JSON.stringify([line.staffId,line.voice,line.verse]);
+        if(!item.partId || partFor(score,line.staffId).id===item.partId || choices.has(key))
+          throw new Error("Confira as letras de referência da parte.");
+        choices.add(key);
+      }
+    }
     if (item.studyParts) {
       const ids=new Set(item.studyParts);
       if(item.partId || ids.size!==item.studyParts.length || score.parts.filter(p=>ids.has(p.id)).length!==ids.size)

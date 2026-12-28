@@ -200,11 +200,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 09 16
 
 - **Aceite** — Colar duas estrofes com hífen, melisma e pausas. Sílabas pulam pausas e permanecem no evento correspondente ao repaginar. M11.
-- **Testes** — tests/core/lyrics, lyrics-paste, tests/workers/xml/lyric-diagnostics e leitura MEI e M11 no Chromium com conferência do arquivo
-- **Resultado** — Mantém posição das estrofes e os idiomas indicados. A prova externa confere elisão, melisma e sílabas. Extensões sem apoio geram aviso com número de estrofe. M11 passou na bateria de 11 percursos e 6 provas de arquivo.
-- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
-- **Pendências** — Mudança de idioma na mesma estrofe dentro do compasso exige revisão. Concluir prova de tinta da letra repaginada.
-- **Próxima ação** — Repetir M11 e conferir colisões em coro denso.
+- **Testes** — M11 e 19 casos dirigidos de letra, idiomas, referências, voz, exercício, quebra e comparação de arquivos.
+- **Resultado** — Mantém posição das estrofes e os idiomas indicados. A prova externa confere elisão, melisma e sílabas. Extensões sem apoio geram aviso com número de estrofe. M11 passou na bateria de 11 percursos e 6 provas de arquivo. A atividade seguinte conservou texto e idioma. A parte de contralto exibe o soprano com a estrofe própria em outra linha. A referência não muda as notas nem os bytes MIDI. A prova mostra o prolongamento dos dois lados da quebra.
+- **Evidências, commit e PR** — [Registro](coro.md) · [CI 52304449690](https://github.com/dellanio/solanomusic/actions/runs/52304449690) · commit [646c0b8d](https://github.com/dellanio/solanomusic/commit/646c0b8d83a51f4b3edf4307884d2df9cdc401ad) · [PR #32](https://github.com/dellanio/solanomusic/pull/32)
+- **Pendências** — Trocar o idioma de uma mesma estrofe no meio do compasso requer revisão. Uma parte editável sem as pautas de origem perde as referências. Falta leitura em ensaio.
+- **Próxima ação** — Validar legibilidade em SATB denso e em papel com músicos.
 
 ## 19 · Transpor cifras
 
