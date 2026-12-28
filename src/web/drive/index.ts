@@ -207,6 +207,11 @@ export class DriveClient {
     return Object.freeze({ id, name: meta.data.name });
   }
 
+  private sendingSession() {
+    if (this.#selection) throw new Error("Aguarde a seleção da pasta antes de enviar.");
+    return this.session();
+  }
+
   private async verifyFolder(grant: Grant, folder: DriveFolder | null) {
     if (!folder) return;
     if (!this.#known.has(folder)) throw folderChanged();
@@ -419,7 +424,7 @@ export class DriveClient {
 
   /** Envia a revisão pronta. A reautorização só ocorre em connect(), por gesto do usuário. */
   async saveArtifact(input: DriveArtifact, folder = this.#folder): Promise<DriveItem> {
-    const grant = this.session();
+    const grant = this.sendingSession();
     const { requestId, scoreId, revision, name, mime } = input;
     const suffix = extensions.get(mime);
     if (!requestKey.safeParse(requestId).success || !identifier.safeParse(scoreId).success ||
@@ -558,7 +563,7 @@ export class DriveClient {
     previous?: DriveItem,
     folder = this.#folder,
   ): Promise<DriveItem> {
-    const grant = this.session();
+    const grant = this.sendingSession();
     if (!Number.isSafeInteger(revision) || revision < 1 || !requestKey.safeParse(requestId).success) {
       throw new Error("Confirme uma revisão na conta antes de salvar no Drive.");
     }

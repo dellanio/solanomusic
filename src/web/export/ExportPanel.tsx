@@ -130,7 +130,8 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
   const [acceptedMidi,setAcceptedMidi]=useState<typeof midi>();
   const midiGroups=Boolean(midi.notice) && acceptedMidi===midi;
   const toDrive=destination==="drive";
-  const busy=delivery.status?.busy??false;
+  const [choosing,setChoosing]=useState(false);
+  const busy=choosing || Boolean(delivery.status?.busy);
   function startExport(format:Format,allParts=false) {
     setError("");
     const audio=format==="midi"||format==="mp3";
@@ -184,7 +185,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
       </div>
     </div>
     {toDrive && (account?.drive ? <DriveDestination key={account.id} drive={account.drive}
-      email={account.email} disabled={busy} /> :
+      email={account.email} disabled={busy} onChoosing={setChoosing} /> :
       <button type="button" className="outline" onClick={drive}>Configurar Google Drive</button>)}
     {confirmed && account && exercise<0 && <label className="flag">
       <input type="checkbox" checked={remote} onChange={e=>setRemote(e.target.checked)}/>

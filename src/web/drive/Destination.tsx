@@ -8,9 +8,10 @@ type Props = {
   email: string;
   disabled?: boolean;
   onChange?: () => void;
+  onChoosing: (value: boolean) => void;
 };
 
-export function DriveDestination({ drive, email, disabled, onChange }: Props) {
+export function DriveDestination({ drive, email, disabled, onChange, onChoosing }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
@@ -21,7 +22,8 @@ export function DriveDestination({ drive, email, disabled, onChange }: Props) {
     const active = selection.current;
     selection.current = null;
     active?.abort();
-  }, [drive]);
+    if (active) onChoosing(false);
+  }, [drive, onChoosing]);
   useLayoutEffect(() => {
     if (restore.current && !busy) {
       restore.current = false;
@@ -33,6 +35,7 @@ export function DriveDestination({ drive, email, disabled, onChange }: Props) {
     if (selection.current) return;
     const control = selection.current = new AbortController();
     setBusy(true);
+    onChoosing(true);
     setError(false);
     setMessage("");
     try {
@@ -51,6 +54,7 @@ export function DriveDestination({ drive, email, disabled, onChange }: Props) {
         selection.current = null;
         restore.current = true;
         setBusy(false);
+        onChoosing(false);
         onChange?.();
       }
     }

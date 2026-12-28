@@ -105,6 +105,7 @@ export function LibraryView({
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [preparing, setPreparing] = useState("");
   const [expiredLesson, setExpiredLesson] = useState(false);
   const preparation = useRef<AbortController | null>(null);
@@ -802,7 +803,7 @@ export function LibraryView({
               ) : (
                 <>
                   {drive.connected && account ? <DriveDestination key={account.id} drive={drive} email={account.email}
-                    disabled={busy} onChange={again} /> :
+                    disabled={busy} onChange={again} onChoosing={setChoosing} /> :
                     <p className="drive-project-name">{account?.email} · <bdi>{drive.folder?.name ?? "Meu Drive"}</bdi></p>}
                   {!drive.connected ? (
                     <>
@@ -833,13 +834,16 @@ export function LibraryView({
                         {plan.retry && <p className="drive-receipt" role="status">Envio pendente em <bdi>{plan.folder?.name ?? "Meu Drive"}</bdi>.
                           Confira a cópia anterior ou solicite outra na pasta escolhida.</p>}
                       </> : <p>Confirme uma revisão na conta antes de enviar a cópia.</p>}
-                      <Action accent disabled={!confirmed} run={() => void send(changed)}>
+                      <Action accent disabled={!confirmed || choosing} run={() => void send(changed)}>
                         <Save size={18} />
                         {changed ? "Criar outra cópia" : plan?.retry ? "Conferir envio anterior" : "Salvar cópia no Drive"}
                       </Action>
-                      {plan?.retry && <Action disabled={!confirmed} run={() => void send(true)}>
-                        Criar outra cópia nesta pasta
-                      </Action>}
+                      {plan?.retry && sync && <>
+                        <p className="drive-project-name"><bdi>{drive.copyName(project, sync.base)}</bdi></p>
+                        <Action disabled={!confirmed || choosing} run={() => void send(true)}>
+                          Criar outra cópia nesta pasta
+                        </Action>
+                      </>}
                       {choice && account && (
                         <section className="lib-section conflict" aria-label="Comparar cópias">
                           <strong>A cópia do Drive difere da obra na conta</strong>
