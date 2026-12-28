@@ -45,7 +45,7 @@ export function Keyboard({input,onMessage,position}: Props) {
     } finally { if (active.current) setWaiting(false); }
   }
   return <>
-    <div className="row-controls">
+    <div className="row-controls" style={{flexWrap:"wrap",gap:10}}>
       <strong>Teclado virtual</strong>
       <button type="button" className="outline" disabled={waiting} onClick={()=>void toggle()}>
         {close.current ? <CircleStop size={17}/> : <Cable size={17}/>}
@@ -60,14 +60,23 @@ export function Keyboard({input,onMessage,position}: Props) {
       <button type="button" className="outline" disabled={octave>=9} onClick={()=>setOctave(o=>o+1)}>+ Oitava</button>
     </div>
     <div className="piano-keys" role="group" aria-label="Notas em som real"
-      style={octave === 9 ? {gridTemplateColumns:"repeat(5,minmax(0,1fr))"} : undefined}>
+      style={{
+        marginInline:"clamp(-12px, calc(50% - 156px), 0px)",
+        gridTemplateColumns:octave === 9 ? "repeat(5,minmax(0,1fr))" : undefined,
+      }}>
       {Array.from({length:octave === 9 ? 8 : 12},(_,i)=>{
         const midi=(octave+1)*12+i;
         const name=displayPitch(midi,{writtenOffset:0},"concert");
         const dark = [1,3,6,8,10].includes(i);
         const col = [1,1,2,2,3,4,4,5,5,6,6,7][i]!;
         return <button type="button" key={i} aria-label={name} title={name}
-          className={dark?"acc-key":""} style={{gridColumn:col}}
+          className={dark?"acc-key":""}
+          style={dark ? {
+            // A tecla preta ocupa o alvo inteiro. As bordas transparentes
+            // separam as superfícies sem reduzir a área útil de toque.
+            gridColumn:col, width:"100%", marginLeft:"50%", height:"47%",
+            borderInline:"clamp(5px, 1vw, 8px) solid transparent", backgroundClip:"padding-box",
+          } : {gridColumn:col, zIndex:0}}
           onClick={()=>onMessage(Uint8Array.of(144,midi,96))}>{dark?"":name.replace(/-?\d+$/,"")}</button>;
       })}
     </div>

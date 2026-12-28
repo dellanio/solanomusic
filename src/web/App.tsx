@@ -66,6 +66,7 @@ import { pagePlan, keyFor, applyOverride, layoutFor } from "../layout/part";
 import { ScoreSheet } from "./ScoreSheet";
 import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
+import { exercises } from "../core/exercises";
 import { selectRange } from "./input/selection";
 import { EntryTools, type EntryMode } from "./input/EntryTools";
 import { addWrittenPitch, suggestedPitch, writingKey } from "./input/writing";
@@ -290,10 +291,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const printPages = useMemo(()=>pagePlan(display,4,partId),[display,partId]);
   const pages = useMemo(()=>printing || columns===4 ? printPages : pagePlan(display,columns,partId,true),
     [display,columns,printing,partId,printPages]);
-  const preceding = ms.slice(0,ms.indexOf(point.m)+1).reverse();
+  const measureIndex=ms.indexOf(point.m);
+  const exerciseStart=useMemo(()=>exercises(p).find(g=>g.first<=measureIndex && measureIndex<g.end)!.first,[p,measureIndex]);
+  const preceding=ms.slice(exerciseStart,measureIndex+1).reverse();
   const attributes = {
     key:keyFor(preceding.find(m=>m.key)?.key ?? "C",offset),
-    clef:preceding.find(m=>m.clef)?.clef ?? inst.clef ?? "treble",
+    clef:preceding.find(m=>m.clef)?.clef ?? (staff.id===part.id?inst.clef??"treble":"bass"),
   };
   function chooseStaff(id: string, at = 0) {
     const other = staffs(p.score).find(s=>s.id===id);
@@ -301,7 +304,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     if (!bar) return;
     select({voiceId:(bar.voices[voice] ?? bar.voices[0]!).id,start:[0,1],ids:[]});
   }
-  const count = ms.indexOf(point.m) + 1;
+  const count = measureIndex + 1;
   const pulse = useMemo(()=>pulseAt(p,count-1),[p,count]);
   const printedNumber = measureNumber(ms,count-1);
   const focused=point.e;

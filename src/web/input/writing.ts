@@ -1,4 +1,5 @@
 import type { Project } from "../../core/archive";
+import { exercises } from "../../core/exercises";
 import { chordTabs } from "../../core/instruments/tab";
 import { keyFor } from "../../layout/part";
 import type { Input, Position } from "../edit";
@@ -33,8 +34,11 @@ function context(p: Project, pos: Position, letter: string, offset: number) {
   const staff = staffOf(p, pos.voiceId);
   const { m, v, e } = locate(p, pos.voiceId, pos.start);
   const index = staff.measures.indexOf(m);
+  // A quebra musical pertence à grade principal e vale para todas as
+  // pautas. Quebras de impressão não encerram o contexto da voz.
+  const first = exercises(p).find(block => index >= block.first && index < block.end)!.first;
   let key = "C";
-  for (let i = index; i >= 0; i--) {
+  for (let i = index; i >= first; i--) {
     const change = staff.measures[i]!.key;
     if (change) { key = change; break; }
   }
@@ -43,15 +47,15 @@ function context(p: Project, pos: Position, letter: string, offset: number) {
   const fifth = fifths(keyFor(key, offset));
   const altered = (fifth > 0 ? "fcgdaeb" : "beadgcf").slice(0, Math.abs(fifth));
   const written = natural + (altered.includes(name) ? Math.sign(fifth) : 0);
-  return { staff, index, ordinal: m.voices.indexOf(v), v, e, written };
+  return { staff, first, index, ordinal: m.voices.indexOf(v), v, e, written };
 }
 
 /** Altura na vista atual. O painel usa 0..127 e só converte para som real
  * quando o músico confirma a inserção. Empates de oitava preferem subir. */
 export function suggestedPitch(p: Project, pos: Position, letter: string, offset: number): number {
-  const { staff, index, ordinal, v, e, written } = context(p, pos, letter, offset);
+  const { staff, first, index, ordinal, v, e, written } = context(p, pos, letter, offset);
   let anchor: number | undefined;
-  for (let i = index; i >= 0 && anchor === undefined; i--) {
+  for (let i = index; i >= first && anchor === undefined; i--) {
     const line = staff.measures[i]!.voices[ordinal];
     if (!line) continue;
     for (let j = i === index ? v.events.indexOf(e) : line.events.length - 1; j >= 0; j--) {
