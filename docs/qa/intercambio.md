@@ -45,3 +45,7 @@ A [conferência da folha](https://github.com/dellanio/solanomusic/actions/runs/5
 | Fim da folha | 26.880 |
 
 Para repetir a prova, execute `npx tsx tools/qa/midi.ts` e `.venv/bin/python tools/qa/midi.py` com Mido 1.3.3 e o JDK 21. A propriedade `exercises` de `build/qa/midi.json` registra os eventos e a pausa observada.
+
+## SM-53 · Leitura em duas estações
+
+O [ensaio com LMMS e Rosegarden](../../tools/qa/estacoes/README.md) registra os dados lidos dos dois projetos nativos e os limites encontrados. As 35 alturas, os pares de ataque e fim, cinco andamentos e duas fórmulas coincidem. Ambas dividem o piano em duas pistas. O Rosegarden conserva o canal de percussão. O projeto do LMMS informa o banco de bateria, sem comprovar o canal de entrada. A mudança de programa do clarinete exige revisão antes de utilizar o arquivo nessa estação.
