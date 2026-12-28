@@ -1,0 +1,133 @@
+import { mkdir } from "node:fs/promises";
+import type { Locator, Page } from "playwright-core";
+import { expect, test } from "vitest";
+import { createScore,writeAt } from "../../src/web/music";
+import { button, check, current, scene } from "./accessible";
+import { openStored, reloadStored } from "./stored-project";
+
+const area = async(locator:Locator) => {
+  const b=await locator.boundingBox();
+  if(!b) throw new Error("Controle fora da tela");
+  return {...b,centerX:b.x+b.width/2,centerY:b.y+b.height/2};
+};
+const primary=(page:Page)=> page.locator('[data-palette="primary"]');
+const secondary=(page:Page)=> page.locator('[data-palette="secondary"]');
+
+async function setup(page:Page,width:number) {
+  await page.setViewportSize({width,height:928});
+  const p=createScore("Paletas de escrita","flute",2);
+  const id=writeAt(p.score.parts[0]!.measures[0]!.voices[0]!,[0,1],[1,4],65);
+  await openStored(page,p);
+  const note=page.locator('[data-event-id="'+id+'"]').first();
+  await note.click();
+  const position=primary(page).getByRole("button",{name:"Posição da paleta"});
+  const grip=primary(page).getByRole("button",{name:"Mover paleta"});
+  return {p,note,position,grip};
+}
+
+test("SM-11 · ponteiro, Esc, botões e teclado encaixam nas duas bordas sem tocar na música",()=>scene(async page=>{
+  const {p,grip,position}=await setup(page,1440);
+  const first=primary(page);
+  const side=()=>first.getAttribute("data-side");
+  async function moveLeftEdge(x:number) {
+    const b=await area(grip);
+    const start=await area(first);
+    await page.mouse.move(b.centerX,b.centerY);
+    await page.mouse.down();
+    await page.mouse.move(b.centerX+x-start.x,b.centerY,{steps:6});
+  }
+  await moveLeftEdge(1440-(await area(first)).width-20);
+  expect(await first.getAttribute("data-snap")).toBe("right");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  expect(await side()).toBe("left");
+  await moveLeftEdge(1440-(await area(first)).width-20);
+  await page.mouse.up();
+  expect(await side()).toBe("right");
+  await moveLeftEdge(22);
+  await page.mouse.up();
+  expect(await side()).toBe("left");
+  await position.click();
+  await button(page,"Fixar à direita").click();
+  expect(await side()).toBe("right");
+  await grip.focus();
+  await page.keyboard.press("Shift+ArrowLeft");
+  expect(await first.getAttribute("data-moving")).toBe("true");
+  await page.keyboard.press("Escape");
+  expect(await side()).toBe("right");
+  expect(await first.getAttribute("data-moving")).toBe("false");
+  await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("Enter");
+  expect(await side()).toBe("free");
+  await position.click();
+  await button(page,"Fixar à esquerda").click();
+  expect(await side()).toBe("left");
+  expect(await current(page)).toEqual(p);
+}),45000);
+
+test("SM-11 · a posição da tela larga volta sem tapar o primeiro evento ao mudar a largura",()=>scene(async page=>{
+  const {p,position,note}=await setup(page,1440);
+  await position.click();
+  await button(page,"Fixar à direita").click();
+  await reloadStored(page,p.score.id);
+  expect(await primary(page).getAttribute("data-side")).toBe("right");
+  await page.setViewportSize({width:1024,height:900});
+  await page.waitForFunction(()=>innerWidth===1024);
+  await primary(page).getByRole("tab",{name:"Notas"}).focus();
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  expect(await primary(page).getAttribute("data-side"),"A largura compacta usa a própria posição").toBe("left");
+  await button(page,"Abrir segunda paleta").click();
+  const secondaryPosition=secondary(page).getByRole("button",{name:"Posição da paleta"});
+  await secondaryPosition.click();
+  await secondary(page).getByRole("button",{name:"Fixar à esquerda"}).click();
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  const noteBox=await area(note);
+  const topmost=await page.evaluate(([x,y])=>document.elementFromPoint(x!,y!)?.closest("[data-palette]")?.getAttribute("data-palette")??null,[noteBox.centerX,noteBox.centerY]);
+  expect(topmost,"Ao encaixar as duas paletas a nota deve continuar visível").toBeNull();
+  await page.setViewportSize({width:1440,height:940});
+  await page.waitForFunction(()=>document.querySelector('[data-palette="primary"]')?.getAttribute('data-side')==="right");
+  await position.click();
+  await button(page,"Restaurar espaço de trabalho").click();
+  expect(await primary(page).getAttribute("data-side")).toBe("left");
+  expect(await secondary(page).getAttribute("data-side")).toBe("right");
+  expect(await current(page)).toEqual(p);
+}),47000);
+
+test("SM-12 · redimensionar com foco na paleta adicional recupera a aba, a busca e o cursor",()=>scene(async page=>{
+  const {p,note}=await setup(page,1024);
+  await button(page,"Abrir segunda paleta").click();
+  const text=secondary(page).getByRole("tab",{name:"Texto",exact:true});
+  await text.click();
+  await text.focus();
+  await page.setViewportSize({width:360,height:800});
+  await secondary(page).waitFor({state:"hidden"});
+  const focused=()=>page.evaluate(()=>document.activeElement?.textContent?.trim());
+  expect(await focused(),"A bandeja precisa acolher o foco da segunda paleta").toBe("Texto");
+  expect(await primary(page).getByRole("tab",{name:"Texto",exact:true}).getAttribute("aria-selected")).toBe("true");
+  const position=primary(page).getByRole("button",{name:"Posição da paleta"});
+  await position.tap();
+  await button(page,"Mais espaço para a pauta").tap();
+  const workspace=await area(page.locator(".workspace"));
+  const point=await area(note);
+  expect(point.centerY).toBeGreaterThan(workspace.y);
+  expect(point.centerY).toBeLessThan(workspace.y+workspace.height);
+  for (const item of await primary(page).getByRole("tab").all()) {
+    const cell=await area(item);
+    expect(Math.min(cell.width,cell.height)).toBeGreaterThanOrEqual(44);
+  }
+  await check(page,"bandeja-compacta");
+  await mkdir("build/qa",{recursive:true});
+  await page.screenshot({path:"build/qa/bandeja-360.png",scale:"css"});
+  await primary(page).getByRole("button",{name:"Buscar símbolos"}).tap();
+  const field=primary(page).getByRole("searchbox");
+  await field.fill("fermata");
+  for(const width of [768,1024,1440]) {
+    await page.setViewportSize({width,height:950});
+    expect(await field.inputValue()).toBe("fermata");
+    expect(await field.evaluate(el=>el===document.activeElement)).toBe(true);
+  }
+  await secondary(page).waitFor();
+  expect(await text.getAttribute("aria-selected")).toBe("true");
+  await page.screenshot({path:"build/qa/duas-paletas-1440.png",scale:"css"});
+  expect(await current(page)).toEqual(p);
+},true),60000);
