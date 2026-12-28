@@ -2,11 +2,13 @@
 
 ## Conferência para quem toca
 
-1. Em **Mixagem**, confira o diagnóstico de cada instrumento. Verifique o timbre, o volume do canal, o mudo e os solos das demais partes.
+1. Em **Mixagem**, confira o diagnóstico de cada instrumento. Verifique o timbre, o volume do canal, o mudo e os solos das demais partes. Uma parte marcada com **Só pausas neste trecho** dispensa timbre no MP3 enquanto nenhuma de suas pautas tiver nota na ordem de execução escolhida.
 2. Use **Testar** para ouvir só a faixa escolhida. O teste pausa a grade e ignora temporariamente solos e silêncios. Assim você consegue distinguir um problema de timbre de uma escolha de mixagem. Os controles mantêm seus valores.
 3. Use **Modo leve** para ensaiar sem rede mesmo com um perfil de notação sem áudio. Para gravar com outro som, escolha um **Timbre de ensaio** disponível na obra e confirme. Se todos os perfis servirem apenas para notação, use **Instrumentos** para incluir um perfil sonoro antes de gravar.
 4. Em **Exportar**, confira **Grade ou parte** e **Mistura do MP3**. Na grade, a opção **Completa** usa os seis perfis originais da amostra mesmo depois de um solo. **Atual** usa os canais, substituições, volumes e panoramas que você confirmou. Alterar o escopo ou o trecho pede uma nova confirmação da síntese.
-5. Se o som parar por interrupção da saída, confira o dispositivo e escolha **Continuar**. A execução retoma pelo tempo que resta das notas sustentadas. **Parar** encerra a sessão. Um salto explícito descarta os sons iniciados antes do destino.
+5. Marque **Contagem inicial no MP3** para incluir um compasso de preparação antes da primeira visita, ou **Metrônomo no MP3** para ouvir os pulsos durante a execução. Você pode escolher ambos. As duas caixas começam desmarcadas, mesmo com os cliques ativos no ensaio. O guia de cifras e a velocidade de estudo continuam exclusivos da prévia.
+6. Em reprodução ou pausa, **Voltar ao início** leva ao começo do trecho atual. Se o trecho for A–B, o cursor volta a A. O comando conserva a pausa e dispensa nova contagem. Fora do ensaio, volta ao primeiro compasso da obra.
+7. Se aparecer **Ativar áudio**, confira a saída e pressione **Reproduzir** ou **Testar**. Se o som parar durante o ensaio, confira o dispositivo e escolha **Continuar**. A execução retoma pelo tempo que resta das notas sustentadas. **Parar** encerra a sessão. Um salto explícito descarta os sons iniciados antes do destino.
 
 O teste isolado usa a primeira nota da faixa ou uma nota de referência quando houver só pausas. Com o canal em zero, o teste usa temporariamente 35% do nível da faixa. O volume geral é sempre respeitado. **Parar teste**, escolher outra faixa ou fechar o painel encerra a prova. O modo leve admite até 24 notas simultâneas e não modifica o perfil de gravação.
 
@@ -15,9 +17,9 @@ O teste isolado usa a primeira nota da faixa ou uma nota de referência quando h
 Execute os comandos abaixo na raiz do projeto preparado com Node e Chrome.
 
 ```sh
-npx vitest run tests/web/audio tests/workers/audio
+npx vitest run tests/web/audio tests/workers/audio tests/api/jobs/mp3-clicks.test.ts tests/web/cloudExports.test.ts
 npm run build
-npx vitest run tests/web/mixer.browser.test.ts
+npx vitest run tests/web/mixer.browser.test.ts tests/web/rehearsal.browser.test.ts
 ```
 
 O [controle sintético](../../tests/workers/audio/stagger.ts) usa a grade F02 em 4/4, a 120 bpm, com uma colcheia por instrumento e duas colcheias finais de pausa. Cada ataque ocupa uma janela de 250 ms. O clarinete entra na primeira, o sax na segunda, a flauta na terceira, o piano na quarta, a voz na quinta e a bateria na sexta.
@@ -29,9 +31,26 @@ O [teste no navegador](../../tests/web/mixer.browser.test.ts) carrega o editor e
 | Caso | O que o teste confirma |
 | --- | --- |
 | SM-42 e SM-54 · I07 | A grade completa preserva os seis ataques. A mistura atual deixa apenas o sax. A revisão armazenada permanece igual. |
-| SM-41 e SM-54 · I10 | Um coral sem perfil de áudio recebe diagnóstico. O teste isolado funciona com o guia e com o timbre escolhido para cordas. A mistura completa avisa e bloqueia o MP3 enquanto houver timbre ausente. A mistura atual identifica a substituição e produz sinal na janela do coral. |
+| SM-41 e SM-54 · I10 | Um coral sem perfil de áudio recebe diagnóstico. O teste isolado funciona com o guia e com o timbre escolhido para cordas. A mistura completa bloqueia o MP3 se houver notas de uma parte sem timbre. A mistura atual identifica a substituição e produz sinal na janela do coral. |
 | SM-41 · saída e cancelamento | A execução leve funciona com a rede desligada. Testar dois instrumentos em sequência e cancelar o painel libera os contextos anteriores. Suspender e retomar a saída conserva as notas ainda em curso. |
 | SM-41 · navegação em pausa | O [relógio controlado](../../tests/web/audio/study.test.ts) cobre a duração restante, o fim da percussão, o salto para outra nota e o laço de compassos contendo só pausas. |
+
+### Contagem e metrônomo na entrega
+
+Com FFmpeg e FFprobe instalados, execute `node --import tsx tools/qa/mp3-clicks.ts`. A [prova independente](../../tools/qa/mp3-clicks.ts) envia a amostra de seis partes ao gerador local e ao despachante do serviço em memória. Cada comparação exige bytes idênticos. A prova dispensa conta e rede e não mede latência da fila.
+
+Em 28/12/2026, com Node 24.24.0 e FFmpeg 7.1.6, o FFprobe confirmou MP3 estéreo, 44.100 Hz e 192.000 bit/s nas quatro combinações. O pico é o maior valor absoluto decodificado. A última coluna considera só os primeiros 100 ms do quarto tempo da música, onde as seis partes estão em pausa.
+
+| Opções | Estimativa | Bytes reais | Duração decodificada | Pico | Quarto tempo |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Nenhuma | 54 kB | 55.170 | 2,298776 s | 0,124853 | 0 |
+| Metrônomo | 54 kB | 55.170 | 2,298776 s | 0,147263 | 0,033821 |
+| Contagem inicial | 102 kB | 102.818 | 4,284082 s | 0,124745 | 0 |
+| Ambas | 102 kB | 102.818 | 4,284082 s | 0,147268 | 0,033814 |
+
+A estimativa usa 24.000 bytes por segundo, inclui a cauda de 250 ms e soma 2 s quando há contagem nessa amostra. O atraso e o preenchimento dos quadros MPEG ficam dentro de 100 ms. A primeira batida da contagem atingiu 0,053193, acima das três seguintes, que ficaram entre 0,033778 e 0,033828. O metrônomo acompanha o agrupamento escrito. Em 6/8, a contagem inteira tem dois pulsos mesmo quando a música começa em anacruse.
+
+O [teste de amostras](../../tests/workers/audio/clicks.test.ts) cobre a mudança de andamento em 7/8 agrupado em 2+2+3, a separação de 44.100 quadros silenciosos entre exercícios e o limite de dez minutos incluindo a contagem. Os cliques usam o centro do panorama, duram até 35 ms e terminam antes do pulso ou do intervalo seguinte. Se a música ficar abaixo da resolução do sinal de 16 bits, os cliques não evitam o aviso de silêncio. Os [testes de contrato](../../tests/api/jobs/mp3-clicks.test.ts) conferem pedidos sem as opções novas, rejeitam cliques em outros formatos e verificam a saída da grade e das partes escolhidas.
 
 ### Limites do ensaio interativo
 
