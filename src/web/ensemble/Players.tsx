@@ -68,7 +68,7 @@ export function Players({p,id,onOpen,onMove,onSelect}: Props) {
           <option value="treble">Sol</option><option value="bass">Fá</option><option value="alto">Dó 3</option>
           <option value="tenor">Dó 4</option><option value="percussion">Percussão</option>
         </select></label>
-        <label>Linhas<input name="lines" type="number" min={1} max={24} defaultValue={5} required/></label>
+        <label>Linhas<input name="lines" type="number" min={1} max={5} defaultValue={5} required/></label>
         <label>Grave MIDI<input name="low" type="number" min={0} max={127} defaultValue={36} required/></label>
         <label>Agudo MIDI<input name="high" type="number" min={0} max={127} defaultValue={96} required/></label>
         <label className="wide">Semitons acima do som real<input type="number" name="offset" min={-48} max={48} defaultValue={0}/></label>
@@ -95,12 +95,16 @@ export function Players({p,id,onOpen,onMove,onSelect}: Props) {
 
 function custom(data: FormData) {
   const get = (key:string) => String(data.get(key)??"").trim();
+  const lines = Number(get("lines"));
+  if (!Number.isInteger(lines) || lines < 1 || lines > 5) {
+    throw new Error("Escolha de 1 a 5 linhas para o novo instrumento.");
+  }
   const strings = get("strings") ? get("strings").split(/[,\s]+/).map(Number) : undefined;
   return validateProfile({
     id:uid(),name:get("custom"),abbr:get("abbr")||get("custom").slice(0,6),
     family:get("family")||"Personalizado",clef:get("clef"),version:1,
     percussion:get("clef")==="percussion",grand:data.has("grand"),
-    writtenOffset:Number(get("offset")),lines:Number(get("lines")),low:Number(get("low")),high:Number(get("high")),
+    writtenOffset:Number(get("offset")),lines,low:Number(get("low")),high:Number(get("high")),
     sound:get("sound"),...(strings ? {strings,frets:Number(get("frets"))}:{}),
   });
 }
