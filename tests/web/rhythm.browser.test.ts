@@ -31,6 +31,7 @@ test("SM-41 o teclado define andamento e grupos da grade e a duração tocada de
   await form.getByText(/somar 4/i).waitFor();
   expect(await current(page)).toEqual(original);
   await groups.fill("2+2");
+  expect(await form.getByRole("alert").count()).toBe(0);
   await form.getByLabel(/Duração tocada/).fill("72");
   await check(page,"andamento");
   await mkdir("build/qa",{recursive:true});
