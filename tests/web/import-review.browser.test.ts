@@ -2,7 +2,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { strToU8 } from "fflate";
 import type { Page } from "playwright-core";
 import { expect, test } from "vitest";
-import { button, current, scene } from "./accessible";
+import { button, check, current, scene, tab } from "./accessible";
 import { hands } from "../workers/import/review-midi";
 import { bundle, ornament } from "../workers/xml/samples";
 
@@ -38,27 +38,42 @@ test("SM-48 · comparar grades, dividir mãos e revisar ataque deslocado a 360 p
   const table = page.getByRole("table", { name: "Comparação das grades MIDI" });
   await table.waitFor();
   const cell = (value: string) => table.getByRole("row").filter({ hasText: value }).getByRole("cell").allTextContents();
-  expect(await cell("1/12")).toEqual(["1", "2"]);
-  expect(await cell("1/16")).not.toEqual(["1", "2"]);
+  // Só o início muda na grade ternária. O fim fica no pulso 416.
+  expect(await cell("1/12")).toEqual(["1", "1"]);
+  expect(await cell("1/16")).toEqual(["6", "57"]);
   await table.evaluate(el => el.scrollIntoView({ block: "center" }));
   await capture(page, "importacao-grades-360");
 
   const channel = page.getByLabel("Divisão de mãos", { exact: true });
+  await tab(page, channel);
   await channel.selectOption("60");
   await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Divisão de mãos");
   const grid = page.getByLabel("Quantização MIDI", { exact: true });
-  await grid.selectOption("12");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("ArrowUp");
   await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Quantização MIDI");
+  expect(await grid.inputValue()).toBe("12");
   expect(await channel.inputValue()).toBe("60");
   const staff = page.getByLabel("Pauta da prévia");
   expect(await staff.locator("option").count()).toBe(3);
   await staff.selectOption("1");
   expect(await page.locator('figure [role="img"]').getAttribute("aria-label")).toContain("Dó3");
+  await channel.evaluate(el => el.parentElement!.scrollIntoView({ block: "start" }));
+  await capture(page, "importacao-maos-360");
   await page.getByText("Comparar contagens", { exact: true }).click();
-  await page.getByLabel("Parte da comparação").selectOption("1");
+  await button(page, "Próxima diferença · parte 1, compasso 1").click();
+  const counts = page.getByRole("row").filter({ hasText: "Ataques MIDI" }).getByRole("cell");
+  expect(await counts.allTextContents()).toEqual(["5", "4"]);
+  await button(page, "Próxima diferença · parte 1, compasso 2").click();
+  expect(await counts.allTextContents()).toEqual(["0", "1"]);
+  await check(page, "importacao-divergencias");
+  await page.locator(".import-checks").evaluate(el => el.scrollIntoView({ block: "start" }));
+  await capture(page, "importacao-divergencias-360");
   await button(page, "Revisar compasso 2 da parte 1").click();
   expect(await staff.inputValue()).toBe("0");
   await page.getByText("Compasso 2 de 2", { exact: true }).waitFor();
+  await page.locator(".import-sample").evaluate(el => el.scrollIntoView({ block: "start" }));
+  await capture(page, "importacao-audicao-360");
   const data = await report(page);
   expect(data).toMatchObject({ grid: 12, splitAt: 60, attacks: { source: 7, result: 7 } });
   expect(data.parts[0].issues[0]).toMatchObject({ sourceMeasure: 1, measure: 2, source: "383", result: "384" });
@@ -71,7 +86,7 @@ test("SM-48 · comparar grades, dividir mãos e revisar ataque deslocado a 360 p
 }, true), 35000);
 
 test("SM-46/47 · conferir cada compasso, ouvir o trecho e encerrar o áudio ao navegar ou cancelar", () => scene(async page => {
-  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.setViewportSize({ width: 1366, height: 1080 });
   const before = await saved(page);
   const external = await choose(page, "ritmo.mxl", bundle(ornament));
   await page.getByText("Comparar contagens", { exact: true }).click();
@@ -80,7 +95,7 @@ test("SM-46/47 · conferir cada compasso, ouvir o trecho e encerrar o áudio ao 
   await bar.selectOption("2");
   const row = page.getByRole("row").filter({ has: page.getByText("Notas", { exact: true }) });
   expect(await row.getByRole("cell").allTextContents()).toEqual(["1", "1"]);
-  await row.evaluate(el => el.scrollIntoView({ block: "center" }));
+  await page.locator(".import-comparison").evaluate(el => el.scrollIntoView({ block: "start" }));
   await capture(page, "importacao-comparacao-desktop");
   await button(page, "Mostrar compasso 2 na prévia").click();
   await page.getByText("Compasso 2 de 2", { exact: true }).waitFor();
