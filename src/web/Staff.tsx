@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import type { LabelPosition } from "../core/indications";
 import type { Measure, Voice } from "../core/model";
 import { dragNote, type MoveNote } from "./input/noteDrag";
 import { compare, sum, type Fraction } from "../core/time";
@@ -16,6 +17,8 @@ export type StaffProps = {
   instrument?: Instrument;
   showTab?: boolean;
   headers?: BarLabel[] | undefined;
+  restCounts?:number[] | undefined;
+  positions?:LabelPosition[] | undefined;
   staffSize?: number;
   voice: number;
   selected: string[];
@@ -97,7 +100,7 @@ export function Staff(props: StaffProps) {
     current.current = props;
   });
   // Selection and playback can change without engraving the same score again.
-  const notation = JSON.stringify([props.measures, props.voice, props.offset, props.printing, props.instrument, props.metrics, props.staffSize, props.showTab, props.headers]);
+  const notation = JSON.stringify([props.measures, props.voice, props.offset, props.printing, props.instrument, props.metrics, props.staffSize, props.showTab, props.headers, props.restCounts, props.positions]);
   useLayoutEffect(() => {
     const node = host.current!;
     let active = true;
@@ -107,8 +110,8 @@ export function Staff(props: StaffProps) {
       const { measures, voice, offset, selected, cursor } = current.current;
       width = node.clientWidth;
       try {
-        const { printing, metrics, instrument, staffSize, showTab, headers } = current.current;
-        row.current = drawRow(node, measures, voice, offset, printing, metrics, instrument, staffSize, showTab, headers);
+        const { printing, metrics, instrument, staffSize, showTab, headers, restCounts, positions } = current.current;
+        row.current = drawRow(node, measures, voice, offset, printing, metrics, instrument, staffSize, showTab, headers, restCounts, positions);
         highlight(row.current, selected, cursor);
       } catch (error) {
         row.current = null;

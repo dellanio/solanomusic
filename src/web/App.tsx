@@ -1,3 +1,4 @@
+import { checkPositions } from "../core/indications";
 import { LibraryView, type LibraryPage, useStatus } from "./cloud/Library";
 import type { Account } from "./cloud/session";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
@@ -28,6 +29,7 @@ import {
 } from "lucide-react";
 import { useDelivery } from "./export/useDelivery";
 import { ExportPanel } from "./export/ExportPanel";
+import type { ProofIssue, ProofView } from "./export/checkProof";
 import { ImportPanel } from "./import/ImportPanel";
 import { parseProject, type Project } from "../core/archive";
 import { compare, sum, type Fraction } from "../core/time";
@@ -58,10 +60,12 @@ import { TupletFields } from "./structure/Tuplet";
 import { Region } from "./structure/Region";
 import { PositionFields, readPosition } from "./structure/Position";
 import { Pulse, pulseAt, applyPulse } from "./ensemble/Pulse";
+import { Indication } from "./ensemble/Indication";
+import { placeIndication } from "../layout/positions";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
 import { checkRange } from "../core/instruments/profile";
 import { canCrossStaff, setCrossStaff } from "../core/instruments/cross-staff";
-import { pagePlan, keyFor, applyOverride, layoutFor } from "../layout/part";
+import { pagePlan, proofPlan, keyFor, applyOverride, layoutFor } from "../layout/part";
 import { ScoreSheet } from "./ScoreSheet";
 import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
@@ -272,6 +276,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     [second, setSecond] = useState(false);
   const [search, setSearch] = useState(0);
   const [requestedTab, requestTab] = useState<{tab:string;seq:number;focus?:boolean;term?:string}>({ tab: "", seq: 0 });
+  const [continuous,setContinuous]=useState(false);
   const [printing, setPrinting] = useState(false);
   const [width, setWidth] = useState(window.innerWidth);
   const [zoom, setZoom] = useState(100);
@@ -289,6 +294,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const desk=useWorkspace(width,account);
   const mobile = desk.mobile;
   const [single, setSingle] = useState(false);
+  const [revisit,setRevisit]=useState<ProofView|null>(null);
   const staff = staffOf(p,pos.voiceId);
   const part = partFor(p.score,staff.id);
   const ms = staff.measures;
@@ -298,8 +304,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const point = locate(p, pos.voiceId, pos.start);
   const voice = point.m.voices.indexOf(point.v);
   const columns = mobile ? width < 540 ? 2 : 3 : second && width < 1130 ? 2 : 4;
-  const printPages = useMemo(()=>pagePlan(display,4,partId),[display,partId]);
-  const pages = useMemo(()=>printing || columns===4 ? printPages : pagePlan(display,columns,partId,true),
+  const printPages = useMemo(()=>proofPlan(display,partId),[display,partId]);
+  const pages = useMemo(()=>printing || (columns===4 && !layoutFor(display,partId).multiRest && !layoutFor(display,partId).studyParts)
+    ? printPages : pagePlan(display,columns,partId,columns<4),
     [display,columns,printing,partId,printPages]);
   const measureIndex=ms.indexOf(point.m);
   const exerciseStart=useMemo(()=>exercises(p).find(g=>g.first<=measureIndex && measureIndex<g.end)!.first,[p,measureIndex]);
@@ -348,6 +355,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const { stop, togglePlay, sounding } = player;
   const delivery=useDelivery(account,notify);
   function open(which: Panel | null) {
+    if(panel==="export" && !which) setRevisit(null);
     setIssue("");
     if (which !== "import") setSource(null);
     if (which!=="span") setSpan(null);
@@ -395,6 +403,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     future.current = [];
     clipboard.current = null;
     setSingle(false);
+    setRevisit(null);
     setReadView(null);
     setRehearsal(defaultRehearsal);
     setInput(defaults);
@@ -423,6 +432,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         }
       }
     }
+    copy.layouts=checkPositions(copy.score,copy.layouts,true);
     if (panel && panel !== "pitch" && panel !== "midi") parseProject(copy);
     else validate(copy);
     if (checkTies(copy) && !checkTies(p))
@@ -513,6 +523,24 @@ export function App({ account, interrupted }: { account: Account | null; interru
       setSpan(null);
       if(!fromMidi)open(null);
     } catch(error){fail(error);}
+  }
+  function revealProof(item:ProofIssue,view:ProofView) {
+    const line=staffs(p.score).find(s=>s.id===item.staffId);
+    const target=line?.measures.find(m=>m.id===item.measureId);
+    if(!target?.voices.some(v=>v.id===item.voiceId)) {
+      notify("O compasso mudou. Reabra a prova.");
+      return;
+    }
+    setSingle(Boolean(view.part));
+    select({voiceId:item.voiceId,start:item.start,ids:[]});
+    open(item.title && !view.block?"rename":null);
+    setRevisit(view);
+    if(item.title && !view.block) return;
+    requestAnimationFrame(()=>{
+      document.querySelector<HTMLElement>(".statusbar .position")?.focus({preventScroll:true});
+      workspace.current?.querySelector<SVGGElement>('[data-measure-id="'+CSS.escape(target.id)+'"]')
+        ?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+    });
   }
   function jump(staffId:string,index:number,voice:number,start:Fraction) {
     const active=staffs(p.score).find(s=>s.id===staffId);
@@ -1006,8 +1034,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
             <Save size={18} />
             Salvar
           </Tool>
-          <Tool name="Exportar" cls="primary export" click={() => open("export")}>
-            <Download size={18} /> {delivery.status?.busy?"Gerando…":"Exportar"} <ChevronDown size={15} />
+          <Tool name={revisit?"Voltar à prova":"Exportar"} cls="primary export" click={() => open("export")}>
+            <Download size={18} /> {delivery.status?.busy?"Gerando…":revisit?"Voltar à prova":"Exportar"} <ChevronDown size={15} />
           </Tool>
           <Tool
             name="Conta e sincronização"
@@ -1028,7 +1056,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         </div>
       </header>
       <main className="workspace" ref={workspace} onScroll={onScroll} aria-label="Partitura">
-        <div className="paper-area">
+        <div className="paper-area" data-reading={continuous && !printing ? "continuous" : "pages"}>
           {!printing && <EntryTools mode={entryMode} input={input} started={!!firstTouch} size={pos.ids.length} setMode={mode} writeKey={visibleKey(keyConfig,"mode-note")} onRead={()=>open("events")}/>}
           {(p.score.parts.length>1 || inst.writtenOffset!==0 || inst.strings || inst.percussion || twoHands) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
             {p.score.parts.length>1 && <select aria-label="Vista da partitura" value={partId ?? ""} onChange={e=>{
@@ -1150,7 +1178,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       </Tool>
       <footer className="statusbar">
         <Tool name="Organizar página" cls="page-badge" click={() => open("settings")}>
-          Página {Math.min(page, pages.length)} de {pages.length}
+          {continuous ? "Leitura contínua" : "Página "+Math.min(page,pages.length)+" de "+pages.length}
         </Tool>
         <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {inst.name}. {noteLabel}. Compasso {printedNumber}, tempo {beat.toLocaleString("pt-BR")}, {voiceLabel}.
@@ -1311,6 +1339,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
                   <Plus />
                 </Tool>
               </div>
+              <button type="button" className="outline" onClick={()=>{
+                setContinuous(!continuous);
+                open(null);
+                requestAnimationFrame(()=>workspace.current?.querySelector(".staff-selection line")
+                  ?.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
+              }}>{continuous?"Leitura em páginas":"Leitura contínua"}</button>
               <Tool name="Compassos" cls="outline" click={()=>open("measures")}>
                 <Plus size={17}/> Compassos
               </Tool>
@@ -1324,6 +1358,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
               <Tool name="Músicos e trocas" cls="outline" click={()=>open("assignments")}>
                 Músicos e trocas
               </Tool>
+              <Indication project={p} partId={partId} event={point.e} onPlace={rule=>{
+                try {change(d=>placeIndication(d,partId,rule));open(null);}
+                catch(err){fail(err);}
+              }}/>
               <LayoutSettings p={p} partId={partId}
                 onApply={form=>{try{change(d=>updateLayout(d,partId,form));open(null);}catch(err){fail(err);}}}
                 onReset={()=>{try{change(d=>applyOverride(d,partId,null));open(null);}catch(err){fail(err);}}}/>
@@ -1339,10 +1377,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
               </Tool>
             </div>
           )}
-          {panel === "export" && <ExportPanel
+          {panel === "export" && <ExportPanel reveal={revealProof} revisit={revisit}
             p={display} nativeProject={p} partId={partId} account={account} delivery={delivery} mix={rehearsal.mix}
             confirmed={account?.sync.confirmedRevision(p.score.id)}
-            close={()=>open(null)} drive={()=>shelf("Drive")} layout={()=>open("settings")}
+            close={()=>{setRevisit(null);open(null);}} drive={()=>shelf("Drive")} layout={()=>open("settings")}
             print={()=>{open(null);window.setTimeout(()=>window.print(),100);}}/>}
           {panel === "help" && (
             <>

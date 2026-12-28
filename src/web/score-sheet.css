@@ -113,3 +113,30 @@
   margin-block-end:3px;
 }
 .paper.proof .player-cue { font:400 9pt/1.3 Inter,sans-serif; margin-block-end:0.5mm; color:black; }
+
+/* Os limites da página continuam existindo para a prova e a impressão. */
+@media screen {
+  .editor .workspace .paper-area[data-reading="continuous"] { row-gap:0; }
+  .paper-area[data-reading="continuous"] > :is(.entry-tools,.score-strip) {margin-bottom:8px;}
+  .paper-area[data-reading="continuous"] .paper {
+    min-height:0;
+    box-shadow:none;
+    padding-bottom:calc(18px * var(--zoom));
+  }
+  .paper-area[data-reading="continuous"] .paper + .paper {
+    padding-top:0;
+  }
+  .paper-area[data-reading="continuous"] .paper :is(.folio,.later-title) { display:none; }
+}
+.paper.proof:is(.vertical-center,.vertical-justify) {
+  display:flex;
+  flex-direction:column;
+  padding-bottom:max(var(--paper-margin),16mm);
+}
+.paper.proof:is(.vertical-center,.vertical-justify) > :not(.systems) {flex-shrink:0;}
+.paper.proof:is(.vertical-center,.vertical-justify) > .systems {
+  flex:1 0 auto;
+  grid-auto-rows:max-content;
+}
+.paper.proof.vertical-center > .systems {align-content:center;}
+.paper.proof.vertical-justify > .systems {align-content:space-between;}

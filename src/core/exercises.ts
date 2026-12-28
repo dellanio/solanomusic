@@ -1,3 +1,4 @@
+import { checkPositions } from "./indications";
 import { parseProject, type ExerciseBlock, type Project } from "./archive";
 import { assertPlayerTransfer, playersInView } from "./instruments/player-data";
 import { mapStaffs, staffs, type Measure, type Staff } from "./model";
@@ -40,7 +41,7 @@ export function isolateExercise(p:Project,index:number):Project {
     ...(o.pageBreaks?{pageBreaks:o.pageBreaks.filter(id=>ids.has(id))}:{}),
     ...(o.systemBreaks?{systemBreaks:o.systemBreaks.filter(id=>ids.has(id))}:{}),
   }));
-  return parseProject({score,layouts,instruments:p.instruments});
+  return parseProject({score,layouts:checkPositions(score,layouts,true),instruments:p.instruments});
 }
 
 export function freshMeasures(measures:Measure[]) {

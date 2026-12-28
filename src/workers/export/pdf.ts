@@ -4,10 +4,12 @@ import {
   type PDFFont,
 } from "pdf-lib";
 
+import { musicSymbols as special } from "../../layout/glyphs";
+
 export type { Resources } from "./pdf-metrics";
 export type Typeface = TextFace | "music";
 export type Printable = {
-  type:"text"; x:number; y:number; font:Typeface; size:number; value:string; knockout?:boolean; white?:boolean;
+  type:"text"; x:number; y:number; font:Typeface; size:number; value:string; stretch?:number; knockout?:boolean; white?:boolean;
 } | {
   type:"path"; d:string; matrix:readonly [number,number,number,number,number,number];
   fill:boolean; stroke:number; white?:boolean;
@@ -16,10 +18,6 @@ export type PageProof = { width:number; height:number; items:Printable[] };
 
 const ink=rgb(0.065,0.07,0.07);
 const white=rgb(1,1,1);
-const special = new Map([
-  [0x266d,0xe260],[0x266e,0xe261],[0x266f,0xe262],[0x2669,0xe1d5],[0x266a,0xe1d7],
-  [0x1d12a,0xe263],[0x1d12b,0xe264],
-]);
 function missing(point:number, index:number):never {
   const hex=point.toString(16).padStart(4,"0").toUpperCase();
   throw new Error("Falta o glifo U+"+hex+" na página "+(index+1)+". Substitua o caractere antes de gerar o PDF.");
@@ -57,6 +55,11 @@ export async function writePdf(title:string, pages:PageProof[], resources:Resour
         page.pushOperators(popGraphicsState());
         continue;
       }
+      // O navegador já entregou a posição de cada letra com textLength
+      // aplicado. Ajuste somente o contorno horizontal em torno dessa origem.
+      const condensed=item.stretch!==undefined && item.stretch>0 && item.stretch<1;
+      if(condensed) page.pushOperators(pushGraphicsState(),
+        concatTransformationMatrix(item.stretch!,0,0,1,item.x*(1-item.stretch!),0));
       let x=item.x;
       for (const ch of item.value.normalize("NFC")) {
         const cp=ch.codePointAt(0)!;
@@ -99,6 +102,7 @@ export async function writePdf(title:string, pages:PageProof[], resources:Resour
         page.drawText(ch,{x,y:item.y,size:item.size,color:item.white?white:ink});
         x+=width;
       }
+      if(condensed) page.pushOperators(popGraphicsState());
     }
   }
   return doc.save({addDefaultPage:false});

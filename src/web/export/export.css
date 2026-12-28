@@ -56,3 +56,14 @@ dialog:has(.export-panel) { scroll-padding-block:64px 24px; }
   .proof-scale { zoom:0.32; }
 }
 @media print { .export-panel {display:none!important;} }
+.proof-warnings {
+  padding:10px 12px; background:#fff6db; color:#68450e; border-radius:12px;
+  line-height:1.45; overflow-wrap:anywhere;
+}
+.proof-warnings[data-blocked="true"] {background:#fff0eb;color:#892d1d;}
+.proof-warnings ol {list-style:none;margin:4px 0;padding:0;}
+.proof-warnings button {text-align:left;display:grid;min-height:44px;width:100%;padding:8px 6px;color:#00594e;font-size:14px;}
+.proof-warnings li button {border-top:1px solid #bda570;border-radius:0;gap:3px;}
+.proof-warnings li strong {color:#123536;}
+.proof-warnings li span:last-child {font-weight:650;}
+.proof-warnings button:hover {background:#ffffffa6;}

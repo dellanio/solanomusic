@@ -114,6 +114,7 @@ export function versesOnStaff(svg:SVGSVGElement, anchors:Anchor[], left:number, 
       const to=next ? (entry.x+next.x)/2 - (hyphen ? 5 : 1) : right-2;
       const width=Math.max(1,Math.min(measured,to-from));
       if (measured>width) {
+        t.setAttribute("data-stretch",String(width/measured));
         t.setAttribute("textLength",String(width));
         t.setAttribute("lengthAdjust","spacingAndGlyphs");
       }

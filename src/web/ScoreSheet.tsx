@@ -4,6 +4,7 @@ import { staffs, type Staff } from "../core/model";
 import { endingSpans } from "../core/play/route";
 import { quarter } from "../core/play/tempo";
 import type { Fraction } from "../core/time";
+import { effectivePositions } from "../layout/positions";
 import { layoutFor, type SystemRow } from "../layout/part";
 import { Staff as MusicStaff, type StaffProps } from "./Staff";
 import { rowMetrics } from "./engraveSvg";
@@ -80,6 +81,12 @@ export function ScoreSheet({
 }: Props) {
   const layout = layoutFor(p,partId);
   const multi = p.score.parts.length > 1 && !partId;
+  const positions=effectivePositions(p,partId);
+  const byEvent=new Map<string,typeof positions>();
+  for (const a of positions) {
+    const list=byEvent.get(a.eventId)??[];
+    list.push(a);byEvent.set(a.eventId,list);
+  }
   const instrument = instrumentFor(p,active.id);
   const bars=p.score.parts[0]!.measures;
   let currentNumber:number | undefined;
@@ -114,7 +121,7 @@ export function ScoreSheet({
     if (currentNumber!==undefined) currentNumber++;
     return result;
   });
-  const subtitle = multi ? "Grade geral" : instrument.name;
+  const subtitle = multi ? printing && layout.studyParts ? "Grade de estudo" : "Grade geral" : instrument.name;
   const dimensions = layout.paper === "Carta" ? [215.9,279.4] : [210,297];
   const [width,height] = layout.landscape ? dimensions.reverse() : dimensions;
   const style = {
@@ -130,7 +137,7 @@ export function ScoreSheet({
     {printing && <style>{"@page { size: "+width+"mm "+height+"mm; margin:0 }"}</style>}
     {pages.map((rows, index) => (
       <PageSlot key={index} index={index} rows={rows} style={style}
-        className={"paper"+(multi ? " grade" : "")+(printing?" proof":"")}
+        className={"paper"+(multi ? " grade" : "")+(printing?" proof vertical-"+(layout.align??"top"):"")}
         deferred={!printing && pages.length>4}
         selected={Boolean(cursor && rows.some(row=>row.staves.some(s=>s.measures.some(m=>
           m.voices.some(v=>v.id===cursor.voiceId)))))}>
@@ -166,7 +173,11 @@ export function ScoreSheet({
                   </button>}
                   <MusicStaff measures={staff.measures} printing={printing}
                     label={title} metrics={metrics} instrument={staff.instrument}
-                    headers={index===0 ? headers.slice(row.start,row.start+row.measures.length) : []}
+                    restCounts={row.slots?.map(s=>s.length)}
+                    positions={byEvent.size?staff.measures.flatMap(m=>m.voices.flatMap(v=>
+                      v.events.flatMap(e=>byEvent.get(e.id)??[]))):undefined}
+                    headers={index===0 ? row.slots?.map(s=>headers[s.index]!) ??
+                      headers.slice(row.start,row.start+row.measures.length) : []}
                     staffSize={layout.staffSize ?? 7} showTab={layout.showTab !== false}
                     selected={selected} cursor={cursor} voice={shown}
                     offset={staff.offset} onPick={onPick} onMoveNote={onMoveNote}/>

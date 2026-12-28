@@ -25,6 +25,7 @@ import {
   type RenderContext,
 } from "vexflow/bravura";
 import { barLabels, diagramOnStaff, versesOnStaff, type BarLabel } from "./scoreLabels";
+import { positionKey, type LabelPosition } from "../core/indications";
 import { beamRuns } from "../core/beaming";
 import { transposeChord } from "../core/harmony";
 import { tabForHeads } from "./ensemble/tablature";
@@ -122,6 +123,7 @@ function makeItem(
   state: Map<string, string>,
   centered: boolean,
   instrument?: Instrument,
+  positions?:Map<string,LabelPosition>,
 ): Item {
   const duration = event.ratio
     ? writtenDuration([1, event.ratio.unit])
@@ -171,7 +173,8 @@ function makeItem(
     note.addModifier(new GraceNoteGroup(graces, true), 0);
   }
   const labels = (event.marks ?? []).filter(
-    (id) => id !== "volta1" && id !== "volta2" && !spans.has(id) && !addMark(note, id),
+    (id) => id !== "volta1" && id !== "volta2" && !spans.has(id) &&
+      (positions?.has(event.id+"/mark:"+id) || !addMark(note, id)),
   );
   return { note, event, voiceId, labels };
 }
@@ -228,7 +231,25 @@ function shape<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<strin
   return node;
 }
 
-function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area, offset: number) {
+type Band={left:number;right:number;top:number;bottom:number};
+
+/** Reserva a caixa da indicação. Um deslocamento manual é intencional e não se sobrescreve. */
+function lane(placed:Band[],x:number,initial:number,width:number,low:boolean,music:boolean,fixed:boolean) {
+  const left=x-width/2,right=x+width/2;
+  const up=music?18:14, down=music?6:4;
+  let y=initial;
+  if(!fixed) {
+    for(let pass=0;pass<placed.length;pass++) {
+      const hit=placed.find(b=>left<b.right+2 && right>b.left-2 && y-up<b.bottom+1 && y+down>b.top-1);
+      if(!hit) break;
+      y=low ? hit.bottom+up+1 : hit.top-down-1;
+    }
+  }
+  placed.push({left,right,top:y-up,bottom:y+down});
+  return y;
+}
+
+function annotate(svg:SVGSVGElement,item:Item,x:number,area:Area,offset:number,placed:Band[],positions?:Map<string,LabelPosition>) {
   const { event, labels } = item;
   const { bottom, gap } = area;
   let above = Math.min(bottom - 4 * gap - 15, ...item.note.getYs().map((y) => y - 14));
@@ -238,11 +259,17 @@ function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area, offset:
     above = Math.min(above, stem.topY - 12);
     below = Math.max(below, stem.topY + 19);
   }
-  const label = (value: string, low: boolean, music = false, strong = false) => {
-    if (!value) return;
+  const label = (feature:string,value:string,low:boolean,music=false,strong=false) => {
+    const rule=positions?.get(event.id+"/"+feature);
+    if (!value || rule?.visible===false) return;
+    if (rule && rule.side!=="auto") low=rule.side==="below";
+    const px=x+(rule?.dx??0)*gap;
+    let py=(low?below:above)+(rule?.dy??0)*gap;
     const text = shape("text", {
-      x,
-      y: low ? below : above,
+      "data-annotation":feature,
+      "data-owner":event.id,
+      ...(rule?{"data-position":"custom"}:{}),
+      x:px, y:py,
       "text-anchor": "middle",
       "font-family": music ? "Bravura" : "Inter, sans-serif",
       "font-size": music ? 30 : 14,
@@ -255,24 +282,27 @@ function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area, offset:
     const length = text.getComputedTextLength();
     const room = Math.max(36, Math.min(area.end - area.start, 2 * Math.min(x - area.left, area.right - x)));
     if (length > room) {
+      text.setAttribute("data-stretch",String(room/length));
       text.setAttribute("textLength", String(room));
       text.setAttribute("lengthAdjust", "spacingAndGlyphs");
     }
-    if (low) below += music ? 24 : 17;
-    else above -= music ? 24 : 17;
+    py=lane(placed,px,py,Math.min(length,room),low,music,Boolean(rule));
+    text.setAttribute("y",String(py));
+    if (low) below=Math.max(below,py)+(music?24:17);
+    else above=Math.min(above,py)-(music?24:17);
   };
   if (event.kind === "note") {
-    if (event.chord) label(transposeChord(event.chord,offset), false, false, true);
+    if (event.chord) label("chord",transposeChord(event.chord,offset), false, false, true);
     if (event.diagram) above = diagramOnStaff(svg, event.diagram, event.id, x, above, area.left, area.right);
   }
-  if (event.text) label(event.text, false);
+  if (event.text) label("text",event.text,false);
   for (const id of labels) {
     const command = byId.get(id);
     if (!command) continue;
     const glyph = command.glyph || command.label;
     const music = /^[\uE000-\uF8FF]/.test(glyph);
     const low = /^(p{1,4}|f{1,4}|mp|mf|sfz|fp|pedal|pedalUp|softPedal|treCorde|ottavaBassa)$/.test(id);
-    label(glyph, low, music);
+    label("mark:"+id,glyph,low,music);
   }
   return { top: above - 5, bottom: below + 5 };
 }
@@ -299,6 +329,7 @@ function drawMeasure(
   offset: number,
   lines: Map<number, Item[]>,
   instrument?: Instrument,
+  positions?:Map<string,LabelPosition>,
 ) {
   const { measure, clef, key } = area;
   const occupied = measure.voices.map(
@@ -325,7 +356,7 @@ function drawMeasure(
         multiple ? (index % 2 ? -1 : 1) : 0,
         state,
         centered,
-        instrument,
+        instrument,positions,
       );
       items.push(item);
       const line = lines.get(index) ?? [];
@@ -455,6 +486,22 @@ function tablature(svg: SVGSVGElement, areas: Area[], instrument: Instrument, y:
   return y+(strings-1)*gap+12;
 }
 
+function drawMultiRest(svg:SVGSVGElement,area:Area,count:number) {
+  const center=(area.start+area.end)/2;
+  const half=Math.max(8,Math.min((area.end-area.start)*0.32,100));
+  const y=area.bottom-area.gap*2;
+  const group=shape("g",{"data-rest-count":count, role:"img","aria-label":count+" compassos de pausa"});
+  const line=(x1:number,y1:number,x2:number,y2:number,w:number)=>
+    group.append(shape("line",{x1,y1,x2,y2,stroke:"#121717","stroke-width":w}));
+  line(center-half,y,center+half,y,5);
+  for (const x of [center-half,center+half]) line(x,y-area.gap,x,y+area.gap,1.6);
+  const number=shape("text",{x:center,y:y-area.gap*3.1,"font-family":"Inter, sans-serif",
+    "font-size":20,"font-weight":600,"text-anchor":"middle",fill:"#121717"});
+  number.textContent=String(count);
+  group.append(number);
+  svg.append(group);
+}
+
 export function drawRow(
   host: HTMLDivElement,
   measures: Measure[],
@@ -466,7 +513,10 @@ export function drawRow(
   staffSize = 7,
   showTab = true,
   headers?: BarLabel[],
+  restCounts?:number[],
+  positions?:LabelPosition[],
 ) {
+  const exceptions=positions?.length?new Map(positions.map(e=>[positionKey(e),e])):undefined;
   const plan = measurePlan(measures).map((bar,i)=>({...bar,...metrics?.[i]}));
   const totalWeight = plan.reduce((sum, m) => sum + m.weight, 0);
   const margins = plan.reduce((sum, m) => sum + m.margin, 0);
@@ -530,8 +580,13 @@ export function drawRow(
       heads: [],
     };
     areas.push(area);
-    for (const item of drawMeasure(context, stave, area, voice, offset, lines, instrument))
-      annotations.push({ area, item });
+    const rests=restCounts?.[areas.length-1] ?? 1;
+    if (printing && rests>1) {
+      drawMultiRest(svg,area,rests);
+    } else {
+      for (const item of drawMeasure(context, stave, area, voice, offset, lines, instrument, exceptions))
+        annotations.push({ area, item });
+    }
     x += w;
   }
 
@@ -540,10 +595,17 @@ export function drawRow(
   // Use the actual positions of heads, stems and labels for vertical spacing.
   let top = 0;
   let bottom = rowHeight;
+  const placed:Band[]=[];
+  // Priorizar a voz que foi posicionada explicitamente. Evita empurrar a
+  // indicação manual quando outra voz divide o mesmo tempo.
+  if(exceptions?.size) {
+    const owners=new Set([...exceptions.values()].map(rule=>rule.eventId));
+    annotations.sort((a,b)=>Number(owners.has(b.item.event.id))-Number(owners.has(a.item.event.id)));
+  }
   for (const { area, item } of annotations) {
     const head = area.heads.find((h) => h.event === item.event);
     if (!head) continue;
-    const bounds = annotate(svg, item, head.x, area, offset);
+    const bounds = annotate(svg, item, head.x, area, offset, placed, exceptions);
     top = Math.min(top, bounds.top);
     bottom = Math.max(bottom, bounds.bottom);
   }

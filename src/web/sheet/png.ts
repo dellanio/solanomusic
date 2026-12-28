@@ -1,5 +1,5 @@
 import type { Project } from "../../core/archive";
-import { pagePlan } from "../../layout/part";
+import { proofPlan } from "../../layout/part";
 import type { PageProof } from "../../workers/export/pdf";
 import { collectProof } from "../export/proof";
 
@@ -31,6 +31,8 @@ function paint({width,height,items}:PageProof) {
           box.actualBoundingBoxAscent+box.actualBoundingBoxDescent+1.2);
         ctx.restore();
       }
+      const stretch=item.stretch??1;
+      if(stretch>0 && stretch<1) ctx.transform(stretch,0,0,1,item.x*(1-stretch),0);
       ctx.fillText(item.value,item.x,y);
     } else {
       const [a,b,c,d,e,f]=item.matrix;
@@ -56,7 +58,7 @@ function paint({width,height,items}:PageProof) {
 }
 
 export async function exerciseImage(p:Project,partId:string|undefined,signal:AbortSignal) {
-  if (pagePlan(p,4,partId).length!==1)
+  if (proofPlan(p,partId).length!==1)
     throw new Error("Este trecho ocupa mais de uma página. Baixe o exercício em PDF ou ajuste as quebras.");
   const [page]=await collectProof(p,partId,signal,false);
   const canvas=paint(page!);

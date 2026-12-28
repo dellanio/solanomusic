@@ -1,9 +1,10 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Project } from "../../core/archive";
-import { layoutFor, pagePlan } from "../../layout/part";
+import { layoutFor, proofPlan } from "../../layout/part";
 import type { PageProof, Printable } from "../../workers/export/pdf";
 import { ScoreSheet } from "../ScoreSheet";
+import { textClipped } from "./checkProof";
 
 const points = 72/25.4;
 const ignore = () => {};
@@ -61,12 +62,14 @@ export function measureProof(paper:HTMLElement, width:number, height:number, inc
       if (el instanceof SVGTextElement) {
         const size=css(style.fontSize)*Math.hypot(c,d)*k;
         const value=el.textContent??"";
+        const stretch=Number(el.getAttribute("data-stretch")??1);
         let index=0;
         for (const ch of value) {
           if (index>=el.getNumberOfChars()) break;
           const pos=el.getStartPositionOfChar(index).matrixTransform(matrix);
           const code=ch.codePointAt(0)!;
           items.push({type:"text",x:x0(pos.x),y:y0(pos.y),size,value:ch,
+            ...(stretch>0 && stretch<1?{stretch}:{}),
             ...(style.fill==="rgb(255, 255, 255)"?{white:true}:{}),
             font:code>=0xe000&&code<=0xf8ff?"music":"body",
             ...(el.hasAttribute("data-tab-event")?{knockout:true}:{})});
@@ -88,6 +91,7 @@ export function measureProof(paper:HTMLElement, width:number, height:number, inc
   for (const el of Array.from(paper.querySelectorAll<HTMLElement>(".piece,.instrument,.part-name,.folio,.exercise-number,.exercise-title,.later-title,.credits,.player-cue"))) {
     if (!includeFooter && el.classList.contains("folio")) continue;
     const style=getComputedStyle(el);
+    if(textClipped(el,style)) throw new Error("Texto cortado. Confira o título, os créditos e as margens na prova.");
     const size=css(style.fontSize);
     canvas.font=style.fontStyle+" "+style.fontWeight+" "+size+"px "+style.fontFamily;
     const measured=canvas.measureText("Ágj");
@@ -118,7 +122,7 @@ export function measureProof(paper:HTMLElement, width:number, height:number, inc
 
 export async function collectProof(p:Project, partId:string|undefined, signal:AbortSignal, includeFooter=true) {
   signal.throwIfAborted();
-  const pages=pagePlan(p,4,partId);
+  const pages=proofPlan(p,partId);
   const active=partId ? p.score.parts.find(part=>part.id===partId)! : p.score.parts[0]!;
   const layout=layoutFor(p,partId);
   const dims=layout.paper==="Carta"?[215.9,279.4]:[210,297];
