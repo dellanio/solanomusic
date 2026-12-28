@@ -59,6 +59,11 @@ export function usePlayer(
     setMode("stopped");
     setMark(null);
   }
+  function pause() {
+    if (!session.current || mode !== "playing") return;
+    session.current.pause();
+    setMode("paused");
+  }
   function fail(error: unknown) {
     stop();
     notify(error instanceof Error ? error.message : "Ative o áudio e confira a saída de som.");
@@ -70,8 +75,7 @@ export function usePlayer(
           session.current.resume();
           setMode("playing");
         } else {
-          session.current.pause();
-          setMode("paused");
+          pause();
         }
         return;
       }
@@ -105,6 +109,10 @@ export function usePlayer(
         light: settings.light, linear: settings.linear,
         ...(range ? { endMeasure: range.to } : {}),
         onMeasure: index => markAt(index, [0,1]), onIssue: notify,
+        onInterrupted: message => {
+          setMode("paused");
+          notify(message);
+        },
       });
       setMode("playing");
     } catch (error) { fail(error); }
@@ -116,7 +124,7 @@ export function usePlayer(
 
   return {
     active: mode !== "stopped", paused: mode === "paused", sounding: mark?.id ?? "",
-    cursor: mark?.cursor, stop, togglePlay:()=>startPlayback(), next,
+    cursor: mark?.cursor, stop, pause, togglePlay:()=>startPlayback(), next,
     playRange(from:number,to:number){
       stop();
       const empty=!staffs(p.score).some(staff=>staff.measures.slice(from,to+1)
