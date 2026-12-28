@@ -54,14 +54,24 @@ function checkPdf(pdf: Artifact, frozen: Frozen) {
 
 async function verifyAccount(account: LessonOptions["account"], owner: string | undefined, signal: AbortSignal) {
   if (!account) return;
+  signal.throwIfAborted();
+  // A consulta de identidade também serve a outros fluxos da biblioteca.
+  // Soltar só esta tarefa e ignorar uma resposta que chegue depois.
+  let cancel = () => {};
+  const cancelled = new Promise<never>((_, reject) => {
+    cancel = () => reject(signal.reason);
+    signal.addEventListener("abort", cancel, { once: true });
+  });
   try {
-    const identity = await account.api.account();
+    const identity = await Promise.race([account.api.account(), cancelled]);
     if (owner !== identity.id || owner !== account.id) throw new LessonSessionError();
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof LessonSessionError || (error instanceof Error && "status" in error &&
         (error.status === 401 || error.status === 403))) throw new LessonSessionError();
     throw new Error("Sem confirmação da conta. Confira a rede. Se já baixou o pacote, abra Partitura.pdf.");
+  } finally {
+    signal.removeEventListener("abort", cancel);
   }
 }
 
