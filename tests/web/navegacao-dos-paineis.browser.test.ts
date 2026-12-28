@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core";
 import { expect,test } from "vitest";
-import { createScore } from "../../src/web/music";
+import { midiBytes } from "../../src/core/play/midi";
+import { createScore,writeAt } from "../../src/web/music";
 import { button,current,dialog,enter,focus,scene,tab } from "./accessible";
 import { openStored } from "./stored-project";
 
@@ -43,5 +44,35 @@ for (const [width,height] of sizes) {
     await page.keyboard.press("Escape");
     await panel.waitFor({state:"hidden"});
     expect(await current(page)).toEqual(p);
+  }),42000);
+
+  test("SM-57 · anunciar o compasso e reter o foco nas duas pontas da prévia MIDI em "+width+" px",()=>scene(async page=>{
+    await page.setViewportSize({width,height});
+    const original=createScore("Antes da prévia","flute",1);
+    await openStored(page,original);
+    await page.locator(".staff svg").first().waitFor();
+    const sample=createScore("Dois ataques","flute",2);
+    for(const [i,m] of sample.score.parts[0]!.measures.entries()) writeAt(m.voices[0]!,[0,1],[1,4],60+2*i);
+    await page.locator("input[type=file]").setInputFiles({
+      name:"dois-compassos.mid",mimeType:"audio/midi",buffer:Buffer.from(midiBytes(sample)),
+    });
+    const preview=page.getByRole("region",{name:"Prévia da importação"});
+    const counter=preview.locator(".import-bars");
+    await counter.waitFor();
+    for (const [direction,number] of [["Próximo compasso",2],["Compasso anterior",1]] as const) {
+      const move=button(page,direction);
+      await enter(page,move);
+      await settle(page);
+      await focus(move,"O limite da prévia não deve expulsar o teclado");
+      expect(await move.isDisabled()).toBe(true);
+      const text="Compasso "+number+" de 2";
+      expect.soft(await counter.getByRole("status").allTextContents()).toEqual([text]);
+      await page.keyboard.press("Enter");
+      expect(await counter.innerText()).toContain(text);
+      expect(await preview.getByRole("img",{name:new RegExp("compasso "+number,"i")}).count()).toBe(1);
+    }
+    await page.keyboard.press("Escape");
+    await preview.waitFor({state:"hidden"});
+    expect(await current(page)).toEqual(original);
   }),42000);
 }
