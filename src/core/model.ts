@@ -42,6 +42,7 @@ const musicalEvent = z.discriminatedUnion("kind", [
 const voice = z.object({ id: identifier, events: z.array(musicalEvent).min(1) }).strict();
 const measure = z.object({
   pickup: duration.optional(),
+  startNumber: natural.max(999999).optional(),
   bpm: positive.min(20).max(320).optional(),
   groups: z.array(positive.max(64)).min(1).max(64).optional(),
   clef: z.enum(["treble", "bass", "alto", "tenor", "percussion"]).optional(),

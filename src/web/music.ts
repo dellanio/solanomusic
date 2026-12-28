@@ -52,6 +52,7 @@ export function blankStaff(reference: Measure[], clef: Measure["clef"]): Staff {
     if (m.bar) result.bar = m.bar;
     if (m.bpm) result.bpm = m.bpm;
     if (m.groups) result.groups = [...m.groups];
+    if (m.startNumber !== undefined) result.startNumber = m.startNumber;
     if (!index && clef) result.clef = clef;
     return result;
   });

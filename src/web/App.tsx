@@ -46,6 +46,7 @@ import { Players, HitPicker, Tuning, updateTuning, updatePlayers, putHit } from 
 import { Mixer, defaultRehearsal, readRehearsal, previewTone } from "./ensemble/Mixer";
 import { fitTab, movePart } from "./ensemble/formation";
 import { toggleChordPitch } from "./ensemble/tablature";
+import { Measures } from "./structure/Measures";
 import { Pulse, pulseAt, applyPulse } from "./ensemble/Pulse";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
 import { checkRange } from "../core/instruments/profile";
@@ -80,6 +81,7 @@ const titles = {
   midi: "Entrada MIDI",
   tuning: "Afinação e TAB",
   hit: "Mapa de percussão",
+  measures: "Estrutura dos compassos",
   settings: "Página e exercícios",
   rename: "Título da partitura",
   tempo: "Andamento",
@@ -427,7 +429,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         } else if (kind !== "mode" && dest.ids.length) change((d) => edit(d, dest, cmd, offset, next));
         return;
       }
-      if (kind === "text" || value === "pickup" || value === "transpose") {
+      if (kind === "text" || value === "pickup" || value === "transpose" || value === "measures") {
         select(dest);
         open(value as Panel);
         return;
@@ -616,7 +618,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       if (panel==="settings" || panel==="import" || panel==="export") return;
-      if (panel==="midi") return;
+      if (panel==="midi" || panel==="measures") return;
       if (panel === "mixer") {
         setRehearsal(readRehearsal(p,data));
         setVolume(Number(value) / 100);
@@ -1007,6 +1009,18 @@ export function App({ account, interrupted }: { account: Account | null; interru
           {panel==="tuning" && <Tuning p={p} id={part.id} pos={pos}/>}
           {panel==="hit" && <HitPicker inst={inst} onSound={previewTone}/>}
           {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids}/>}
+          {panel==="measures" && <Measures p={p} index={count-1} staffId={staff.id} onCancel={()=>open(null)}
+            onApply={({project,index})=>{
+              try {
+                change(d=>{
+                  d.score=structuredClone(project.score);
+                  d.layouts=structuredClone(project.layouts);
+                  const bar=staffs(d.score).find(s=>s.id===staff.id)!.measures[index]!;
+                  return {voiceId:(bar.voices[voice]??bar.voices[0]!).id,start:[0,1],ids:[]};
+                });
+                open(null);
+              } catch(err) { fail(err); }
+            }}/>}
           {panel === "settings" && (
             <>
               <p>
@@ -1024,6 +1038,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
                   <Plus />
                 </Tool>
               </div>
+              <Tool name="Compassos" cls="outline" click={()=>open("measures")}>
+                <Plus size={17}/> Compassos
+              </Tool>
               <LayoutSettings p={p} partId={partId}
                 onApply={form=>{try{change(d=>updateLayout(d,partId,form));open(null);}catch(err){fail(err);}}}
                 onReset={()=>{try{change(d=>applyOverride(d,partId,null));open(null);}catch(err){fail(err);}}}/>
@@ -1204,7 +1221,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             </div>
           )}
           {issue && <p role="alert">{issue}</p>}
-          {!["export", "import", "settings", "library", "help", "midi"].includes(panel) && (
+          {!["export", "import", "settings", "library", "help", "midi", "measures"].includes(panel) && (
             <div className="modal-actions">
               <button type="button" onClick={() => open(null)}>
                 Cancelar
