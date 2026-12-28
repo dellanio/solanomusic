@@ -1,5 +1,5 @@
 import { parseProject, type Project } from "../../core/archive";
-import { resolveMix, type Mix } from "../../core/play/mix";
+import { resolveMix, type Mix, type Mp3Clicks } from "../../core/play/mix";
 
 export const mediaTypes = {
   solano:["application/octet-stream","solano"],
@@ -17,6 +17,7 @@ export type OutputOptions = {
   partId?:string;
   allParts?:boolean;
   allowSubstitutes?:boolean;
+  mp3Clicks?:Mp3Clicks;
   scope?:"full"|"current";
   mix?:Mix;
   linear?:boolean;

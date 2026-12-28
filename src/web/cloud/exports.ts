@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { selectedMp3Clicks } from "../../core/play/mix";
 import { identifier } from "../../core/model";
 import { artifact, mediaTypes, type Artifact, type Frozen } from "../../workers/export/frozen";
 import { ApiFailure, type CloudApi } from "./client";
@@ -56,7 +57,7 @@ function order({ project, options, revision, requestId }: Frozen) {
     format, parts,
     options: audio ? {
       scope, mix, linear: options.linear, startMeasure, endMeasure,
-      ...(format === "mp3" ? { allowSubstitutes: true } : {}),
+      ...(format === "mp3" ? { allowSubstitutes: true, ...selectedMp3Clicks(options.mp3Clicks) } : {}),
     } : format === "solano" ? {} : { view: project.layouts.view },
   };
   if (new TextEncoder().encode(JSON.stringify(request)).byteLength > 16 * 1024) {
