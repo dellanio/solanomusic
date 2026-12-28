@@ -13,7 +13,9 @@ const manifest = z.object({
 }).strict();
 
 const selected = z.object({
-  revision: positive, name: z.string().trim().min(1).max(80).optional(), restoredFrom: positive.optional(),
+  revision: positive, name: z.string().regex(/^[^\u0000-\u001f\u007f]*$/).trim().min(1).max(80).optional(),
+  restoredFrom: positive.optional(), updated: z.number().int().nonnegative().safe().optional(),
+  checkpoint: z.enum(["structure", "restore", "drive", "import"]).optional(),
 }).strict();
 const saved = revision.extend(selected.shape);
 const sparse = z.object({
@@ -81,7 +83,7 @@ export async function restoreBackup(
     const bytes = files[index];
     if ((data.version === 1 && entry.revision !== index + 1) ||
         !bytes || bytes.length !== entry.size || digest(bytes) !== entry.sha256) {
-      throw new Error("Falha de integridade na revisão " + (index + 1) + ".");
+      throw new Error("Falha de integridade na revisão " + entry.revision + ".");
     }
     projects.push(await readCopy(data.scoreId, bytes));
   }

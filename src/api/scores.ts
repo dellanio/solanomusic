@@ -53,7 +53,7 @@ export const storedScore = scoreItem.extend({
   trash: deleted.optional(), reviewAt: natural.optional(), card: cardSchema.optional(),
 });
 const operation = summary.extend({ digest: z.string() });
-const chunkBytes = 768 * 1024;
+export const chunkBytes = 768 * 1024;
 const maxChunks = Math.ceil((8 * 1024 * 1024) / chunkBytes);
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
 const version = row.extend({
@@ -63,13 +63,28 @@ const version = row.extend({
 
 // Uma alteração de notas ou de título não cria um marco estrutural.
 // Incluir a ordem das pautas, dos compassos e dos exercícios.
-function structure(project: Project) {
+export function revisionStructureHash(project: Project) {
   const parts = project.score.parts.map(part => [part.id, part.instrumentId,
     [part, ...(part.staves ?? [])].map(staff => [staff.id,
       staff.measures.map(bar => [bar.id, bar.meter, bar.groups, bar.pickup])])]);
   return createHash("sha256").update(JSON.stringify([parts, project.layouts.breaks])).digest("hex");
 }
 type Revision = z.infer<typeof version>;
+
+// Obras e entregas usam o mesmo particionamento. Conferir também os limites
+// de cada bloco, pois um bloco vazio não altera o resumo da concatenação.
+export function assembleBlocks(parts: readonly unknown[]) {
+  if (!parts.length || parts.length > maxChunks) return;
+  const chunks: Uint8Array[] = [];
+  for (const [index, part] of parts.entries()) {
+    const bytes = (part as { bytes?: unknown } | undefined)?.bytes;
+    if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > chunkBytes ||
+        (index < parts.length - 1 && bytes.length !== chunkBytes)) return;
+    chunks.push(bytes);
+  }
+  const size = (parts.length - 1) * chunkBytes + chunks.at(-1)!.length;
+  if (size <= 8 * 1024 * 1024) return Buffer.concat(chunks);
+}
 
 function retained(meta: Revision, current: number, now: number) {
   return meta.revision <= current && (meta.revision === current || !!meta.name || meta.updated + windowMs > now);
@@ -283,12 +298,7 @@ export class Scores {
     const parts = await Promise.all(
       Array.from({ length: meta.chunks }, (_, index) => this.db.read(repo + "/solanoChunks/" + index)),
     );
-    const buffers = parts.map((value) => {
-      const bytes = (value as { bytes?: unknown } | undefined)?.bytes;
-      if (!(bytes instanceof Uint8Array) || bytes.length > chunkBytes) return corrupt();
-      return bytes;
-    });
-    const archive = Buffer.concat(buffers);
+    const archive = assembleBlocks(parts) ?? corrupt();
     if (meta.archiveSha256 && createHash("sha256").update(archive).digest("hex") !== meta.archiveSha256) corrupt();
     const result = await readProject(archive).catch(corrupt);
     if (result.status !== "ok" || result.project.score.id !== id || result.project.score.title !== meta.title)
@@ -297,7 +307,8 @@ export class Scores {
     const latest = await this.db.read(repo);
     if (!latest && revision !== current.revision) missing();
     const final = version.safeParse(latest);
-    if (!final.success || final.data.revision !== revision || final.data.archiveSha256 !== meta.archiveSha256)
+    if (!final.success || final.data.revision !== revision || final.data.chunks !== meta.chunks ||
+        final.data.archiveSha256 !== meta.archiveSha256)
       return corrupt();
     if (!retained(final.data, current.revision, this.now())) missing();
     return { project: result.project, revision, updated: meta.updated };
@@ -333,7 +344,7 @@ export class Scores {
       throw error;
     });
     const archiveSha256 = createHash("sha256").update(payload).digest("hex");
-    const structureHash = structure(project);
+    const structureHash = revisionStructureHash(project);
     const op = path + "/operations/o_" + operationId;
     const chunks = Math.ceil(payload.length / chunkBytes);
     return this.db.atomic(async (tx) => {

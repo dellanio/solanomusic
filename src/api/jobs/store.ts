@@ -1,9 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { ApiError, userPath, authorizeRevision, type Documents, type Transaction } from "../scores";
+import { ApiError, assembleBlocks, chunkBytes, userPath, authorizeRevision, type Documents, type Transaction } from "../scores";
 import { media, parseRequest, requestLimit, type ExportRequest } from "./contracts";
 
-const chunkBytes = 768 * 1024;
 export const artifactLimit = 8 * 1024 * 1024;
 export const jobLimit = 24;
 const maxChunks = Math.ceil(artifactLimit / chunkBytes);
@@ -325,14 +324,22 @@ export class JobStore {
       (_, i) => this.db.read(chunkPath(uid, id, i))));
     // O cancelamento também vale durante uma leitura demorada.
     const current = await this.get(uid, id);
-    if (current.status !== "ready" || current.digest !== job.digest) missing();
-    const buffers = parts.map(part => {
-      const bytes = (part as { bytes?: unknown } | undefined)?.bytes;
-      if (!(bytes instanceof Uint8Array) || bytes.length > chunkBytes) missing();
-      return bytes;
-    });
-    const bytes = Buffer.concat(buffers);
-    if (!bytes.length || digest(bytes) !== job.digest || this.now() >= current.expiresAt) missing();
+    if (current.status !== "ready" || current.digest !== job.digest || current.chunks !== job.chunks) missing();
+    const bytes = assembleBlocks(parts);
+    if (!bytes || digest(bytes) !== job.digest) {
+      // O pedido permanece idempotente, mas uma entrega danificada deixa de
+      // anunciar download. Nunca alterar um cancelamento ou outra tentativa.
+      await this.edit(uid, ({ jobs }, tx) => {
+        const damaged = jobs.find(item => item.jobId === id);
+        if (damaged?.status !== "ready" || damaged.digest !== job.digest || damaged.chunks !== job.chunks) return;
+        clear(tx, uid, damaged);
+        damaged.status = "failed";
+        damaged.errorCode = "invalid_output";
+        damaged.warnings = ["Falha de integridade na cópia temporária. Faça um novo pedido de exportação."];
+      }, id);
+      missing();
+    }
+    if (this.now() >= current.expiresAt) missing();
     return { job, bytes };
   }
 }
