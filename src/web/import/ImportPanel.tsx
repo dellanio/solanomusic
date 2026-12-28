@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Download, FileMusic } from "lucide-react";
 import type { Project } from "../../core/archive";
 import type { MidiGrid } from "../../workers/import/midi";
@@ -36,7 +36,20 @@ export function ImportPanel({ file, onAccept, onCancel }: Props) {
   const response = reading?.file === file && reading.grid === grid ? reading.response : null;
   const cancel = useRef<() => void>(() => {});
   const accept = useRef(onAccept);
+  const panel = useRef<HTMLDivElement>(null);
+  const restoreGrid = useRef<File | null>(null);
   useEffect(() => { accept.current = onAccept; }, [onAccept]);
+
+  useLayoutEffect(() => {
+    if (!response || restoreGrid.current !== file) return;
+    restoreGrid.current = null;
+    // O seletor sai da árvore durante a releitura. Se a pessoa usou Tab
+    // enquanto aguardava, respeitar o novo destino.
+    const active = document.activeElement;
+    if (!active || active === document.body || active === panel.current?.closest("dialog")) {
+      panel.current?.querySelector<HTMLSelectElement>(".import-midi select")?.focus();
+    }
+  }, [response, file]);
 
   useEffect(() => {
     // Um worker descartável por tentativa. Fechar o diálogo, trocar a
@@ -76,7 +89,7 @@ export function ImportPanel({ file, onAccept, onCancel }: Props) {
 
   const size = file.size < 1024 ? file.size + " bytes" :
     (file.size / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " KiB";
-  return <div className="import-panel">
+  return <div className="import-panel" ref={panel}>
     <div className="import-scroll">
       <div className="import-file">
         <FileMusic size={20} aria-hidden="true" />
@@ -90,7 +103,7 @@ export function ImportPanel({ file, onAccept, onCancel }: Props) {
       </div>}
       {response?.kind === "native" && <p role="status">Projeto conferido. Abrindo uma cópia…</p>}
       {response?.kind === "preview" && <Review preview={response.preview}
-        change={value => { setReading(null); setGrid(value); }} />}
+        change={value => { restoreGrid.current = file; setReading(null); setGrid(value); }} />}
       <div className="import-original">
         <p>{response?.kind === "preview" ? "A cópia será uma nova partitura. " : ""}
           O arquivo original permanece no dispositivo.</p>

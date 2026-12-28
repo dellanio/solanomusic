@@ -12,7 +12,8 @@ export async function audit(page: Page, scene: string) {
   await page.addScriptTag({ path: engine });
   const report = await page.evaluate(async () => {
     await document.fonts.ready;
-    const { axe } = window as Window & { axe: typeof import("axe-core") };
+    if (!("axe" in window)) throw new Error("O verificador de acesso não foi carregado.");
+    const axe = window.axe as typeof import("axe-core");
     const result = await axe.run(document, {
       runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
       resultTypes: ["violations", "incomplete"],

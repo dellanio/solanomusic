@@ -85,3 +85,9 @@
 .paper.proof .staff-selection { display:none; }
 .paper.proof .staff .vf-notehead { fill:black !important; }
 @media print { .proof-host { display:none!important; } }
+@media screen and (max-width:540px) {
+  .tray-open .grade:not(.proof) .instrument {display:none;}
+  .tray-open .grade:not(.proof) {padding-top:0;}
+  .tray-open .paper-area:has(.score-strip) {gap:12px; padding-top:5px;}
+  .grade:not(.proof) .part-name {padding-inline:1px;}
+}

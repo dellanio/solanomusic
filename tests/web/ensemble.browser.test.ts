@@ -58,7 +58,7 @@ test("SM-36 grade e parte compartilham a nota do clarinete em todas as larguras"
           return staff.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
         });
         expect.soft(visible,"A nota do clarinete deve continuar visível acima da bandeja").toBe(true);
-        await button(page,"Escrita").click();
+        await page.getByRole("navigation",{name:"Ferramentas do projeto"}).getByRole("button",{name:"Escrita",exact:true}).click();
         await screen(page,"dueto-360-aberto");
       }
     }
