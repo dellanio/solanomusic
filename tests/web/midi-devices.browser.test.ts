@@ -96,3 +96,49 @@ test("SM-39 · desconexão e reconexão da entrada, teclado disponível e nenhum
   await emit("tocar-entrada");
   expect(await current(page)).toEqual(after);
 }, true), 35000);
+
+test("SM-39 · soltar Dó4 não duplica a nota e a recusa de permissão mantém o teclado virtual e a digitação", () => scene(async page => {
+  await page.setViewportSize({width:1440,height:940});
+  const { panel } = await setup(page);
+  await page.evaluate(() => {
+    const port = Object.assign(new EventTarget(), { state: "connected" });
+    const access = Object.assign(new EventTarget(), { inputs: new Map([["teclas", port]]) });
+    let requests = 0;
+    Object.defineProperty(navigator, "requestMIDIAccess", { configurable: true, value: async () => {
+      if (++requests > 1) throw new DOMException("Acesso recusado na prova", "NotAllowedError");
+      return access;
+    } });
+    window.addEventListener("do-central", () => {
+      for (const bytes of [[0x90, 60, 96], [0x80, 60, 32]]) {
+        port.dispatchEvent(Object.assign(new Event("midimessage"), { data: Uint8Array.from(bytes) }));
+      }
+    });
+  });
+  await button(page, "Conectar MIDI").click();
+  await button(page, "Desconectar MIDI").waitFor();
+  const attack = () => page.evaluate(() => window.dispatchEvent(new Event("do-central")));
+  await attack();
+  const first = await current(page);
+  expect(first.score.revision).toBe(1);
+  expect(first.score.parts[0]!.measures[0]!.voices[0]!.events.filter(e => e.kind === "note"))
+    .toEqual([expect.objectContaining({ midi:60, start:[0,1], duration:[1,4] })]);
+  await button(page, "Desconectar MIDI").click();
+  await button(page, "Conectar MIDI").click();
+  const notice = panel.locator('[role="status"]').filter({hasText:/recusado/i});
+  await notice.waitFor();
+  expect(await notice.innerText()).toMatch(/teclado virtual/i);
+  await attack();
+  expect(await current(page)).toEqual(first);
+  await button(page, "Ré4").click();
+  const second = await current(page);
+  expect(second.score.revision).toBe(2);
+  expect(second.score.parts[0]!.measures[0]!.voices[0]!.events[1]).toMatchObject({midi:62,start:[1,4]});
+  await page.keyboard.press("Escape");
+  await panel.waitFor({state:"hidden"});
+  await page.keyboard.press("e");
+  const pitch = dialog(page,"Inserir nota");
+  await pitch.getByText("Mi4",{exact:true}).waitFor();
+  await page.keyboard.press("Escape");
+  await pitch.waitFor({state:"hidden"});
+  expect(await current(page)).toEqual(second);
+}), 30000);
