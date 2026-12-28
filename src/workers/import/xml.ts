@@ -1,4 +1,4 @@
-import { parseProject, type Project } from "../../core/archive";
+import { parseProject, type Override, type Project } from "../../core/archive";
 import type { Measure, MusicEvent } from "../../core/model";
 import { keyFor } from "../../layout/part";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
@@ -454,6 +454,8 @@ function convert(root: Node, reference?: Partial<Counts>) {
     if (!attrs || !child(attrs, "divisions")) alert(0, "Divisões ausentes. Adotada uma por semínima.");
     if (!attrs || !child(attrs, "time")) alert(0, "Fórmula ausente. Adotado 4/4.");
     if (!profile.percussion && all(meta, "midi-instrument").length > 1) alert(0, "Confira as mudanças de timbre.");
+    const systemBreaks: string[] = [];
+    const pageBreaks: string[] = [];
     for (const [index, input] of measures.entries()) {
       const warn: Warn = message => alert(index, message);
       try {
@@ -471,10 +473,24 @@ function convert(root: Node, reference?: Partial<Counts>) {
         project.layouts.bpm = m.bpm;
         if (m.tempoUnit) project.layouts.tempoUnit = m.tempoUnit;
       }
-      const print = child(input, "print");
-      if (!partIndex && (!index || print?.attrs["new-system"] === "yes" || print?.attrs["new-page"] === "yes")) {
-        project.layouts.breaks.push(m.id);
+      // A impressão não divide a obra em exercícios independentes.
+      if (!partIndex && !index) project.layouts.breaks.push(m.id);
+      const prints = all(input, "print");
+      if (prints.some(node => node.attrs["new-system"] === "yes")) systemBreaks.push(m.id);
+      if (prints.some(node => node.attrs["new-page"] === "yes")) pageBreaks.push(m.id);
+      if (prints.some(node => node.children.length || Object.entries(node.attrs).some(([key, value]) =>
+        key !== "id" && (value !== "yes" || (key !== "new-system" && key !== "new-page"))))) {
+        warn("Confira os ajustes de diagramação além das quebras de sistema e de página.");
       }
+    }
+    if (systemBreaks.length || pageBreaks.length) {
+      const settings = {
+        ...(systemBreaks.length ? { systemBreaks } : {}),
+        ...(pageBreaks.length ? { pageBreaks } : {}),
+      };
+      const overrides: Override[] = project.layouts.overrides ??= [];
+      if (!partIndex) overrides.push(settings);
+      if (sourceParts.length > 1) overrides.push({ partId: part.id, ...settings });
     }
     for (const staff of staves) checkLinks(staff, links, alert);
   }

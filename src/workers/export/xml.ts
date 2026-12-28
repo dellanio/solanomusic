@@ -381,6 +381,12 @@ function metronome(bpm: number, unit: Fraction) {
 function writePart(project: Project, partIndex: number, output: OutputPart, alert: Warn, spans: Map<number, EndingSpan>) {
   const part = project.score.parts[partIndex]!;
   const staves = [part, ...(part.staves ?? [])];
+  // O MusicXML recomenda que as marcas de impressão da grade ocorram
+  // na mesma posição em todas as partes. A parte avulsa tem vista própria.
+  const layout = project.layouts.overrides?.find(item => !item.partId) ??
+    (project.score.parts.length === 1 ? project.layouts.overrides?.find(item => item.partId === part.id) : undefined);
+  const systems = new Set(layout?.systemBreaks);
+  const pages = new Set(layout?.pageBreaks);
   const breaks = new Set(project.layouts.breaks);
   const keys = staves.map(() => keyFor("C", output.profile.percussion ? 0 : output.profile.writtenOffset));
   let printed = 0;
@@ -394,7 +400,11 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
     printed = primary.startNumber ?? printed + 1;
     const warn: Warn = message => alert(profile.name + ", c. " + (i + 1) + " — " + message);
     const divisions = resolution(bars);
-    let body = i && bars.some(b => breaks.has(b.id)) ? '<print new-system="yes"/>' : "";
+    const main = project.score.parts[0]!.measures[i]!.id;
+    const system = systems.has(main) || (i > 0 && breaks.has(main));
+    const page = pages.has(main);
+    let body = system || page ? "<print" + (system ? ' new-system="yes"' : "") +
+      (page ? ' new-page="yes"' : "") + "/>" : "";
     const span = spans.get(i);
     const forward = primary.bar === "repeatStart" || part.measures[i - 1]?.bar === "repeatBoth";
     const start = span && (span.edge === "start" || span.edge === "single") ?
@@ -476,7 +486,7 @@ function packageMxl(bytes: Uint8Array) {
 export function writeXml(input: Project, target: XmlFormat = "musicxml"): ExportedXml {
   const project = parseProject(input);
   const messages = warnings();
-  const spans = endingSpans(project.score);
+  const spans = endingSpans(project.score, project.layouts.breaks);
   const profiles = new Map(project.instruments.map(p => [p.id, p]));
   let body = "";
   let headers = "";
@@ -494,8 +504,14 @@ export function writeXml(input: Project, target: XmlFormat = "musicxml"): Export
     return name ? '<creator type="' + role + '">' + escaped(name) + "</creator>" : "";
   }).join("");
   const information = creators ? wrap("identification", creators) : "";
-  if (project.layouts.overrides?.length) {
-    messages.add("Ajustes locais de diagramação não são portáveis. Confira as páginas no editor de destino.");
+  if (project.layouts.overrides?.some(item =>
+    (project.score.parts.length > 1 && item.partId) ||
+    Object.keys(item).some(key => !["partId", "systemBreaks", "pageBreaks"].includes(key)))) {
+    messages.add("Confira a diagramação no destino. A grade usa suas próprias quebras e omite outros ajustes locais.");
+  }
+  const start = project.score.parts[0]!.measures[0]!.id;
+  if (project.layouts.breaks.some(id => id !== start)) {
+    messages.add("Exporte um arquivo por exercício. Uma partitura única mantém as quebras de sistema e perde as pausas da sequência.");
   }
   const xml = declaration + '<score-partwise version="4.0">' + title + information +
     wrap("part-list", headers) + body + "</score-partwise>";
