@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { unzipSync } from "fflate";
-import { PDFDocument } from "pdf-lib";
+import { PDFArray, PDFDocument, PDFRawStream } from "pdf-lib";
 import type { Locator, Page } from "playwright-core";
 import { expect, test } from "vitest";
 import { parseProject } from "../../src/core/archive";
@@ -62,15 +62,26 @@ async function capture(panel:Locator,scope:Scope,anchors:Anchor[]) {
         const b=el.getBoundingClientRect();
         return {x:(b.left+b.width/2-box.left)*ratio,y:(b.top+b.height/2-box.top)*ratio};
       }
+      const used: {name:string; rect:DOMRect}[]=[];
+      function inspectWord(word:Element) {
+        const rect=word.getBoundingClientRect();
+        const name=word.textContent??"";
+        if (!name || !rect.width || !rect.height || rect.left<box.left || rect.right>box.right ||
+          rect.top<box.top || rect.bottom>box.bottom) throw new Error("Letra fora da prova. "+name);
+        for (const {name:previous,rect:r} of used) {
+          if (r.left<rect.right && rect.left<r.right && r.top<rect.bottom && rect.top<r.bottom)
+            throw new Error("Sobreposição de "+name+" e "+previous+" na prova.");
+        }
+        used.push({name,rect});
+        return {verse:Number(word.getAttribute("data-verse")),text:name,...center(word)};
+      }
       const points=anchors.flatMap(({id,bar,staff,index})=>{
         const measure=page.querySelector<SVGRectElement>('[data-measure-id="'+bar+'"]');
         if (!measure) return [];
         const note=page.querySelector<SVGRectElement>('[data-event-id="'+id+'"]');
         if (!note) throw new Error("Compasso "+index+" sem a última nota.");
         const step=(measure.y.baseVal.value+50-note.y.baseVal.value-note.height.baseVal.value/2)/5;
-        const words=[...page.querySelectorAll('[data-syllable="'+id+'"]')].map(word=>({
-          verse:Number(word.getAttribute("data-verse")),text:word.textContent,...center(word),
-        }));
+        const words=[...page.querySelectorAll('[data-syllable="'+id+'"]')].map(inspectWord);
         return [{staff,index,step,...center(note),words}];
       });
       return {
@@ -112,10 +123,21 @@ async function download(page:Page,kind:"PDF"|"Partes em ZIP") {
 async function inspect(bytes:Uint8Array,proof:Awaited<ReturnType<typeof capture>>) {
   const pdf=await PDFDocument.load(bytes);
   expect(pdf.getPageCount()).toBe(proof.pages.length);
-  for (const page of pdf.getPages()) {
+  return pdf.getPages().map(page=>{
     expect(page.getWidth()).toBeCloseTo(proof.paper[0]!,1);
     expect(page.getHeight()).toBeCloseTo(proof.paper[1]!,1);
-  }
+    // Comparar comandos de desenho, sem incluir a hora de criação no cabeçalho.
+    const layer=page.node.Contents();
+    const streams=layer instanceof PDFArray?layer.asArray():[layer];
+    expect(streams.length).toBeGreaterThan(0);
+    return streams.map(ref=>{
+      const stream=pdf.context.lookup(ref);
+      if (!(stream instanceof PDFRawStream)) throw new Error("Página sem fluxo de desenho.");
+      const bytes=stream.getContents();
+      expect(bytes.length).toBeGreaterThan(0);
+      return Buffer.from(bytes);
+    });
+  });
 }
 
 test("I06 · a prova individual governa grade, folha, clarinete escrito e ZIP da revisão 18",()=>scene(async page=>{
@@ -126,6 +148,7 @@ test("I06 · a prova individual governa grade, folha, clarinete escrito e ZIP da
   await mkdir("build/qa",{recursive:true});
   const panel=dialog(page,"Exportar");
   const documents=[];
+  const standalone=new Map<string,Awaited<ReturnType<typeof inspect>>>();
   for (const scope of ["grade","folha","clarinete"] as const) {
     await button(page,"Exportar").first().click();
     expect(await panel.getByLabel("Exercício da exportação").inputValue()).toBe("-1");
@@ -134,7 +157,7 @@ test("I06 · a prova individual governa grade, folha, clarinete escrito e ZIP da
     const proof=await capture(panel,scope,anchors);
     const {name,body}=await download(page,"PDF");
     expect(name).toMatch(/ · r18\.pdf$/);
-    await inspect(body,proof);
+    standalone.set(name,await inspect(body,proof));
     await writeFile(output+scope+".pdf",body);
     documents.push({name,scope,...proof});
     expect(await current(page)).toEqual(p);
@@ -146,7 +169,15 @@ test("I06 · a prova individual governa grade, folha, clarinete escrito e ZIP da
   const entries=unzipSync(zip.body);
   const parts=documents.filter(d=>d.scope!=="grade");
   expect(Object.keys(entries).sort()).toEqual(parts.map(d=>d.name).sort());
-  for (const part of parts) await inspect(entries[part.name]!,part);
+  for (const part of parts) {
+    const pages=await inspect(entries[part.name]!,part);
+    for (const [i,streams] of pages.entries()) {
+      const direct=standalone.get(part.name)![i]!;
+      expect(streams.length).toEqual(direct.length);
+      expect(streams.every((bytes,j)=>bytes.equals(direct[j]!)),
+        "Desenho diferente no ZIP de "+part.scope+", página "+(i+1)).toBe(true);
+    }
+  }
   expect(await current(page)).toEqual(p);
   await writeFile(output+"partes.zip",zip.body);
   await writeFile(output+"provas.json",JSON.stringify({revision:p.score.revision,zip:zip.name,documents},null,2)+"\n");
