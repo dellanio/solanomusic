@@ -68,6 +68,7 @@ import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
 import { exercises } from "../core/exercises";
 import { selectRange } from "./input/selection";
+import { PlayerAssignments } from "./ensemble/PlayerAssignments";
 import { EntryTools, type EntryMode } from "./input/EntryTools";
 import { addWrittenPitch, suggestedPitch, writingKey } from "./input/writing";
 import { Keyboard as MidiKeyboard } from "./input/Keyboard";
@@ -92,6 +93,7 @@ const titles = {
   import: "Importar partitura",
   create: "Nova partitura",
   instruments: "Instrumentos",
+  assignments: "Músicos e trocas",
   mixer: "Mixagem",
   midi: "Entrada MIDI",
   tuning: "Afinação e TAB",
@@ -748,7 +750,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       if (panel==="settings" || panel==="import" || panel==="export") return;
-      if (panel==="midi" || panel==="measures" || panel==="span" || panel==="region" || panel==="polyphony") return;
+      if (panel==="midi" || panel==="measures" || panel==="span" || panel==="region" || panel==="polyphony" || panel==="assignments") return;
       if (panel === "mixer") {
         setRehearsal(readRehearsal(p,data));
         setVolume(Number(value) / 100);
@@ -1133,6 +1135,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
             onMove={delta=>{try{change(d=>movePart(d,part.id,delta));}catch(err){fail(err);}}}
             onSelect={id=>chooseStaff(id,count-1)}
             onOpen={open}/>}
+          {panel==="assignments" && <PlayerAssignments p={p} partId={part.id} index={count-1}
+            onApply={({project})=>{ remember({p:project,pos}); open(null); }} onCancel={()=>open(null)}/>}
           {panel==="tuning" && <CourseTuning p={p} id={part.id} pos={pos}/>}
           {panel==="hit" && <Percussion p={p} partId={part.id} onSound={previewTone}/>}
           {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids}
@@ -1200,6 +1204,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
               <Tool name="Região" cls="outline" click={()=>open("region")}>Região</Tool>
               <Tool name="Filtrar e fundir vozes" cls="outline" click={()=>open("polyphony")}>
                 Filtrar e fundir vozes
+              </Tool>
+              <Tool name="Músicos e trocas" cls="outline" click={()=>open("assignments")}>
+                Músicos e trocas
               </Tool>
               <LayoutSettings p={p} partId={partId}
                 onApply={form=>{try{change(d=>updateLayout(d,partId,form));open(null);}catch(err){fail(err);}}}
@@ -1334,7 +1341,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             </div>
           )}
           {issue && <p role="alert">{issue}</p>}
-          {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region", "polyphony"].includes(panel) && (
+          {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region", "polyphony", "assignments"].includes(panel) && (
             <div className="modal-actions">
               <button type="button" onClick={() => open(null)}>
                 Cancelar

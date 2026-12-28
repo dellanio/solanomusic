@@ -14,7 +14,7 @@ type Context = { p: Project; id: string };
 type Props = Context & {
   onMove:(delta:number)=>void;
   onSelect:(partId:string)=>void;
-  onOpen:(panel:"midi"|"tuning"|"hit")=>void;
+  onOpen:(panel:"midi"|"tuning"|"hit"|"assignments")=>void;
 };
 
 export function Players({p,id,onOpen,onMove,onSelect}: Props) {
@@ -29,6 +29,7 @@ export function Players({p,id,onOpen,onMove,onSelect}: Props) {
   return <>
     <div className="ensemble-actions">
       <button type="button" className="outline" onClick={()=>onOpen("midi")}><Keyboard size={18}/> Entrada MIDI</button>
+      <button type="button" className="outline" onClick={()=>onOpen("assignments")}>Músicos e trocas</button>
       {current.strings && <button type="button" className="outline" onClick={()=>onOpen("tuning")}>Afinação e TAB</button>}
       {current.kit && <button type="button" className="outline" onClick={()=>onOpen("hit")}>Mapa de percussão</button>}
     </div>
