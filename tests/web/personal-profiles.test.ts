@@ -143,3 +143,24 @@ test("SM-36 · falha real em uma remoção não impede tentar a outra e o encerr
     }
   } finally { vi.unstubAllGlobals(); }
 });
+
+test("SM-36 · uma falha de disco avisa uma vez, após fechar conexões da sessão compartilhada",async()=>{
+  const order:string[]=[];
+  const warning=vi.fn(()=>{order.push("aviso");});
+  vi.stubGlobal("location",{protocol:"file:"});
+  vi.stubGlobal("window",{alert:warning});
+  try {
+    const {Account}=await import("../../src/web/cloud/session");
+    const account:InstanceType<typeof Account>=Object.assign(Object.create(Account.prototype),{
+      sync:{store:{releaseSharedModels:()=>false},dispose:()=>order.push("sincronização")},
+      api:{dispose:()=>order.push("API")},
+      disconnect:()=>order.push("Drive"),
+      requests:new Map(),
+    });
+    account.dispose();
+    account.dispose();
+    await Promise.resolve();
+    expect(order).toEqual(["sincronização","API","Drive","aviso"]);
+    expect(warning).toHaveBeenCalledWith(expect.stringMatching(/limpe os dados/i));
+  } finally {vi.unstubAllGlobals();}
+});
