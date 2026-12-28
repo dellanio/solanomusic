@@ -33,7 +33,9 @@ import { useDelivery } from "./export/useDelivery";
 import { ExportPanel } from "./export/ExportPanel";
 import { ImportPanel } from "./import/ImportPanel";
 import { parseProject, type Project } from "../core/archive";
-import { type Fraction } from "../core/time";
+import { compare, sum, type Fraction } from "../core/time";
+import { previewSpan, writeSpan } from "../core/overbar";
+import { SpanFields, type SpanChoice } from "./structure/Span";
 import { displayPitch } from "../core/pitch";
 import { pasteRegion, transposeProject, writePosition } from "./revision";
 import { ChordFields, applyChord } from "./lyrics/ChordFields";
@@ -73,7 +75,7 @@ import {
   uid,
   validate,
 } from "./music";
-import { defaults, edit, notesOf, checkTies, selectedPosition, startAt, type Position } from "./edit";
+import { defaults, duration, edit, notesOf, checkTies, selectedPosition, startAt, type Input, type Position } from "./edit";
 import { Transport, usePlayer } from "./audio/Transport";
 
 const titles = {
@@ -87,6 +89,7 @@ const titles = {
   hit: "Mapa de percussão",
   measures: "Estrutura dos compassos",
   position: "Posição na partitura",
+  span: "Conferir duração",
   settings: "Página e exercícios",
   rename: "Título da partitura",
   tempo: "Andamento",
@@ -234,6 +237,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [toast, setToast] = useState("");
   const timer = useRef(0);
   const [input, setInput] = useState(defaults);
+  const [span,setSpan]=useState<SpanChoice|null>(null);
   const [palette, showPalette] = useState(true),
     [second, setSecond] = useState(false);
   const [search, setSearch] = useState(0);
@@ -312,6 +316,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   function open(which: Panel | null) {
     setIssue("");
     if (which !== "import") setSource(null);
+    if (which!=="span") setSpan(null);
     setPanel(which);
   }
   function persist(project: Project, manual = false) {
@@ -417,6 +422,49 @@ export function App({ account, interrupted }: { account: Account | null; interru
     if (panel) setIssue(message(e));
     else notify(message(e));
   }
+  function reviewDuration(dest:Position,next:Input,midi:number,resize=false,fromMidi=false) {
+    const {v,m,e}=locate(p,dest.voiceId,dest.start);
+    if (e.tuplet || (e.kind==="note" && !resize && !fromMidi)) return false;
+    const at=resize?e.start:dest.start;
+    const len=duration(next);
+    const end=sum([at,len]);
+    const overflow=compare(end,m.pickup??m.meter)>0;
+    const occupied=v.events.some(item=>item.kind==="note" && (!resize || item!==e) &&
+      compare(item.start,end)<0 && compare(sum([item.start,item.duration]),at)>0);
+    if(!overflow && !occupied)return false;
+    if(inst.kit && fromMidi)throw new Error("Para este golpe, selecione uma pausa que comporte a figura na mesma barra.");
+    const plan=previewSpan(p,dest.voiceId,at,len,resize);
+    const pitch=resize?(e.kind==="note"?e.midi:null):next.rest?null:midi;
+    setSpan({plan,midi:pitch,fromMidi});
+    setIssue("");
+    if(!fromMidi)open("span");
+    return true;
+  }
+  function writeGesture(dest:Position,next:Input,midi:number) {
+    if(reviewDuration(dest,next,midi))return false;
+    remember(writePosition(p,dest,next,midi));
+    return true;
+  }
+  function applySpan(replace:boolean) {
+    if(!span)return;
+    try {
+      const {plan,midi,fromMidi}=span;
+      const {project,ids}=writeSpan(p,plan,midi,replace);
+      let cursor=selectedPosition(project,ids[0]!);
+      if(fromMidi){
+        const last=plan.fragments.at(-1)!;
+        const bars=staffs(project.score).find(s=>s.id===plan.staffId)!.measures;
+        const bar=bars[last.index]!;
+        const stop=sum([last.start,last.duration]);
+        const inside=compare(stop,bar.pickup??bar.meter)<0;
+        const v=(inside?bar:bars[last.index+1])?.voices[plan.ordinal];
+        if(v)cursor={voiceId:v.id,start:inside?stop:[0,1],ids:[]};
+      }
+      remember({p:project,pos:cursor});
+      setSpan(null);
+      if(!fromMidi)open(null);
+    } catch(error){fail(error);}
+  }
   function jump(staffId:string,index:number,voice:number,start:Fraction) {
     const active=staffs(p.score).find(s=>s.id===staffId);
     const bar=active?.measures[index];
@@ -449,8 +497,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
         if (kind === "dots") next.dots = input.dots === Number(value) ? 0 : Number(value);
         setInput(next);
         if (dropMidi !== undefined && (kind === "mode" || e.kind === "rest")) {
-          remember(writePosition(p, dest, next, dropMidi));
-        } else if (kind !== "mode" && dest.ids.length) change((d) => edit(d, dest, cmd, offset, next));
+          writeGesture(dest,next,dropMidi);
+        } else if (kind !== "mode" && dest.ids.length && !reviewDuration(dest,next,0,true))
+          change((d) => edit(d, dest, cmd, offset, next));
         return;
       }
       if (kind === "text" || value === "pickup" || value === "transpose" || value === "measures") {
@@ -478,7 +527,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     }
     try {
       const { e } = locate(p, voiceId, start);
-      if (e.kind === "rest" || input.rest) remember(writePosition(p, dest, input, midi));
+      if (e.kind === "rest" || input.rest) writeGesture(dest,input,midi);
       else select(dest);
     } catch (e) {
       notify(message(e));
@@ -649,7 +698,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       if (panel==="settings" || panel==="import" || panel==="export") return;
-      if (panel==="midi" || panel==="measures") return;
+      if (panel==="midi" || panel==="measures" || panel==="span") return;
       if (panel === "mixer") {
         setRehearsal(readRehearsal(p,data));
         setVolume(Number(value) / 100);
@@ -658,8 +707,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       if (panel === "pitch") {
-        remember(writePosition(p, pos, { ...input, rest:false }, pitch - offset));
-        open(null);
+        if (writeGesture(pos,{...input,rest:false},pitch-offset))open(null);
         return;
       }
       if (panel === "transpose") {
@@ -1009,11 +1057,15 @@ export function App({ account, interrupted }: { account: Account | null; interru
               }}
             />
           )}
+          {span && (panel==="span" || panel==="midi") &&
+            <SpanFields proposal={span} confirm={applySpan}
+              cancel={()=>{if(panel==="midi"){setSpan(null);setIssue("");}else open(null);}}/>}
           {panel === "midi" && <MidiKeyboard input={input} position={inst.name+" · Compasso "+count+" · Tempo "+beat.toLocaleString("pt-BR")+" · "+voiceLabel}
             onMessage={msg=>{
-              if (msg.length!==3 || (msg[0]!>>4)!==9 || !msg[2]) return;
+              if (span || msg.length!==3 || (msg[0]!>>4)!==9 || !msg[2] || msg[2]!>127 || msg[1]!>127) return;
               try {
                 setIssue("");
+                if (!inst.kit && reviewDuration(pos,{...input,rest:false},msg[1]!,false,true)) return;
                 flushSync(()=>change(d=>stepInput(d,pos,msg,input)));
               } catch (err) { fail(err); }
             }}/>}
@@ -1248,7 +1300,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             </div>
           )}
           {issue && <p role="alert">{issue}</p>}
-          {!["export", "import", "settings", "library", "help", "midi", "measures"].includes(panel) && (
+          {!["export", "import", "settings", "library", "help", "midi", "measures", "span"].includes(panel) && (
             <div className="modal-actions">
               <button type="button" onClick={() => open(null)}>
                 Cancelar
