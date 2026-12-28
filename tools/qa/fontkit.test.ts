@@ -10,13 +10,18 @@ const installed = JSON.parse(read("package.json").toString("utf8"));
 const locked = JSON.parse(readFileSync("package-lock.json", "utf8")).packages[directory];
 const bundles = ["es", "es.min", "umd", "umd.min"].map(id => "dist/fontkit." + id + ".js");
 
+const tables = ["indic", "trie", "trieIndic", "trieUse", "use"].map(key => "opentype/shapers/" + key + ".json");
+
 // Cópias locais apenas como controle positivo e negativo da comparação.
 // Nenhum teste desta suíte executa o módulo nem simula uma compilação real.
 function control() {
   return {
     source: { ...installed, version: "1.1.0" },
     registry: { version: installed.version, "dist.integrity": locked.integrity },
-    outputs: Object.fromEntries(bundles.map(file => [file, read(file)])),
+    outputs: Object.fromEntries([
+      ...bundles.map(file => [file, read(file)]),
+      ...tables.map(file => ["src/" + file, read("es/" + file)]),
+    ]),
     inventory: {
       packages: [
         { name: "buffer", version: "5.6.0", license: "MIT", modules: ["index.js"], notices: ["LICENSE"] },
@@ -59,6 +64,19 @@ test("um byte alterado em UMD não passa por causa da igualdade do módulo ES", 
   expect(report.bundles).toContainEqual(expect.objectContaining({ name, equal: false }));
   delete sample.outputs[name];
   expect(() => inspectEdition(sample)).toThrow(/saída|ausente/i);
+});
+
+test("as duas cópias de cada tabela exigem conferência independente da entrada ES", () => {
+  const sample = control();
+  const key = "opentype/shapers/trie.json";
+  const initial = inspectEdition(sample);
+  expect(initial.tables).toHaveLength(10);
+  expect(initial.additionalFiles).toEqual([]);
+  sample.outputs["src/" + key][0] ^= 1;
+  const changed = inspectEdition(sample);
+  expect(changed.equal).toBe(true);
+  for (const path of ["es/", "lib/"])
+    expect(changed.differences).toContain("tabela-divergente:" + path + key);
 });
 
 test("diferenças fora da versão, origem divergente e integridade incorreta não podem desaparecer", () => {
