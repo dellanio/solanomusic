@@ -903,7 +903,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             break;
           case "lyric":
             if (e.kind !== "note") throw new Error("Escolha uma nota para a letra.");
-            d.score = applyLyrics(d.score,v.id,e.id,data);
+            d.score = applyLyrics(d.score,v.id,e.id,data,d.layouts.breaks);
             break;
           case "pickup": {
             const first = d.score.parts[0]!.measures[0]!;
@@ -1418,7 +1418,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           )}
           {panel === "transpose" && <Transpose p={p} partId={part.id} index={count-1}/>}
           {panel === "chord" && <ChordFields event={point.e} instrument={inst}/>}
-          {panel === "lyric" && <LyricFields score={p.score} voiceId={point.v.id} event={point.e}/>}
+          {panel === "lyric" && <LyricFields score={p.score} breaks={p.layouts.breaks} voiceId={point.v.id} event={point.e}/>}
           {simpleText && (
             <label>
               {titles[panel]}
