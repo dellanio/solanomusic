@@ -40,7 +40,10 @@ const rename = z.object({
 const summary = z.object({
   revision: natural.positive(), updated: natural, restoredFrom: natural.positive().optional(),
 });
-const row = summary.extend({ title: z.string(), name: label.min(1).optional() });
+const row = summary.extend({
+  title: z.string(), name: label.min(1).optional(),
+  checkpoint: z.enum(["structure", "restore"]).optional(),
+});
 export const scoreItem = row.extend({ id: identifier });
 const deleted = z.object({
   trashId: identifier, deletedAt: natural, expiresAt: natural,
@@ -52,7 +55,20 @@ export const storedScore = scoreItem.extend({
 const operation = summary.extend({ digest: z.string() });
 const chunkBytes = 768 * 1024;
 const maxChunks = Math.ceil((8 * 1024 * 1024) / chunkBytes);
-const version = row.extend({ chunks: natural.positive().max(maxChunks), operationId: identifier.optional() });
+const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
+const version = row.extend({
+  chunks: natural.positive().max(maxChunks), operationId: identifier.optional(),
+  archiveSha256: sha256.optional(), structureHash: sha256.optional(),
+});
+
+// Uma alteração de notas ou de título não cria um marco estrutural.
+// Incluir a ordem das pautas, dos compassos e dos exercícios.
+function structure(project: Project) {
+  const parts = project.score.parts.map(part => [part.id, part.instrumentId,
+    [part, ...(part.staves ?? [])].map(staff => [staff.id,
+      staff.measures.map(bar => [bar.id, bar.meter, bar.groups, bar.pickup])])]);
+  return createHash("sha256").update(JSON.stringify([parts, project.layouts.breaks])).digest("hex");
+}
 type Revision = z.infer<typeof version>;
 
 function retained(meta: Revision, current: number, now: number) {
@@ -65,8 +81,10 @@ function badRequest(): never {
 export function missing(): never {
   throw new ApiError(404, "Partitura ou revisão indisponível.");
 }
-function corrupt(): never {
-  throw new ApiError(500, "Revisão indisponível. Tente abrir uma anterior.");
+export class DamagedRevision extends ApiError {
+  constructor(readonly revision: number) {
+    super(500, "Revisão danificada. Confira as versões anteriores.");
+  }
 }
 
 // O caminho sempre começa pelo usuário autenticado. Os prefixos também evitam
@@ -157,9 +175,13 @@ export class Scores {
   async history(uid: string, id: string) {
     await visible(this.db, uid, id);
     const path = pathOf(uid, id);
-    const rows = (await this.db.list(path + "/revisions")).map(doc => version.parse(doc));
+    // Um índice inválido não autoriza ler nem eliminar os seus blocos.
+    // As demais revisões continuam acessíveis para recuperação.
+    const rows = (await this.db.list(path + "/revisions")).flatMap(doc => {
+      const parsed = version.safeParse(doc);
+      return parsed.success ? [parsed.data] : [];
+    });
     const head = await visible(this.db, uid, id);
-    if (!rows.length) missing();
     const now = this.now();
     const expired = rows.filter(r => r.revision < head.revision && !retained(r, head.revision, now));
     for (const old of expired.slice(0, 8)) await this.prune(uid, id, old);
@@ -232,24 +254,36 @@ export class Scores {
     const head = await visible(this.db, uid, id);
     revision ??= head.revision;
     if (!Number.isSafeInteger(revision) || revision <= 0) badRequest();
+    if (revision > head.revision) missing();
+    const number = revision;
+    const corrupt = (): never => { throw new DamagedRevision(number); };
     const repo = path + "/revisions/" + revision;
     const data = await this.db.read(repo);
-    if (!data) missing();
-    const meta = version.parse(data);
+    if (!data && revision !== head.revision) missing();
+    const parsed = version.safeParse(data);
+    const meta = parsed.success ? parsed.data : corrupt();
+    if (meta.revision !== revision) corrupt();
     if (!retained(meta, head.revision, this.now())) missing();
     const parts = await Promise.all(
       Array.from({ length: meta.chunks }, (_, index) => this.db.read(repo + "/solanoChunks/" + index)),
     );
     const buffers = parts.map((value) => {
       const bytes = (value as { bytes?: unknown } | undefined)?.bytes;
-      if (!(bytes instanceof Uint8Array) || bytes.length > chunkBytes) corrupt();
+      if (!(bytes instanceof Uint8Array) || bytes.length > chunkBytes) return corrupt();
       return bytes;
     });
-    const result = await readProject(Buffer.concat(buffers)).catch(corrupt);
-    if (result.status !== "ok" || result.project.score.id !== id || meta.revision !== revision) corrupt();
+    const archive = Buffer.concat(buffers);
+    if (meta.archiveSha256 && createHash("sha256").update(archive).digest("hex") !== meta.archiveSha256) corrupt();
+    const result = await readProject(archive).catch(corrupt);
+    if (result.status !== "ok" || result.project.score.id !== id || result.project.score.title !== meta.title)
+      return corrupt();
     const current = await visible(this.db, uid, id);
     const latest = await this.db.read(repo);
-    if (!latest || !retained(version.parse(latest), current.revision, this.now())) missing();
+    if (!latest && revision !== current.revision) missing();
+    const final = version.safeParse(latest);
+    if (!final.success || final.data.revision !== revision || final.data.archiveSha256 !== meta.archiveSha256)
+      return corrupt();
+    if (!retained(final.data, current.revision, this.now())) missing();
     return { project: result.project, revision, updated: meta.updated };
   }
 
@@ -280,6 +314,8 @@ export class Scores {
         throw new ApiError(413, error.message);
       throw error;
     });
+    const archiveSha256 = createHash("sha256").update(payload).digest("hex");
+    const structureHash = structure(project);
     const op = path + "/operations/o_" + operationId;
     const chunks = Math.ceil(payload.length / chunkBytes);
     return this.db.atomic(async (tx) => {
@@ -304,6 +340,19 @@ export class Scores {
         const source = await tx.read(path + "/revisions/" + request.from);
         if (!source || !retained(version.parse(source), base, this.now())) missing();
       }
+      // O marco e a revisão nova pertencem à mesma transação. Não
+      // regravar um índice inválido ao resgatar uma revisão anterior.
+      if (base) {
+        const before = path + "/revisions/" + base;
+        const previous = version.safeParse(await tx.read(before));
+        if (previous.success && previous.data.revision === base) {
+          const shape = previous.data.structureHash;
+          const changed = shape ? shape !== structureHash :
+            stored?.card && stored.card.bars !== project.score.parts[0]!.measures.length;
+          const checkpoint = isRestore ? "restore" : changed ? "structure" : undefined;
+          if (checkpoint) tx.write(before, { ...previous.data, checkpoint });
+        }
+      }
       const receipt = {
         revision: base + 1, updated: this.now(),
         ...("from" in request ? { restoredFrom: request.from } : {}),
@@ -315,7 +364,7 @@ export class Scores {
         : receipt.updated + windowMs;
       tx.write(path, { ...record, id, reviewAt, card: cardFor(project, stored?.card) });
       tx.write(op, { ...receipt, digest });
-      tx.write(repo, { ...record, chunks, operationId });
+      tx.write(repo, { ...record, chunks, operationId, archiveSha256, structureHash });
       for (let i = 0; i < chunks; i++) {
         tx.write(repo + "/solanoChunks/" + i, {
           bytes: Buffer.from(payload.subarray(i * chunkBytes, (i + 1) * chunkBytes)),

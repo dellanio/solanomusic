@@ -6,7 +6,7 @@ import { gunzip } from "node:zlib";
 import { maxProjectBytes } from "../core/archive";
 import { Download, Jobs, type JobOptions } from "./jobs/start";
 import { requestLimit } from "./jobs/contracts";
-import { ApiError, assertOpen, type Scores } from "./scores";
+import { ApiError, assertOpen, DamagedRevision, type Scores } from "./scores";
 
 type VerifyToken = (token: string) => Promise<Identity>;
 
@@ -179,7 +179,10 @@ export function createApi(store: Scores, origins: string[], verify: VerifyToken,
       const problem =
         error instanceof ApiError ? error : new ApiError(503, "Biblioteca temporariamente indisponível.");
       res.statusCode = problem.status;
-      res.end(JSON.stringify({ error: problem.message }));
+      // O diagnóstico pode ser baixado sem conteúdo, caminho ou identidade.
+      const detail = problem instanceof DamagedRevision
+        ? { code: "revision_damaged", revision: problem.revision } : {};
+      res.end(JSON.stringify({ error: problem.message, ...detail }));
     }
   });
   server.once("listening", () => void jobs.start());

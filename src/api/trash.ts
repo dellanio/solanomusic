@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { identifier } from "../core/model";
-import { ApiError, assertOpen, missing, pathOf, scoreItem, storedScore, type Scores } from "./scores";
+import { ApiError, assertOpen, DamagedRevision, missing, pathOf, scoreItem, storedScore, type Scores } from "./scores";
 import type { Jobs } from "./jobs/start";
 
 const retention = 30 * 86_400_000;
@@ -47,7 +47,13 @@ export class Trash {
       try {
         active.push(await this.scores.index(uid, row));
       } catch (error) {
-        if (!(error instanceof ApiError && error.status === 404)) throw error;
+        if (error instanceof DamagedRevision) {
+          await assertOpen(this.scores.db, uid);
+          const current = await this.scores.db.read(pathOf(uid, row.id));
+          const check = storedScore.safeParse(current);
+          if (check.success && !check.data.trash && check.data.id === row.id && check.data.revision === row.revision)
+            active.push({ ...scoreItem.parse(row), damaged: true });
+        } else if (!(error instanceof ApiError && error.status === 404)) throw error;
       }
     }
     return active.sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id));
