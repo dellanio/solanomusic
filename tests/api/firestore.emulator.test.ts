@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
-import { test, expect } from "vitest";
+import { test, expect, vi } from "vitest";
 import { initializeApp, deleteApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { userPath } from "../../src/api/scores";
@@ -218,4 +218,66 @@ test.runIf(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMUL
     }
   },
   45000,
+);
+
+test.runIf(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST)(
+  "SM-60 · ao iniciar, a API recolhe a conta inativa e retoma a fila órfã sem consultas HTTP",
+  async () => {
+    const config = configuration({ ...process.env, ALLOWED_ORIGINS: "http://localhost:5173" });
+    const app = initializeApp({ projectId: config.projectId }, randomUUID());
+    const db = getFirestore(app);
+    const a = await account(), b = await account();
+    const project = createScore("Controle de reinício", "flute", 1);
+    const headers = { Authorization: "Bearer " + a.idToken, "Content-Type": "application/json" };
+    const server = () => firebaseApi(app, config.origins);
+    const base = (api: ReturnType<typeof server>) => "http://127.0.0.1:" + (api.address() as AddressInfo).port;
+    async function close(api: ReturnType<typeof server>) {
+      if (!api.listening) return;
+      const closed = once(api, "close");
+      api.close();
+      api.closeAllConnections();
+      await closed;
+    }
+    const first = server(), second = server();
+    try {
+      first.listen(0, config.host);
+      await once(first, "listening");
+      const response = await fetch(base(first) + "/scores/" + project.score.id + "/revisions", {
+        method: "POST", headers, body: JSON.stringify({ base: 0, operationId: "v1", project }),
+      });
+      expect(response.status).toBe(200);
+      await close(first);
+
+      // Estado no formato anterior. Um servidor foi interrompido entre a
+      // aquisição da tarefa e a publicação. A outra conta não voltará a entrar.
+      const now = Date.now(), abandoned = randomUUID(), expired = randomUUID();
+      const row = {
+        request: JSON.stringify({ scoreId: project.score.id, revisionId: 1, operationId: "recuperar",
+          format: "solano", parts: [], options: {} }),
+        jobId: abandoned, status: "processing", attempt: randomUUID(), deadline: now - 1,
+        expiresAt: now + 86_400_000, warnings: [], chunks: 0, digest: "",
+      };
+      const pending = db.doc(userPath(a.localId) + "/jobQueues/exports");
+      const inactive = db.doc(userPath(b.localId) + "/jobQueues/exports");
+      const block = db.doc(userPath(b.localId) + "/exports/j_" + expired + "/solanoChunks/0");
+      await pending.set({ jobs: [row] });
+      await inactive.set({ jobs: [{ ...row, status: "ready", jobId: expired, chunks: 1, expiresAt: now - 1 }] });
+      await block.set({ bytes: Buffer.of(1), expiresAt: new Date(now - 1) });
+
+      second.listen(0, config.host);
+      await once(second, "listening");
+      await vi.waitFor(async () => {
+        expect((await pending.get()).get("jobs")[0].status).toBe("ready");
+        expect((await inactive.get()).exists).toBe(false);
+        expect((await block.get()).exists).toBe(false);
+      }, { timeout: 7000, interval: 150 });
+      const data = await fetch(base(second) + "/jobs/" + abandoned + "/download", { headers });
+      expect(data.status).toBe(200);
+      expect(await readProject(new Uint8Array(await data.arrayBuffer()))).toEqual({ status: "ok", project });
+    } finally {
+      await close(first);
+      await close(second);
+      await deleteApp(app);
+    }
+  }, 25_000,
 );
