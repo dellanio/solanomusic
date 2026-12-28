@@ -3,7 +3,7 @@ import { readMidi, type MidiGrid, type MidiPreview } from "../../workers/import/
 import { readXml, type ImportedXml } from "../../workers/import/xml";
 import { maxXmlBytes } from "../../workers/import/limits";
 
-export type Request = { file: File; grid: MidiGrid; purpose?: "selection" };
+export type Request = { file: File; grid: MidiGrid; splitAt?: number; purpose?: "selection" };
 export type Preview = MidiPreview | ImportedXml;
 export type Reply =
   | { kind: "native"; project: Project }
@@ -18,7 +18,7 @@ const legacy = new Map([
   ["enc", "Encore"], ["musx", "Finale"], ["mus", "Finale"], ["sib", "Sibelius"], ["dorico", "Dorico"],
 ]);
 
-async function inspect({ file, grid, purpose }: Request): Promise<Reply> {
+async function inspect({ file, grid, splitAt, purpose }: Request): Promise<Reply> {
   const extension = file.name.match(/\.([^.]+)$/)?.[1]?.toLowerCase() ?? "";
   if (purpose === "selection" && extension !== "solano") return reject("Escolha outro projeto .solano.");
   const source = legacy.get(extension);
@@ -39,7 +39,7 @@ async function inspect({ file, grid, purpose }: Request): Promise<Reply> {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (midi || xml) {
-      return { kind: "preview", preview: midi ? readMidi(bytes, grid) : readXml(bytes) };
+      return { kind: "preview", preview: midi ? readMidi(bytes, grid, splitAt) : readXml(bytes) };
     }
     const native = await readProject(bytes);
     if (native.status === "unsupported") return reject(native.message);

@@ -799,6 +799,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   }, [account, interrupted]);
 
   function importScore(file: File) {
+    stop();
     setSource(file);
     open("import");
   }

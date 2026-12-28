@@ -236,3 +236,103 @@ dialog:has(.import-panel) form {
   min-height: 44px;
   max-width: 100%;
 }
+
+.import-midi {
+  min-width: 0;
+}
+.import-midi select {
+  width: 100%;
+  min-width: 0;
+}
+.import-grids {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: right;
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0;
+}
+.import-grids th,
+.import-grids td {
+  padding: 6px 5px;
+  border-bottom: 1px solid #dce8e5;
+}
+.import-grids th:first-child {
+  text-align: left;
+  white-space: nowrap;
+}
+.import-grids tbody th {
+  font-weight: 500;
+}
+.import-grids [aria-current] {
+  background-color: #e3f5ef;
+  color: #07554d;
+  font-weight: 700;
+}
+.import-grids [aria-current] th {
+  box-shadow: inset 3px 0 #00695e;
+  padding-left: 8px;
+  font-weight: 700;
+}
+.import-midi label + p,
+.import-grids + p {
+  margin-bottom: 12px;
+}
+.import-midi .import-grids + p {
+  font-size: 14px;
+  color: #41615e;
+}
+.import-listen {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--edge);
+}
+.import-listen span {
+  flex: 1 1 132px;
+}
+.import-review .outline,
+.import-loss [data-retry] {
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+  line-height: 1.3;
+  padding: 6px 10px;
+}
+.import-comparison label {
+  display: block;
+  margin-top: 10px;
+}
+.import-comparison table,
+.import-comparison .outline {
+  margin-top: 8px;
+}
+
+.import-comparison .import-hints {
+  margin-top: 12px;
+}
+.import-map {
+  border-top: 1px solid var(--edge);
+  padding: 0 12px;
+}
+.import-map ul {
+  list-style: none;
+  max-height: 18rem;
+  overflow: auto;
+  padding: 0;
+  margin: 0 0 10px;
+}
+.import-map li {
+  display: grid;
+  font-size: 14px;
+  padding: 8px;
+  border-top: 1px solid var(--edge);
+}
+.import-map .import-unmapped {
+  color: #842e19;
+  font-weight: 600;
+}

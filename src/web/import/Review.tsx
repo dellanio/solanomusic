@@ -5,42 +5,64 @@ import { transposeChord } from "../../core/harmony";
 import { keyFor } from "../../layout/part";
 import { isSpacer, printedHands } from "../../layout/piano";
 import { displayPitch } from "../../core/pitch";
-import type { Counts } from "../../workers/import/diff";
-import type { Difference, PartReview } from "../../workers/import/xml-review";
+import { Comparison, differs, type Location } from "./Comparison";
+import { Listen } from "./Listen";
 import type { MidiGrid, MidiPreview } from "../../workers/import/midi";
 import { instrumentFor } from "../music";
 import { Staff } from "../Staff";
 import type { Preview } from "./reader.worker";
+import type { PercussionEntry } from "../../workers/import/review";
 
-const fields: Record<keyof Counts, string> = {
-  parts: "Partes", measures: "Compassos", voices: "Vozes", notes: "Notas", chords: "Cifras",
-  lyrics: "Sílabas de letra", dynamics: "Dinâmicas", ties: "Ligaduras", grace: "Ornamentos",
-  percussion: "Golpes", tabs: "Posições de TAB", rests: "Pausas visíveis",
-};
 const grids: Record<MidiGrid, string> = {
   8: "Colcheias", 12: "Tercinas de colcheias", 16: "Semicolcheias", 24: "Tercinas de semicolcheias", 32: "Fusas",
 };
 const amount = (n: number, one: string, many: string) => n.toLocaleString("pt-BR") + " " + (n === 1 ? one : many);
 
-function MidiOptions({ midi, change }: { midi: MidiPreview; change: (grid: MidiGrid) => void }) {
+function MidiOptions({ midi, change }: { midi: MidiPreview; change: (grid: MidiGrid, splitAt?: number) => void }) {
   const selected = midi.alternatives.find(a => a.grid === midi.grid)!;
+  const format = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   return <div className="import-midi">
     <label>
       Quantização MIDI
-      <select aria-label="Quantização MIDI" value={midi.grid} onChange={e => change(Number(e.target.value) as MidiGrid)}>
+      <select data-midi="grid" aria-label="Quantização MIDI" value={midi.grid}
+        onChange={e => change(Number(e.target.value) as MidiGrid, midi.splitAt)}>
         {midi.alternatives.map(a => (
           <option value={a.grid} key={a.grid}>{grids[a.grid]} · 1/{a.grid}</option>
         ))}
       </select>
     </label>
     <p>{selected.changed ? amount(selected.changed, "nota ajustada", "notas ajustadas") +
-      " · desvio total de " + selected.errorTicks.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " pulsos." :
+      " · desvio total de " + format(selected.errorTicks) + (selected.errorTicks === 1 ? " pulso." : " pulsos.") :
       "Nenhum ataque ou fim de nota precisa mudar nesta grade."}</p>
+    <table className="import-grids" aria-label="Comparação das grades MIDI">
+      <thead><tr><th scope="col">Grade</th><th scope="col">Notas ajustadas</th><th scope="col">Desvio em pulsos</th></tr></thead>
+      <tbody>{midi.alternatives.map(a => (
+        <tr key={a.grid} aria-current={midi.grid === a.grid ? "true" : undefined}>
+          <th scope="row">1/{a.grid} · {a.grid % 3 === 0 ? "Ternária" : "Reta"}</th>
+          <td>{format(a.changed)}</td><td>{format(a.errorTicks)}</td>
+        </tr>
+      ))}</tbody>
+    </table>
+    <p>O desvio soma os ajustes de início e fim das notas, em valor absoluto.</p>
+    <label>
+      Divisão de mãos
+      <select aria-label="Divisão de mãos" data-midi="hands" value={midi.splitAt ?? ""}
+        onChange={e => change(midi.grid, e.target.value ? Number(e.target.value) : undefined)}>
+        <option value="">Uma pauta por canal</option>
+        <option value={60}>Dó4 · MIDI 60</option>
+        {Array.from({ length: 127 }, (_, i) => i + 1).filter(value => value !== 60).map(value =>
+          <option key={value} value={value}>{displayPitch(value, { writtenOffset: 0 }, "concert")} · MIDI {value}</option>)}
+      </select>
+    </label>
+    <p>A mão direita começa na altura escolhida. Notas mais graves vão para a esquerda.
+      A divisão vale para canais melódicos com notas dos dois lados.</p>
     <ul aria-label="Faixas MIDI">
       {midi.tracks.map((track, i) => <li key={i}>
         <strong>{track.name}</strong>
         <span>{track.channels.length ? (track.channels.length === 1 ? "Canal " : "Canais ") +
-          track.channels.join(", ") : "Sem notas"}{track.percussion && " · Percussão"} · {amount(track.notes, "nota", "notas")}</span>
+          track.channels.join(", ") : "Sem notas"}{track.percussion && " · Percussão"}
+          {track.notes > 0 && " · " + amount(track.notes, "nota", "notas")}</span>
+        {track.parts.filter(p => p.splitAt).map(p => <span key={p.partId}>Canal {p.channel} · duas mãos</span>)}
       </li>)}
     </ul>
   </div>;
@@ -52,8 +74,25 @@ function keyName(key: string) {
   return tone + accidental + (key.endsWith("m") ? " menor" : " maior");
 }
 
+function PercussionMap({ entries, bar }: { entries: PercussionEntry[]; bar: number }) {
+  return <details className="import-map">
+    <summary>Mapa de percussão · compasso {bar + 1}</summary>
+    <ul aria-label="Destinos dos golpes">
+      {entries.map((entry, i) => (
+        <li key={i}>
+          <strong>{entry.name} · MIDI {entry.midi}</strong>
+          <span>Voz {entry.voice} · {amount(entry.count, "golpe", "golpes")}</span>
+          {entry.linked ? <span>Linha {entry.line} · cabeça {entry.head}</span> :
+            <span className="import-unmapped">{entry.result === null ? "Ausente na cópia." :
+              "Sem vínculo gráfico. " + (entry.midi === entry.result ? "Som preservado." : "Cópia em MIDI " + entry.result + ".")}
+            </span>}
+        </li>
+      ))}
+    </ul>
+  </details>;
+}
+
 type Cursor = { index: number; bar: number };
-type Jump = (part: number, issue: Difference) => void;
 function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor; onMove: (next: Cursor) => void }) {
   const { project } = preview;
   const all = staffs(project.score);
@@ -64,6 +103,9 @@ function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor;
   const profile = instrumentFor(project, line.id);
   const part = partFor(project.score, line.id);
   const offset = project.layouts.view === "written" ? profile.writtenOffset : 0;
+  const partIndex = project.score.parts.indexOf(part);
+  const staffNumber = part.id === line.id ? 1 : part.staves!.findIndex(staff => staff.id === line.id) + 2;
+  const map = preview.report.parts[partIndex]!.measures[bar]!.percussionMap?.filter(hit => hit.staff === staffNumber);
   // Desenhar só a coluna escolhida. A pauta impressa pode receber notas da
   // outra mão, mas as vozes originais continuam intocadas na cópia.
   const pair = part.staves?.length === 1 ? [part, part.staves[0]!] : [line];
@@ -99,6 +141,8 @@ function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor;
         <select aria-label="Pauta da prévia" value={index} onChange={event => setIndex(Number(event.target.value))}>
           {all.map((staff, i) => <option key={staff.id} value={i}>
             {i + 1} · {instrumentFor(project, staff.id).name}
+            {preview.format === "midi" && partFor(project.score, staff.id).staves?.length ?
+              (staff.id === partFor(project.score, staff.id).id ? " · direita" : " · esquerda") : ""}
           </option>)}
         </select>
       ) : <strong>{profile.name}</strong>}
@@ -120,89 +164,20 @@ function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor;
         </div>
       </div>
     ) : <p>Compasso denso demais para esta prévia. Primeiros eventos — {description}.</p>}
+    <Listen project={project} part={part} bar={bar} key={line.id + ":" + bar} />
+    {map?.length ? <PercussionMap entries={map} bar={bar} /> : null}
   </figure>;
-}
-
-const kinds: Record<Difference["kind"], string> = {
-  anchors: "Âncoras", durations: "Durações", pitches: "Alturas reais em MIDI",
-  directions: "Apoios das indicações", measureLengths: "Durações de compasso",
-  links: "Cifras, letra, TAB, dinâmicas e ligaduras",
-};
-
-const signs: Record<NonNullable<Difference["field"]>, string> = {
-  chords: fields.chords, lyrics: fields.lyrics, tabs: fields.tabs, dynamics: fields.dynamics,
-  ties: "Ligaduras de duração", tieStops: "Fins de ligadura de duração",
-  slurs: "Ligaduras de expressão", slurStops: "Fins de ligadura de expressão",
-};
-
-function Checks({ part, number, jump }: { part: PartReview; number: number; jump: Jump }) {
-  return <div className="import-checks" aria-live="polite">
-    <h4>Conferência musical</h4>
-    <p>Inícios e durações em frações de semibreve. O traço indica um valor ausente.</p>
-    <ul>
-      {(Object.keys(kinds) as Difference["kind"][]).map(key => {
-        const { checked, changed } = part.checks[key];
-        return <li key={key}>{kinds[key]} · {amount(checked, "verificação", "verificações")},{" "}
-          {amount(changed, "diferença", "diferenças")}</li>;
-      })}
-    </ul>
-    {part.issues.map((issue, i, list) => {
-      const { staff, measure, voice } = issue;
-      const first = list.findIndex(item => item.staff === staff && item.measure === measure) === i;
-      const otherStaff = list.some(item => item.staff !== staff && item.measure === measure);
-      return <div key={i} className="import-difference">
-        <strong>{issue.field ? signs[issue.field] : kinds[issue.kind]} · compasso {measure}</strong>
-        <p>Pauta {staff}{voice && " · voz " + voice} · origem {issue.source} · cópia {issue.result}</p>
-        {first && <button type="button" className="outline" onClick={() => jump(number - 1, issue)}>
-          Revisar compasso {measure} da parte {number}{otherStaff && ", pauta " + staff}
-        </button>}
-      </div>;
-    })}
-    {!!part.omitted && <p>Mais {amount(part.omitted, "diferença incluída", "diferenças incluídas")} nos totais.</p>}
-  </div>;
-}
-
-function Comparison({ preview, jump }: { preview: Preview; jump: Jump }) {
-  const [selected, setSelected] = useState(0);
-  const parts = preview.format === "midi" ? [] : preview.report.parts;
-  const part = parts[selected - 1];
-  const { source, result } = part ?? preview.report;
-  const midi = preview.format === "midi";
-  return <details className="import-comparison">
-    <summary>Comparar contagens</summary>
-    {!!parts.length && <>
-      <label htmlFor="compare-part">Parte da comparação</label>
-      <select id="compare-part" value={selected} onChange={event => setSelected(+event.target.value)}>
-        <option value={0}>Todas as partes</option>
-        {parts.map(({ name }, i) => <option value={i + 1} key={i}>{i + 1} · {name}</option>)}
-      </select>
-      {part ? <Checks part={part} number={selected} jump={jump} /> :
-        <p>Escolha uma parte para conferir alturas, posições e durações.</p>}
-    </>}
-    <table aria-label="Comparação da importação">
-      <thead><tr><th scope="col">Elemento</th><th scope="col">Origem</th><th scope="col">Cópia</th></tr></thead>
-      <tbody>
-        {(Object.keys(fields) as (keyof Counts)[]).map(key => {
-          const known = !midi || key === "notes" || key === "percussion";
-          return <tr key={key} className={known && source[key] !== result[key] ? "changed" : undefined}>
-            <th scope="row">{fields[key]}</th><td>{known ? source[key] : "—"}</td><td>{result[key]}</td>
-          </tr>;
-        })}
-      </tbody>
-    </table>
-    <p>{midi ? "O traço indica uma contagem sem equivalente direto no MIDI. Notas longas podem virar notas ligadas." :
-      "Uma contagem zero na origem não confirma uma perda. Compare com a edição anterior, se disponível."}</p>
-  </details>;
 }
 
 export function Review({ preview, change }: {
   preview: Preview;
-  change: (grid: MidiGrid) => void;
+  change: (grid: MidiGrid, splitAt?: number) => void;
 }) {
   const { result, losses, warnings } = preview.report;
+  const review = !!(losses.length || warnings.length) || preview.report.parts.some(p => p.measures.some(differs));
   const [cursor, setCursor] = useState<Cursor>({ index: 0, bar: 0 });
   const sample = useRef<HTMLDivElement>(null);
-  function jump(part: number, issue: Difference) {
+  function jump(part: number, issue: Location) {
     const preceding = preview.project.score.parts.slice(0, part);
     const first = preceding.reduce((n, item) => n + 1 + (item.staves?.length ?? 0), 0);
     setCursor({ index: first + issue.staff - 1, bar: issue.measure - 1 });
@@ -216,7 +191,7 @@ export function Review({ preview, change }: {
     "MusicXML " + preview.version + (preview.format === "mxl" ? " · MXL" : "");
   return <section aria-label="Prévia da importação" className="import-review">
     <header>
-      <p>{format}</p>
+      <p>{review ? "Revisar" : "Importado"} · {format}</p>
       <h3>{preview.project.score.title}</h3>
       <p>{amount(result.parts, "parte", "partes")} · {amount(result.measures, "compasso", "compassos")} · {amount(result.notes, "nota", "notas")}</p>
     </header>
@@ -238,7 +213,9 @@ export function Review({ preview, change }: {
         <ul>{warnings.slice(1).map((message, i) => <li key={i}>{message}</li>)}</ul>
       </details>}
     </div>}
-    {!warnings.length && !losses.length && <p>Nenhuma diferença nas verificações realizadas.</p>}
+    {!warnings.length && !losses.length && <p>{review ?
+      "Há diferenças por compasso. Compare as contagens antes de abrir." :
+      "Nenhuma diferença nas verificações realizadas."}</p>}
     <Comparison preview={preview} jump={jump} />
   </section>;
 }

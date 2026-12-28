@@ -1,5 +1,5 @@
 import type { Project } from "../../core/archive";
-import type { MusicEvent } from "../../core/model";
+import type { MusicEvent, Part, Staff } from "../../core/model";
 import { dynamics } from "./xml-values";
 
 export type Counts = {
@@ -23,41 +23,60 @@ export function countSigns(e: MusicEvent, result: Counts) {
   result.lyrics += e.lyrics?.filter(Boolean).length ?? (e.lyric ? 1 : 0);
 }
 
-export function countProject(project: Project): Counts {
-  const result = emptyCounts();
-  const { parts } = project.score;
-  result.parts = parts.length;
-  result.measures = parts[0]!.measures.length;
-  const instruments = new Map(project.instruments.map(i => [i.id, i]));
-  for (const part of parts) {
-    const profile = instruments.get(part.instrumentId)!;
-    for (const staff of [part, ...(part.staves ?? [])]) {
-      let voices = 0;
-      for (const [index, bar] of staff.measures.entries()) {
-        voices = Math.max(voices, bar.voices.length);
-        for (const [v, voice] of bar.voices.entries()) {
-          for (const [j, e] of voice.events.entries()) {
-            countSigns(e, result);
-            if (e.kind === "rest") {
-              if (!e.hidden) result.rests++;
-              continue;
-            }
-            const count = 1 + (e.extra?.length ?? 0);
-            result.notes += count;
-            if (profile.percussion) result.percussion += count;
-            result.grace += e.grace?.length ?? 0;
-            if (e.marks?.includes("tie")) {
-              const next = voice.events[j + 1] ?? staff.measures[index + 1]?.voices[v]?.events[0];
-              if (next?.kind === "note") {
-                const target = [next.midi, ...(next.extra ?? [])];
-                result.ties += [e.midi, ...(e.extra ?? [])].filter(midi => target.includes(midi)).length;
-              }
-            }
-          }
+function countStaffBar(staff: Staff, index: number, percussion: boolean, result: Counts) {
+  for (const [v, voice] of staff.measures[index]!.voices.entries()) {
+    result.voices++;
+    for (const [j, e] of voice.events.entries()) {
+      countSigns(e, result);
+      if (e.kind === "rest") {
+        if (!e.hidden) result.rests++;
+        continue;
+      }
+      const count = 1 + (e.extra?.length ?? 0);
+      result.notes += count;
+      if (percussion) result.percussion += count;
+      result.grace += e.grace?.length ?? 0;
+      if (e.marks?.includes("tie")) {
+        const next = voice.events[j + 1] ?? staff.measures[index + 1]?.voices[v]?.events[0];
+        if (next?.kind === "note") {
+          const target = [next.midi, ...(next.extra ?? [])];
+          result.ties += [e.midi, ...(e.extra ?? [])].filter(midi => target.includes(midi)).length;
         }
       }
-      result.voices += voices;
     }
+  }
+}
+
+const keys = Object.keys(emptyCounts()) as (keyof Counts)[];
+
+/** Uma voz conta uma vez na parte, mesmo quando está em várias barras.
+ * A ligadura é registrada no início, incluindo a que cruza a barra. */
+export function countPart(part: Part, percussion = false, details?: { result: Counts }[]) {
+  const result = { ...emptyCounts(), parts: 1, measures: part.measures.length };
+  for (const staff of [part, ...(part.staves ?? [])]) {
+    let voices = 0;
+    for (const [index, bar] of staff.measures.entries()) {
+      voices = Math.max(voices, bar.voices.length);
+      const counts = emptyCounts();
+      countStaffBar(staff, index, percussion, counts);
+      const local = details?.[index]?.result;
+      for (const key of keys) {
+        if (key !== "voices") result[key] += counts[key];
+        if (local) local[key] += counts[key];
+      }
+    }
+    result.voices += voices;
+  }
+  return result;
+}
+
+export function countProject(project: Project): Counts {
+  const { parts } = project.score;
+  const result = { ...emptyCounts(), measures: parts[0]!.measures.length };
+  const instruments = new Map(project.instruments.map(i => [i.id, i]));
+  for (const part of parts) {
+    const counts = countPart(part, instruments.get(part.instrumentId)?.percussion);
+    for (const key of keys) if (key !== "measures") result[key] += counts[key];
   }
   return result;
 }

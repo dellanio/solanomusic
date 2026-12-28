@@ -2,8 +2,9 @@ import { parseProject, type Override, type Project } from "../../core/archive";
 import type { Measure, MusicEvent } from "../../core/model";
 import { keyFor } from "../../layout/part";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
-import { countProject, diff, emptyCounts, type Counts, type XmlReport } from "./diff";
-import { partReview, reviewLink, reviewMeasure, type PartReview } from "./xml-review";
+import { countPart, countProject, diff, emptyCounts, type Counts, type XmlReport } from "./diff";
+import { partReview, type PartReview } from "./review";
+import { reviewLink, reviewMeasure } from "./xml-review";
 import { inspectArchive, type XmlFormat } from "./limits";
 import { barline, directions } from "./xml-directions";
 import { lyricDefaults, planVerses } from "./xml-lyrics";
@@ -222,6 +223,7 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
   state.nextNumber++;
   const tracks: Lane[][] = bars.map(() => []);
   const proof = reviewMeasure(review, index, context);
+  context.resolveHit = proof.resolveHit;
   const signs = directions(context, proof.direction);
   const endings = new Set<string>();
   let cursor: Fraction = [0, 1];
@@ -403,7 +405,7 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
     if (!staff) for (const ending of endings) mark(bar.voices[0]!.events[0]!, ending);
     target.measures.push(bar);
   }
-  proof.finish(bars, extent);
+  proof.finish(bars, extent, tracks.reduce((n, lines) => n + lines.filter(Boolean).length, 0));
 }
 
 type Links = Pick<Context, "slurs" | "ties" | "stops" | "verses">;
@@ -517,7 +519,15 @@ function convert(root: Node, reference?: Partial<Counts>) {
     if (count > 1) part.staves = staves.slice(1).map(staff => ({ id: id(), measures: staff.measures }));
     project.score.parts.push(part);
     const location = (index: number) => profile.name + ", c. " + (index + 1) + " — ";
-    const alert = (index: number, message: string) => messages.add(location(index) + message);
+    const alert = (index: number, message: string) => {
+      messages.add(location(index) + message);
+      // Os avisos locais permitem navegar até uma barra mesmo depois de
+      // esgotar a lista global. Limitar também o tamanho da amostra local.
+      const notices = review.measures[index]!.notices ??= [];
+      const sample = message.length > 320 ? message.slice(0, 319) + "…" : message;
+      if (notices.length < 4 && !notices.includes(sample)) notices.push(sample);
+      else if (notices.length === 4 && !notices.includes(sample)) notices.push("Há outros avisos neste compasso.");
+    };
     if (!attrs || !child(attrs, "divisions")) alert(0, "Divisões ausentes. Adotada uma por semínima.");
     if (!attrs || !child(attrs, "time")) alert(0, "Fórmula ausente. Adotado 4/4.");
     if (!profile.percussion && all(meta, "midi-instrument").length > 1) alert(0, "Confira as mudanças de timbre.");
@@ -562,7 +572,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
       if (sourceParts.length > 1) overrides.push({ partId: part.id, ...settings });
     }
     for (const [s, staff] of staves.entries()) checkLinks(staff, links, alert, review, s);
-    review.result = countProject({ ...project, instruments: [profile], score: { ...project.score, parts: [part] } });
+    review.result = countPart(part, profile.percussion, review.measures);
     for (const key of Object.keys(source) as (keyof Counts)[]) {
       if (key !== "measures") source[key] += review.source[key];
     }
