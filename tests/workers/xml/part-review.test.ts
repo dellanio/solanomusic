@@ -11,10 +11,10 @@ const moved = "<note><grace/>" + head + "</note><forward><duration>6</duration><
 test("SM-47 · a comparação por parte confere as duas mãos e a percussão em som real", () => {
   const p = ensemble();
   const { report } = readXml(writeXml(p, "mxl").bytes);
-  const parts = Reflect.get(report, "parts");
+  const parts = report.parts;
   expect(parts).toHaveLength(6);
   expect(parts[0]).toMatchObject({
-    name: "Clarinete em Si♭", source: { parts: 1, notes: 1 }, result: { parts: 1, notes: 1 },
+    name: p.instruments[0]!.name, source: { parts: 1, notes: 1 }, result: { parts: 1, notes: 1 },
     checks: { pitches: { checked: 1, changed: 0 } }, issues: [],
   });
   expect(parts[3]).toMatchObject({
@@ -70,9 +70,9 @@ test("localiza a indicação sem apoio e o ornamento final cuja altura saiu da c
 test("o relatório limita amostras, mas conserva todas as contagens de diferenças", () => {
   const bars = Array.from({ length: 40 }, (_, i) => measure((i ? "" : attributes) + moved, i + 1)).join("");
   const { report } = readXml(score(bars));
-  const parts = Reflect.get(report, "parts");
+  const parts = report.parts;
   expect(parts).toHaveLength(1);
-  expect(parts[0].checks.anchors.changed).toBe(40);
-  expect(parts[0].issues).toHaveLength(16);
-  expect(parts[0].omitted).toBe(24);
+  expect(parts[0]!.checks.anchors.changed).toBe(40);
+  expect(parts[0]!.issues).toHaveLength(16);
+  expect(parts[0]!.omitted).toBe(24);
 });

@@ -171,7 +171,10 @@ test("SM-47 · comparar por parte leva à pauta e ao compasso com âncora desloc
       '<part id="P' + i + '"><measure number="1"><attributes><divisions>1</divisions>' +
       "<time><beats>4</beats><beat-type>4</beat-type></time></attributes>" + pause +
       '</measure><measure number="2">' + content + "</measure></part>").join("") + "</score-partwise>");
-  await open(page, "amostra.mxl", bundle(source));
+  await button(page, "Minhas partituras").click();
+  await page.locator("dialog").waitFor();
+  await selectFile(page, "amostra.mxl", bundle(source));
+  await preview(page).waitFor();
   const panel = preview(page);
   await panel.getByText("Comparar contagens", { exact: true }).click();
   await panel.getByLabel("Parte da comparação", { exact: true }).selectOption({ label: "2 · Voz" });
