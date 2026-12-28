@@ -25,7 +25,6 @@ export type MeasurePreview = {
 };
 
 type Signature = Extract<MeasureAction, { kind: "signature" }>;
-type LyricVoice = Voice & { lyricLanguages?: (string | null)[] | undefined };
 const zero: Fraction = [0, 1];
 const id = () => crypto.randomUUID();
 const span = (bar: Measure) => bar.pickup ?? fraction(...bar.meter);
@@ -159,13 +158,23 @@ function splitGroups(groups: number[], beats: number): [number[], number[]] {
 function checkTuplets(voice: Voice) {
   const seen = new Set<string>();
   for (let i = 0; i < voice.events.length; i++) {
-    const group = voice.events[i]!.tuplet;
+    const first = voice.events[i]!;
+    const group = first.tuplet;
     if (!group) continue;
-    if (seen.has(group) || voice.events[i + 1]?.tuplet !== group || voice.events[i + 2]?.tuplet !== group) {
-      throw new Error("A operação separaria uma tercina ou deixaria a quiáltera incompleta.");
+    const count = first.ratio?.actual ?? 3;
+    if (seen.has(group) || !Number.isInteger(count) || count < 2 || count > 32) {
+      throw new Error("O grupo de quiáltera deve ser único e contíguo na voz.");
+    }
+    for (let j = 0; j < count; j++) {
+      const member = voice.events[i + j];
+      if (member?.tuplet !== group || member.ratio?.actual !== first.ratio?.actual ||
+        member.ratio?.normal !== first.ratio?.normal || member.ratio?.unit !== first.ratio?.unit ||
+        compare(member.duration, first.duration)) {
+        throw new Error("A alteração deixaria uma quiáltera incompleta ou com durações diferentes.");
+      }
     }
     seen.add(group);
-    i += 2;
+    i += count - 1;
   }
 }
 
@@ -189,7 +198,7 @@ function cutVoice(voice: Voice, at: Fraction, outgoing: Map<string, string>): [V
         before.push({ ...event, duration, marks: [...start, "tie"] });
         const next: typeof event = { ...event, id: id(), start: zero, duration: tail };
         for (const key of ["text", "lyrics", "lyric", "chord", "chordAnalysis", "diagram", "chordReview",
-          "grace", "marks", "gate"]) Reflect.deleteProperty(next, key);
+          "grace", "marks", "gate", "beam"]) Reflect.deleteProperty(next, key);
         if (marks.length) {
           next.marks = marks;
           outgoing.set(event.id, next.id);
@@ -230,16 +239,16 @@ function split(bar: Measure, at: Fraction, outgoing: Map<string, string>, pickup
   return [first, second];
 }
 
-function joinVoice(a: LyricVoice | undefined, b: LyricVoice | undefined, first: Fraction, second: Fraction): Voice {
+function joinVoice(a: Voice | undefined, b: Voice | undefined, first: Fraction, second: Fraction): Voice {
   const events = a?.events.slice() ?? [rest(zero, first, true)];
   if (b) {
     for (const e of b.events) events.push({ ...e, start: sum([first, e.start]) });
   } else events.push(rest(first, second, true));
-  const result: LyricVoice = { ...(a ?? b!), events };
+  const result: Voice = { ...(a ?? b!), events };
   if (a?.lyricLanguages && b?.lyricLanguages) {
     const languages = a.lyricLanguages.slice();
     for (const [i, language] of b.lyricLanguages.entries()) {
-      if (language && languages[i] && language !== languages[i]) {
+      if (language && languages[i] && language.toLowerCase() !== languages[i]!.toLowerCase()) {
         throw new Error("Os compassos têm idiomas distintos na mesma estrofe.");
       }
       languages[i] ??= language;

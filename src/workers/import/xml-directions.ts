@@ -1,6 +1,7 @@
 import type { Measure, MusicEvent } from "../../core/model";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
 import { all, child, integer, invalid, value, type Node } from "./xml-nodes";
+import { readFrame } from "./xml-frame";
 import { mark, type Context } from "./xml-notes";
 import { chordKinds, dynamics, lookup, symbol, type Warn } from "./xml-values";
 
@@ -13,8 +14,8 @@ function harmony(node: Node, warn: Warn) {
     warn("Cifra sem equivalente.");
     return;
   }
-  if (child(node, "degree") || child(node, "inversion") || child(node, "frame")) {
-    warn("Confira as alterações, a inversão e o diagrama da cifra.");
+  if (child(node, "degree") || child(node, "inversion")) {
+    warn("Confira as alterações e a inversão da cifra.");
   }
   return symbol(root, "root") + quality + (bass ? "/" + symbol(bass, "bass") : "");
 }
@@ -52,9 +53,15 @@ export function directions(context: Context) {
     if (node.name === "harmony") {
       source.chords++;
       const chord = harmony(node, warn);
+      const frame = child(node, "frame");
+      if (!chord && frame) warn("Diagrama sem cifra de apoio compatível.");
       if (chord) attach(event => {
         if (event.kind === "rest" || event.chord) warn("Cifra sem nota de apoio disponível.");
-        else event.chord = chord;
+        else {
+          event.chord = chord;
+          const diagram = frame && readFrame(frame, context);
+          if (diagram) event.diagram = diagram;
+        }
       });
       return;
     }

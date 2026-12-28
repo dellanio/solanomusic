@@ -7,7 +7,7 @@ import { maxXmlBytes, type XmlFormat } from "../import/limits";
 import { invalid, over } from "../import/xml-nodes";
 import {
   accidentalNames, alteration, articulations, chordKinds, clefs, dynamics, heads, major, minor,
-  naturalMidi, ornaments, warnings, type Note, type Warn,
+  naturalMidi, normalTypes, ornaments, warnings, type Note, type Warn,
 } from "../import/xml-values";
 
 export type ExportedXml = { bytes: Uint8Array; warnings: string[] };
@@ -26,6 +26,7 @@ type VoiceContext = {
   warn: Warn;
   flats: boolean;
   openWords: boolean[];
+  languages: readonly (string | null)[];
 };
 
 const declaration = '<?xml version="1.0" encoding="UTF-8"?>\n';
@@ -182,17 +183,42 @@ function direction(type: string, voice: number, staff: number, sound = "") {
   return wrap("direction", wrap("direction-type", type) + wrap("voice", voice) + wrap("staff", staff) + sound);
 }
 
-function harmony(text: string, { voice, staff, warn }: VoiceContext) {
+function frame(diagram: Note["diagram"], { part, warn }: VoiceContext) {
+  if (!diagram) return "";
+  const { strings, capo, firstFret, frets, fingers, barre } = diagram;
+  if (part.profile.strings?.join(",") !== strings.join(",") || (part.profile.capo ?? 0) !== capo) {
+    warn("Diagrama de cifra omitido. A afinação ou o capotraste difere da pauta.");
+    return "";
+  }
+  const visible = Math.max(4, ...frets.map(fret => (fret ?? 0) - firstFret + 1));
+  const canDraw = barre && frets[barre.from - 1] === barre.fret && frets[barre.to - 1] === barre.fret &&
+    (fingers[barre.from - 1] === barre.finger || fingers[barre.to - 1] === barre.finger);
+  if (barre && !canDraw) warn("Pestana do diagrama sem indicação completa nas extremidades. Casas preservadas.");
+  const notes = frets.map((fret, i) => {
+    if (fret === null) return "";
+    const position = wrap("string", i + 1) + wrap("fret", fret);
+    const finger = fingers[i] ? wrap("fingering", fingers[i]!) : "";
+    const edge = canDraw && i + 1 === barre.to ? type("barre", "start") :
+      canDraw && i + 1 === barre.from ? type("barre", "stop") : "";
+    return wrap("frame-note", position + finger + edge);
+  }).join("");
+  return wrap("frame", wrap("frame-strings", strings.length) + wrap("frame-frets", visible) +
+    wrap("first-fret", firstFret) + notes);
+}
+
+function harmony(text: string, context: VoiceContext, diagram?: Note["diagram"]) {
+  const { voice, staff, warn } = context;
   const match = /^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/.exec(text);
   const kind = match ? new Map(Object.entries(chordKinds)).get(match[3]!) : undefined;
   if (!match || !kind) {
     warn("Cifra sem equivalente, enviada como texto — " + text + ".");
+    if (diagram) warn("Diagrama omitido porque a cifra foi enviada como texto.");
     return direction(wrap("words", escaped(text)), voice, staff);
   }
   const name = (part: string, step: string, alter: string | undefined) => wrap(part,
     wrap(part + "-step", step) + (alter ? wrap(part + "-alter", alter === "#" ? 1 : -1) : ""));
   return wrap("harmony", name("root", match[1]!, match[2]) + wrap("kind", kind) +
-    (match[4] ? name("bass", match[4], match[5]) : "") + wrap("staff", staff));
+    (match[4] ? name("bass", match[4], match[5]) : "") + frame(diagram, context) + wrap("staff", staff));
 }
 
 function verseRows(e: MusicEvent | undefined) {
@@ -213,17 +239,23 @@ function verses(note: Note, previous: MusicEvent | undefined, next: MusicEvent |
       const hyphen = text.endsWith("-");
       const syllabic = context.openWords[i] ? (hyphen ? "middle" : "end") : (hyphen ? "begin" : "single");
       context.openWords[i] = hyphen;
-      body = wrap("syllabic", syllabic) + wrap("text", escaped(hyphen ? text.slice(0, -1) : text));
+      const language = context.languages[i];
+      const start = language ? '<text xml:lang="' + language + '">' : "<text>";
+      const value = hyphen ? text.slice(0, -1) : text;
+      const fragments = value.split("‿");
+      if (fragments.some(fragment => !fragment)) context.warn("Elisão incompleta. Confira a estrofe " + (i + 1) + ".");
+      body = wrap("syllabic", syllabic) + fragments.map(fragment => start + escaped(fragment) + "</text>")
+        .join("<elision>‿</elision>");
       if (extendsWord) body += type("extend", "start");
     }
     return '<lyric number="' + (i + 1) + '">' + body + "</lyric>";
   }).join("");
 }
 
-const figures = ["breve", "whole", "half", "quarter", "eighth", "16th", "32nd", "64th", "128th", "256th", "512th", "1024th"];
+const figures = ["breve", ...normalTypes, "256th", "512th", "1024th"];
 function figure(event: MusicEvent, warn: Warn) {
   const [n, d] = event.duration;
-  const length = n / d * (event.tuplet ? 1.5 : 1);
+  const length = event.ratio ? (n * event.ratio.actual) / (d * event.ratio.normal) : n / d * (event.tuplet ? 1.5 : 1);
   for (let dots = 0; dots <= 3; dots++) {
     const index = Math.log2((2 - 2 ** -dots) / length) + 1;
     if (Number.isInteger(index) && figures[index]) return wrap("type", figures[index]!) + "<dot/>".repeat(dots);
@@ -242,7 +274,11 @@ const contains = (e: MusicEvent | undefined, midi: number) => e?.kind === "note"
 function signs(event: MusicEvent, previous: MusicEvent | undefined, next: MusicEvent | undefined, context: VoiceContext) {
   const { voice, staff, warn } = context;
   let before = event.text ? direction(wrap("words", escaped(event.text)), voice, staff) : "";
-  if (event.kind === "note" && event.chord) before += harmony(event.chord, context);
+  if (event.kind === "note") {
+    if (event.chordReview) warn("Revisão pendente da cifra. Confira a transposição antes de usar a cópia.");
+    if (event.chord) before += harmony(event.chord, context, event.diagram);
+    else if (event.diagram) warn("Diagrama omitido por falta de cifra.");
+  }
   let notation = "";
   let arts = "";
   let embellishments = "";
@@ -278,7 +314,10 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
   const duration = ticks(e.duration, divisions);
   const appearance = wrap("voice", voice) + figure(e, warn);
   const where = wrap("staff", staff);
-  const ratio = e.tuplet ? "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>" : "";
+  if (e.beam) warn("Agrupamento manual das barras de união não é portátil. Confira a pulsação no destino.");
+  const ratio = e.tuplet ? wrap("time-modification", wrap("actual-notes", e.ratio?.actual ?? 3) +
+    wrap("normal-notes", e.ratio?.normal ?? 2) +
+    (e.ratio ? wrap("normal-type", normalTypes[Math.log2(e.ratio.unit)]!) : "")) : "";
   if (e.kind === "rest") {
     return before + (e.hidden ? '<note print-object="no">' : "<note>") +
       "<rest/>" + duration + appearance + ratio + where + (notation ? wrap("notations", notation) : "") + "</note>";
@@ -361,7 +400,9 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
         if (!v && bar.rehearsal) body += direction(wrap("rehearsal", escaped(bar.rehearsal)), number, s + 1);
         const openWords = words.get(number) ?? [];
         words.set(number, openWords);
-        const context: VoiceContext = { part: output, divisions, staff: s + 1, voice: number, flats, warn, openWords };
+        const context: VoiceContext = {
+          part: output, divisions, staff: s + 1, voice: number, flats, warn, openWords, languages: voice.lyricLanguages ?? [],
+        };
         const measures = staves[s]!.measures;
         for (const [j, e] of voice.events.entries()) {
           const previous = voice.events[j - 1] ?? measures[i - 1]?.voices[v]?.events.at(-1);
