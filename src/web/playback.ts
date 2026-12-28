@@ -63,7 +63,15 @@ export type Player = (() => void) & {
   resume: () => void;
   next: () => void;
   seek: (measure: number) => void;
+  rewind: () => void;
 };
+
+const activate = "Ativar áudio. Confira a saída e toque em Reproduzir para tentar novamente.";
+
+export function openOutput(message = activate) {
+  try { return new AudioContext(); }
+  catch { throw new Error(message); }
+}
 
 function click(ctx: AudioContext, at: number, strong: boolean, volume: number) {
   const source = ctx.createOscillator();
@@ -150,7 +158,7 @@ export function play(
     onNote(null);
   }
   function start(continuing = false) {
-    const ctx = new AudioContext();
+    const ctx = openOutput();
     context = ctx;
     origin = ctx.currentTime + lead - anchor;
     const queue = visits(notes, anchor, plan.seconds, loop);
@@ -212,7 +220,7 @@ export function play(
         return;
       }
       stop();
-      options.onIssue?.("Ativar áudio. Confira a saída e toque em Reproduzir para tentar novamente.");
+      options.onIssue?.(activate);
     }
     let activated = ctx.state === "running";
     ctx.onstatechange = () => {
@@ -269,7 +277,7 @@ export function play(
   }
   window.addEventListener?.("pagehide", stop);
   begin();
-  return Object.assign(stop, { pause, resume, seek, next });
+  return Object.assign(stop, { pause, resume, seek, next, rewind: () => move(0) });
 }
 
 /** O arquivo completo nunca herda solo, mudo ou redução de polifonia da prévia. */

@@ -871,6 +871,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       <Tool
         name="Voltar ao início"
         click={() => {
+          if (player.active) return player.rewind();
           stop();
           select(startAt(p));
           workspace.current?.scrollTo(0, 0);

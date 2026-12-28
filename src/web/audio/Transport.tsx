@@ -117,6 +117,10 @@ export function usePlayer(
       setMode("playing");
     } catch (error) { fail(error); }
   }
+  function rewind() {
+    try { session.current?.rewind(); }
+    catch (error) { fail(error); }
+  }
   function next() {
     try { session.current?.next(); }
     catch (error) { fail(error); }
@@ -124,7 +128,7 @@ export function usePlayer(
 
   return {
     active: mode !== "stopped", paused: mode === "paused", sounding: mark?.id ?? "",
-    cursor: mark?.cursor, stop, pause, togglePlay:()=>startPlayback(), next,
+    cursor: mark?.cursor, stop, pause, togglePlay:()=>startPlayback(), next, rewind,
     playRange(from:number,to:number){
       stop();
       const empty=!staffs(p.score).some(staff=>staff.measures.slice(from,to+1)
