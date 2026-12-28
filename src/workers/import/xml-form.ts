@@ -7,10 +7,11 @@ import type { Warn } from "./xml-values";
 export const navigation = new Map([
   ["dc", { attr: "dacapo", label: "D.C.", token: "yes" }],
   ["ds", { attr: "dalsegno", label: "D.S.", token: "1" }],
-  ["toCoda", { attr: "tocoda", label: "al Coda", token: "1" }],
+  // Alguns leitores usam o mesmo conjunto de referências para Segno e Coda.
+  ["toCoda", { attr: "tocoda", label: "al Coda", token: "2" }],
   ["fine", { attr: "fine", label: "Fine", token: "yes" }],
   ["segno", { attr: "segno", label: "", token: "1" }],
-  ["coda", { attr: "coda", label: "", token: "1" }],
+  ["coda", { attr: "coda", label: "", token: "2" }],
 ]);
 
 export function readNavigation(sound: Node | undefined, warn: Warn) {
