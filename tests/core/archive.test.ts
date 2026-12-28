@@ -69,3 +69,26 @@ test("o manifesto futuro tem precedência sobre o método de compressão dos dad
   const result = await readProject(bytes);
   expect(result.status).toBe("unsupported");
 });
+
+test("SM-58 o formato 2 aceita dados comprimidos e mantém o manifesto inspecionável",async()=>{
+  const files=unzipSync(await writeProject(ensemble));
+  const info=JSON.parse(strFromU8(files["manifest.json"]!));
+  const header=strToU8(JSON.stringify({...info,schemaVersion:2}));
+  const data=zipSync({...files,"manifest.json":[header,{level:0}]},{level:6});
+  expect(await readProject(data)).toEqual({status:"ok",project:ensemble});
+  const wrong=structuredClone(info);
+  wrong.files["score.json"].size++;
+  const broken=zipSync({...files,"manifest.json":[strToU8(JSON.stringify({...wrong,schemaVersion:2})),{level:0}]},{level:6});
+  await expect(readProject(broken)).rejects.toThrow(/integridade|tamanho/i);
+  const packedV1=zipSync({...files,"manifest.json":[files["manifest.json"]!,{level:0}]},{level:6});
+  await expect(readProject(packedV1)).rejects.toThrow(/formato 1/i);
+});
+
+test("SM-58 interrompe expansão excessiva antes de criar a obra",async()=>{
+  const files=unzipSync(await writeProject(ensemble));
+  const info=JSON.parse(strFromU8(files["manifest.json"]!));
+  const data=zipSync({...files,"score.json":new Uint8Array(16*1024*1024),
+    "manifest.json":[strToU8(JSON.stringify({...info,schemaVersion:2})),{level:0}]},{level:1});
+  expect(data.byteLength).toBeLessThan(1024*1024);
+  await expect(readProject(data)).rejects.toThrow(/cota|tamanho|16 MiB/i);
+});
