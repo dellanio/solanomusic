@@ -134,11 +134,12 @@ export function Measures({ p, index, staffId, onApply, onCancel }: Props) {
   }
   return <section className="ms-structure" aria-label="Editar compassos">
     <div className="ms-fields" onChange={reset}>
-      <label>Operação
-        <select value={operation} onChange={e => setOperation(e.target.value as Operation)}>
+      <div>
+        <label htmlFor="ms-operation">Operação</label>
+        <select id="ms-operation" value={operation} onChange={e => setOperation(e.target.value as Operation)}>
           {Object.entries(options).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
-      </label>
+      </div>
       {operation !== "pickup" && <label>Posição na grade
         <input type="number" min={1} max={bars.length} value={position} onChange={e => setPosition(e.target.value)} />
       </label>}

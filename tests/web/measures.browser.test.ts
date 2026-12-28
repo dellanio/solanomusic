@@ -15,7 +15,7 @@ test("insere colunas no dueto em uma única revisão depois da prévia e permite
   await duet(page);
   const before = await current(page);
   const panel = await openMeasures(page);
-  await panel.getByLabel("Operação", { exact: true }).selectOption({ label: "Inserir depois" });
+  await panel.getByRole("combobox", { name: "Operação", exact: true }).selectOption({ label: "Inserir depois" });
   await panel.getByLabel("Quantidade de compassos").fill("2");
   await button(page, "Ver prévia").click();
   await panel.getByText(/2 partes/).first().waitFor();
@@ -44,7 +44,7 @@ test("a prévia de exclusão exige confirmação e fica inválida ao trocar de c
   await duet(page);
   const before = await current(page);
   const panel = await openMeasures(page);
-  await panel.getByLabel("Operação", { exact: true }).selectOption({ label: "Excluir" });
+  await panel.getByRole("combobox", { name: "Operação", exact: true }).selectOption({ label: "Excluir" });
   await button(page, "Ver prévia").click();
   expect(await button(page, "Aplicar alteração").isDisabled()).toBe(true);
   await panel.getByRole("checkbox", { name: /Confirmo a exclusão/ }).check();
