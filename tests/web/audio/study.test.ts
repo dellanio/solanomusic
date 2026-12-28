@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { audioPlan, midiBytes, play, type PlaybackOptions } from "../../../src/web/playback";
 import { prepareStudy, pulses } from "../../../src/core/play/study";
+import { probeChannel } from "../../../src/web/audio/probe";
 import { reference } from "../../workers/audio/sample";
 
 type Study = PlaybackOptions & {
@@ -16,6 +17,7 @@ type Controls = (() => void) & {
   resume?: () => void;
   seek?: (measure: number) => void;
   next?: () => void;
+  rewind?: () => void;
 };
 
 function score(bars: number) {
@@ -167,6 +169,47 @@ test("o cursor de compasso atravessa a pausa inteira, sem inventar ataques", () 
   advance(6.2);
   expect(order).toEqual([0, 1, 2]);
   expect(cursors).toEqual(["n0", "n0-2", null]);
+});
+
+test("voltar ao início usa A do trecho, cala as notas e conserva a pausa sem repetir a contagem", () => {
+  const p = score(4);
+  const order: number[] = [];
+  const { handle, advance, cursors, timers, device } = prepare(p, {
+    startMeasure: 1, endMeasure: 2, countIn: true, onMeasure: i => order.push(i),
+  });
+  advance(4.5);
+  expect(order).toEqual([1, 2]);
+  const first = device();
+  handle.rewind?.();
+  expect(first.state).toBe("closed");
+  advance(0.2);
+  expect(cursors).toEqual(["n0-1", "n0-2", "n0-1"]);
+  expect(device().sources).toHaveLength(1);
+  expect(order).toEqual([1, 2, 1]);
+  handle.pause?.();
+  handle.next?.();
+  handle.rewind?.();
+  expect(timers.size).toBe(0);
+  expect(order).toEqual([1, 2, 1, 2, 1]);
+  expect(cursors.slice(-2)).toEqual(["n0-2", "n0-1"]);
+  handle.resume?.();
+  advance(0.2);
+  expect(device().sources).toHaveLength(1);
+  expect(order).toEqual([1, 2, 1, 2, 1]);
+  expect(cursors).toHaveLength(5);
+  handle();
+  expect(timers.size).toBe(0);
+});
+
+test("o primeiro diagnóstico de ativação vale também para a saída de teste", () => {
+  const p = score(1);
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("AudioContext", class {
+    constructor() { throw new DOMException("not permitted by device X", "NotAllowedError"); }
+  });
+  expect(() => play(p, 1, () => {})).toThrow(/^Ativar áudio.*Reproduzir/);
+  expect(() => probeChannel(p, p.score.parts[0]!, {}, 1, false, () => {}, () => {}))
+    .toThrow(/^Ativar áudio.*testar/i);
 });
 
 test("pausar, continuar, avançar e buscar encerram a fila antiga sem perder a posição", () => {
