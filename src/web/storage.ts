@@ -1,16 +1,19 @@
-import { parseProject, type Project } from "../core/archive";
+import type { Project } from "../core/archive";
 import { demo } from "./music";
+import { compact, entry, restore, type Listing } from "./storage-codec";
 
 export const prefix = "solano:obra:";
+const activeKey = "solano:atual";
+
 export function library() {
-  const items: { title: string; id: string; updated: number }[] = [];
+  const items: Listing[] = [];
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (!key?.startsWith(prefix)) continue;
       try {
-        const { project, updated } = JSON.parse(localStorage.getItem(key)!);
-        items.push({ id: key.slice(prefix.length), title: String(project.score.title), updated });
+        const { id, title, updated } = entry(key.slice(prefix.length), localStorage.getItem(key));
+        items.push({ id, title, updated });
       } catch {
         /* Um item quebrado não deve esconder os demais. */
       }
@@ -20,25 +23,55 @@ export function library() {
   }
   return items.sort((a, b) => b.updated - a.updated);
 }
+
 export function loadScore(id: string) {
-  const entry = JSON.parse(localStorage.getItem(prefix + id) ?? "null");
-  if (!entry) throw new Error("Partitura indisponível neste navegador.");
-  return parseProject(entry.project);
+  return restore(entry(id, localStorage.getItem(prefix + id)));
 }
 
 export function initial() {
   try {
-    const id = localStorage.getItem("solano:atual");
+    const id = localStorage.getItem(activeKey);
     if (id) return loadScore(id);
   } catch {
     /* Preserva a revisão indisponível, não a sobrescreve. */
   }
   return demo();
 }
-export function save(project: Project) {
-  localStorage.setItem(prefix + project.score.id, JSON.stringify({ project, updated: Date.now() }));
-  localStorage.setItem("solano:atual", project.score.id);
+
+function commit(id: string, text: string) {
+  const key = prefix + id;
+  const selecting = localStorage.getItem(activeKey) !== id;
+  const previous = selecting ? localStorage.getItem(key) : null;
+  // A substituição de uma única chave é atômica, inclusive se faltar espaço.
+  localStorage.setItem(key, text);
+  if (!selecting) return;
+  try {
+    localStorage.setItem(activeKey, id);
+  } catch (error) {
+    // Desfaz só nossa gravação se outra aba ainda não tiver trocado a obra.
+    if (localStorage.getItem(key) === text) {
+      if (previous === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, previous);
+    }
+    throw error;
+  }
 }
+
+export function save(project: Project) {
+  const { id, title } = project.score;
+  const updated = Date.now();
+  const text = JSON.stringify({ project, updated });
+  if (text.length <= 2 * 1024 * 1024) {
+    try {
+      commit(id, text);
+      return;
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "QuotaExceededError")) throw error;
+    }
+  }
+  commit(id, compact(text, { id, title, updated }));
+}
+
 export function download(title: string, extension: string, bytes: Uint8Array) {
   const blob = new Blob([new Uint8Array(bytes)], {
     type: extension === "mid" ? "audio/midi" : "application/octet-stream",
