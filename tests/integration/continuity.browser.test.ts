@@ -206,6 +206,26 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     }
     expect((await account.read(id)).project).toEqual(original);
     expect(await account.history(id)).toMatchObject([{ revision: 1 }]);
+
+    // Abrir a versão editada por fora exige comparar os conteúdos,
+    // mesmo quando a numeração gravada nos metadados coincide.
+    const externalFile = dialog(page).getByRole("button", { name: /Estudo A · r1\.solano.*Abrir como nova partitura/ });
+    await externalFile.click();
+    await dialog(page).getByText(/Drive · revisão 1 · Estudo B/).waitFor();
+    await dialog(page).getByText(/Conta · revisão 1 · Estudo A/).waitFor();
+    await action(page, "Cancelar comparação").click();
+    expect(await account.list()).toHaveLength(1);
+    await externalFile.click();
+    await action(page, "Restaurar como nova revisão").click();
+    expect((await account.read(id)).project).toEqual(original);
+    await action(page, "Confirmar nova revisão na conta").click();
+    await revision(page, 2);
+    expect((await account.read(id, 2)).project).toEqual(changed);
+    expect((await account.read(id, 1)).project).toEqual(original);
+    expect(await page.evaluate(() => window.driveTest.saved)).toEqual(copies);
+    await button(page, "Minhas partituras").click();
+    await action(page, "Histórico").click();
+    await dialog(page).getByText(/Antes de restaurar do Drive/).waitFor();
   }, 75000);
 
   test("I04 a tentativa de enviar o MIDI conserva os bytes da revisão e uma única tarefa", async () => {
@@ -312,6 +332,9 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await dialog(second).getByText(/Na conta · Base compartilhada · revisão 2/).waitFor();
     await dialog(second).getByText(/Neste aparelho · Base compartilhada/).waitFor();
     await dialog(second).getByText(/Diferenças em .*compassos 1/).waitFor();
+    const compare = dialog(second).locator(".conflict");
+    expect(await compare.innerText()).toMatch(/Conta de edição.*@example\.test/);
+    expect((await compare.innerText()).match(/\d+ compassos · Composição/g)).toHaveLength(2);
     await action(second, "Manter as duas versões").click();
     await revision(second, 1);
     const { account } = await local.check(owner);
@@ -474,5 +497,77 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect((await account.history(id)).map(r => [r.revision, r.restoredFrom])).toEqual([
       [7, 5], [6, 2], [5, undefined], [4, undefined], [3, undefined], [2, undefined], [1, undefined],
     ]);
+    const previous = await account.history(id);
+    expect(previous[1]?.checkpoint).toBe("restore");
+    expect(previous[2]?.checkpoint).toBe("restore");
+    const [marked] = await Promise.all([
+      other.waitForResponse(r => r.url() === local.api + "/scores/" + id + "/checkpoint"),
+      importCopy(other, bytes),
+    ]);
+    expect(marked.status()).toBe(200);
+    await revision(other, 1);
+    expect((await account.history(id))[0]).toMatchObject({ revision: 7, checkpoint: "import", restoredFrom: 5 });
+    expect((await account.read(id, 7)).project).toEqual(version5);
   }, 90000);
+
+  test("I11 isola duas revisões danificadas e recupera uma cópia sem substituir a obra", async () => {
+    const owner = randomUUID();
+    const { account } = await local.check(owner);
+    const project = createScore("Original do conjunto", "flute", 3);
+    const id = project.score.id;
+    await account.append({ base: 0, operationId: randomUUID(), project });
+    await account.nameRevision(id, (await account.history(id))[0]!, 1, "Leitura do grupo");
+    project.score.parts[0]!.measures.pop();
+    for (const base of [1, 2]) {
+      project.score.title = "Original " + (base + 1);
+      await account.append({ base, operationId: randomUUID(), project });
+    }
+    const first = await account.read(id, 1);
+    const { id: uid } = await account.account();
+    const { pathOf } = await import("../../src/api/scores");
+    const { initializeApp, deleteApp } = await import("firebase-admin/app");
+    const { getFirestore } = await import("firebase-admin/firestore");
+    expect(process.env.FIRESTORE_EMULATOR_HOST).toMatch(/^127\.0\.0\.1:\d+$/);
+    const demo = initializeApp({ projectId: "demo-solano" }, randomUUID());
+    try {
+      const root = getFirestore(demo).doc(pathOf(uid, id));
+      for (const n of [2, 3]) await root.collection("revisions").doc(String(n)).collection("solanoChunks").doc("0").delete();
+    } finally {
+      await deleteApp(demo);
+    }
+    const page = await (await newDevice()).open();
+    await page.setViewportSize({ width: 360, height: 760 });
+    await login(page, owner);
+    await dialog(page).getByRole("button", { name: /Original 3.*Revisão 3/ }).click();
+    await dialog(page).getByText(/Revisão 3 danificada/).waitFor();
+    await dialog(page).getByText(/Última revisão íntegra.*1/).waitFor();
+    const [diagnostic] = await Promise.all([
+      page.waitForEvent("download"), action(page, "Baixar diagnóstico").click(),
+    ]);
+    expect(JSON.parse(await readFile(await diagnostic.path(), "utf8"))).toEqual({
+      code: "revision_damaged", revision: 3, lastGood: 1,
+    });
+    const [saved] = await Promise.all([
+      page.waitForEvent("download"), action(page, "Baixar revisão íntegra").click(),
+    ]);
+    expect(await readProject(await readFile(await saved.path()))).toMatchObject({ status: "ok", project: first.project });
+    expect(await account.list()).toHaveLength(1);
+    const panel = dialog(page).locator('[aria-label="Recuperação de revisão"]');
+    expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    // Em 360 px o cabeçalho usa somente o ícone da conta.
+    const [created] = await Promise.all([
+      page.waitForResponse(r => r.url().startsWith(local.api + "/scores/") &&
+        r.url().endsWith("/revisions") && r.request().method() === "POST"),
+      action(page, "Recuperar como nova obra").click(),
+    ]);
+    expect(created.status()).toBe(200);
+    await button(page, "Conta e sincronização").click();
+    await dialog(page).getByText("Revisão 1", { exact: true }).waitFor();
+    const library = await account.list();
+    expect(library).toHaveLength(2);
+    const copy = library.find(item => item.id !== id)!;
+    expect((await account.read(copy.id)).project.score.parts).toEqual(first.project.score.parts);
+    expect((await account.history(id))[2]).toMatchObject({ name: "Leitura do grupo", checkpoint: "structure" });
+    await expect(account.read(id)).rejects.toMatchObject({ status: 500, revision: 3 });
+  }, 75000);
 });

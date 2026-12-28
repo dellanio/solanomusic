@@ -1,6 +1,7 @@
 import { checkPositions } from "../core/indications";
 import { LibraryView, type LibraryPage, useStatus } from "./cloud/Library";
 import type { Account } from "./cloud/session";
+import { saveCheckpoint, structureChanged } from "./cloud/checkpoints";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -398,6 +399,18 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
     }
+    if (panel === "import" && !attached) {
+      const base = account?.sync.confirmedRevision(p.score.id);
+      if (account && base) {
+        // A importação já abre outra obra. Uma falha na anotação do
+        // histórico não pode impedir a leitura do arquivo local.
+        void account.api.beforeImport(p.score.id, base).catch(() =>
+          notify("Não foi possível marcar a revisão anterior na conta. Ela permanece na biblioteca."));
+      } else if (!account && saved) {
+        try { saveCheckpoint(p, "import"); }
+        catch { notify("Sem marco antes da importação. Confira o original na biblioteca."); }
+      }
+    }
     stop();
     past.current = [];
     future.current = [];
@@ -440,6 +453,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
     remember({p:copy,pos:next});
   }
   function remember({p:copy,pos:next}:Snapshot) {
+    if (!account && saved && structureChanged(p, copy)) {
+      try { saveCheckpoint(p, "structure"); }
+      catch { notify("Sem marco antes de alterar a estrutura. Baixe uma cópia da edição."); }
+    }
     if (entryMode==="range") mode("select");
     extension.current=null;
     stop();

@@ -87,6 +87,30 @@ export function loadScore(id: string) {
   if (meta?.trash && meta.updated === raw.updated) throw new Error("Esta partitura está na lixeira.");
   return restore(raw);
 }
+export function localDamage(id: string) {
+  if (!identifier.safeParse(id).success) return false;
+  try {
+    // A recuperação não pode revelar uma obra da lixeira ou reabrir
+    // uma obra que outra aba já excluiu.
+    if (state(id)?.trash || localStorage.getItem(prefix + id) === null) return false;
+  } catch { return false; }
+  try { loadScore(id); return false; } catch { return true; }
+}
+
+export function damagedLocal(visible: string[]) {
+  const known = new Set(visible);
+  const invalid: string[] = [];
+  try {
+    for (let index = 0; index < localStorage.length; index++) {
+      const source = localStorage.key(index);
+      if (!source?.startsWith(prefix)) continue;
+      const id = source.slice(prefix.length);
+      if (!known.has(id) && localDamage(id)) invalid.push(id);
+    }
+  } catch { /* O navegador pode bloquear a leitura do armazenamento. */ }
+  return invalid;
+}
+
 export function editionDate(id: string) {
   const meta = state(id);
   if (meta?.trash && localStorage.getItem(prefix + id) !== null)

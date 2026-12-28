@@ -96,7 +96,8 @@ export function localDrive() {
     const stored = files.get(url.pathname.split("/").at(-1)!);
     if (request.method === "GET" && stored)
       return url.searchParams.get("alt") === "media"
-        ? new Response(new Uint8Array(audit.saved[stored.id]!)) : Response.json(stored);
+        ? new Response(new Uint8Array(audit.saved[stored.id]!))
+        : Response.json(audit.omitChecksum ? { ...stored, version: "2", sha256Checksum: undefined } : stored);
     return new Response(null, { status: 404 });
   };
 }

@@ -28,8 +28,9 @@ import { NameRevision } from "./NameRevision";
 import type { Draft } from "../drafts";
 import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
-import { patchSummary, type Revision } from "./client";
-import { checkpoints, saveCheckpoint, restoreCheckpoint, copyOf } from "./checkpoints";
+import { ApiFailure, credits, DamagedRevision, patchSummary, type Remote, type Revision } from "./client";
+import { checkpoints, inspectCheckpoints, saveCheckpoint, restoreCheckpoint, copyOf, reasons } from "./checkpoints";
+import { damagedLocal, localDamage } from "./local";
 import { lesson, LessonSessionError } from "./lesson";
 
 const tabs = [
@@ -119,11 +120,21 @@ export function LibraryView({
   const [reload, refresh] = useState(0);
   const [scores, setScores] = useState<LibraryItem[]>([]);
   const [versions, setVersions] = useState<Revision[]>([]);
+  const [recovery, setRecovery] = useState<{
+    owner: Account; score: string; revision: number; good: Remote | null;
+  } | null>(null);
   const [local, setLocal] = useState<ReturnType<typeof checkpoints>>([]);
+  const [corruptMarks, setCorruptMarks] = useState(0);
+  const [reported, reportDamage] = useState("");
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [damagedDrafts, setDamagedDrafts] = useState(0);
+  const [storageFailed, setStorageFailed] = useState(false);
   const [cache, setCache] = useState<Draft[]>([]);
   const [files, setFiles] = useState<DriveItem[]>([]);
   const [changed, setChanged] = useState(false);
+  const [comparison, compareFile] = useState<{
+    owner: Account; file: DriveItem; external: Project; current: Remote; operationId: string; confirm: boolean;
+  } | null>(null);
   const [chooseRestore, setRestore] = useState<number | null>(null);
   const lock = useRef(false);
   const sync = useStatus(account);
@@ -133,6 +144,11 @@ export function LibraryView({
   const confirmed = !!sync?.base && !sync.pending && !sync.sending;
   const guestItems = useMemo(() => account || tab !== "Biblioteca" ? [] : localCatalog(),
     [account, tab, reload, id, project.score.revision]);
+  const damagedItems = useMemo(() => {
+    if (account || tab !== "Biblioteca") return [];
+    const known = guestItems.filter(item => item.id !== reported).map(item => item.id);
+    return damagedLocal(known).map(score => ({ score, last: checkpoints(score)[0] }));
+  }, [account, tab, guestItems, reported]);
   const unavailable = (err: unknown) =>
     err instanceof Error && err.name !== "ZodError" && err.name !== "TypeError"
       ? err.message
@@ -144,6 +160,8 @@ export function LibraryView({
     setNote("");
     setLeave(false);
     setRestore(null);
+    setRecovery(null);
+    compareFile(null);
   }
   const again = () => refresh((n) => n + 1);
   async function work(action: () => Promise<void> | void) {
@@ -169,9 +187,12 @@ export function LibraryView({
     let stop = false;
     setFetching(true);
     async function read() {
-      if (tab === "Biblioteca" && account) {
-        const saved = await account.sync.store.list();
+      if ((tab === "Biblioteca" || tab === "Conta") && account) {
+        const inspected = await account.sync.store.inspect().catch(() => null);
         if (!stop) {
+          setStorageFailed(!inspected);
+          setDamagedDrafts(inspected?.damaged ?? 0);
+          const saved = inspected?.rows ?? [];
           setDrafts(saved.filter((d) => !!d.operation));
           const recent = new Map<string, Draft>();
           for (const d of saved)
@@ -179,6 +200,7 @@ export function LibraryView({
               recent.set(d.project.score.id, d);
           setCache(Array.from(recent.values()));
         }
+        if (tab === "Conta" || stop) return;
         try {
           const list = await account.api.list();
           if (!stop) {
@@ -191,7 +213,11 @@ export function LibraryView({
         }
       }
       if (tab === "Histórico") {
-        if (!account) setLocal(checkpoints(id));
+        if (!account) {
+          const result = inspectCheckpoints(id);
+          setLocal(result.rows);
+          setCorruptMarks(result.damaged);
+        }
         else if (sync?.base) {
           const h = await account.api.history(id);
           if (!stop) setVersions(h);
@@ -219,7 +245,16 @@ export function LibraryView({
   async function openRemote(score: string, revision?: number) {
     if (!account) return;
     account.sync.assertSwitchable();
-    const r = await account.api.read(score, revision);
+    setRecovery(null);
+    let r: Remote;
+    try {
+      r = await account.api.read(score, revision);
+    } catch (error) {
+      if (!(error instanceof DamagedRevision) || (revision && error.revision !== revision)) throw error;
+      const good = await account.api.lastGood(score, error.revision);
+      setRecovery({ owner: account, score, revision: error.revision, good });
+      return;
+    }
     await account.sync.attach(r);
     load(r.project, true);
   }
@@ -251,6 +286,22 @@ export function LibraryView({
       }
     });
   }
+  async function inspectDrive(file: DriveItem) {
+    if (!account || !drive) return;
+    account.sync.assertSwitchable();
+    compareFile(null);
+    const external = await drive.open(file);
+    const current = await account.api.read(file.scoreId).catch(error => {
+      // Só a ausência confirmada permite tratar a obra como nova.
+      if (error instanceof ApiFailure && error.status === 404) return null;
+      throw error;
+    });
+    account.sync.assertSwitchable();
+    if (current && (current.revision !== file.revision ||
+        JSON.stringify(current.project) !== JSON.stringify(external))) {
+      compareFile({ owner: account, external, file, current, operationId: uid(), confirm: false });
+    } else load(copyOf(external));
+  }
   function send(newFile: boolean) {
     return work(async () => {
       if (newFile) setChanged(false);
@@ -261,6 +312,9 @@ export function LibraryView({
     });
   }
   const unsaved = sync?.pending || sync?.sending || drafts.length > 0;
+  const damaged = recovery?.owner === account ? recovery : null;
+  const good = damaged?.good;
+  const choice = comparison?.owner === account && drive?.connected ? comparison : null;
   return (
     <div className="library-panel">
       <nav aria-label="Seções da biblioteca" className="lib-tabs">
@@ -286,6 +340,12 @@ export function LibraryView({
         )}
         {error && <p role="alert">{error}</p>}
         {sync?.error && <p role="alert">{sync.error}</p>}
+        {account && storageFailed && (
+          <p role="alert">Não foi possível conferir os rascunhos deste aparelho. Baixe uma cópia antes de sair.</p>
+        )}
+        {account && damagedDrafts > 0 && (
+          <p role="alert">Rascunhos locais danificados e isolados · {damagedDrafts}. Confira as obras salvas na conta.</p>
+        )}
         {busy && !preparing && <p role="status">Aguarde…</p>}
         {preparing && (
           <div className="lib-section" style={{ marginBottom: 16 }}>
@@ -298,17 +358,42 @@ export function LibraryView({
         )}
         {fetching && !busy && <p role="status">Atualizando…</p>}
         <fieldset disabled={busy}>
+          {damaged && account && (
+            <section className="lib-section conflict" aria-label="Recuperação de revisão">
+              <strong role="alert">Revisão {damaged.revision} danificada</strong>
+              <p>O original continua na conta. A recuperação cria outra obra.</p>
+              {good ? (
+                <>
+                  <p>Última revisão íntegra · {good.revision} · {date(good.updated)} · {good.project.score.title}</p>
+                  <Action accent run={() => void work(() => {
+                    account.sync.assertSwitchable();
+                    load(copyOf(good.project));
+                  })}>Recuperar como nova obra</Action>
+                  <Action run={() => void work(async () => {
+                    download(good.project.score.title, "solano", await writeProject(good.project));
+                  })}>Baixar revisão íntegra</Action>
+                </>
+              ) : <p>Não encontramos uma revisão íntegra anterior. Confira os arquivos .solano já baixados.</p>}
+              <Action run={() => download("diagnostico-revisao", "json", new TextEncoder().encode(JSON.stringify({
+                code: "revision_damaged", revision: damaged.revision, lastGood: good?.revision ?? null,
+              })))}>Baixar diagnóstico</Action>
+              <Action run={() => setRecovery(null)}>Fechar recuperação</Action>
+            </section>
+          )}
           {(sync?.conflict || sync?.localError) && account && (
             <div className="lib-section conflict">
               <strong>Preserve sua edição</strong>
               {sync.conflict && (
                 <>
+                  <p>Conta de edição · {account.email}</p>
                   <p>
                     Neste aparelho · {project.score.title} · {date(sync.localTime)}
+                    <small>{credits(project)}</small>
                   </p>
                   <p>
                     Na conta · {sync.conflict.project.score.title} · revisão {sync.conflict.revision} ·{" "}
                     {date(sync.conflict.updated)}
+                    <small>{credits(sync.conflict.project)}</small>
                   </p>
                   <p>{patchSummary(project, sync.conflict.project)}</p>
                 </>
@@ -391,12 +476,30 @@ export function LibraryView({
                     </button>
                   )}
                 </div>
-                <Catalog account={account} items={account ? scores : guestItems}
+                {damagedItems.map(({ score, last }) => (
+                  <section key={score} className="lib-section conflict">
+                    <strong role="alert">Obra local danificada</strong>
+                    {last ? (
+                      <>
+                        <p>Último marco íntegro · {date(last.updated)} · {last.project.score.title}</p>
+                        <Action run={() => void work(() => {
+                          if (unsavedGuest) throw new Error("Baixe a edição pendente antes de trocar de obra.");
+                          if (!localDamage(score)) throw new Error("Atualize a biblioteca antes de recuperar.");
+                          load(restoreCheckpoint(score, last.id));
+                        })}>Recuperar marco como cópia</Action>
+                      </>
+                    ) : <p>Sem marco íntegro disponível. Confira os arquivos .solano já baixados.</p>}
+                    <Action run={() => download("diagnostico-local", "json", new TextEncoder().encode(JSON.stringify({
+                      code: "local_damaged", lastGood: last?.project.score.revision ?? null,
+                    })))}>Baixar diagnóstico local</Action>
+                  </section>
+                ))}
+                <Catalog account={account} reportDamage={reportDamage} items={account ? scores : guestItems}
                   key={account?.id ?? "visitante"}
                   activeId={id} load={load} openRemote={openRemote} unsavedGuest={unsavedGuest}
                   work={work} notify={setNote} refresh={again}
                   update={next => setScores(rows => rows.map(row => row.id === next.id ? next : row))} />
-                {!fetching && !error && !(account ? scores : guestItems).length && (
+                {!fetching && !error && !damagedItems.length && !(account ? scores : guestItems).length && (
                   <p>Crie sua primeira partitura ou abra um arquivo .solano.</p>
                 )}
                 <button
@@ -444,12 +547,18 @@ export function LibraryView({
                       <History size={19} />
                       Guardar versão
                     </Action>
+                    {corruptMarks > 0 && <p role="alert">Marcos danificados e isolados · {corruptMarks}.</p>}
                     {local.map((it) => (
                       <Item
                         key={it.id}
                         text={"Restaurar como cópia · " + date(it.updated)}
-                        label={it.project.score.title + " · edição " + it.project.score.revision}
-                        run={() => void work(() => load(restoreCheckpoint(id, it.id)))}
+                        label={it.project.score.title + " · edição " + it.project.score.revision +
+                          (it.reason ? " · " + reasons[it.reason] : "")}
+                        run={() => void work(() => {
+                          const copy = restoreCheckpoint(id, it.id);
+                          if (!corruptMarks) saveCheckpoint(project, "restore");
+                          load(copy);
+                        })}
                       />
                     ))}
                   </>
@@ -468,6 +577,7 @@ export function LibraryView({
                           <small>
                             Revisão {it.revision} · {date(it.updated)}
                             {it.restoredFrom && " · Restaurada da revisão " + it.restoredFrom}
+                            {it.checkpoint && " · " + reasons[it.checkpoint]}
                           </small>
                         </span>
                         <NameRevision item={it} disabled={!confirmed} save={label =>
@@ -515,7 +625,7 @@ export function LibraryView({
                       : "Aparelho compartilhado. Rascunhos ficam apenas nesta sessão."}
                   </p>
                   {!leave ? (
-                    <Action run={() => setLeave(true)}>
+                    <Action disabled={fetching} run={() => setLeave(true)}>
                       <LogOut size={18} />
                       Sair da conta
                     </Action>
@@ -528,7 +638,14 @@ export function LibraryView({
                             : "Há alterações pendentes. Sair agora pode apagar sua edição. Baixe uma cópia antes de sair."
                           : "Encerrar a sessão e fechar esta partitura?"}
                       </p>
-                      {unsaved && <Action run={rescue}>Baixar minha edição</Action>}
+                      {(sync?.pending || sync?.sending || storageFailed) &&
+                        <Action run={rescue}>Baixar minha edição</Action>}
+                      {drafts.filter(d => !sync?.pending || d.project.score.id !== id).map(d =>
+                        <Action key={d.copyId} run={() => void work(async () =>
+                          download(d.project.score.title, "solano", await writeProject(d.project)))}>
+                          Baixar rascunho · {d.project.score.title}
+                        </Action>,
+                      )}
                       <div className="pair">
                         <Action run={() => setLeave(false)}>Cancelar</Action>
                         <Action accent run={() => void work(logout)}>
@@ -713,24 +830,48 @@ export function LibraryView({
                         <Save size={18} />
                         {changed ? "Criar outra cópia" : "Salvar cópia no Drive"}
                       </Action>
+                      {choice && account && (
+                        <section className="lib-section conflict" aria-label="Comparar cópias">
+                          <strong>A cópia do Drive difere da obra na conta</strong>
+                          <p>Drive · revisão {choice.file.revision} · {choice.external.score.title}
+                            <small>{credits(choice.external)}</small></p>
+                          <p>Conta · revisão {choice.current.revision} · {choice.current.project.score.title}
+                            <small>{credits(choice.current.project)}</small></p>
+                          <p>{patchSummary(choice.external, choice.current.project, "no Drive")}</p>
+                          <Action accent run={() => void work(() => {
+                            account.sync.assertSwitchable();
+                            load(copyOf(choice.external));
+                          })}>Abrir como nova obra</Action>
+                          {choice.confirm ? (
+                            <>
+                              <p>A versão conferida será uma nova revisão da obra. As anteriores ficam no histórico.
+                                O arquivo no Drive permanece como está.</p>
+                              <Action run={() => void work(async () => {
+                                account.sync.assertSwitchable();
+                                const receipt = await account.api.restoreDrive({
+                                  base: choice.current.revision, project: choice.external, operationId: choice.operationId,
+                                });
+                                compareFile(null);
+                                await openRemote(choice.file.scoreId, receipt.revision);
+                              })}>Confirmar nova revisão na conta</Action>
+                            </>
+                          ) : <Action run={() => compareFile({ ...choice, confirm: true })}>Restaurar como nova revisão</Action>}
+                          <Action run={() => compareFile(null)}>Cancelar comparação</Action>
+                        </section>
+                      )}
                       <h3>Cópias do SolanoMusic</h3>
                       {files.map((file) => (
                         <Item
                           key={file.id}
                           text={file.name}
                           label="Abrir como nova partitura"
-                          run={() =>
-                            void work(async () => {
-                              account!.sync.assertSwitchable();
-                              const copy = copyOf(await drive.open(file.id));
-                              load(copy);
-                            })
-                          }
+                          run={() => void work(() => inspectDrive(file))}
                         />
                       ))}
                       <Action
                         run={() => {
                           account?.disconnect();
+                          compareFile(null);
                           setFiles([]);
                           setNote("Acesso encerrado neste aparelho. Os arquivos permanecem no Drive.");
                         }}

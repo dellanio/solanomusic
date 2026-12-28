@@ -6,7 +6,7 @@ import { gunzip } from "node:zlib";
 import { maxProjectBytes } from "../core/archive";
 import { Download, Jobs, type JobOptions } from "./jobs/start";
 import { requestLimit } from "./jobs/contracts";
-import { ApiError, assertOpen, type Scores } from "./scores";
+import { ApiError, assertOpen, DamagedRevision, type Scores } from "./scores";
 
 type VerifyToken = (token: string) => Promise<Identity>;
 
@@ -114,7 +114,7 @@ async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, j
   }
   if (method === "GET" && url === "/scores") return { scores: await trash.library(uid) };
   if (method === "GET" && url === "/trash") return { scores: await trash.list(uid) };
-  const match = /^\/scores\/([^/?#]+)(?:\/(restore|revisions|trash|recover|discard|name|organize)(?:\/([1-9][0-9]*))?)?$/.exec(url ?? "");
+  const match = /^\/scores\/([^/?#]+)(?:\/(restore|revisions|trash|recover|discard|name|organize|checkpoint)(?:\/([1-9][0-9]*))?)?$/.exec(url ?? "");
   if (match) {
     const [, raw, action, n] = match;
     let id: string;
@@ -127,6 +127,8 @@ async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, j
       return trash.change(uid, id, action, await jsonBody(req, requestLimit));
     if (method === "POST" && !n && action === "organize")
       return store.organize(uid, id, await jsonBody(req, requestLimit));
+    if (method === "POST" && !n && action === "checkpoint")
+      return store.checkpoint(uid, id, await jsonBody(req, requestLimit));
     if (method === "POST" && !n && action === "name")
       return store.name(uid, id, await jsonBody(req, requestLimit));
     if (method === "POST" && !n && action === "discard")
@@ -179,7 +181,10 @@ export function createApi(store: Scores, origins: string[], verify: VerifyToken,
       const problem =
         error instanceof ApiError ? error : new ApiError(503, "Biblioteca temporariamente indisponível.");
       res.statusCode = problem.status;
-      res.end(JSON.stringify({ error: problem.message }));
+      // O diagnóstico pode ser baixado sem conteúdo, caminho ou identidade.
+      const detail = problem instanceof DamagedRevision
+        ? { code: "revision_damaged", revision: problem.revision } : {};
+      res.end(JSON.stringify({ error: problem.message, ...detail }));
     }
   });
   server.once("listening", () => void jobs.start());

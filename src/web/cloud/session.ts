@@ -85,6 +85,12 @@ export async function logout() {
   await setPersistence(auth, inMemoryPersistence);
 }
 
+export class DamagedDraftsError extends Error {
+  constructor() {
+    super("Há rascunhos locais danificados nesta conta. Encerrar apagará também esses registros.");
+  }
+}
+
 export class Account {
   readonly sync: Sync;
   readonly api: CloudApi;
@@ -96,6 +102,7 @@ export class Account {
   private requests = new Map<string, string>();
   readonly trusted: boolean;
   constructor(user: User, personal: boolean, recovered?: DraftStore) {
+    if (recovered && (recovered.uid !== user.uid || recovered.trusted)) throw new ApiFailure(401);
     this.trusted = recovered ? false : personal;
     this.id = user.uid;
     const google = user.providerData.find((d) => d.providerId === "google.com");
@@ -111,11 +118,25 @@ export class Account {
     this.sync = new Sync(recovered ?? new DraftStore(user.uid, this.trusted), this.api);
     this.drive = config?.driveId && google ? new DriveClient(config.driveId, google.uid, this.email) : null;
   }
-  async closeAccount(confirm: string) {
+  private async checkClosing(discardDamaged: boolean) {
+    this.sync.assertSwitchable();
+    const store = this.sync.store;
+    const local = await store.inspect();
+    // No modo compartilhado, só a solicitação de encerramento exige
+    // verificar se há edições desse UID de uma sessão pessoal anterior.
+    const personal = !store.trusted && globalThis.indexedDB
+      ? await new DraftStore(this.id, true).inspect() : null;
+    if (local.rows.some(row => row.operation) || personal?.rows.some(row => row.operation))
+      throw new Error("Entre neste aparelho como pessoal e sincronize as edições pendentes antes de encerrar.");
+    if (!discardDamaged && (local.damaged || personal?.damaged)) throw new DamagedDraftsError();
+    this.sync.assertSwitchable();
+  }
+  async closeAccount(confirm: string, discardDamaged = false) {
     if (confirm !== "ENCERRAR") throw new Error("Digite ENCERRAR para confirmar.");
     const user = auth?.currentUser;
     if (!user || user.uid !== this.id || this.closed) throw new ApiFailure(401);
-    this.sync.assertSwitchable();
+    await this.checkClosing(discardDamaged);
+    if (auth?.currentUser !== user || this.closed) throw new ApiFailure(401);
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
     try {
@@ -127,12 +148,7 @@ export class Account {
       throw new Error("Confirmação interrompida. Para encerrar, escolha a mesma conta Google.");
     }
     const store = this.sync.store;
-    const pending = (await store.list()).some(row => row.operation);
-    const previous = !store.trusted && globalThis.indexedDB &&
-      (await new DraftStore(this.id, true).list()).some(row => row.operation);
-    if (pending || previous)
-      throw new Error("Entre neste aparelho como pessoal e sincronize as edições pendentes antes de encerrar.");
-    this.sync.assertSwitchable();
+    await this.checkClosing(discardDamaged);
     if (auth?.currentUser !== user || this.closed) throw new ApiFailure(401);
     await this.api.closeAccount(confirm);
     // eraseOwner remove também os cadastros do navegador, uma vez por conta.
@@ -205,7 +221,8 @@ export function observe(callback: (session: Account | null, interrupted: boolean
   let session: Account | null = null;
   const suspended = new SuspendedDrafts();
   const stop = onAuthStateChanged(auth, (user) => {
-    const interrupted = !!session && !exiting && session.sync.snapshot().pending;
+    const interrupted = !!session && !exiting &&
+      (session.sync.snapshot().pending || session.sync.store.hasPendingMemory());
     if (session) {
       if (interrupted) suspended.hold(session.sync.store, exiting);
       session.dispose();

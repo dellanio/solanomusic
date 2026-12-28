@@ -202,13 +202,28 @@ export class DriveClient {
     if (response.status === 409) throw new AlreadyExists("O Drive já recebeu este pedido.");
     if (response.status === 403) {
       const body = await response.json().catch(() => undefined);
-      const reason = body?.error?.errors?.[0]?.reason;
-      if (reason === "storageQuotaExceeded")
+      grant.signal.throwIfAborted();
+      const reasons = new Set<string>();
+      for (const details of [body?.error?.errors, body?.error?.details]) {
+        if (Array.isArray(details)) for (const entry of details) {
+          if (typeof entry?.reason === "string") reasons.add(entry.reason);
+        }
+      }
+      if (reasons.has("insufficientPermissions") || reasons.has("ACCESS_TOKEN_SCOPE_INSUFFICIENT")) {
+        if (this.#grant === grant) this.#grant = undefined;
+        throw new Error("A autorização do Drive perdeu a permissão necessária. Conecte novamente.");
+      }
+      if (reasons.has("storageQuotaExceeded"))
         throw new Error("O Google Drive está sem espaço. Baixe uma cópia local.");
-      if (reason === "rateLimitExceeded" || reason === "userRateLimitExceeded")
+      if (reasons.has("rateLimitExceeded") || reasons.has("userRateLimitExceeded"))
         throw new Error("O Drive está ocupado. Tente mais tarde.");
+      if (reasons.has("insufficientFilePermissions"))
+        throw new Error("Sem permissão para este arquivo. Escolha outro ou baixe uma cópia local.");
       throw new Error("O Google Drive negou o acesso. Verifique as permissões.");
     }
+    if (response.status === 429) throw new Error("O Drive está ocupado. Tente mais tarde.");
+    if (response.status >= 500)
+      throw new Error("Drive temporariamente indisponível. Tente novamente ou baixe uma cópia local.");
     throw new Error("O Drive não confirmou a operação. Tente novamente.");
   }
 
@@ -284,16 +299,25 @@ export class DriveClient {
     return metadata.data;
   }
 
-  async open(id: string): Promise<Project> {
+  async open(selected: string | DriveItem): Promise<Project> {
     const grant = this.session();
-    const metadata = await this.info(grant, id);
+    const metadata = await this.info(grant, typeof selected === "string" ? selected : selected.id);
+    const current = toItem(metadata);
+    if (typeof selected !== "string" && (selected.version !== current.version ||
+      selected.scoreId !== current.scoreId || selected.revision !== current.revision ||
+      selected.requestId !== current.requestId)) throw new DriveChangedError();
     if (metadata.size > 8 * 1024 * 1024) throw tooBig();
     const response = await this.request(grant, base + "/files/" + metadata.id + "?alt=media");
     const data = await readBytes(response, grant.signal);
     if (data.byteLength !== metadata.size) throw new DriveChangedError();
+    // appProperties descreve o envio inicial e pode ter ficado desatualizado.
+    // A soma calculada pelo Drive diz respeito ao conteúdo baixado agora.
+    if (metadata.sha256Checksum && metadata.sha256Checksum.toLowerCase() !== await checksum(data))
+      throw new DriveChangedError();
     const result = await readProject(data);
     grant.signal.throwIfAborted();
     if (result.status !== "ok") throw new Error(result.message);
+    if (result.project.score.id !== current.scoreId) throw new DriveChangedError();
     return result.project;
   }
 
