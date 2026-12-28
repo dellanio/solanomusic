@@ -3,6 +3,7 @@ import type { Measure, Voice } from "../core/model";
 import { dragNote, type MoveNote } from "./input/noteDrag";
 import { compare, sum, type Fraction } from "../core/time";
 import { beatAt, pitchAt } from "./engrave";
+import { byId } from "./catalog";
 import type { Instrument } from "../core/instruments/profile";
 import type { BarLabel } from "./scoreLabels";
 import { activeSymbol, clearTarget, endSymbol, possibleDestination, showTarget } from "./input/symbolDrag";
@@ -35,6 +36,30 @@ export type StaffProps = {
 };
 
 type Row = ReturnType<typeof drawRow>;
+
+function describeRow({svg,areas}:Row) {
+  // Os nomes das notas, pausas e articulações estão no leitor de eventos.
+  // Ocultar somente glifos privados da fonte. Letra, cifra, anotações e
+  // rótulos dos diagramas devem continuar acessíveis no próprio desenho.
+  for (const text of svg.querySelectorAll("text")) {
+    if (!/^[\uE000-\uF8FF]+$/.test(text.textContent?.trim()??"")) continue;
+    if (text.getAttribute("font-family")==="Bravura" || text.closest('g[class^="vf-"]'))
+      text.setAttribute("aria-hidden","true");
+  }
+  const changes:string[]=[];
+  let previous="";
+  for (const [i,{clef,key,measure}] of areas.entries()) {
+    const tone=["Dó","Ré","Mi","Fá","Sol","Lá","Si"]["CDEFGAB".indexOf(key[0]!)]??key;
+    const sign=key.includes("#")?" sustenido":key.includes("b")?" bemol":"";
+    const signature=clef==="percussion"?"":", "+tone+sign+(key.endsWith("m")?" menor":" maior");
+    const description=(byId.get("clef-"+clef)?.label??clef)+signature+", "+measure.meter.join("/");
+    if (description===previous) continue;
+    previous=description;
+    changes.push((i?"No "+(i+1)+"º compasso desta linha, ":"")+description);
+  }
+  svg.setAttribute("aria-label",changes.join(". ")+". Para ler notas e pausas, use Eventos e propriedades.");
+}
+
 function eventAt(line: Voice, time: Fraction) {
   return line.events.find(
     (e) => compare(e.start, time) <= 0 && compare(time, sum([e.start, e.duration])) < 0,
@@ -109,6 +134,7 @@ export function Staff(props: StaffProps) {
       try {
         const { printing, metrics, instrument, staffSize, showTab, headers } = current.current;
         row.current = drawRow(node, measures, voice, offset, printing, metrics, instrument, staffSize, showTab, headers);
+        if (!printing) describeRow(row.current);
         highlight(row.current, selected, cursor);
       } catch (error) {
         row.current = null;
