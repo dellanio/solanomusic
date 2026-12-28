@@ -48,6 +48,9 @@ import { Mixer, defaultRehearsal, readRehearsal, previewTone } from "./ensemble/
 import { fitTab, movePart } from "./ensemble/formation";
 import { toggleChordPitch } from "./ensemble/tablature";
 import { Measures } from "./structure/Measures";
+import { measureNumber } from "../core/measures";
+import { ensureVoice } from "../core/voices";
+import { PositionFields, readPosition } from "./structure/Position";
 import { Pulse, pulseAt, applyPulse } from "./ensemble/Pulse";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
 import { checkRange } from "../core/instruments/profile";
@@ -83,6 +86,7 @@ const titles = {
   tuning: "Afinação e TAB",
   hit: "Mapa de percussão",
   measures: "Estrutura dos compassos",
+  position: "Posição na partitura",
   settings: "Página e exercícios",
   rename: "Título da partitura",
   tempo: "Andamento",
@@ -274,6 +278,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   }
   const count = ms.indexOf(point.m) + 1;
   const pulse = useMemo(()=>pulseAt(p,count-1),[p,count]);
+  const printedNumber = measureNumber(ms,count-1);
   const focused=point.e;
   const noteLabel=focused.kind==="note" ?
     (inst.percussion ? (inst.kit?.find(hit=>hit.id===focused.hit)?.name ?? "Golpe") :
@@ -412,14 +417,29 @@ export function App({ account, interrupted }: { account: Account | null; interru
     if (panel) setIssue(message(e));
     else notify(message(e));
   }
+  function jump(staffId:string,index:number,voice:number,start:Fraction) {
+    const active=staffs(p.score).find(s=>s.id===staffId);
+    const bar=active?.measures[index];
+    if(!bar) throw new Error("Compasso indisponível.");
+    const voiceId=bar.voices[voice]?.id;
+    if(voiceId)select({voiceId,start,ids:[]});
+    else change(d=>{
+      ensureVoice(d,staffId,voice+1);
+      const current=staffs(d.score).find(s=>s.id===staffId)!.measures[index]!;
+      return {voiceId:current.voices[voice]!.id,start,ids:[]};
+    });
+    requestAnimationFrame(()=>{
+      const target=workspace.current?.querySelector<SVGGElement>(`[data-measure-id="${CSS.escape(bar.id)}"]`);
+      target?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+    });
+  }
   function choose(cmd: Command, dest = pos, dropMidi?: number) {
     try {
       const { kind, value } = cmd;
       const { e, m } = locate(p, dest.voiceId, dest.start);
       if (kind === "voice") {
-        const v = m.voices[Number(value) - 1];
-        if (!v) throw new Error("Esta voz não existe na partitura importada.");
-        select({ voiceId: v.id, start: dest.start, ids: [] });
+        const line=staffOf(p,dest.voiceId);
+        jump(line.id,line.measures.indexOf(m),Number(value)-1,dest.start);
         return;
       }
       if (kind === "mode" || kind === "duration" || kind === "dots") {
@@ -522,7 +542,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
         return;
       }
       try {
-        if (mod && k === "k") searchTools();
+        if (mod && k==="g") open("position");
+        else if (mod && k === "k") searchTools();
         else if (mod && k === "z") step(e.shiftKey);
         else if (mod && k === "y") step(true);
         else if (mod && k === "s") persist(p, true);
@@ -619,6 +640,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
         showPalette(true);
         setSearch(0);
         requestTab((prev) => ({ tab: "Notas", seq: prev.seq + 1 }));
+        return;
+      }
+      if(panel==="position"){
+        const spot=readPosition(ms,data);
+        jump(staff.id,spot.index,spot.voice,spot.start);
+        open(null);
         return;
       }
       if (panel==="settings" || panel==="import" || panel==="export") return;
@@ -917,14 +944,15 @@ export function App({ account, interrupted }: { account: Account | null; interru
           Página {Math.min(page, pages.length)} de {pages.length}
         </Tool>
         <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-          {inst.name}. {noteLabel}. Compasso {count}, tempo {beat.toLocaleString("pt-BR")}, {voiceLabel}.
+          {inst.name}. {noteLabel}. Compasso {printedNumber}, tempo {beat.toLocaleString("pt-BR")}, {voiceLabel}.
         </span>
-        <div className="position">
-          <span>Compasso {count}</span>
+        <button type="button" className="position" aria-label="Ir para compasso e tempo" title="Ir para compasso e tempo · Ctrl+G"
+          aria-keyshortcuts="Control+g Meta+g" onClick={()=>open("position")}>
+          <span>Compasso {printedNumber}</span>
           <span>Tempo {beat.toLocaleString("pt-BR")}</span>
           <span>{voiceLabel}</span>
           {pos.ids.length > 1 && <span>{pos.ids.length} itens</span>}
-        </div>
+        </button>
         <div className="zoom">
           <Tool name="Diminuir zoom" click={() => setZoom((z) => Math.max(60, z - 10))}>
             <Minus size={18} />
@@ -1020,6 +1048,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           {panel==="tuning" && <Tuning p={p} id={part.id} pos={pos}/>}
           {panel==="hit" && <HitPicker inst={inst} onSound={previewTone}/>}
           {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids}/>}
+          {panel==="position" && <PositionFields bars={ms} index={count-1} voice={voice} at={pos.start} instrument={inst.name}/>}
           {panel==="measures" && <Measures p={p} index={count-1} staffId={staff.id} onCancel={()=>open(null)}
             onApply={({project,index})=>{
               try {
