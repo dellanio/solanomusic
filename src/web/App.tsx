@@ -62,16 +62,16 @@ import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
 import { checkRange } from "../core/instruments/profile";
 import { pagePlan, keyFor, applyOverride, layoutFor } from "../layout/part";
 import { ScoreSheet } from "./ScoreSheet";
+import { createFromPreset, modelKey, readModels } from "./library/newScore";
+import { NewScoreFields } from "./library/NewScoreFields";
 import { Keyboard as MidiKeyboard } from "./input/Keyboard";
 import { stepInput } from "./input/midi";
 import { instrumentFor, staffOf, appendExercise } from "./music";
 import { initial, library, save, prefix } from "./storage";
 import {
   allEvents,
-  createScore,
   demo,
   duplicate,
-  instruments,
   locate,
   ratio,
   reorder,
@@ -690,11 +690,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
     const value = get("value");
     try {
       if (panel === "create") {
-        const value = get("instrument");
-        const preset = value === "duet" ? ["flute","clarinet"] :
-          value === "ensemble" ? ["clarinet","alto","flute","piano","voice","kit"] :
-          value === "choir" ? ["soprano","contralto","vocal-tenor","vocal-bass"] : value;
-        load(createScore(get("title") || "Sem título", preset, Number(get("bars"))));
+        const models=get("instrument").startsWith("personal:")?readModels(modelKey(account)):[];
+        load(createFromPreset(data,models));
         showPalette(true);
         setSearch(0);
         requestTab((prev) => ({ tab: "Notas", seq: prev.seq + 1 }));
@@ -803,13 +800,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
     setPitch(Math.min(127, point.e.midi + offset + 4));
     open("addPitch");
   }
-  const voiceLabel = "Voz " + (voice + 1);
+  const voiceLabel = "Voz " + (voice + 1) + (point.v.name ? " · "+point.v.name : "");
   const simpleText = panel === "text" || panel === "rename" || panel === "rehearsal";
-  const instrumentOptions = instruments.map(([id, name]) => (
-    <option key={id} value={id}>
-      {name}
-    </option>
-  ));
   const sheetButtons = [
     { label: "Instrumentos", icon: <Guitar />, run: () => open("instruments") },
     { label: "Mixagem", icon: <SlidersVertical />, run: () => open("mixer") },
@@ -1084,30 +1076,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
                 flushSync(()=>change(d=>stepInput(d,pos,msg,input)));
               } catch (err) { fail(err); }
             }}/>}
-          {panel === "create" && (
-            <>
-              <label>
-                Título
-                <input name="title" autoFocus maxLength={100} placeholder="Minha partitura" />
-              </label>
-              <label>
-                Instrumento
-                <select name="instrument" defaultValue="flute">
-                  <optgroup label="Formações">
-                    <option value="duet">Dueto · flauta e clarinete em Si♭</option>
-                    <option value="ensemble">Conjunto · seis instrumentos</option>
-                    <option value="choir">Coro · quatro vozes</option>
-                  </optgroup>
-                  <optgroup label="Instrumentos e vozes">{instrumentOptions}</optgroup>
-                </select>
-              </label>
-              <label>
-                Compassos em 4/4
-                <input type="number" name="bars" defaultValue="8" min={1} max={128} required />
-              </label>
-              <p>Comece a 96 bpm. Você pode mudar o andamento depois.</p>
-            </>
-          )}
+          {panel === "create" && <NewScoreFields key={account?.id??"local"} current={p} owner={account}/>}
           {panel === "instruments" && <Players p={p} id={part.id} key={part.id}
             onMove={delta=>{try{change(d=>movePart(d,part.id,delta));}catch(err){fail(err);}}}
             onSelect={id=>chooseStaff(id,count-1)}
