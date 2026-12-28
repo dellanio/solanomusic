@@ -24,17 +24,12 @@ jobs:
           python3 tools/documentacao/plano.py
           python3 tools/documentacao/verificar_plano.py
           .venv/bin/python tools/documentacao/gerar.py --conferir
-      - name: Conferir fontes e dependências da prova vetorial
+      - name: Conferir fontes e licenças da prova vetorial
         run: |
-          find node_modules/vexflow -iname '*bravura*' | head -40
-          find node_modules/@fontsource* -iname '*latin-*' | grep -E '(latin-wght-normal|latin-(400|700)-(normal|italic))\.woff' | head -32
-          find node_modules/{saxes,xmlchars,pdf-lib,@breezystack/lamejs} -maxdepth 1 | grep -iE 'license|copying'
-          mkdir "$RUNNER_TEMP/pdf"
-          cp package*.json "$RUNNER_TEMP/pdf/"
-          cd "$RUNNER_TEMP/pdf"
-          cp package-lock.json base.json
-          npm install --ignore-scripts --package-lock-only --no-audit --no-fund --save-exact @pdf-lib/fontkit@1.1.1
-          node -e 'const base=require("./base.json").packages; for (const [k,v] of Object.entries(require("./package-lock.json").packages)) if(JSON.stringify(base[k])!==JSON.stringify(v)) console.log("SM_PDF "+JSON.stringify([k,v]));'
+          head -c 300 node_modules/vexflow/build/esm/src/fonts/bravura.js
+          echo
+          find node_modules/{saxes,xmlchars,pako,@pdf-lib/fontkit,pdf-lib,@breezystack/lamejs,@pdf-lib/standard-fonts,@pdf-lib/upng} -maxdepth 1 | grep -iE 'license|copying|readme'
+          head -n 4 node_modules/@breezystack/lamejs/LICENSE
       - run: npm test
       - run: npm run typecheck
         if: success() || failure()
@@ -42,7 +37,7 @@ jobs:
         if: failure()
         run: |
           npx vite build
-          npx vitest run tests/web/ensemble.browser.test.ts
+          npm run test:web
       - run: npm run build
       - run: npm run test:web
       - run: npm run test:layout
