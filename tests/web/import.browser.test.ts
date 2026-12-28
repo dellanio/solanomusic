@@ -222,3 +222,43 @@ test("SM-47 · revisar uma ligadura incompleta abre a mão correta e mantém o o
   await button(page, "Cancelar").click();
   expect(await saved(page)).toEqual(before);
 }), 35000);
+
+test("SM-47 · a prévia identifica a armadura e a cifra escritas além da altura real", () => offline(async page => {
+  const source = strToU8('<score-partwise version="4.0"><part-list><score-part id="P">' +
+    '<part-name>Clarinete</part-name></score-part></part-list><part id="P"><measure number="1">' +
+    '<attributes><divisions>1</divisions><key><fifths>2</fifths><mode>major</mode></key>' +
+    '<time><beats>4</beats><beat-type>4</beat-type></time><transpose><chromatic>-2</chromatic></transpose></attributes>' +
+    '<harmony><root><root-step>D</root-step></root><kind>major</kind><bass><bass-step>A</bass-step></bass></harmony>' +
+    '<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration></note></measure></part></score-partwise>');
+  await open(page, "clarinete.musicxml", source);
+  const panel = preview(page);
+  const selected = panel.locator('figure [role="img"]').first();
+  const label = await selected.getAttribute("aria-label");
+  expect(label).toMatch(/armadura.*Ré maior/i);
+  expect(label).toMatch(/Ré4.*som real Dó4/i);
+  expect(label).toContain("D/A");
+  await selected.locator("svg text").filter({ hasText: "D/A" }).first().waitFor({ state: "attached" });
+  await button(page, "Cancelar").click();
+}), 35000);
+
+test("SM-47 · a prévia da mão de destino mostra os dois ataques, sem duplicar a nota transferida", () => offline(async page => {
+  const source = strToU8('<score-partwise version="4.0"><part-list><score-part id="P1">' +
+    '<part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1">' +
+    '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>' +
+    '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef>' +
+    '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>' +
+    '<note id="SMcross-P1-S1-V1-N1"><pitch><step>C</step><octave>5</octave></pitch>' +
+    '<duration>4</duration><voice>1</voice><staff>2</staff></note><backup><duration>4</duration></backup>' +
+    '<note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><voice>5</voice><staff>2</staff></note>' +
+    '</measure></part></score-partwise>');
+  await open(page, "piano.mxl", bundle(source));
+  const panel = preview(page);
+  const selected = panel.locator('figure [role="img"]').first();
+  expect(await selected.getAttribute("aria-label")).not.toContain("Dó5");
+  await panel.getByLabel("Pauta da prévia").selectOption("1");
+  expect(await selected.getAttribute("aria-label")).toMatch(/Dó3.*Dó5/);
+  const attacks = selected.locator("svg [data-event-id]");
+  await attacks.nth(1).waitFor({ state: "attached" });
+  expect(await attacks.count()).toBe(2);
+  await button(page, "Cancelar").click();
+}), 35000);
