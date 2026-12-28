@@ -33,7 +33,8 @@ import {
   MonitorCheck,
   Keyboard,
 } from "lucide-react";
-import { parseProject, readProject, writeProject, type Project } from "../core/archive";
+import { ImportPanel } from "./import/ImportPanel";
+import { parseProject, writeProject, type Project } from "../core/archive";
 import { type Fraction } from "../core/time";
 import { displayPitch } from "../core/pitch";
 import { transposeChord } from "../core/harmony";
@@ -73,6 +74,7 @@ import { midiBytes, play } from "./playback";
 
 const titles = {
   library: "Minhas partituras",
+  import: "Importar partitura",
   create: "Nova partitura",
   instruments: "Instrumentos",
   mixer: "Mixagem",
@@ -220,6 +222,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const dirtyGuest = useRef(false);
   const [saved, setSaved] = useState(() => !account && library().some((item) => item.id === p.score.id));
   const stopPlay = useRef<(() => void) | null>(null);
+  const [source,setSource] = useState<File | null>(null);
   const openFile = useRef<HTMLInputElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(1);
@@ -274,6 +277,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   }
   function open(which: Panel | null) {
     setIssue("");
+    if (which !== "import") setSource(null);
     setPanel(which);
   }
   function persist(project: Project, manual = false) {
@@ -596,16 +600,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
     };
   }, [account, interrupted]);
 
-  async function importScore(file: File) {
-    try {
-      if (file.size > 8 * 1024 * 1024) throw new Error("Limite de 8 MiB por projeto.");
-      const result = await readProject(new Uint8Array(await file.arrayBuffer()));
-      if (result.status === "unsupported") throw new Error(result.message);
-      result.project.score.id = uid();
-      load(result.project);
-    } catch (error) {
-      fail(error);
-    }
+  function importScore(file: File) {
+    setSource(file);
+    open("import");
   }
   async function deliver(kind: "mid" | "solano" | "pdf") {
     try {
@@ -636,7 +633,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         requestTab((prev) => ({ tab: "Notas", seq: prev.seq + 1 }));
         return;
       }
-      if (panel==="settings") return;
+      if (panel==="settings" || panel==="import" || panel==="export") return;
       if (panel==="midi") return;
       if (panel === "mixer") {
         setRehearsal(readRehearsal(p,data));
@@ -959,7 +956,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         ref={openFile}
         type="file"
         hidden
-        accept=".solano"
+        accept=".solano,.xml,.musicxml,.mxl,.mid,.midi,.enc,.musx,.mus,.sib,.dorico"
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) void importScore(file);
@@ -980,6 +977,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           }}
           submit={submit}
         >
+          {panel === "import" && source && <ImportPanel file={source} onAccept={load} onCancel={()=>open(null)}/>}
           {panel === "library" && (
             <LibraryView
               start={libraryPage}
@@ -1264,7 +1262,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             </div>
           )}
           {issue && <p role="alert">{issue}</p>}
-          {!["export", "settings", "library", "help", "midi"].includes(panel) && (
+          {!["export", "import", "settings", "library", "help", "midi"].includes(panel) && (
             <div className="modal-actions">
               <button type="button" onClick={() => open(null)}>
                 Cancelar

@@ -283,6 +283,9 @@ export function LibraryView({
                   Abrir .solano
                 </Action>
               </div>
+              <Action run={importFile}>
+                <FileMusic />Importar MusicXML, MXL ou MIDI
+              </Action>
               {drafts.length > 0 && account && (
                 <section className="lib-section">
                   <h3>Alterações pendentes</h3>
