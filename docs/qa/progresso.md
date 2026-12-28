@@ -2,7 +2,7 @@
 
 [Plano aprovado](../solanomusic-plano.md) · [Especificação](../solanomusic-especificacao.pdf) · [Regressões](../solanomusic-plano.md#anexo--regressões-obrigatórias)
 
-IMPLEMENTADA 15 · EM VALIDAÇÃO 38 · PENDENTE 6 · EM EXECUÇÃO 3 · BLOQUEADA 1
+IMPLEMENTADA 14 · EM VALIDAÇÃO 44 · BLOQUEADA 4 · EM EXECUÇÃO 1
 
 Base auditada em 28/12/2026. Os PRs são encadeados. O commit indica a entrega ou prova representativa de cada tarefa. A execução vinculada pode verificar várias entregas em conjunto. Uma falha esperada no primeiro teste indica uma lacuna, sem aprovar a entrega. Resultados em emuladores ou janelas redimensionadas não certificam provedores ou dispositivos reais.
 
@@ -65,14 +65,14 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 
 ## 06 · Reabrir o projeto
 
-**IMPLEMENTADA** · Dependências 04 05
+**EM VALIDAÇÃO** · Dependências 04 05
 
 - **Aceite** — Serializar vozes e vistas. Tentar manifesto de versão futura. Restaurar IDs, eventos e quebras. Versão desconhecida preserva bytes e oferece diagnóstico.
-- **Testes** — npm run check e tests/core
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-1.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [d93ea4a2](https://github.com/dellanio/solanomusic/commit/d93ea4a2dd9d025a9faafdea7a91f5afbd0ae03b) · [PR #1](https://github.com/dellanio/solanomusic/pull/1)
-- **Pendências** — Repetir no conjunto integrado.
-- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+- **Testes** — tests/core/archive, tools/qa/scale e escala em duas páginas
+- **Resultado** — Formatos 1 e 2 reabrem com integridade de arquivos, vozes e IDs. 120 ciclos por dois caminhos e dois portes aprovados.
+- **Evidências, commit e PR** — [Registro](desempenho.md) · [CI 52235261790](https://github.com/dellanio/solanomusic/actions/runs/52235261790) · commit [721f88b0](https://github.com/dellanio/solanomusic/commit/721f88b0c58a05b0a11b895439dbf45aa314a309) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — A obra grande exige leitor de formato 2. Confirmação em outro aparelho físico.
+- **Próxima ação** — Repetir com um projeto do piloto autorizado.
 
 ## 07 · Escolher o desenho
 
@@ -233,11 +233,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 07 20
 
 - **Aceite** — Dispor quatro trechos de dois compassos. Acrescentar conteúdo que não caiba. Com margens de 15 mm e pauta de 7 mm, o caso curto cabe. No caso longo, avisar o primeiro excedente.
-- **Testes** — npm run check e test:web
-- **Resultado** — Base 0.3.0 aprovada em CI. Ver limites da evidência.
-- **Evidências, commit e PR** — [Registro](fase-2.md) · [CI 52217088102](https://github.com/dellanio/solanomusic/actions/runs/52217088102) · commit [8da72e7a](https://github.com/dellanio/solanomusic/commit/8da72e7a123583660615433ad4a550fe7ac4f3fa) · [PR #2](https://github.com/dellanio/solanomusic/pull/2)
-- **Pendências** — Papel, toque ou navegadores físicos conforme o fluxo.
-- **Próxima ação** — Repetir o caso na versão candidata e anexar prova.
+- **Testes** — tests/web/press, deliver, tests/workers/pdf e tools/qa/pdf.py
+- **Resultado** — Foram lidas cinco páginas vetoriais em MuPDF e Poppler. O teste de tinta detectou perda de glifos de Inter, corrigida antes da nova leitura. Grade A4, folha, flauta, clarinete em Carta de duas páginas.
+- **Evidências, commit e PR** — [Registro](impressao.md) · [CI 52235910549](https://github.com/dellanio/solanomusic/actions/runs/52235910549) · commit [293c3c1f](https://github.com/dellanio/solanomusic/commit/293c3c1fb9ea6e177b61aa41aa8f616486f7ccc5) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Prova física e revisão de sobreposições no repertório denso.
+- **Próxima ação** — Verificar duas estrofes com melisma e mudança de sistema.
 
 ## 22 · Entrar com Google
 
@@ -409,11 +409,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 36
 
 - **Aceite** — Trocar afinação mantendo ora a casa, ora a altura. Preservar a opção pedida, indicar posições impossíveis e emitir um só ataque. M07.
-- **Testes** — tests/core/instruments/tab e variants, tests/web/formation e ensemble.browser
-- **Resultado** — Mapeamento de corda e casa, ordens, acordes e afinação independente. Ajuste da sexta corda exercitado no Chromium.
-- **Evidências, commit e PR** — [Registro](perfis.md) · [CI 52230069061](https://github.com/dellanio/solanomusic/actions/runs/52230069061) · commit [ee45fc19](https://github.com/dellanio/solanomusic/commit/ee45fc1947bbabfacbcc33a967e8005acf4b8b1e) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
-- **Pendências** — Revisão física das afinações e das posições alternativas.
-- **Próxima ação** — Repetir M07 em dispositivo físico com instrumentista.
+- **Testes** — tests/web/tab e tab.browser, tests/core/instruments/tab e tab-limits
+- **Resultado** — 19 testes específicos passaram. Digitações manuais de acordes, troca de afinação, posições impossíveis, TAB sem segundo ataque e conservação de uníssonos.
+- **Evidências, commit e PR** — [Registro](telas/tab-acorde.jpg) · [CI 52235910549](https://github.com/dellanio/solanomusic/actions/runs/52235910549) · commit [605f16c3](https://github.com/dellanio/solanomusic/commit/605f16c30621325d033e1203d1886747fe73dba6) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Validação com instrumentistas e leitura externa de capotraste.
+- **Próxima ação** — Isolar a divergência encontrada no Verovio.
 
 ## 38 · Mapear percussão
 
@@ -453,11 +453,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 36 40
 
 - **Aceite** — Desativar o banco principal e desligar a rede durante o ensaio preparado. Reproduzir com amostra autorizada ou identificar o recurso em falta. Não alterar o perfil final. I10.
-- **Testes** — tests/web/audio/mix, playback e ensemble.browser
-- **Resultado** — Síntese e limitação de vozes na prévia, com perfil de saída independente.
-- **Evidências, commit e PR** — [Registro](audio.md) · [CI 52230069061](https://github.com/dellanio/solanomusic/actions/runs/52230069061) · commit [99289225](https://github.com/dellanio/solanomusic/commit/99289225b2a8327355ac7e448755e20dfcfc377d) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
-- **Pendências** — Escuta de cinco minutos em aparelho e validação sem rede.
-- **Próxima ação** — Testar I10 na aula preparada.
+- **Testes** — tests/web/audio, playback, rehearsal.browser, tools/qa/light.ts
+- **Resultado** — Ensaio com pausa, retorno de foco, trecho A–B e metrônomo testado. A primeira coleta corrigida em Chrome somou 10.000 inícios e finais sem atraso.
+- **Evidências, commit e PR** — [Registro](audio.md) · [CI 52236446823](https://github.com/dellanio/solanomusic/actions/runs/52236446823) · commit [b9574f89](https://github.com/dellanio/solanomusic/commit/b9574f89149a917897bd8303f2d6dacaa602710e) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Escuta em equipamento real e validação do conjunto de timbres.
+- **Próxima ação** — Confirmar a reprodução após as alterações do transporte.
 
 ## 42 · Separar solo e mistura
 
@@ -483,25 +483,25 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 
 ## 44 · Avaliar .enc
 
-**PENDENTE** · Dependências 43
+**BLOQUEADA** · Dependências 43
 
 - **Aceite** — Comparar controles com letra, articulação e quiáltera aninhada. Documentar perdas e licenças. Sem referência ou com perda oculta, manter leitura direta desativada.
-- **Testes** — —
-- **Resultado** — Sem execução registrada.
-- **Evidências, commit e PR** — Sem registro.
-- **Pendências** — Dependências e teste inicial.
-- **Próxima ação** — Comparar controles com letra, articulação e quiáltera aninhada.
+- **Testes** — tools/qa/legacy.test.ts e comparação das fontes dos conversores
+- **Resultado** — O controle acusa letra e articulação ausentes mesmo com o mesmo número de notas. Estudo documentado. Leitura direta desativada.
+- **Evidências, commit e PR** — [Registro](../research/enc.md) · [CI 52235054781](https://github.com/dellanio/solanomusic/actions/runs/52235054781) · commit [6125745b](https://github.com/dellanio/solanomusic/commit/6125745b55b1ab0fbd6f53f6474b12c0c84bb0ea) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Sem originais autorizados nem referências independentes da mesma versão. 0/20 por versão.
+- **Próxima ação** — Obter acervo autorizado em área privada, revisar os resultados sem anunciar suporte.
 
 ## 45 · Avaliar .musx
 
-**PENDENTE** · Dependências 43
+**BLOQUEADA** · Dependências 43
 
 - **Aceite** — Comparar Denigma e referência com eventos em 200, 201 e no final. Registrar contagens e vozes por parte. Habilitar só combinações que cumprirem a prova de integridade.
-- **Testes** — —
-- **Resultado** — Sem execução registrada.
-- **Evidências, commit e PR** — Sem registro.
-- **Pendências** — Dependências e teste inicial.
-- **Próxima ação** — Comparar Denigma e referência com eventos em 200, 201 e no final.
+- **Testes** — tools/qa/legacy.test.ts e comparação das fontes dos conversores
+- **Resultado** — A comparação por pauta isolou os três erros de controle em 200, 201 e 207. Estudo documentado. Leitura direta desativada.
+- **Evidências, commit e PR** — [Registro](../research/musx.md) · [CI 52235054781](https://github.com/dellanio/solanomusic/actions/runs/52235054781) · commit [607fa22e](https://github.com/dellanio/solanomusic/commit/607fa22e26627b72f5566a382365b653d9a82278) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Sem originais autorizados nem referências independentes da mesma versão. 0/20 por versão.
+- **Próxima ação** — Obter acervo autorizado em área privada, revisar os resultados sem anunciar suporte.
 
 ## 46 · Ler MusicXML e MXL
 
@@ -563,22 +563,22 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 23 24
 
 - **Aceite** — Solicitar r18, editar para r19 e cancelar outro pedido. Aceitar com 202. Entregar r18. Cancelamento bloqueia publicação tardia e acesso por outro UID. I05.
-- **Testes** — tests/api/jobs/start
-- **Resultado** — 10 testes passaram para r18/r19, retomada, cancelamento, isolamento e prazo.
-- **Evidências, commit e PR** — [Registro](../fila.md) · [CI 52229730815](https://github.com/dellanio/solanomusic/actions/runs/52229730815) · commit [142efc91](https://github.com/dellanio/solanomusic/commit/142efc913d310531fc13dc555fc79ea7684933b3) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
-- **Pendências** — Ampliação da prova por trecho e confirmação nos emuladores.
-- **Próxima ação** — Exercitar saída autenticada e recuperação de servidor.
+- **Testes** — tests/api/jobs/start, tests/web/cloudExports, sync, emuladores e fluxo de conta no Chrome
+- **Resultado** — 20 testes de fila e 30 de cliente. A revisão solicitada foi preservada no avanço, no cancelamento e na tentativa de outro titular. Exportação da conta e alternativa local exercitadas no navegador.
+- **Evidências, commit e PR** — [Registro](../fila.md) · [CI 52236446823](https://github.com/dellanio/solanomusic/actions/runs/52236446823) · commit [1bd3ccd7](https://github.com/dellanio/solanomusic/commit/1bd3ccd70ec455b0571552fb51b96b75737fd8ea) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Dimensionamento e continuidade da fila no serviço gerenciado.
+- **Próxima ação** — Testar o executável do contêiner e os limites da prova.
 
 ## 52 · Gerar PDF
 
-**EM EXECUÇÃO** · Dependências 21 50 51
+**EM VALIDAÇÃO** · Dependências 21 50 51
 
 - **Aceite** — Abrir grade, folha e parte transposta em dois leitores. Contagem e quebras iguais à prova. Sem ferramentas impressas, fontes ausentes ou sobreposição de letra. I06.
-- **Testes** — tests/web/deliver.browser.test.ts
-- **Resultado** — Teste inicial confirmou a ausência do botão de download de PDF.
-- **Evidências, commit e PR** — [CI 52231729487](https://github.com/dellanio/solanomusic/actions/runs/52231729487) · commit [54ce2883](https://github.com/dellanio/solanomusic/commit/54ce2883a9dc8460e73df319d59b633d9028b58e) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
-- **Pendências** — Faltam provas das partes e de seus glifos.
-- **Próxima ação** — Conferir vetores, número de páginas e diagramação em dois leitores.
+- **Testes** — tests/web/press, deliver, tests/workers/pdf e tools/qa/pdf.py
+- **Resultado** — Foram lidas cinco páginas vetoriais em MuPDF e Poppler. O teste de tinta detectou perda de glifos de Inter, corrigida antes da nova leitura. Grade A4, folha, flauta, clarinete em Carta de duas páginas.
+- **Evidências, commit e PR** — [Registro](impressao.md) · [CI 52235910549](https://github.com/dellanio/solanomusic/actions/runs/52235910549) · commit [293c3c1f](https://github.com/dellanio/solanomusic/commit/293c3c1fb9ea6e177b61aa41aa8f616486f7ccc5) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Prova física e revisão de sobreposições no repertório denso.
+- **Próxima ação** — Verificar duas estrofes com melisma e mudança de sistema.
 
 ## 53 · Gerar MIDI
 
@@ -615,36 +615,36 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 
 ## 56 · Entregar por destino
 
-**EM EXECUÇÃO** · Dependências 31 49 52 53 55
+**EM VALIDAÇÃO** · Dependências 31 49 52 53 55
 
 - **Aceite** — Escolher PDF, MIDI ou MP3 e expirar o acesso ao Drive. Oferecer download da mesma revisão. Reautorizar sem renderizar de novo. Nome inclui escopo e revisão. I04.
-- **Testes** — tests/web/drive/artifact
-- **Resultado** — Provas de falha inicial da publicação dos artefatos.
-- **Evidências, commit e PR** — [CI 52230069061](https://github.com/dellanio/solanomusic/actions/runs/52230069061) · commit [f026473f](https://github.com/dellanio/solanomusic/commit/f026473fe1cf4d7419dcb8e8583a99e2f67fe2aa) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
-- **Pendências** — Validação da escrita e da recuperação.
-- **Próxima ação** — Verificar expiração antes e depois do envio.
+- **Testes** — tests/web/drive/client e artifact, deliver.browser, conta nos emuladores
+- **Resultado** — 13 provas de cliente e 7 de entrega no Drive com respostas controladas. Download de MIDI e .solano da mesma revisão mesmo quando o processamento remoto falha.
+- **Evidências, commit e PR** — [Registro](../fila.md) · [CI 52236446823](https://github.com/dellanio/solanomusic/actions/runs/52236446823) · commit [c335336d](https://github.com/dellanio/solanomusic/commit/c335336d6dffbb09196074c7c06bf13e7ad45a84) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Consentimento e expiração de acesso em Google Drive real.
+- **Próxima ação** — Executar I01/I04 em conta de homologação com autorização.
 
 ## 57 · Conferir interfaces
 
-**PENDENTE** · Dependências 12 13 14 15 39 47 48 56
+**EM VALIDAÇÃO** · Dependências 12 13 14 15 39 47 48 56
 
 - **Aceite** — Usar leitor de tela, teclado e um único toque sem arrastar. Concluir os cinco fluxos com foco visível, rótulos em português e zoom de 200%. Registrar exceções.
-- **Testes** — —
-- **Resultado** — Sem execução registrada.
-- **Evidências, commit e PR** — Sem registro.
-- **Pendências** — Dependências e teste inicial.
-- **Próxima ação** — Usar leitor de tela, teclado e um único toque sem arrastar.
+- **Testes** — tests/web/accessibility.browser, axe-core, testes de toque, teclado e navegadores
+- **Resultado** — Os cinco fluxos passaram no Chrome. Firefox e WebKit completaram a prova local. Quatro estados exigem revisão manual de contraste.
+- **Evidências, commit e PR** — [Registro](acessibilidade.md) · [CI 52236446823](https://github.com/dellanio/solanomusic/actions/runs/52236446823) · commit [fad678a3](https://github.com/dellanio/solanomusic/commit/fad678a3fcb53d26199c3f774ccb70c1dc5a9917) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Leitor de tela real, Safari em aparelhos Apple, Edge, versões anteriores e pessoas usuárias de tecnologia assistiva.
+- **Próxima ação** — Verificar zoom, foco, cores e leitura com os equipamentos do piloto.
 
 ## 58 · Medir resposta
 
-**EM EXECUÇÃO** · Dependências 35 41 56
+**EM VALIDAÇÃO** · Dependências 35 41 56
 
 - **Aceite** — Repetir a obra média 30 vezes por configuração. p95 de abertura até 4 s no notebook e 7 s no telefone. Nota visível em até 100 e 150 ms.
-- **Testes** — tools/qa/performance.test.ts
-- **Resultado** — Quatro falhas esperadas do cálculo de percentis e da filtragem de amostras.
-- **Evidências, commit e PR** — [CI 52231729487](https://github.com/dellanio/solanomusic/actions/runs/52231729487) · commit [8306638a](https://github.com/dellanio/solanomusic/commit/8306638a62ac0e19cb7f5c060ff27706cddaabef) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
-- **Pendências** — Sem p95 de dispositivos.
-- **Próxima ação** — Implementar o cálculo, instrumentar a obra média e coletar 30 amostras por configuração.
+- **Testes** — tools/qa/performance, scale, tests/web/scale.browser e testes da conta
+- **Resultado** — Na obra média, 30 pares por largura no Chrome do CI. Pior p95 local de 803 ms para abrir, 63,2 ms por nota e 27,9 ms para gravar. A obra grande grava em 470,9 ms no p95.
+- **Evidências, commit e PR** — [Registro](desempenho.md) · [CI 52236690881](https://github.com/dellanio/solanomusic/actions/runs/52236690881) · commit [a547024d](https://github.com/dellanio/solanomusic/commit/a547024df967ccdc3d8b98289c2109fbebe1feed) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Dispositivos reais, estabilidade em rede e salvamento de 60 mil eventos acima do alvo.
+- **Próxima ação** — Medir confirmação a 10 Mbit/s e 80 ms e reduzir custo de gravação local na obra grande.
 
 ## 59 · Medir áudio e custo
 
@@ -655,7 +655,7 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 - **Resultado** — 30 renderizações com p95 de 6,822 s. MP3 decodificado a 44.100 Hz e 192 kbit/s, estéreo, erro de 47,14 ms.
 - **Evidências, commit e PR** — [Registro](audio.md) · [CI 52229730815](https://github.com/dellanio/solanomusic/actions/runs/52229730815) · commit [a0fe9b91](https://github.com/dellanio/solanomusic/commit/a0fe9b914c1d396efbbd029b25d94d59f6f0ee42) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
 - **Pendências** — Custo de produção, escuta e dispositivos reais.
-- **Próxima ação** — Conferir a prova de cinco minutos e o extrato do serviço.
+- **Próxima ação** — Aferir o consumo de CPU e confrontar com o extrato do serviço autorizado.
 
 ## 60 · Auditar a recuperação
 
@@ -670,33 +670,33 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 
 ## 61 · Verificar direitos
 
-**PENDENTE** · Dependências 36 44 45 55
+**EM VALIDAÇÃO** · Dependências 36 44 45 55
 
 - **Aceite** — Associar código, fontes, timbres e conversores às respectivas licenças. Nenhum ativo sem autorização na distribuição. Remover leitor ou amostra pendente e testar o substituto.
-- **Testes** — —
-- **Resultado** — Sem execução registrada.
-- **Evidências, commit e PR** — Sem registro.
-- **Pendências** — Dependências e teste inicial.
-- **Próxima ação** — Associar código, fontes, timbres e conversores às respectivas licenças.
+- **Testes** — tools/qa/licenses.test.ts, empacotamento Vite e validação dos avisos offline
+- **Resultado** — 27 entradas web inventariadas, inclusão de avisos no editor e no processador de impressão. Ativos não inventariados interrompem o build.
+- **Evidências, commit e PR** — [CI 52236690881](https://github.com/dellanio/solanomusic/actions/runs/52236690881) · commit [a5afed69](https://github.com/dellanio/solanomusic/commit/a5afed69735d8e48a6c2709cee8d408fd4f612bd) · [PR #4](https://github.com/dellanio/solanomusic/pull/4)
+- **Pendências** — Aferir a remontagem do codec, o inventário do servidor e a atribuição do fontkit antes da distribuição.
+- **Próxima ação** — Revisar os artefatos finais e os termos com o responsável pela distribuição.
 
 ## 62 · Conduzir piloto docente
 
-**PENDENTE** · Dependências 01 57 60
+**BLOQUEADA** · Dependências 01 57 60
 
 - **Aceite** — Comparar o processo anterior com a folha de aula e a entrega. Pelo menos 3 de 4 docentes reduzem o tempo. Pelo menos 10 de 12 músicos concluem criar, editar e exportar sem ajuda.
-- **Testes** — —
-- **Resultado** — Sem execução registrada.
+- **Testes** — Recrutamento e teste pareado de tarefas em ambiente assistido
+- **Resultado** — 0 de 12 participantes. Nenhuma entrevista ou medição de uso humano realizada.
 - **Evidências, commit e PR** — Sem registro.
-- **Pendências** — Dependências e teste inicial.
-- **Próxima ação** — Comparar o processo anterior com a folha de aula e a entrega.
+- **Pendências** — Participantes voluntários e consentimento. SM-01 pendente, homologação de dispositivos e de conta em aberto.
+- **Próxima ação** — Preparar o protocolo do piloto e registrar apenas resultados agregados.
 
 ## 63 · Revisar o lançamento
 
-**PENDENTE** · Dependências 57 58 59 60 61 62
+**EM EXECUÇÃO** · Dependências 57 58 59 60 61 62
 
 - **Aceite** — Consolidar os 22 testes e as metas por plataforma. Registrar aprovação ou bloqueio por fluxo, responsável e nova prova. Toda pendência crítica impede o lançamento.
-- **Testes** — —
-- **Resultado** — Sem execução registrada.
+- **Testes** — Revisão do anexo de 22 regressões e dos critérios do piloto
+- **Resultado** — Evidências técnicas em coleta, sem autorização de publicação.
 - **Evidências, commit e PR** — Sem registro.
-- **Pendências** — Dependências e teste inicial.
-- **Próxima ação** — Consolidar os 22 testes e as metas por plataforma.
+- **Pendências** — Critérios externos e testes de integração ainda em aberto.
+- **Próxima ação** — Consolidar a matriz por fluxo e as condições de decisão.
