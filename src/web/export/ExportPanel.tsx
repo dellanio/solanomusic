@@ -6,7 +6,7 @@ import { resolveMix, type Mix } from "../../core/play/mix";
 import { playbackWarnings } from "../../core/play/indications";
 import { timing } from "../../core/play/timeline";
 import { clock } from "../../core/play/plan";
-import { layoutFor, pagePlan } from "../../layout/part";
+import { layoutFor, proofPlan } from "../../layout/part";
 import { freezeExport, type Format, type OutputOptions } from "../../workers/export/frozen";
 import type { Account } from "../cloud/session";
 import { preloadDrive } from "../drive";
@@ -79,7 +79,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
   const revision=confirmed??p.score.revision;
   const active=p.score.parts.find(item=>item.id===part)??p.score.parts[0]!;
   const setting=layoutFor(p,partId);
-  const pages=useMemo(()=>pagePlan(p,4,partId),[p,partId]);
+  const pages=useMemo(()=>proofPlan(p,partId),[p,partId]);
   const chosen=useMemo(()=>resolveMix(p,mix,scope,part?[part]:[]),[p,mix,scope,part]);
   const [estimate,warnings]=useMemo(()=>{
     try {

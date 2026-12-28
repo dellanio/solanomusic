@@ -455,6 +455,22 @@ function tablature(svg: SVGSVGElement, areas: Area[], instrument: Instrument, y:
   return y+(strings-1)*gap+12;
 }
 
+function drawMultiRest(svg:SVGSVGElement,area:Area,count:number) {
+  const center=(area.start+area.end)/2;
+  const half=Math.max(8,Math.min((area.end-area.start)*0.32,100));
+  const y=area.bottom-area.gap*2;
+  const group=shape("g",{"data-rest-count":count, role:"img","aria-label":count+" compassos de pausa"});
+  const line=(x1:number,y1:number,x2:number,y2:number,w:number)=>
+    group.append(shape("line",{x1,y1,x2,y2,stroke:"#121717","stroke-width":w}));
+  line(center-half,y,center+half,y,5);
+  for (const x of [center-half,center+half]) line(x,y-area.gap,x,y+area.gap,1.6);
+  const number=shape("text",{x:center,y:y-area.gap*3.1,"font-family":"Inter, sans-serif",
+    "font-size":20,"font-weight":600,"text-anchor":"middle",fill:"#121717"});
+  number.textContent=String(count);
+  group.append(number);
+  svg.append(group);
+}
+
 export function drawRow(
   host: HTMLDivElement,
   measures: Measure[],
@@ -466,6 +482,7 @@ export function drawRow(
   staffSize = 7,
   showTab = true,
   headers?: BarLabel[],
+  restCounts?:number[],
 ) {
   const plan = measurePlan(measures).map((bar,i)=>({...bar,...metrics?.[i]}));
   const totalWeight = plan.reduce((sum, m) => sum + m.weight, 0);
@@ -530,8 +547,13 @@ export function drawRow(
       heads: [],
     };
     areas.push(area);
-    for (const item of drawMeasure(context, stave, area, voice, offset, lines, instrument))
-      annotations.push({ area, item });
+    const rests=restCounts?.[areas.length-1] ?? 1;
+    if (printing && rests>1) {
+      drawMultiRest(svg,area,rests);
+    } else {
+      for (const item of drawMeasure(context, stave, area, voice, offset, lines, instrument))
+        annotations.push({ area, item });
+    }
     x += w;
   }
 

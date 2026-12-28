@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Project } from "../../core/archive";
-import { layoutFor, pagePlan } from "../../layout/part";
+import { layoutFor, proofPlan } from "../../layout/part";
 import type { PageProof, Printable } from "../../workers/export/pdf";
 import { ScoreSheet } from "../ScoreSheet";
 
@@ -118,7 +118,7 @@ export function measureProof(paper:HTMLElement, width:number, height:number, inc
 
 export async function collectProof(p:Project, partId:string|undefined, signal:AbortSignal, includeFooter=true) {
   signal.throwIfAborted();
-  const pages=pagePlan(p,4,partId);
+  const pages=proofPlan(p,partId);
   const active=partId ? p.score.parts.find(part=>part.id===partId)! : p.score.parts[0]!;
   const layout=layoutFor(p,partId);
   const dims=layout.paper==="Carta"?[215.9,279.4]:[210,297];

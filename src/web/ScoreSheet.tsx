@@ -130,7 +130,7 @@ export function ScoreSheet({
     {printing && <style>{"@page { size: "+width+"mm "+height+"mm; margin:0 }"}</style>}
     {pages.map((rows, index) => (
       <PageSlot key={index} index={index} rows={rows} style={style}
-        className={"paper"+(multi ? " grade" : "")+(printing?" proof":"")}
+        className={"paper"+(multi ? " grade" : "")+(printing?" proof vertical-"+(layout.align??"top"):"")}
         deferred={!printing && pages.length>4}
         selected={Boolean(cursor && rows.some(row=>row.staves.some(s=>s.measures.some(m=>
           m.voices.some(v=>v.id===cursor.voiceId)))))}>
@@ -165,7 +165,9 @@ export function ScoreSheet({
                   </button>}
                   <MusicStaff measures={staff.measures} printing={printing}
                     label={title} metrics={metrics} instrument={staff.instrument}
-                    headers={index===0 ? headers.slice(row.start,row.start+row.measures.length) : []}
+                    restCounts={row.slots?.map(s=>s.length)}
+                    headers={index===0 ? row.slots?.map(s=>headers[s.index]!) ??
+                      headers.slice(row.start,row.start+row.measures.length) : []}
                     staffSize={layout.staffSize ?? 7} showTab={layout.showTab !== false}
                     selected={selected} cursor={cursor} voice={shown}
                     offset={staff.offset} onPick={onPick} onMoveNote={onMoveNote}/>

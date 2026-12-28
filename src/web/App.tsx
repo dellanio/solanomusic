@@ -61,7 +61,7 @@ import { Pulse, pulseAt, applyPulse } from "./ensemble/Pulse";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
 import { checkRange } from "../core/instruments/profile";
 import { canCrossStaff, setCrossStaff } from "../core/instruments/cross-staff";
-import { pagePlan, keyFor, applyOverride, layoutFor } from "../layout/part";
+import { pagePlan, proofPlan, keyFor, applyOverride, layoutFor } from "../layout/part";
 import { ScoreSheet } from "./ScoreSheet";
 import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
@@ -270,6 +270,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     [second, setSecond] = useState(false);
   const [search, setSearch] = useState(0);
   const [requestedTab, requestTab] = useState<{tab:string;seq:number;focus?:boolean;term?:string}>({ tab: "", seq: 0 });
+  const [continuous,setContinuous]=useState(false);
   const [printing, setPrinting] = useState(false);
   const [width, setWidth] = useState(window.innerWidth);
   const [zoom, setZoom] = useState(100);
@@ -296,8 +297,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const point = locate(p, pos.voiceId, pos.start);
   const voice = point.m.voices.indexOf(point.v);
   const columns = mobile ? width < 540 ? 2 : 3 : second && width < 1130 ? 2 : 4;
-  const printPages = useMemo(()=>pagePlan(display,4,partId),[display,partId]);
-  const pages = useMemo(()=>printing || columns===4 ? printPages : pagePlan(display,columns,partId,true),
+  const printPages = useMemo(()=>proofPlan(display,partId),[display,partId]);
+  const pages = useMemo(()=>printing || (columns===4 && !layoutFor(display,partId).multiRest)
+    ? printPages : pagePlan(display,columns,partId,columns<4),
     [display,columns,printing,partId,printPages]);
   const measureIndex=ms.indexOf(point.m);
   const exerciseStart=useMemo(()=>exercises(p).find(g=>g.first<=measureIndex && measureIndex<g.end)!.first,[p,measureIndex]);
@@ -1011,7 +1013,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         </div>
       </header>
       <main className="workspace" ref={workspace} onScroll={onScroll} aria-label="Partitura">
-        <div className="paper-area">
+        <div className="paper-area" data-reading={continuous && !printing ? "continuous" : "pages"}>
           {!printing && <EntryTools mode={entryMode} input={input} started={!!firstTouch} size={pos.ids.length} setMode={mode} writeKey={visibleKey(keyConfig,"mode-note")} onRead={()=>open("events")}/>}
           {(p.score.parts.length>1 || inst.writtenOffset!==0 || inst.strings || inst.percussion || twoHands) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
             {p.score.parts.length>1 && <select aria-label="Vista da partitura" value={partId ?? ""} onChange={e=>{
@@ -1133,7 +1135,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       </Tool>
       <footer className="statusbar">
         <Tool name="Organizar página" cls="page-badge" click={() => open("settings")}>
-          Página {Math.min(page, pages.length)} de {pages.length}
+          {continuous ? "Leitura contínua" : "Página "+Math.min(page,pages.length)+" de "+pages.length}
         </Tool>
         <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {inst.name}. {noteLabel}. Compasso {printedNumber}, tempo {beat.toLocaleString("pt-BR")}, {voiceLabel}.
@@ -1292,6 +1294,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
                   <Plus />
                 </Tool>
               </div>
+              <button type="button" className="outline" onClick={()=>{
+                setContinuous(!continuous);
+                open(null);
+                requestAnimationFrame(()=>workspace.current?.querySelector(".staff-selection line")
+                  ?.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
+              }}>{continuous?"Leitura em páginas":"Leitura contínua"}</button>
               <Tool name="Compassos" cls="outline" click={()=>open("measures")}>
                 <Plus size={17}/> Compassos
               </Tool>

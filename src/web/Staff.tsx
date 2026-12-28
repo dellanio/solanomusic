@@ -16,6 +16,7 @@ export type StaffProps = {
   instrument?: Instrument;
   showTab?: boolean;
   headers?: BarLabel[] | undefined;
+  restCounts?:number[] | undefined;
   staffSize?: number;
   voice: number;
   selected: string[];
@@ -97,7 +98,7 @@ export function Staff(props: StaffProps) {
     current.current = props;
   });
   // Selection and playback can change without engraving the same score again.
-  const notation = JSON.stringify([props.measures, props.voice, props.offset, props.printing, props.instrument, props.metrics, props.staffSize, props.showTab, props.headers]);
+  const notation = JSON.stringify([props.measures, props.voice, props.offset, props.printing, props.instrument, props.metrics, props.staffSize, props.showTab, props.headers, props.restCounts]);
   useLayoutEffect(() => {
     const node = host.current!;
     let active = true;
@@ -107,8 +108,8 @@ export function Staff(props: StaffProps) {
       const { measures, voice, offset, selected, cursor } = current.current;
       width = node.clientWidth;
       try {
-        const { printing, metrics, instrument, staffSize, showTab, headers } = current.current;
-        row.current = drawRow(node, measures, voice, offset, printing, metrics, instrument, staffSize, showTab, headers);
+        const { printing, metrics, instrument, staffSize, showTab, headers, restCounts } = current.current;
+        row.current = drawRow(node, measures, voice, offset, printing, metrics, instrument, staffSize, showTab, headers, restCounts);
         highlight(row.current, selected, cursor);
       } catch (error) {
         row.current = null;
