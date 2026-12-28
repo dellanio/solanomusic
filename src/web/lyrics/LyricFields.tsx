@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { staffs, type MusicEvent, type Score } from "../../core/model";
 import { addLyrics, previewLyrics, verseText, type LyricPlan } from "../../core/lyrics";
 
@@ -6,9 +6,27 @@ type Props = { score: Score; voiceId: string; event: MusicEvent };
 type Draft = { value:string; language:string };
 
 export function applyLyrics(score:Score, voiceId:string, eventId:string, data:FormData):Score {
-  const language=data.get("language");
-  return addLyrics(score,voiceId,eventId,Number(data.get("verse")),String(data.get("value") ?? ""),
-    language===null ? undefined : String(language));
+  const selected=Number(data.get("verse"));
+  let result=score;
+  // Uma única ação no histórico. Cada distribuição cria cópias imutáveis.
+  // Se uma estrofe falhar, nenhuma cópia intermediária volta para o editor.
+  function apply(verse:number,field:string,lang:string) {
+    const language=data.get(lang);
+    try {
+      result=addLyrics(result,voiceId,eventId,verse,String(data.get(field) ?? ""),
+        language===null ? undefined : String(language));
+    } catch (error) {
+      const cause=error instanceof Error ? error.message : "Confira o texto.";
+      throw new Error("Estrofe "+verse+". "+cause);
+    }
+  }
+  apply(selected,"value","language");
+  for (let verse=1;verse<=16;verse++) {
+    if (verse!==selected && data.has("verseValue-"+verse)) {
+      apply(verse,"verseValue-"+verse,"verseLanguage-"+verse);
+    }
+  }
+  return result;
 }
 
 function preview({score,voiceId,event}:Props, verse:number, text:string):LyricPlan|string {
@@ -21,8 +39,9 @@ function preview({score,voiceId,event}:Props, verse:number, text:string):LyricPl
   }
 }
 
-function Distribution({plan}:{plan:LyricPlan|string}) {
-  const [page,setPage]=useState(0);
+function Distribution({plan,page,setPage}:{
+  plan:LyricPlan|string; page:number; setPage:(page:number)=>void;
+}) {
   if (typeof plan==="string") return <p aria-live="polite">{plan}</p>;
   const {anchors,overflow,available}=plan;
   const pageSize=8;
@@ -61,19 +80,27 @@ export function LyricFields(props:Props) {
   const [drafts,setDrafts]=useState<Record<number,Draft>>({});
   const verse=Number(number);
   const id=useId();
-  const voice=staffs(score).flatMap(s=>s.measures).find(m=>m.voices.some(v=>v.id===voiceId))
-    ?.voices.find(v=>v.id===voiceId);
-  const draft=drafts[verse] ?? {
-    value:verseText(event,verse), language:voice?.lyricLanguages?.[verse-1] ?? "",
-  };
+  const [page,setPage]=useState(0);
+  const voice=useMemo(()=>staffs(score).flatMap(s=>s.measures).find(m=>m.voices.some(v=>v.id===voiceId))
+    ?.voices.find(v=>v.id===voiceId),[score,voiceId]);
+  const original=(n:number)=>({
+    value:verseText(event,n), language:voice?.lyricLanguages?.[n-1] ?? "",
+  });
+  const draft=drafts[verse] ?? original(verse);
+  const pending=Object.keys(drafts).map(Number).filter(n=>{
+    const before=original(n);
+    return n>=1 && n<=16 && Number.isInteger(n) && n!==verse &&
+      (before.language!==drafts[n]!.language || before.value!==drafts[n]!.value);
+  });
   function patch(change:Partial<Draft>) {
+    if (change.value!==undefined) setPage(0);
     setDrafts(current=>({...current,[verse]:{...draft,...change}}));
   }
   return <>
     <div style={{display:"grid",gridTemplateColumns:"minmax(76px,1fr) minmax(0,2fr)",gap:12,minWidth:0}}>
       <label>Estrofe
         <input type="number" name="verse" min={1} max={16} required value={number}
-          onChange={e=>setNumber(e.target.value)}/>
+          onChange={e=>{setNumber(e.target.value);setPage(0);}}/>
       </label>
       <label>Idioma da estrofe
         <input name="language" list={id+"-idiomas"} value={draft.language} maxLength={35}
@@ -93,7 +120,21 @@ export function LyricFields(props:Props) {
       Use espaço entre palavras, hífen entre sílabas, ~ para elisão e _ para prolongar.
       A letra pula pausas e continuações ligadas.
     </p>
-    <Distribution key={number+"-"+draft.value} plan={preview(props,verse,draft.value)}/>
-    {Object.keys(drafts).length>1 && <p>Confirmar grava somente a estrofe selecionada.</p>}
+    <Distribution page={page} setPage={setPage} plan={preview(props,verse,draft.value)}/>
+    {pending.length>0 && <p style={{fontSize:14}} aria-live="polite">
+      A confirmação também grava {pending.length===1 ? "a estrofe" : "as estrofes"} {pending.join(", ")}.
+      {pending.map(n=><span key={n} hidden>
+        <input type="hidden" name={"verseValue-"+n} value={drafts[n]!.value}/>
+        <input type="hidden" name={"verseLanguage-"+n} value={drafts[n]!.language}/>
+      </span>)}
+    </p>}
+    {drafts[verse] && <button type="button" onClick={()=>{
+      setDrafts(previous=>{
+        const copy={...previous};
+        delete copy[verse];
+        return copy;
+      });
+      setPage(0);
+    }}>Restaurar estrofe {verse}</button>}
   </>;
 }

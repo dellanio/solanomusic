@@ -73,17 +73,21 @@ test("SM-18 colagem, sobras e duas estrofes persistem na voz de origem a 360 pix
     await screen(page,"letra-360");
     await confirm(page);
     await open(page,"Letra");
+    await text.fill("Vai~o");
     await box.locator('[name="verse"]').fill("2");
     await box.locator('[name="language"]').fill("it");
     await text.fill("Tut-to qui _");
+    expect(await box.innerText()).toContain("também grava a estrofe 1");
     await confirm(page);
     await page.reload();
     await page.locator(".staff svg").first().waitFor();
-    const measures=(await current(page)).score.parts[0]!.measures;
+    const restored=await current(page);
+    expect(restored.score.revision).toBe(2);
+    const measures=restored.score.parts[0]!.measures;
     expect(measures[0]!.voices[0]).toMatchObject({lyricLanguages:["pt-BR","it"]});
     const after=measures.flatMap(m=>m.voices[0]!.events).filter(e=>e.kind==="note");
     expect(after.map(n=>n.id)).toEqual(notes.map(n=>n.id));
-    expect(after.map(n=>n.lyrics)).toEqual([["Vem‿o","Tut-"],["lu-","to"],["ar","qui"],["_","_"]]);
+    expect(after.map(n=>n.lyrics)).toEqual([["Vai‿o","Tut-"],["lu-","to"],["ar","qui"],["_","_"]]);
     expect(errors).toEqual([]);
   } finally { await browser.close(); }
 },45000);
