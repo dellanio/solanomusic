@@ -1,0 +1,39 @@
+dialog form,dialog fieldset,dialog form > *,dialog label,dialog details,.form-grid > * {min-width:0}
+dialog .helper {font-size:14px;line-height:1.5;color:#425f5d}
+.form-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form-grid .wide {grid-column:1/-1}
+.ordered-players {display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:end;gap:4px}
+.ordered-players button {min-height:46px;background:#ecf5f2;border-radius:8px}
+.ensemble-actions {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ensemble-actions .outline,.channel .outline {min-height:44px;font-size:14px;display:inline-flex;gap:6px;align-items:center;padding:8px 11px}
+dialog .flag {display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 6px}
+dialog .flag input {height:20px;width:20px;min-height:20px;padding:0;margin:0;accent-color:#00695e}
+dialog input[type=range] {background:transparent;accent-color:#00695e;margin:0;padding:0}
+dialog .channel {border:1px solid #bfd5d1;border-radius:12px;padding:14px;display:grid;gap:8px;margin:0}
+dialog .channel legend {font-size:16px;font-weight:680}
+dialog .route {max-height:90px;overflow:auto;font-size:14px}
+dialog summary {padding:9px 0;min-height:44px}
+dialog .modal-actions {position:sticky;bottom:0;background:white;padding:10px 0;z-index:2;border-top:1px solid #dce9e5}
+.piano-keys {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));height:142px;position:relative;isolation:isolate}
+.piano-keys button {
+  grid-row:1;
+  border:1px solid #799b99;
+  background:#fff;
+  color:#123536;
+  font-size:14px;
+  border-radius:0 0 6px 6px;
+  align-items:end;
+  justify-content:center;
+  display:flex;
+  padding-bottom:14px
+}
+.piano-keys button.acc-key {background:#123536;color:white;height:61%;width:76%;margin-left:62%;z-index:1}
+.piano-keys button:active {background:#00695e;color:#fff}
+.piano-keys button:focus-visible {outline:3px solid #005fcc; z-index:2}
+@media(max-width:480px){
+  dialog form {padding:16px}
+  .form-grid {gap:8px}
+  .ensemble-actions {gap:4px}
+  .ensemble-actions .outline,.channel .outline {padding:8px 9px}
+  .piano-keys button {font-size:12px}
+}
