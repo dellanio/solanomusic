@@ -12,3 +12,17 @@
 !src/workers/
 !src/workers/*/
 !src/workers/**/*.ts
+!vite.press.ts
+!src/press/
+!src/press/main.ts
+!src/press/index.html
+!src/web/
+!src/web/**/*.ts
+!src/web/**/*.tsx
+!src/web/**/*.css
+!tools/
+!tools/documentacao/
+!tools/documentacao/fontes/
+!tools/documentacao/fontes/*/
+!tools/documentacao/fontes/**/*.ttf
+!tools/documentacao/fontes/**/OFL.txt
