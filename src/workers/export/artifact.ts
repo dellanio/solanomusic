@@ -1,74 +1,14 @@
 import { zipSync } from "fflate";
-import { parseProject, writeProject, type Project } from "../../core/archive";
+import { writeProject, type Project } from "../../core/archive";
 import { mapStaffs } from "../../core/model";
 import { midiBytes } from "../../core/play/midi";
-import type { Mix, PlaybackOptions } from "../../core/play/mix";
-import { resolveMix } from "../../core/play/mix";
+import type { PlaybackOptions } from "../../core/play/mix";
 import { partView } from "../../layout/part";
 import { renderMp3 } from "../audio/encode";
 import { writeXml, writeXmlBlocks } from "./xml";
 
-export const mediaTypes = {
-  solano:["application/octet-stream","solano"],
-  midi:["audio/midi","mid"],
-  mp3:["audio/mpeg","mp3"],
-  musicxml:["application/vnd.recordare.musicxml+xml","musicxml"],
-  mxl:["application/vnd.recordare.musicxml","mxl"],
-  pdf:["application/pdf","pdf"],
-  zip:["application/zip","zip"],
-} as const;
-
-export type Format = Exclude<keyof typeof mediaTypes,"zip">;
-export type OutputOptions = {
-  format:Format;
-  partId?:string;
-  allParts?:boolean;
-  allowSubstitutes?:boolean;
-  scope?:"full"|"current";
-  mix?:Mix;
-  linear?:boolean;
-  startMeasure?:number;
-  endMeasure?:number;
-};
-export type Frozen = {
-  project:Project; options:OutputOptions; revision:number; requestId:string;
-};
-export type Artifact = {
-  name:string; mime:string; bytes:Uint8Array; warnings:string[];
-  revision:number; requestId:string; scoreId:string;
-};
-
-function safeName(s:string) {
-  return s.normalize("NFC").replace(/[^\p{L}\p{M}\p{N} _♭♯-]/gu,"").replace(/\s+/g," ").trim().slice(0,80) || "Partitura";
-}
-export function freezeExport(p:Project,options:OutputOptions,revision=p.score.revision,requestId:string=crypto.randomUUID()):Frozen {
-  if (!Number.isSafeInteger(revision) || revision<0) throw new Error("Revisão inválida.");
-  const project=parseProject(p);
-  if (options.partId && !project.score.parts.some(part=>part.id===options.partId))
-    throw new Error("A parte não faz parte desta revisão.");
-  if (options.format==="solano" && options.partId) throw new Error("O arquivo nativo conserva a grade inteira.");
-  if (options.format==="mp3") {
-    if (!options.allowSubstitutes) throw new Error("Confirme o uso de timbres de síntese aproximada.");
-    const tracks=resolveMix(project,options.mix,options.scope).filter(t=>!options.partId||options.partId===t.partId);
-    if (!tracks.length) throw new Error("Não há parte audível na mistura escolhida.");
-    const missing=tracks.find(t=>project.instruments.find(i=>i.id===t.instrument)?.sound==="none");
-    if (missing) throw new Error(missing.name+" está sem timbre. Escolha um substituto ou silencie a parte na mistura atual.");
-  }
-  return {project,options:structuredClone(options),revision,requestId};
-}
-
-export function artifact(f:Frozen,bytes:Uint8Array,warnings:string[]=[],zip=false):Artifact {
-  const {project:p,options,revision,requestId}=f;
-  const index=p.score.parts.findIndex(part=>part.id===options.partId);
-  const part=p.score.parts[index];
-  const name=part?p.instruments.find(i=>i.id===part.instrumentId)!.name:"";
-  const scope=part ? String(index+1).padStart(2,"0")+" "+safeName(name) : options.allParts?"partes":"grade";
-  const [mime,ext]=mediaTypes[zip?"zip":options.format];
-  return {
-    revision,requestId,scoreId:p.score.id,mime,bytes,warnings,
-    name:safeName(p.score.title)+" · "+scope+" · r"+revision+"."+ext,
-  };
-}
+import { artifact, type Artifact, type Frozen } from "./frozen";
+export * from "./frozen";
 
 function splitExercises(p: Project):Project[] {
   const bars=p.score.parts[0]!.measures;
