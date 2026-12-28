@@ -20,3 +20,22 @@ test("o encerramento limpa inclusive cópias antigas do aparelho sem apagar outr
   expect(await personal.list()).toEqual([]);
   expect((await other.list())[0]?.project).toEqual(project);
 });
+
+type Session = DraftStore & { releaseSharedModels?: () => void };
+
+test("modelos pessoais são limpos no encerramento ou ao sair de aparelho compartilhado", async () => {
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  const keys = new Set([
+    "solano:formacoes:local", "solano:formacoes:conta:ana", "solano:formacoes:conta:bia",
+    "solano:formacoes:conta:local",
+  ]);
+  vi.stubGlobal("localStorage", { removeItem: (key: string) => keys.delete(key) });
+  const personal: Session = new DraftStore("ana", true);
+  const shared: Session = new DraftStore("local", false);
+  personal.releaseSharedModels?.();
+  expect(keys.has("solano:formacoes:conta:ana")).toBe(true);
+  shared.releaseSharedModels?.();
+  expect(keys.has("solano:formacoes:conta:local")).toBe(false);
+  await personal.eraseOwner();
+  expect([...keys]).toEqual(["solano:formacoes:local", "solano:formacoes:conta:bia"]);
+});
