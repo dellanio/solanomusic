@@ -47,7 +47,7 @@ export function clock(tempos: { at: number; bpm: number }[]) {
 export function performancePlan(p: Project, options: PlaybackOptions) {
   const mix = resolveMix(p, options.mix, options.scope, options.parts);
   if (!mix.length) throw new Error("A mixagem está em silêncio. Revise os solos, os mudos e os volumes.");
-  const { tracks, tempos, ticks, bars } = timeline(p, options.startMeasure, options.linear, mix, options.endMeasure);
+  const { tracks, tempos, ticks, bars, gaps } = timeline(p, options.startMeasure, options.linear, mix, options.endMeasure);
   const missing = tracks.filter(t => t.sound === "none" && t.voices.length).map(t => t.name);
   if (missing.length && !options.light) {
     throw new Error("Sem timbre para " + missing.join(", ") + ". Escolha um substituto ou exclua a parte da mistura atual.");
@@ -77,7 +77,7 @@ export function performancePlan(p: Project, options: PlaybackOptions) {
   const normal = Math.min(0.3, 0.9 / peak);
   for (const note of notes) note.gain *= normal;
   const warnings = playbackWarnings(p, bars, tracks.map(t => t.partId));
-  return { bars, secondsAt, audio: { notes, seconds: secondsAt(ticks), substitutions: missing, warnings } };
+  return { bars, gaps, secondsAt, audio: { notes, seconds: secondsAt(ticks), substitutions: missing, warnings } };
 }
 
 export function audioPlan(p: Project, options: PlaybackOptions = {}) {

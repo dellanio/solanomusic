@@ -1,4 +1,5 @@
-import type { Measure, Score } from "../model";
+import type { Project } from "../archive";
+import { mapStaffs, type Measure, type Score } from "../model";
 import { compare, type Fraction } from "../time";
 import { quarter, quarterRate } from "./tempo";
 
@@ -232,10 +233,64 @@ export function performanceBars(
   });
 }
 
+// O primeiro compasso inicia um bloco mesmo nos projetos que omitem a
+// referência inicial. Quebras de página e de sistema pertencem à vista.
+function blocks(score: Score, breaks: readonly string[]) {
+  const starts = new Set(breaks);
+  const main = score.parts[0]!.measures;
+  const indices = main.flatMap((m, i) => !i || starts.has(m.id) ? [i] : []);
+  return indices.map((first, block) => ({ block, first, stop: indices[block + 1] ?? main.length }));
+}
+
+function blockScore(score: Score, first: number, stop: number): Score {
+  if (!first && stop === score.parts[0]!.measures.length) return score;
+  return { ...score, parts: mapStaffs(score, staff => staff.measures.slice(first, stop)) };
+}
+
+/** A forma e o andamento são locais. Eventos, cursor e avisos mantêm as
+ * referências da grade. Um exercício fora do trecho nem precisa expandir. */
+export function playbackRoute(p: Project, start: number, linear: boolean, endMeasure?: number) {
+  const { score, layouts } = p;
+  const count = score.parts[0]!.measures.length;
+  if (!Number.isInteger(start) || start < 0 || start >= count) {
+    throw new RangeError("Escolha um compasso válido para começar.");
+  }
+  if (endMeasure !== undefined && (!Number.isInteger(endMeasure) || endMeasure < start || endMeasure >= count)) {
+    throw new RangeError("Escolha um compasso final válido para o trecho.");
+  }
+  let size = 0;
+  return blocks(score, layouts.breaks).flatMap(({ block, first, stop }) => {
+    if (stop <= start || (endMeasure !== undefined && first > endMeasure)) return [];
+    const localStart = Math.max(0, start - first);
+    const localEnd = endMeasure !== undefined && endMeasure < stop ? endMeasure - first : undefined;
+    try {
+      const bars = performanceBars(blockScore(score, first, stop), layouts.bpm ?? 96,
+        localStart, linear, localEnd, layouts.tempoUnit);
+      return bars.map(bar => {
+        if (++size > 16384) invalid(bar.index, "limite de execução excedido. Revise as repetições.");
+        return { ...bar, index: first + bar.index, block, first };
+      });
+    } catch (error) {
+      if (error instanceof RouteIssue) invalid(first + error.index, error.reason);
+      throw error;
+    }
+  });
+}
+
 export type EndingSpan = { number: 1 | 2; edge: "single" | "start" | "middle" | "end" };
 /** A gravação precisa continuar utilizável enquanto o músico completa
  * um sinal. Uma forma ambígua não recebe extensões gráficas presumidas. */
-export function endingSpans(score: Score): Map<number, EndingSpan> {
+export function endingSpans(score: Score, breaks: readonly string[] = []): Map<number, EndingSpan> {
+  const spans = new Map<number, EndingSpan>();
+  for (const { first, stop } of blocks(score, breaks)) {
+    for (const [index, span] of blockEndings(blockScore(score, first, stop))) {
+      spans.set(first + index, span);
+    }
+  }
+  return spans;
+}
+
+function blockEndings(score: Score): Map<number, EndingSpan> {
   const spans = new Map<number, EndingSpan>();
   let bars: Bar[];
   let endings: Map<number, number>;

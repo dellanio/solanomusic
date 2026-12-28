@@ -20,14 +20,32 @@ function studyFactor(options: StudyOptions) {
   return 100 / speed;
 }
 
+// A velocidade de estudo altera a música e preserva cada pausa de um
+// segundo. Ataques, solturas e pulsos só aparecem fora dessas pausas.
+function studyClock(factor: number, secondsAt: (tick: number) => number, gaps: { end: number }[]) {
+  const ends = gaps.map(gap => secondsAt(gap.end));
+  return (seconds: number) => {
+    if (factor === 1) return seconds;
+    let lo = 0;
+    let hi = ends.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (ends[mid]! <= seconds) lo = mid + 1;
+      else hi = mid;
+    }
+    return (seconds - lo) * factor + lo;
+  };
+}
+
 // Cursor, ataque e metrônomo usam a mesma posição absoluta. Somar durações
 // em segundos podia deslocar a busca para depois do ataque da primeira nota.
 function beatMap(
   bars: ReturnType<typeof timing>["bars"],
   secondsAt: (tick: number) => number,
   factor: number,
+  scale: (seconds: number) => number,
 ) {
-  return bars.map(({ index, meter, duration, bpm, groups, position, at, end }) => {
+  return bars.map(({ index, meter, duration, bpm, groups, position, at, end, block, localTick }) => {
     const [n, d] = meter;
     const unit = 60 / bpm * 4 / d * factor;
     const regular = regularPulse(meter);
@@ -43,10 +61,10 @@ function beatMap(
     function pulse(i: number) {
       const beat: Fraction = [offset(i), d];
       if (compare(beat, skip) < 0) return;
-      return secondsAt(tick(sum([position, subtract(beat, skip)]))) * factor;
+      return scale(secondsAt(tick(sum([position, subtract(beat, skip)]))));
     }
     return {
-      index, start: secondsAt(at) * factor, end: secondsAt(end) * factor,
+      index, block, localTick, start: scale(secondsAt(at)), end: scale(secondsAt(end)),
       count, pickup: skip[0] !== 0, full: unit * n, before: (i: number) => unit * offset(i), pulse,
     };
   });
@@ -54,8 +72,9 @@ function beatMap(
 
 export function studyBars(p: Project, options: StudyOptions) {
   const factor = studyFactor(options);
-  const { bars, tempos } = timing(p, options.startMeasure, options.linear, options.endMeasure);
-  return beatMap(bars, clock(tempos), factor);
+  const { bars, tempos, gaps } = timing(p, options.startMeasure, options.linear, options.endMeasure);
+  const secondsAt = clock(tempos);
+  return beatMap(bars, secondsAt, factor, studyClock(factor, secondsAt, gaps));
 }
 
 // Realização opcional em som real. Uma cifra desconhecida pede revisão em vez
@@ -105,15 +124,16 @@ export function prepareStudy(p: Project, options: StudyOptions) {
   const factor = studyFactor(options);
   const plan = performancePlan(p, { scope: "current", ...options });
   const normal = plan.audio;
-  const bars = beatMap(plan.bars, plan.secondsAt, factor);
+  const scale = studyClock(factor, plan.secondsAt, plan.gaps);
+  const bars = beatMap(plan.bars, plan.secondsAt, factor, scale);
   if (!(normal.seconds > 0)) throw new Error("O trecho é curto demais para a pulsação escolhida.");
   const notes = factor === 1 ? normal.notes : normal.notes.map(note => ({
-    ...note, start: note.start * factor, end: note.end * factor,
+    ...note, start: scale(note.start), end: scale(note.end),
   }));
   if (options.guide) harmony(p, notes);
   const first = bars[0]!;
   return {
-    notes, bars, seconds: normal.seconds * factor,
+    notes, bars, seconds: scale(normal.seconds),
     countIn: options.countIn ? first.full : 0,
   };
 }

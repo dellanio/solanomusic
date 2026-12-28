@@ -1,9 +1,9 @@
 import type { Project } from "../archive";
 import type { Measure, MusicEvent } from "../model";
 import { collectAttacks } from "../ties";
-import { sum, type Fraction } from "../time";
+import { fraction, sum, type Fraction } from "../time";
 import { resolveMix, soundProfile, type MixPart } from "./mix";
-import { performanceBars, staffMeasures } from "./route";
+import { playbackRoute, staffMeasures } from "./route";
 import { appendTempo } from "./tempo";
 
 export const ppq = 960;
@@ -24,7 +24,7 @@ const levels = new Map(
 
 type Expression = { velocity: number; gate: number; program: number };
 type Tone = { ornament?: true; id: string; midi: number; start: number; end: number; velocity: number; program: number };
-type Run = { first: number; last: number; offset: Fraction };
+type Run = { first: number; last: number; offset: Fraction; blockStart: number };
 
 export function tick(value: Fraction) {
   return Math.round((value[0] * 4 * ppq) / value[1]);
@@ -81,12 +81,19 @@ function voiceLine(staff: Measure[], ordinal: number, program: number, runs: Run
   const entrances = new Map<number, State>();
   const state = { velocity: 77, program };
   const notes: Tone[] = [];
-  // Se o ensaio começa no meio da obra, recuperar o estado escrito até ali.
-  for (let i = 0; i < runs[0]!.first; i++) {
-    entrances.set(i, { ...state });
-    for (const event of staff[i]!.voices[ordinal]?.events ?? []) express(event, state);
-  }
+  let blockStart = -1;
   for (const run of runs) {
+    if (run.blockStart !== blockStart) {
+      blockStart = run.blockStart;
+      entrances.clear();
+      state.velocity = 77;
+      state.program = program;
+      // Ao começar no meio de um exercício, restaurar só o estado local.
+      for (let i = blockStart; i < run.first; i++) {
+        entrances.set(i, { ...state });
+        for (const event of staff[i]!.voices[ordinal]?.events ?? []) express(event, state);
+      }
+    }
     // O retorno restaura o estado da visita. Um salto para a frente não
     // deve aplicar alterações que estavam no trecho omitido.
     const saved = entrances.get(run.first);
@@ -164,29 +171,40 @@ export function timing(
   linear = false,
   endMeasure?: number,
 ) {
-  const route = performanceBars(p.score, p.layouts.bpm ?? 96, start, linear, endMeasure, p.layouts.tempoUnit);
+  const route = playbackRoute(p, start, linear, endMeasure);
   const ramps = route.filter(bar => bar.tempoTo !== undefined).length;
   const budget = Math.floor(65536 / Math.max(1, ramps));
   const meters: { at: number; meter: Fraction; clocks: number }[] = [];
   const tempos: { at: number; bpm: number }[] = [];
   const runs: Run[] = [];
+  const gaps: { at: number; end: number }[] = [];
   let offset: Fraction = [0, 1];
-  const bars = route.map(({ index, meter, duration, bpm, groups, tempoTo }) => {
+  let origin = 0;
+  const bars = route.map(({ index, meter, duration, bpm, groups, tempoTo, block, first }) => {
+    const run = runs.at(-1);
+    if (run && run.blockStart !== first) {
+      // Duas semínimas a 120 por minuto dão um segundo no relógio e
+      // também no MIDI. A pausa não cria um compasso nem dispara cliques.
+      const at = tick(offset);
+      origin = at + 2 * ppq;
+      gaps.push({ at, end: origin });
+      appendTempo(tempos, at, origin, 120, undefined, budget);
+      offset = fraction(origin, 4 * ppq);
+    }
     const at = tick(offset);
     const prev = meters.at(-1);
     const clocks = metronomeClocks(meter, groups);
     if (!prev || prev.meter[0] !== meter[0] || prev.meter[1] !== meter[1] || prev.clocks !== clocks)
       meters.push({ at, meter, clocks });
-    const run = runs.at(-1);
-    if (run && index === run.last + 1) run.last = index;
-    else runs.push({ first: index, last: index, offset });
+    if (run && run.blockStart === first && index === run.last + 1) run.last = index;
+    else runs.push({ first: index, last: index, offset, blockStart: first });
     const position = offset;
     offset = sum([offset, duration]);
     const end = tick(offset);
     appendTempo(tempos, at, end, bpm, tempoTo, budget);
-    return { index, meter, duration, bpm, groups, position, at, end };
+    return { index, meter, duration, bpm, groups, position, at, end, block, localTick: at - origin };
   });
-  return { meters, tempos, ticks: tick(offset), runs, bars };
+  return { meters, tempos, ticks: tick(offset), runs, bars, gaps };
 }
 
 export function timeline(

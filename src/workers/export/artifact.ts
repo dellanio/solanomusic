@@ -2,7 +2,7 @@ import { zipSync } from "fflate";
 import { writeProject, type Project } from "../../core/archive";
 import { mapStaffs } from "../../core/model";
 import { midiBytes } from "../../core/play/midi";
-import { performanceBars } from "../../core/play/route";
+import { playbackRoute } from "../../core/play/route";
 import { playbackWarnings } from "../../core/play/indications";
 import { resolveMix, type PlaybackOptions } from "../../core/play/mix";
 import { partView } from "../../layout/part";
@@ -34,8 +34,7 @@ function splitExercises(p: Project):Project[] {
 
 export function soundNotes(p:Project,options:PlaybackOptions,mp3=false) {
   const tracks=resolveMix(p,options.mix,options.scope,options.parts);
-  const bars=performanceBars(p.score,p.layouts.bpm??96,options.startMeasure??0,
-    Boolean(options.linear),options.endMeasure,p.layouts.tempoUnit);
+  const bars=playbackRoute(p,options.startMeasure??0,Boolean(options.linear),options.endMeasure);
   const warnings=playbackWarnings(p,bars,tracks.map(item=>item.partId));
   if(mp3) warnings.unshift("Síntese aproximada, 44,1 kHz, estéreo, 192 kbit/s.");
   return warnings;

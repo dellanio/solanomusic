@@ -82,11 +82,18 @@ export function ScoreSheet({
   const instrument = instrumentFor(p,active.id);
   const bars=p.score.parts[0]!.measures;
   let currentNumber:number | undefined;
-  const endings=endingSpans(p.score);
+  const endings=endingSpans(p.score,p.layouts.breaks);
+  const starts=new Set(p.layouts.breaks);
   const lines=staffs(p.score);
   let unit:Fraction=p.layouts.tempoUnit ?? quarter;
   let rate=p.layouts.bpm ?? 96;
   const headers=bars.map((bar,index)=>{
+    const first=index===0 || starts.has(bar.id);
+    if (first) {
+      currentNumber=undefined;
+      unit=p.layouts.tempoUnit ?? quarter;
+      rate=p.layouts.bpm ?? 96;
+    }
     const mark=lines.find(line=>line.measures[index]?.bpm!==undefined)?.measures[index];
     const target=lines.find(line=>line.measures[index]?.tempoTo!==undefined)?.measures[index]?.tempoTo;
     if (mark?.bpm!==undefined) {
@@ -97,7 +104,7 @@ export function ScoreSheet({
     if (bar.startNumber!==undefined) currentNumber=bar.startNumber;
     const result={
       ...(currentNumber!==undefined && !layout.hideNumbers ? {number:currentNumber} : {}),
-      ...(mark || target || (!index && (p.layouts.tempoUnit || (p.layouts.bpm && p.layouts.bpm!==96)))
+      ...(mark || target || (first && (p.layouts.tempoUnit || (p.layouts.bpm && p.layouts.bpm!==96)))
         ? {bpm:rate,unit} : {}),
       ...(target!==undefined ? {target} : {}),
       ...(ending ? {ending} : {}),
