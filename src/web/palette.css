@@ -278,6 +278,14 @@
   border-color: transparent;
   font-size: 15px;
 }
+.sm-palette [data-group="Duração"] .pa-grid {
+  grid-template-columns: repeat(5,minmax(0,1fr));
+}
+.sm-palette [data-group="Voz"] .pa-voice {
+  grid-row:span 2;
+  justify-content:center;
+  padding-left:0;
+}
 .sm-palette [data-group="Duração"] .pa-tool {
   min-height: 48px;
 }

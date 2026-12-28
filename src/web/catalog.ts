@@ -69,9 +69,11 @@ add("Notas", "Duração", "duration", [
   ["32", "Fusa", "\uE1DB", "1/32"],
   ["64", "Semifusa", "\uE1DD", "1/64"],
   ["128", "Quartifusa", "\uE1DF", "1/128 quasi semifusa"],
+  ["0.5", "Breve", "\uE1D0", "dupla semibreve 2/1"],
 ]);
 
 export const restGlyphs: Record<string, string> = {
+  "0.5": "\uE4E2",
   1: "\uE4E3",
   2: "\uE4E4",
   4: "\uE4E5",
@@ -102,7 +104,7 @@ add(
   "Notas",
   "Voz",
   "voice",
-  ["1", "2", "3", "4"].map((n) => [n, "Voz " + n, n]),
+  ["1", "2", "3", "4", "5", "6", "7", "8"].map((n) => [n, "Voz " + n, n]),
 );
 add("Notas", "Editar", "action", [
   ["erase", "Apagar nota", "Apagar", "excluir remover"],
@@ -204,6 +206,7 @@ add("Pauta", "Armadura de clave", "key", [
 ]);
 
 add("Forma", "Compassos", "action", [
+  ["measures", "Estrutura dos compassos", "Estrutura", "renumerar dividir unir mover duplicar antes depois"],
   ["addMeasure", "Adicionar compasso", "+ Compasso", "inserir novo"],
   ["pickup", "Anacruse", "Anacruse", "anacruze compasso parcial incompleto levare"],
 ]);

@@ -11,7 +11,9 @@ export type Position = { voiceId: string; start: Fraction; ids: string[] };
 export type Input = { unit: number; dots: number; rest: boolean };
 export const defaults = { unit: 4, dots: 0, rest: false };
 export function duration({ unit, dots }: Input) {
-  return fraction(2 ** (dots + 1) - 1, unit * 2 ** dots);
+  if (!Number.isInteger(dots) || dots<0 || dots>3 || unit<0.5 || unit>128 ||
+      !Number.isInteger(Math.log2(unit))) throw new Error("Duração ou pontos de aumento inválidos.");
+  return fraction((2 ** (dots + 1) - 1)*2, (unit*2) * 2 ** dots);
 }
 export function startAt(p: Project, showExample = false): Position {
   const ms = p.score.parts[0]!.measures;

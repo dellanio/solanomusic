@@ -88,8 +88,8 @@ export function writtenDuration([num, den]: Fraction, tuplet?: number) {
   const value = (num / den) * (tuplet ? tuplet / 2 : 1);
   for (let dots = 0; dots <= 3; dots++) {
     const unit = (2 - 1 / 2 ** dots) / value;
-    if (unit >= 1 && unit <= 1024 && Number.isInteger(Math.log2(unit))) {
-      return { value: String(unit), dots };
+    if (unit >= 0.5 && unit <= 1024 && Number.isInteger(Math.log2(unit))) {
+      return { value: unit===0.5?"1/2":String(unit), dots };
     }
   }
   // The source duration remains exact (via VexFlow's durationOverride).
@@ -103,7 +103,7 @@ export function restDurations(start: Fraction, duration: Fraction): Fraction[] {
   if (den > 1024 || num > 2 * den || !Number.isInteger(Math.log2(den)) || !Number.isInteger(ticks))
     return [duration];
   const { value, dots } = writtenDuration(duration);
-  if ((2 - 1 / 2 ** dots) / Number(value) === num / den) return [duration];
+  if ((2 - 1 / 2 ** dots) / (value==="1/2"?0.5:Number(value)) === num / den) return [duration];
   const parts: Fraction[] = [];
   for (let consumed = 0; consumed < num; ) {
     let chunk = 1;
