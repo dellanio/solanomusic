@@ -62,7 +62,11 @@ export function play(
   const plan = audioPlan(p, { scope: "current", ...options, startMeasure });
   const notes = options.light ? lightNotes(plan.notes) : plan.notes;
   const context = new AudioContext();
-  const origin = context.currentTime + 0.06;
+  // O relógio do Web Audio pode avançar vários blocos durante a ativação.
+  // No modo leve, antecipamos também a fila para tolerar pausas da interface.
+  // Os cursores continuam seguindo o relógio, sem herdar essa antecipação.
+  const origin = context.currentTime + (options.light ? 0.125 : 0.06);
+  const ahead = options.light ? 0.6 : 0.18;
   const level = Math.min(1, Math.max(0, volume));
   let scheduled = 0;
   let cursor = 0;
@@ -77,7 +81,7 @@ export function play(
   function update() {
     const elapsed = context.currentTime - origin;
     if (elapsed >= plan.seconds) return stop();
-    while (scheduled < notes.length && notes[scheduled]!.start <= elapsed + 0.18) {
+    while (scheduled < notes.length && notes[scheduled]!.start <= elapsed + ahead) {
       const note = notes[scheduled++]!;
       synth(context, note, origin + note.start, level, !!options.light);
     }
