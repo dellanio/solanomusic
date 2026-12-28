@@ -77,7 +77,7 @@ test("SM-51 · duas interrupções seguidas não bloqueiam o próximo pedido", a
     clock.now += 100;
   }
   expect((await db.claim(owner, 100))?.jobId).toBe(second.jobId);
-  expect((await db.get(owner, first.jobId)).status).toBe("failed");
+  expect(await db.get(owner, first.jobId)).toMatchObject({ status: "failed", errorCode: "interrupted" });
 });
 
 test("SM-51 · uma conta em execução não toma a vez de outra que ainda espera", async () => {
@@ -245,4 +245,52 @@ test("SM-59 · a consulta interna respeita a página, recua quando ociosa e cess
     jobs.close();
     vi.useRealTimers();
   }
+});
+
+test.each(["render_failed", "invalid_output"] as const)(
+  "SM-60 · retém o código %s e o ID sem detalhes da falha ou exposição ao cliente",
+  async code => {
+    const { save, scores, rows } = await setup();
+    await save(0);
+    const jobs = new Jobs(scores, { renderers: {
+      mp3() {
+        if (code === "invalid_output") return new Uint8Array();
+        throw new Error("segredo-marcador de controle");
+      },
+    } });
+    const original = request("controle-falha");
+    const order = await jobs.enqueue(owner, original);
+    await vi.waitFor(async () => expect((await jobs.status(owner, order.jobId)).status).toBe("failed"));
+    const document = rows.get(userPath(owner) + "/jobQueues/exports") as {
+      jobs: { request: string; errorCode?: string; signature?: string }[];
+      nextAt?: number;
+    };
+    const failed = document.jobs[0]!;
+    expect(failed.errorCode).toBe(code);
+    expect(JSON.parse(failed.request).operationId).toBe(original.operationId);
+    expect(JSON.stringify(document)).not.toContain("segredo-marcador");
+    const visible = await jobs.status(owner, order.jobId);
+    expect(JSON.stringify(visible)).not.toMatch(/errorCode|segredo-marcador|controle-falha/);
+    // Uma fila anterior não continha código, marca de coleta ou assinatura.
+    delete failed.errorCode;
+    delete failed.signature;
+    delete document.nextAt;
+    failed.request = JSON.stringify(parseRequest(original));
+    expect((await jobs.status(owner, order.jobId)).status).toBe("failed");
+    expect((await jobs.enqueue(owner, original)).jobId).toBe(order.jobId);
+    jobs.close();
+  },
+);
+
+test("SM-60 · o prazo do processamento tem código próprio sem publicar a entrega", async () => {
+  const { scores, save, clock } = await setup();
+  await save(0);
+  const store = new JobStore(scores.db, () => clock.now);
+  const input = parseRequest(request("prazo"));
+  const order = await store.enqueue(owner, input, 8, day);
+  const work = (await store.claim(owner, 120))!;
+  clock.now += 120;
+  await store.finish(owner, work, [], { filename: "teste.mp3", bytes: result, bundle: false });
+  expect(await store.get(owner, order.jobId)).toMatchObject({ status: "failed", errorCode: "timeout" });
+  await expect(store.download(owner, order.jobId)).rejects.toMatchObject({ status: 409 });
 });
