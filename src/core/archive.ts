@@ -30,7 +30,20 @@ const override = z.object({
 }).strict();
 export type Override = z.infer<typeof override>;
 
+// A ordem acompanha os inícios da grade, sem prender um título à pauta que
+// ocupa a primeira posição. Projetos com apenas breaks permanecem válidos.
+const exerciseBlock = z.object({
+  id: identifier,
+  title: z.string().max(80),
+  origin: z.object({
+    scoreId: identifier, revision: z.number().int().nonnegative().safe(),
+    first: z.number().int().positive().safe(), last: z.number().int().positive().safe(),
+  }).strict().refine(o=>o.last>=o.first).optional(),
+}).strict();
+export type ExerciseBlock = z.infer<typeof exerciseBlock>;
+
 const layout = z.object({
+  blocks: z.array(exerciseBlock).min(1).max(128).optional(),
   overrides: z.array(override).optional(),
   composer: z.string().max(120).optional(),
   arranger: z.string().max(120).optional(),
@@ -77,6 +90,16 @@ export function parseProject(value: unknown) {
   const breaks = data.layouts.breaks;
   if (new Set(breaks).size !== breaks.length || breaks.some(id => !measures.has(id))) {
     throw new Error("Quebra de sistema inválida.");
+  }
+  const blocks = data.layouts.blocks;
+  if (blocks) {
+    const first = score.parts[0]!.measures;
+    const marked = new Set(breaks);
+    const starts = first.filter((m,i)=>i===0 || marked.has(m.id));
+    if (blocks.length!==starts.length || new Set(blocks.map(b=>b.id)).size!==blocks.length ||
+        breaks.some(id=>!starts.some(m=>m.id===id))) {
+      throw new Error("Confira os identificadores e a ordem dos exercícios da folha.");
+    }
   }
   const owners = new Set<string | undefined>();
   for (const item of data.layouts.overrides ?? []) {

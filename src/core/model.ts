@@ -47,6 +47,7 @@ const musicalEvent = z.discriminatedUnion("kind", [
 ]);
 
 const voice = z.object({
+  name: z.string().trim().min(1).max(64).optional(),
   id: identifier, events: z.array(musicalEvent).min(1),
   lyricLanguages: z.array(z.string().max(35).regex(/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/).nullable()).max(16).optional(),
 }).strict();
