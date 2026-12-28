@@ -1,4 +1,4 @@
-import { collectIds, insertion, validateScore, type Score, type MusicEvent, type Voice } from "./model";
+import { collectIds, insertion, mapStaffs, staffs, validateScore, type Score, type MusicEvent, type Voice } from "./model";
 import { compare, fraction, subtract, sum, type Fraction } from "./time";
 
 export type Intent = {
@@ -11,7 +11,7 @@ export type Intent = {
 
 /** Só os objetos no caminho até a voz editada precisam de uma cópia. */
 function updateVoice(score: Score, matches: (v: Voice) => boolean, edit: (v: Voice) => MusicEvent[]): Score {
-  for (const [pi, part] of score.parts.entries()) {
+  for (const part of staffs(score)) {
     for (const [mi, measure] of part.measures.entries()) {
       const vi = measure.voices.findIndex(matches);
       const voice = measure.voices[vi];
@@ -21,8 +21,7 @@ function updateVoice(score: Score, matches: (v: Voice) => boolean, edit: (v: Voi
       voices[vi] = { ...voice, events: edit(voice) };
       const measures = part.measures.slice();
       measures[mi] = { ...measure, voices };
-      const parts = score.parts.slice();
-      parts[pi] = { ...part, measures };
+      const parts = mapStaffs(score, staff => staff.id === part.id ? measures : staff.measures);
       return validateScore({ ...score, parts, revision: score.revision + 1 });
     }
   }

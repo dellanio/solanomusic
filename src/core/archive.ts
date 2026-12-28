@@ -1,21 +1,20 @@
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { z } from "zod";
-import { identifier, parseScore } from "./model";
+import { identifier, parseScore, staffs, partFor } from "./model";
+import { instrumentSchema } from "./instruments/profile";
+import { tabPitch } from "./instruments/tab";
+import { hitById } from "./instruments/kit";
 
 const names = ["score.json", "layouts.json", "instruments.json"] as const;
 const maxBytes = 8 * 1024 * 1024;
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-const profile = z.object({
-  id: identifier, name: z.string().min(1).max(200),
-  writtenOffset: z.number().int().min(-48).max(48),
-}).strict();
 const layout = z.object({
   bpm: z.number().int().min(20).max(320).optional(),
   view: z.enum(["concert", "written"]), breaks: z.array(identifier),
 }).strict();
 const projectSchema = z.object({
-  score: z.unknown(), instruments: z.array(profile).min(1), layouts: layout,
+  score: z.unknown(), instruments: z.array(instrumentSchema).min(1), layouts: layout,
 }).strict();
 const digest = z.object({
   size: z.number().int().nonnegative().max(maxBytes),
@@ -33,7 +32,23 @@ export function parseProject(value: unknown) {
   if (ids.size !== data.instruments.length || score.parts.some(part => !ids.has(part.instrumentId))) {
     throw new Error("Vínculo de instrumento inválido.");
   }
-  const measures = new Set(score.parts.flatMap(part => part.measures.map(m => m.id)));
+  const profiles = new Map(data.instruments.map(profile => [profile.id, profile]));
+  for (const staff of staffs(score)) {
+    const profile = profiles.get(partFor(score, staff.id).instrumentId)!;
+    for (const measure of staff.measures) for (const voice of measure.voices) {
+      for (const note of voice.events) {
+        if (note.kind !== "note") continue;
+        if (note.tab && (note.hit || tabPitch(profile, note.tab) !== note.midi))
+          throw new Error("Corda e casa incompatíveis com a nota.");
+        if (note.hit) {
+          const hit = hitById(profile, note.hit);
+          if (!hit || hit.midi !== note.midi || hit.head !== (note.head ?? "normal"))
+            throw new Error("Golpe incompatível com o mapa de percussão.");
+        }
+      }
+    }
+  }
+  const measures = new Set(staffs(score).flatMap(staff => staff.measures.map(m => m.id)));
   const breaks = data.layouts.breaks;
   if (new Set(breaks).size !== breaks.length || breaks.some(id => !measures.has(id))) {
     throw new Error("Quebra de sistema inválida.");

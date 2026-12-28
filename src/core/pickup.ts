@@ -1,4 +1,4 @@
-import { collectIds, validateScore, type Measure, type MusicEvent, type Score } from "./model";
+import { collectIds, mapStaffs, validateScore, type Measure, type MusicEvent, type Score } from "./model";
 import { compare, fraction, subtract, sum, type Fraction } from "./time";
 
 function capacity(value: Fraction, meter: Fraction): Fraction {
@@ -28,7 +28,7 @@ function rest(id: string, start: Fraction, duration: Fraction): MusicEvent {
 /** Insere um compasso parcial em todas as partes, preservando a grade anterior. */
 export function addPickup(score: Score, value: Fraction): Score {
   const id = allocateId(score);
-  const parts = score.parts.map((part) => {
+  const parts = mapStaffs(score, (part) => {
     const first = part.measures[0]!;
     if (first.pickup) throw new Error("A obra já tem anacruse. Ajuste a duração da anacruse existente.");
     const pickup = capacity(value, first.meter);
@@ -40,7 +40,7 @@ export function addPickup(score: Score, value: Fraction): Score {
       key: first.key,
       voices: first.voices.map(() => ({ id: id(), events: [rest(id(), [0, 1], pickup)] })),
     };
-    return { ...part, measures: [measure, ...part.measures] };
+    return [measure, ...part.measures];
   });
   return validateScore({ ...score, parts });
 }
@@ -52,7 +52,7 @@ function empty(event: MusicEvent) {
 /** Altera a capacidade sem mover notas. Apenas pausas simples podem ser encurtadas. */
 export function setPickup(score: Score, value: Fraction | null): Score {
   const id = allocateId(score);
-  const parts = score.parts.map((part) => {
+  const parts = mapStaffs(score, (part) => {
     const [first, ...remaining] = part.measures;
     if (!first) throw new Error("Falta o primeiro compasso.");
     const original = first.pickup ?? first.meter;
@@ -82,7 +82,7 @@ export function setPickup(score: Score, value: Fraction | null): Score {
     const measure = { ...first, voices };
     if (value) measure.pickup = next;
     else delete measure.pickup;
-    return { ...part, measures: [measure, ...remaining] };
+    return [measure, ...remaining];
   });
   return validateScore({ ...score, parts });
 }

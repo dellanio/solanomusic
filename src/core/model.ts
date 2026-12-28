@@ -25,6 +25,9 @@ const musicalEvent = z.discriminatedUnion("kind", [
   z.object({
     ...base, kind: z.literal("note"), midi: natural.max(127),
     head: z.enum(["X", "CX", "DI", "SQ", "TU", "TD", "CI"]).optional(),
+    tab: z.object({ string: positive.max(24), fret: natural.max(48) }).strict().optional(),
+    hit: identifier.optional(),
+    grace: z.array(natural.max(127)).min(1).max(16).optional(),
     stem: z.enum(["up","down"]).optional(),
     extra: z.array(natural.max(127)).max(15).optional(),
     accidental: z.enum(["#", "b", "n", "##", "bb"]).optional(),
@@ -37,13 +40,16 @@ const musicalEvent = z.discriminatedUnion("kind", [
 const voice = z.object({ id: identifier, events: z.array(musicalEvent).min(1) }).strict();
 const measure = z.object({
   pickup: duration.optional(),
+  bpm: positive.min(20).max(320).optional(),
   clef: z.enum(["treble", "bass", "alto", "tenor", "percussion"]).optional(),
   key: z.string().regex(/^[A-G][b#]?m?$/).optional(),
   bar: z.enum(["single", "double", "end", "repeatStart", "repeatEnd", "repeatBoth"]).optional(),
   rehearsal: z.string().max(80).optional(),
   id: identifier, meter: duration, voices: z.array(voice).min(1),
 }).strict();
+const staff = z.object({ id: identifier, measures: z.array(measure).min(1) }).strict();
 const part = z.object({
+  staves: z.array(staff).max(3).optional(),
   id: identifier, instrumentId: identifier, measures: z.array(measure).min(1),
 }).strict();
 const scoreSchema = z.object({
@@ -52,9 +58,31 @@ const scoreSchema = z.object({
 }).strict();
 
 export type Score = z.infer<typeof scoreSchema>;
+export type Part = Score["parts"][number];
+export type Staff = z.infer<typeof staff>;
 export type Measure = z.infer<typeof measure>;
 export type Voice = z.infer<typeof voice>;
 export type MusicEvent = z.infer<typeof musicalEvent>;
+
+/** A pauta principal permanece em part.measures para abrir arquivos da versão 0.3. */
+export function staffs(score: Score): Staff[] {
+  return score.parts.flatMap(part => [part, ...(part.staves ?? [])]);
+}
+
+/** Atualiza a grade sem converter a segunda pauta do piano em outro instrumento. */
+export function mapStaffs(score: Score, change: (staff: Staff) => Measure[]): Part[] {
+  return score.parts.map(part => {
+    const measures = change(part);
+    if (!part.staves) return { ...part, measures };
+    return { ...part, measures, staves: part.staves.map(s => ({ ...s, measures: change(s) })) };
+  });
+}
+
+export function partFor(score: Score, staffId: string) {
+  const part = score.parts.find(p => p.id === staffId || p.staves?.some(s => s.id === staffId));
+  if (!part) throw new Error("A pauta não pertence a esta grade.");
+  return part;
+}
 
 /** Uma voz é uma linha do tempo completa. Pausas ocultas também ocupam tempo. */
 export function collectIds(score: Score) {
@@ -66,9 +94,15 @@ export function collectIds(score: Score) {
 
   natural.parse(score.revision);
   unique(score.id);
-  for (const part of score.parts) {
-    unique(part.id);
-    for (const measure of part.measures) {
+  const reference = score.parts[0]?.measures;
+  if (!reference?.length) throw new Error("A grade deve conter ao menos um compasso.");
+  for (const staff of staffs(score)) {
+    unique(staff.id);
+    if (staff.measures.length !== reference.length) throw new Error("Número de compassos diferente na grade.");
+    for (const [index, measure] of staff.measures.entries()) {
+      const other = reference[index]!;
+      if (compare(measure.pickup ?? measure.meter, other.pickup ?? other.meter) !== 0)
+        throw new Error("Tempos incompatíveis na grade no compasso " + (index + 1) + ".");
       unique(measure.id);
       if (measure.pickup && compare(measure.pickup, measure.meter) >= 0) {
         throw new Error("Anacruse maior ou igual ao compasso.");

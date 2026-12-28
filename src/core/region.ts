@@ -1,9 +1,9 @@
-import { collectIds, validateScore, type MusicEvent, type Score, type Voice } from "./model";
+import { collectIds, mapStaffs, staffs, validateScore, type MusicEvent, type Score, type Voice } from "./model";
 import { compare, fraction, subtract, sum, type Fraction } from "./time";
 
 function allocator(score: Score) {
   const ids = collectIds(score);
-  for (const part of score.parts)
+  for (const part of staffs(score))
     for (const measure of part.measures) {
       for (const voice of measure.voices)
         for (const event of voice.events) {
@@ -21,17 +21,14 @@ function allocator(score: Score) {
 }
 
 function voices(score: Score) {
-  return score.parts.flatMap((p) => p.measures.flatMap((m) => m.voices));
+  return staffs(score).flatMap((p) => p.measures.flatMap((m) => m.voices));
 }
 
 function replace(score: Score, voice: Voice, events: MusicEvent[]): Score {
-  const parts = score.parts.map((part) => ({
-    ...part,
-    measures: part.measures.map((measure) => ({
-      ...measure,
-      voices: measure.voices.map((v) => (v === voice ? { ...v, events } : v)),
-    })),
-  }));
+  const parts = mapStaffs(score, staff => staff.measures.map(measure => ({
+    ...measure,
+    voices: measure.voices.map(v => (v === voice ? { ...v, events } : v)),
+  })));
   return validateScore({ ...score, parts });
 }
 
