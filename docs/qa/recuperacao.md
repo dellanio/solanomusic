@@ -44,6 +44,10 @@ O [teste de integração de recuperação](../../tests/api/recovery.emulator.tes
 | I05 | Duas identidades tentam acessar a mesma obra. A [API autenticada](../../tests/api/firestore.emulator.test.ts) e a [fila](../../tests/api/jobs/start.test.ts) conferem isolamento de revisão e download. A troca de sessão no navegador tem prova separada. |
 | I11 | As duas instâncias conferem o conteúdo do arquivo e a criação de r3 e r4. A reabertura em outro dispositivo físico ainda requer validação. |
 
+## Resultado de 28/12/2026
+
+A [execução 52231729487](https://github.com/dellanio/solanomusic/actions/runs/52231729487/job/161520882638) confirmou as duas etapas e os quatro testes do manifesto. A origem concluiu as duas revisões, as repetições do pedido, o conflito e o download privado. No destino passaram a restauração, a verificação de isolamento, as falhas controladas, o reparo e o histórico de r1 a r4. As falhas esperadas do cálculo de percentis e do botão de PDF nesta mesma execução pertencem a SM-58 e SM-52.
+
 ## Critério de decisão
 
 Aprovar o ensaio local exige integridade de todas as revisões, rejeição das cópias inválidas antes da primeira escrita, isolamento das contas e histórico recuperado sem duplicação. A liberação do serviço ainda depende das provas reais de consentimento, rede e dispositivos e de um procedimento de recuperação com retenção, controle de acesso e tempos medidos para a infraestrutura de homologação.
