@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { parseProject, readProject, writeProject, type Project } from "../core/archive";
 import { identifier } from "../core/model";
+import { cardFor, cardSchema, changePlacement, organize } from "../core/library";
 
 type DocumentData = Record<string, unknown>;
 export type Transaction = {
@@ -45,7 +46,9 @@ const deleted = z.object({
   trashId: identifier, deletedAt: natural, expiresAt: natural,
   purge: z.object({ token: identifier, until: natural }).optional(),
 });
-export const storedScore = scoreItem.extend({ trash: deleted.optional(), reviewAt: natural.optional() });
+export const storedScore = scoreItem.extend({
+  trash: deleted.optional(), reviewAt: natural.optional(), card: cardSchema.optional(),
+});
 const operation = summary.extend({ digest: z.string() });
 const chunkBytes = 768 * 1024;
 const maxChunks = Math.ceil((8 * 1024 * 1024) / chunkBytes);
@@ -107,6 +110,37 @@ export class Scores {
     return (await this.entries(uid)).filter(item => !item.trash)
       .map(item => scoreItem.parse(item))
       .sort((a, b) => b.updated - a.updated);
+  }
+
+  // Gerar a ficha de obras anteriores apenas na primeira consulta. A revisão
+  // é conferida novamente antes de registrar a projeção.
+  async index(uid: string, item: z.infer<typeof storedScore>) {
+    if (item.card) return { ...scoreItem.parse(item), card: item.card };
+    const { project } = await this.load(uid, item.id, item.revision);
+    const card = cardFor(project);
+    return this.db.atomic(async tx => {
+      const current = await visible(tx, uid, item.id);
+      if (current.card) return { ...scoreItem.parse(current), card: current.card };
+      if (current.revision !== item.revision) throw new ApiError(409, "Atualize a biblioteca.");
+      tx.write(pathOf(uid, item.id), { ...current, card });
+      return { ...scoreItem.parse(current), card };
+    });
+  }
+
+  async organize(uid: string, id: string, input: unknown) {
+    const parsed = organize.safeParse(input);
+    if (!parsed.success) badRequest();
+    const { base, version, ...fields } = parsed.data;
+    const before = await visible(this.db, uid, id);
+    if (!before.card) await this.index(uid, before);
+    return this.db.atomic(async tx => {
+      const head = await visible(tx, uid, id);
+      const card = head.card && changePlacement(head.card, version, fields);
+      if (head.revision !== base || !card)
+        throw new ApiError(409, "A partitura mudou. Atualize a biblioteca antes de organizar.");
+      if (card !== head.card) tx.write(pathOf(uid, id), { ...head, card });
+      return { ...scoreItem.parse(head), card };
+    });
   }
 
   async history(uid: string, id: string) {
@@ -268,7 +302,7 @@ export class Scores {
       const reviewAt = stored
         ? Math.min(stored.reviewAt ?? 0, stored.updated + windowMs)
         : receipt.updated + windowMs;
-      tx.write(path, { ...record, id, reviewAt });
+      tx.write(path, { ...record, id, reviewAt, card: cardFor(project, stored?.card) });
       tx.write(op, { ...receipt, digest });
       tx.write(repo, { ...record, chunks, operationId });
       for (let i = 0; i < chunks; i++) {

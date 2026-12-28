@@ -41,8 +41,16 @@ export class Trash {
       .sort((a, b) => (a.reviewAt ?? 0) - (b.reviewAt ?? 0));
     for (const row of due.slice(0, 2))
       await this.scores.history(uid, row.id).catch(() => undefined);
-    return rows.filter(row => !row.trash).map(row => scoreItem.parse(row))
-      .sort((a, b) => b.updated - a.updated);
+    const active = [];
+    for (const row of rows) {
+      if (row.trash) continue;
+      try {
+        active.push(await this.scores.index(uid, row));
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
+    }
+    return active.sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id));
   }
 
   async list(uid: string) {
@@ -87,7 +95,8 @@ export class Trash {
       if (mode === "recover") {
         if (!item.trash) missing();
         if (!("trashId" in request) || item.trash.trashId !== request.trashId) changed();
-        tx.write(target, { ...head, reviewAt: item.reviewAt ?? 0 });
+        const { trash, ...active } = item;
+        tx.write(target, active);
         tx.write(op, { signature, receipt: head });
         return { receipt: head, retired: [] };
       }
