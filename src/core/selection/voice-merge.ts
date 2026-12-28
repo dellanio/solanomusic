@@ -2,6 +2,8 @@ import { parseProject, type Project } from "../archive";
 import { validateTab } from "../instruments/tab";
 import type { Instrument } from "../instruments/profile";
 import { partFor, staffs, type MusicEvent, type Staff, type Voice } from "../model";
+import { resolveMix } from "../play/mix";
+import { timeline } from "../play/timeline";
 import type { VoiceBlock, VoiceConflict, VoiceMerge } from "../polyphony";
 import { compare, subtract, type Fraction } from "../time";
 import { finish, linked, newId, rest, type segments } from "./interval";
@@ -96,6 +98,52 @@ function fill(dest: Voice, notes: Source[], changed: Set<string>, issue: Issue) 
   dest.events = result.sort((a,b) => compare(a.start, b.start));
 }
 
+type Tone = ReturnType<typeof timeline>["tracks"][number]["voices"][number][number];
+
+/** A nota pode herdar intensidade e timbre de compassos distantes. Comparar
+ * a parte inteira também detecta um sinal movido que afete notas posteriores.
+ * Na união de acordes só a identidade das alturas adicionais pode mudar. */
+function differentSound(before: Project, after: Project, partId: string, combined: Map<string, string>) {
+  const mix = resolveMix(before, {}, "full", [partId]);
+  const key = (t: Tone) => [combined.get(t.id) ?? t.id, t.midi, t.start, t.end,
+    t.velocity, t.program, Boolean(t.ornament)].join("|");
+  for (const linear of [false, true]) {
+    const expected = new Map<string, { count: number; id: string }>();
+    const original = timeline(before, 0, linear, mix);
+    for (const voice of original.tracks[0]!.voices) for (const tone of voice) {
+      const signature = key(tone);
+      const saved = expected.get(signature);
+      if (saved) saved.count++;
+      else expected.set(signature, { count: 1, id: tone.id });
+    }
+    const result = timeline(after, 0, linear, mix);
+    for (const voice of result.tracks[0]!.voices) for (const tone of voice) {
+      const signature = key(tone);
+      const saved = expected.get(signature);
+      if (!saved) return tone.id;
+      if (--saved.count === 0) expected.delete(signature);
+    }
+    if (expected.size) return expected.values().next().value!.id;
+    // Se a rota já foi linear, comparar as duas leituras seria redundante.
+    if (original.bars.length === before.score.parts[0]!.measures.length &&
+        original.bars.every((bar, i) => bar.index === i)) break;
+  }
+}
+
+function expressionIssue(before: Project, after: Project, id: string, voices: number[], combined: Map<string, string>) {
+  const staff = staffs(before.score).find(s => s.id === id)!;
+  // Sem sinais não há expressão de voz acumulada no trecho.
+  if (!staff.measures.some(bar => voices.some(v => bar.voices[v]?.events.some(e => e.marks?.length)))) return;
+  const changed = differentSound(before, after, partFor(before.score, id).id, combined);
+  if (!changed) return;
+  for (const [index, bar] of staff.measures.entries()) for (const voice of voices) {
+    const note = bar.voices[voice]?.events.find(e => e.id === changed);
+    if (note) return { index, voice, at: note.start,
+      reason: "A fusão mudaria a execução desta nota. Confira a dinâmica, o programa MIDI e as ligaduras das duas vozes." };
+  }
+  throw new Error("A fusão altera a execução de outra voz. Confira o trecho.");
+}
+
 export function mergeNotes(p: Project, staffId: string, spans: Span[], voices: number[], target: number): VoiceMerge | VoiceBlock {
   const draft = structuredClone(p);
   const staff = staffs(draft.score).find(s => s.id === staffId)!;
@@ -104,6 +152,7 @@ export function mergeNotes(p: Project, staffId: string, spans: Span[], voices: n
   if (!profile) throw new Error("Falta o instrumento da pauta.");
   const conflicts: VoiceConflict[] = [];
   const included = new Set<string>();
+  const combined = new Map<string, string>();
   // Levantar as duas pontas das ligações antes de substituir qualquer nota
   // por pausa. Uma ponta pode estar no último tempo da barra anterior.
   const bars = spans.map(({ index, start, end }) => {
@@ -160,6 +209,7 @@ export function mergeNotes(p: Project, staffId: string, spans: Span[], voices: n
       if (error) issue(item, error);
       else {
         changed.add(base.note.id);
+        combined.set(item.note.id, base.note.id);
         joined++;
       }
     }
@@ -176,6 +226,8 @@ export function mergeNotes(p: Project, staffId: string, spans: Span[], voices: n
   }
   if (conflicts.length) return { kind: "blocked", conflicts };
   if (!first) throw new Error("Nenhuma nota para fundir no trecho escolhido.");
+  const changed = expressionIssue(p, draft, staffId, [...voices, target], combined);
+  if (changed) return { kind: "blocked", conflicts: [changed] };
   draft.score.revision++;
   return { kind: "merge", project: parseProject(draft), ids, ...first, moved, joined };
 }
