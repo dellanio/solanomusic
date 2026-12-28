@@ -9,6 +9,18 @@ export function firebaseApi(app: App, origins: string[], options: JobOptions = {
   const db = getFirestore(app);
   const auth = getAuth(app);
   const documents: Documents = {
+    identity: {
+      async active(uid) {
+        try {
+          return !(await auth.getUser(uid)).disabled;
+        } catch (error) {
+          if (error && typeof error === "object" && "code" in error && error.code === "auth/user-not-found")
+            return false;
+          throw error;
+        }
+      },
+      remove: uid => auth.deleteUser(uid),
+    },
     async read(path) {
       return (await db.doc(path).get()).data();
     },

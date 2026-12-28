@@ -13,6 +13,7 @@ export interface Documents {
   read(path: string): Promise<unknown>;
   list(path: string): Promise<unknown[]>;
   eraseCollection?(path: string): Promise<void>;
+  identity?: { active(uid: string): Promise<boolean>; remove(uid: string): Promise<void> };
   atomic<T>(work: (tx: Transaction) => Promise<T>): Promise<T>;
 }
 
@@ -64,8 +65,15 @@ export function pathOf(uid: string, id: string) {
   if (!identifier.safeParse(id).success) badRequest();
   return shelf(uid) + "/s_" + id;
 }
+export async function assertOpen(reader: Pick<Documents, "read">, uid: string) {
+  const value = await reader.read(userPath(uid));
+  if (value && typeof value === "object" && "closing" in value && value.closing === true)
+    throw new ApiError(423, "Encerramento iniciado. Confirme novamente para concluir a remoção.");
+}
+
 // Mesmo uma leitura por número de revisão depende da situação atual da obra.
 export async function visible(reader: Pick<Documents, "read">, uid: string, id: string) {
+  await assertOpen(reader, uid);
   const raw = await reader.read(pathOf(uid, id));
   if (!raw) missing();
   const current = storedScore.parse(raw);
@@ -149,7 +157,12 @@ export class Scores {
     const op = path + "/operations/o_" + operationId;
     const chunks = Math.ceil(payload.length / chunkBytes);
     return this.db.atomic(async (tx) => {
+      await assertOpen(tx, uid);
       const head = await tx.read(path);
+      // Uma gravação iniciada antes do encerramento pode terminar depois de
+      // apagado o marcador. Nunca recriar obras de uma identidade removida.
+      if (!head && this.db.identity && !(await this.db.identity.active(uid)))
+        throw new ApiError(401, "Sessão encerrada.");
       if (head && storedScore.parse(head).trash) missing();
       // Uma confirmação perdida continua idempotente mesmo com a base já avançada.
       const previous = await tx.read(op);

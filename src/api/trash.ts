@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { identifier } from "../core/model";
-import { ApiError, missing, pathOf, scoreItem, storedScore, type Scores } from "./scores";
+import { ApiError, assertOpen, missing, pathOf, scoreItem, storedScore, type Scores } from "./scores";
 import type { Jobs } from "./jobs/start";
 
 const retention = 30 * 86_400_000;
@@ -66,6 +66,7 @@ export class Trash {
     const op = target + "/lifecycle/a_" + request.operationId;
     const signature = JSON.stringify([mode, request.base, "trashId" in request ? request.trashId : ""]);
     const result = await this.scores.db.atomic(async tx => {
+      await assertOpen(tx, uid);
       const raw = await tx.read(target);
       if (!raw) missing();
       const item = storedScore.parse(raw);
@@ -114,6 +115,7 @@ export class Trash {
     const token = randomUUID();
     const claimed = await db.atomic(async tx => {
       if (!tx.remove) unavailable();
+      await assertOpen(tx, uid);
       const raw = await tx.read(target);
       const item = raw ? storedScore.parse(raw) : undefined;
       const trash = item?.trash;
@@ -134,6 +136,7 @@ export class Trash {
     });
     if (!claimed) return;
     const finish = (success: boolean) => db.atomic(async tx => {
+      await assertOpen(tx, uid);
       const raw = await tx.read(target);
       if (!raw) return;
       const item = storedScore.parse(raw);

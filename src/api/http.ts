@@ -1,13 +1,14 @@
 import { Trash } from "./trash";
+import { Accounts, accountInfo, type Identity } from "./account";
 import { createServer, type IncomingMessage } from "node:http";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
 import { maxProjectBytes } from "../core/archive";
 import { Download, Jobs, type JobOptions } from "./jobs/start";
 import { requestLimit } from "./jobs/contracts";
-import { ApiError, type Scores } from "./scores";
+import { ApiError, assertOpen, type Scores } from "./scores";
 
-type VerifyToken = (token: string) => Promise<{ uid: string; firebase: { sign_in_provider: string } }>;
+type VerifyToken = (token: string) => Promise<Identity>;
 
 export function configuration(env: NodeJS.ProcessEnv) {
   const projectId = env.GOOGLE_CLOUD_PROJECT || env.GCLOUD_PROJECT;
@@ -59,7 +60,7 @@ async function authenticate(req: IncomingMessage, verify: VerifyToken) {
     throw error;
   });
   if (!user.uid || user.firebase?.sign_in_provider !== "google.com") throw denied;
-  return user.uid;
+  return user;
 }
 
 const unpack = promisify(gunzip);
@@ -95,10 +96,15 @@ async function jsonBody(
   }
 }
 
-async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, jobs: Jobs, trash: Trash) {
+async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, jobs: Jobs, trash: Trash, accounts: Accounts) {
   const { method, url } = req;
   if (method === "GET" && url === "/healthz") return { ok: true };
-  const uid = await authenticate(req, verify);
+  const user = await authenticate(req, verify);
+  const uid = user.uid;
+  if (method === "POST" && url === "/account/close")
+    return accounts.close(user, await jsonBody(req, requestLimit));
+  await assertOpen(store.db, uid);
+  if (method === "GET" && url === "/account") return accountInfo(user);
   if (method === "POST" && url === "/exports") return jobs.enqueue(uid, await jsonBody(req, requestLimit));
   const job = /^\/jobs\/([a-f0-9-]{36})(\/download)?$/.exec(url ?? "");
   if (job) {
@@ -135,6 +141,7 @@ async function route(req: IncomingMessage, store: Scores, verify: VerifyToken, j
 export function createApi(store: Scores, origins: string[], verify: VerifyToken, options: JobOptions = {}) {
   const jobs = new Jobs(store, options);
   const trash = new Trash(store, jobs, options.now);
+  const accounts = new Accounts(store.db, jobs, options.now);
   return createServer({ requestTimeout: 30_000 }, async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Vary", "Origin");
@@ -152,7 +159,7 @@ export function createApi(store: Scores, origins: string[], verify: VerifyToken,
         res.writeHead(204).end();
         return;
       }
-      const result = await route(req, store, verify, jobs, trash);
+      const result = await route(req, store, verify, jobs, trash, accounts);
       if (result instanceof Download) {
         res.setHeader("Content-Type", result.type);
         res.setHeader("Content-Disposition", 'attachment; filename="' + result.filename + '"');
