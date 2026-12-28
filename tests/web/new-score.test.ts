@@ -100,7 +100,9 @@ test("SM-20 quatro exercícios independentes de dois compassos começam em uma p
   const p=factory().createFromPreset(form({sheet:"on"}));
   const bars=p.score.parts[0]!.measures;
   expect(p.layouts.breaks).toEqual([0,2,4,6].map(i=>bars[i]!.id));
-  expect(new Set(bars.filter((_,i)=>i%2===0).map(m=>Reflect.get(m,"block")?.id)).size).toBe(4);
+  const blocks: {id:string}[] = Reflect.get(p.layouts,"blocks") ?? [];
+  expect(blocks).toHaveLength(4);
+  expect(new Set(blocks.map(b=>b.id)).size).toBe(4);
   expect(pagePlan(p,4)).toHaveLength(1);
   expect(pagePlan(p,4)[0]!.map(s=>s.group)).toEqual([0,1,2,3]);
 });
