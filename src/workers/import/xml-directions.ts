@@ -1,4 +1,5 @@
 import type { Measure, MusicEvent } from "../../core/model";
+import { analyzeChord, transposeChord } from "../../core/harmony";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
 import { all, child, integer, invalid, value, type Node } from "./xml-nodes";
 import { readNavigation, tempos } from "./xml-form";
@@ -6,7 +7,7 @@ import { readFrame } from "./xml-frame";
 import { mark, type Context } from "./xml-notes";
 import { chordKinds, dynamics, lookup, symbol, type Warn } from "./xml-values";
 
-function harmony(node: Node, warn: Warn) {
+function harmony(node: Node, warn: Warn, offset: number) {
   const root = child(node, "root");
   const bass = child(node, "bass");
   const kind = child(node, "kind");
@@ -18,7 +19,24 @@ function harmony(node: Node, warn: Warn) {
   if (child(node, "degree") || child(node, "inversion")) {
     warn("Confira as alterações e a inversão da cifra.");
   }
-  return symbol(root, "root") + quality + (bass ? "/" + symbol(bass, "bass") : "");
+  if (child(root, "root-step")?.attrs.text !== undefined || (bass && child(bass, "bass-step")?.attrs.text !== undefined) ||
+      kind.attrs.text !== undefined || kind.attrs["use-symbols"] === "yes" || node.attrs["print-object"] === "no") {
+    warn("Confira a apresentação personalizada da cifra na origem.");
+  }
+  const written = symbol(root, "root") + quality + (bass ? "/" + symbol(bass, "bass") : "");
+  const id = node.attrs.id;
+  if (id?.startsWith("SMchord-")) {
+    const match = /^SMchord-P[1-9]\d*-N[1-9]\d*-([A-G][bs]?)(?:-([A-G][bs]?))?$/.exec(id);
+    if (match) {
+      const real = match[1]!.replace("s", "#") + quality + (match[2] ? "/" + match[2].replace("s", "#") : "");
+      // A edição explícita da raiz ou do baixo fora do Solano tem prioridade.
+      if (transposeChord(real, offset) === written) return real;
+    }
+    warn("A grafia de referência da cifra mudou. Confira a raiz e o baixo.");
+  }
+  const converted = analyzeChord(written, -offset);
+  if (converted.review && offset % 12) warn("Cifra sem transposição automática. Confira a grafia em som real.");
+  return converted.text;
 }
 
 type Pending = { apply: (event: MusicEvent) => void; key: string; staff: number; start: Fraction; next?: MusicEvent };
@@ -54,10 +72,13 @@ export function directions(context: Context, review: (staff: number, at: Fractio
     }
     if (node.name === "harmony") {
       source.chords++;
-      const chord = harmony(node, warn);
-      const frame = child(node, "frame");
-      if (!chord && frame) warn("Diagrama sem cifra de apoio compatível.");
-      if (chord) attach(event => {
+      attach(event => {
+        const chord = harmony(node, warn, context.profile.writtenOffset);
+        const frame = child(node, "frame");
+        if (!chord) {
+          if (frame) warn("Diagrama sem cifra de apoio compatível.");
+          return;
+        }
         if (event.kind === "rest" || event.chord) warn("Cifra sem nota de apoio disponível.");
         else {
           event.chord = chord;

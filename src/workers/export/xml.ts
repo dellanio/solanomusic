@@ -1,6 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { parseProject, type Project } from "../../core/archive";
 import type { Measure, MusicEvent } from "../../core/model";
+import { transposeChord } from "../../core/harmony";
 import type { Fraction } from "../../core/time";
 import { endingSpans, type EndingSpan } from "../../core/play/route";
 import { quarter, quarterRate, tempoUnits } from "../../core/play/tempo";
@@ -21,6 +22,7 @@ type OutputPart = {
   partId: string;
   devices: Map<string, Device>;
   crossing: number;
+  chords: number;
 };
 type VoiceContext = {
   part: OutputPart;
@@ -216,17 +218,30 @@ function frame(diagram: Note["diagram"], { part, warn }: VoiceContext) {
 
 function harmony(text: string, context: VoiceContext, diagram?: Note["diagram"]) {
   const { voice, staff, warn } = context;
-  const match = /^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/.exec(text);
+  const offset = context.part.profile.writtenOffset;
+  const spelling = /^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/;
+  const written = transposeChord(text, offset);
+  const match = spelling.exec(written);
   const kind = match ? new Map(Object.entries(chordKinds)).get(match[3]!) : undefined;
   if (!match || !kind) {
     warn("Cifra sem equivalente, enviada como texto — " + text + ".");
     if (diagram) warn("Diagrama omitido porque a cifra foi enviada como texto.");
-    return direction(wrap("words", escaped(text)), voice, staff);
+    return direction(wrap("words", escaped(written)), voice, staff);
   }
   const name = (part: string, step: string, alter: string | undefined) => wrap(part,
     wrap(part + "-step", step) + (alter ? wrap(part + "-alter", alter === "#" ? 1 : -1) : ""));
-  return wrap("harmony", name("root", match[1]!, match[2]) + wrap("kind", kind) +
-    (match[4] ? name("bass", match[4], match[5]) : "") + frame(diagram, context) + wrap("staff", staff));
+  const body = name("root", match[1]!, match[2]) + wrap("kind", kind) +
+    (match[4] ? name("bass", match[4], match[5]) : "") + frame(diagram, context) + wrap("staff", staff);
+  // Ao escrever para Si bemol, tanto Mi bemol como Ré sustenido podem virar Fá.
+  // A referência só é necessária quando voltar pelo intervalo perde a grafia.
+  const original = spelling.exec(text);
+  if (!original || transposeChord(written, -offset) === text) return wrap("harmony", body);
+  const root = original[1]! + (original[2] ?? "");
+  const bass = original[4] ? "-" + original[4] + (original[5] ?? "") : "";
+  const part = context.part;
+  if (!part.chords) warn("A grafia original da cifra pode mudar se outro editor substituir os identificadores.");
+  const id = "SMchord-" + part.partId + "-N" + ++part.chords + "-" + (root + bass).replaceAll("#", "s");
+  return '<harmony id="' + id + '">' + body + "</harmony>";
 }
 
 function verseRows(e: MusicEvent | undefined) {
@@ -511,7 +526,7 @@ export function writeXml(input: Project, target: XmlFormat = "musicxml"): Export
   let headers = "";
   for (const [index, part] of project.score.parts.entries()) {
     const output: OutputPart = {
-      partId: "P" + (index + 1), profile: profiles.get(part.instrumentId)!, devices: new Map(), crossing: 0,
+      partId: "P" + (index + 1), profile: profiles.get(part.instrumentId)!, devices: new Map(), crossing: 0, chords: 0,
     };
     body += writePart(project, index, output, messages.add, spans);
     headers += describe(output);
