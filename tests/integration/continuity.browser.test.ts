@@ -16,7 +16,12 @@ async function login(page: Page, id: string) {
   await button(page, "Conta e sincronização").click();
   await dialog(page).getByRole("checkbox", { name: /Este aparelho é pessoal/ }).check();
   await action(page, "Entrar com Google").click();
-  await dialog(page).getByText("Salvas na conta").waitFor();
+  const library = dialog(page).getByText("Salvas na conta");
+  await library.or(dialog(page).getByRole("alert")).first().waitFor();
+  if (!await library.isVisible()) {
+    const stage = await page.evaluate(() => sessionStorage.getItem("solano-auth-local"));
+    throw new Error("Falha no Auth de controle durante " + (stage ?? "a inicialização"));
+  }
   await action(page, "Conta").click();
   await dialog(page).getByText(id + "@example.test", { exact: true }).waitFor();
   await action(page, "Biblioteca").click();
