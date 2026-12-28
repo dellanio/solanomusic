@@ -373,7 +373,10 @@ function drawMeasure(
     note.noteHeads.forEach((head, i) => {
       const element = head.getSVGElement();
       if (!(element instanceof SVGGraphicsElement)) return;
-      const box = element.getBBox();
+      // O grupo do VexFlow inclui o acidente à esquerda. Seleção, cifra e
+      // TAB compartilham a posição do glifo musical, sem os modificadores.
+      const glyph = element.querySelector<SVGTextElement>(":scope > text");
+      const box = (glyph ?? element).getBBox();
       area.heads.push({
         event,
         voiceId,
