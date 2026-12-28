@@ -14,8 +14,8 @@ type Audit = {
   scopes: string[];
   gestures: boolean[];
   actions: string[];
-  content: number[];
-  files: number;
+  saved: Record<string, number[]>;
+  omitChecksum?: boolean;
 };
 declare global {
   interface Window { driveTest: Audit }
@@ -24,7 +24,7 @@ declare global {
 // A função inteira roda isolada na página, antes de o editor ser carregado.
 // O Drive de controle aceita o PUT e interrompe a resposta antes da confirmação.
 export function localDrive() {
-  const audit: Audit = { scopes: [], gestures: [], actions: [], content: [], files: 0 };
+  const audit: Audit = { scopes: [], gestures: [], actions: [], saved: {} };
   window.driveTest = audit;
   const oauth2 = {
     initTokenClient(options: Consent) {
@@ -66,7 +66,8 @@ export function localDrive() {
       const id = /key='requestId' and value='([^']+)'/.exec(q)?.[1];
       if (id) audit.actions.push("consulta " + id);
       const matches = [...files.values()].filter(file => !id || file.appProperties.requestId === id);
-      return Response.json({ files: matches });
+      return Response.json({ files: audit.omitChecksum
+        ? matches.map(item => ({ ...item, version: "2", sha256Checksum: undefined })) : matches });
     }
     if (url.pathname === "/drive/v3/files/generateIds") {
       audit.actions.push("reserva");
@@ -86,15 +87,14 @@ export function localDrive() {
       const sha256Checksum = Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
       const file = { ...pending, size: buffer.byteLength, version: "1", trashed: false, sha256Checksum };
       files.set(file.id, file);
-      audit.content = Array.from(new Uint8Array(buffer));
-      audit.files = files.size;
+      audit.saved[file.id] = Array.from(new Uint8Array(buffer));
       pending = undefined;
-      return new Response(null, { status: 401 });
+      return files.size === 1 ? new Response(null, { status: 401 }) : Response.json(file);
     }
     const stored = files.get(url.pathname.split("/").at(-1)!);
     if (request.method === "GET" && stored)
       return url.searchParams.get("alt") === "media"
-        ? new Response(new Uint8Array(audit.content)) : Response.json(stored);
+        ? new Response(new Uint8Array(audit.saved[stored.id]!)) : Response.json(stored);
     return new Response(null, { status: 404 });
   };
 }

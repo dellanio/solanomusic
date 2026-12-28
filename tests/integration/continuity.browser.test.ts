@@ -137,14 +137,14 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     const audit = await page.evaluate(() => window.driveTest);
     expect(audit.gestures).toEqual([true, true, true]);
     expect(audit.scopes).toEqual(Array(3).fill("https://www.googleapis.com/auth/drive.file"));
-    expect(audit.files).toBe(1);
+    expect(Object.keys(audit.saved)).toEqual(["local-1"]);
     const requestId = audit.actions[0]?.split(" ")[1];
     expect(requestId).toBeTruthy();
     expect(audit.actions).toEqual([
       "consulta " + requestId, "reserva", "início " + requestId,
       "envio " + requestId, "consulta " + requestId,
     ]);
-    expect(await readProject(new Uint8Array(audit.content))).toEqual({ status: "ok", project: saved });
+    expect(await readProject(new Uint8Array(audit.saved["local-1"]!))).toEqual({ status: "ok", project: saved });
     expect(await account.list()).toMatchObject([{ id, revision: 1 }]);
     await dialog(page).getByRole("button", { name: /Estudo de continuidade.*Abrir como nova partitura/ }).click();
     await revision(page, 1);
@@ -153,6 +153,48 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect(copy.score.parts).toEqual(saved.score.parts);
     expect((await account.read(id)).project).toEqual(saved);
   }, 90000);
+
+  test("I04 a cópia externa alterada permanece editável ao escolher salvar outra cópia", async () => {
+    const owner = randomUUID();
+    const page = await (await newDevice()).open();
+    await login(page, owner);
+    const id = await create(page, "Estudo A");
+    const { account } = await local.check(owner);
+    const original = (await account.read(id)).project;
+    const changed = structuredClone(original);
+    changed.score.title = "Estudo B";
+    const external = await writeProject(changed);
+
+    await button(page, "Minhas partituras").click();
+    await action(page, "Drive").click();
+    await action(page, "Conectar Google Drive").click();
+    await dialog(page).getByText(/Autorização do Drive cancelada/).waitFor();
+    await action(page, "Conectar Google Drive").click();
+    await action(page, "Salvar cópia no Drive").click();
+    await dialog(page).getByText(/autorização do Drive expirou/i).waitFor();
+    const sent = await page.evaluate(() => window.driveTest.saved["local-1"]!);
+    expect(sent.length).toBe(external.length);
+    await page.evaluate(bytes => {
+      window.driveTest.saved["local-1"] = bytes;
+      window.driveTest.omitChecksum = true;
+    }, Array.from(external));
+
+    await action(page, "Conectar Google Drive").click();
+    await action(page, "Salvar cópia no Drive").click();
+    await dialog(page).getByText(/A cópia do Drive mudou/).waitFor();
+    expect(await page.evaluate(() => Object.keys(window.driveTest.saved))).toEqual(["local-1"]);
+    await action(page, "Criar outra cópia").click();
+    await dialog(page).getByText(/Cópia confirmada no Drive/).waitFor();
+    const copies = await page.evaluate(() => window.driveTest.saved);
+    expect(Object.keys(copies)).toEqual(["local-1", "local-2"]);
+    expect(copies["local-1"]).toEqual(Array.from(external));
+    expect(copies["local-2"]).toEqual(sent);
+    for (const [key, project] of [["local-1", changed], ["local-2", original]] as const) {
+      expect(await readProject(new Uint8Array(copies[key]!))).toEqual({ status: "ok", project });
+    }
+    expect((await account.read(id)).project).toEqual(original);
+    expect(await account.history(id)).toMatchObject([{ revision: 1 }]);
+  }, 75000);
 
   test("I04 a tentativa de enviar o MIDI conserva os bytes da revisão e uma única tarefa", async () => {
     const page = await (await newDevice()).open();
@@ -187,8 +229,8 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await panel.getByText("Salvo no Drive · r1", { exact: true }).waitFor();
     const audit = await page.evaluate(() => window.driveTest);
     expect(audit.gestures).toEqual([true, true, true]);
-    expect(audit.files).toBe(1);
-    expect(audit.content).toEqual(Array.from(bytes));
+    expect(Object.keys(audit.saved)).toEqual(["local-1"]);
+    expect(audit.saved["local-1"]!).toEqual(Array.from(bytes));
     expect(audit.actions.filter(a => a.startsWith("envio "))).toHaveLength(1);
     expect(audit.actions.at(-1)).toBe(audit.actions[0]);
     expect(jobs).toBe(1);
