@@ -904,3 +904,13 @@ dialog dd {
     break-inside: avoid;
   }
 }
+
+.license-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: #00695e;
+  text-underline-offset: 3px;
+}
+.license-link:focus-visible { outline: 3px solid #005fcc; outline-offset: 3px; }

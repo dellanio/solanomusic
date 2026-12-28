@@ -1089,7 +1089,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
                   ["Ctrl / ⌘ C, V", "Copiar e colar na pausa"],
                   ["Delete", "Apagar ou ocultar pausa"],
                   ["Ctrl / ⌘ Z", "Desfazer · Shift para refazer"],
-                  ["Espaço", "Reproduzir ou parar"],
+                  ["Espaço", "Reproduzir, pausar ou continuar"],
                 ].map(([k, v]) => (
                   <div key={k}>
                     <dt>{k}</dt>
@@ -1097,6 +1097,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
                   </div>
                 ))}
               </dl>
+              {import.meta.env.PROD && <a className="license-link" href="#licencas">Licenças · LAME LGPLv3</a>}
               <p>
                 {commands.length} comandos. Marque os mais usados com a estrela para reuni-los em Favoritos.
               </p>

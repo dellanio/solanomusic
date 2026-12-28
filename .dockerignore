@@ -26,3 +26,9 @@
 !tools/documentacao/fontes/*/
 !tools/documentacao/fontes/**/*.ttf
 !tools/documentacao/fontes/**/OFL.txt
+!LICENSE
+!tools/qa/
+!tools/qa/licenses.ts
+!tools/qa/licenses/
+!tools/qa/licenses/*.txt
+!tools/qa/licenses/packages.json

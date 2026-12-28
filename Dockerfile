@@ -2,7 +2,9 @@ FROM node:24.24.0-bookworm-slim AS press
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --engine-strict --no-fund --no-audit
-COPY tsconfig.json vite.press.ts ./
+COPY tsconfig.json vite.press.ts LICENSE ./
+COPY tools/qa/licenses.ts ./tools/qa/licenses.ts
+COPY tools/qa/licenses ./tools/qa/licenses
 COPY src ./src
 COPY tools/documentacao/fontes ./tools/documentacao/fontes
 RUN npm run build:press
@@ -14,7 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends chromium chromi
     && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --engine-strict --no-fund --no-audit
-COPY tsconfig.json ./
+COPY tsconfig.json LICENSE ./
 COPY src/core ./src/core
 COPY src/api ./src/api
 COPY src/layout ./src/layout
