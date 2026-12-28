@@ -47,24 +47,27 @@ def check_build(path):
         assert name in html, (path, name)
     # O Vite pode incorporar o worker em base64 ou em JavaScript literal.
     chunks = []
-    for match in re.finditer(rb"[A-Za-z0-9+/]{16384,}={0,2}", html):
+    # Iniciar somente no começo de cada sequência para evitar repetir
+    # milhares de comparações quando um fragmento fica abaixo do mínimo.
+    for match in re.finditer(rb"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{16384,}={0,2}", html):
         try:
             chunk = b64decode(match.group(), validate=True)
         except DecodeError:
             continue
         if b"registerFontkit" in chunk:
             chunks.append(chunk)
-    assert chunks or b"registerFontkit" in html, (path, "worker PDF ausente")
+    literal = b"registerFontkit" in html
+    assert chunks or literal, (path, "worker PDF ausente")
     # Verificação adicional ao bloqueio de módulos no Vite. Procurar
     # sequências de dados que sobreviveriam à minificação do analisador.
     for entry in ("es", "umd"):
         module = Path(f"node_modules/@pdf-lib/fontkit/dist/fontkit.{entry}.js").read_bytes()
-        markers = {match.group()[:128] for match in re.finditer(rb"[A-Za-z0-9+/]{512,}", module)
+        markers = {match.group()[:128] for match in re.finditer(rb"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{512,}", module)
                    if len(set(match.group()[:128])) > 30}
         assert markers, entry
         for chunk in [html, *chunks]:
             assert not any(token in chunk for token in markers), (path, "dados do analisador", entry)
-    return {"bytes": len(html), "pdfWorkers": len(chunks)}
+    return {"bytes": len(html), "literal": literal, "pdfWorkersInBase64": len(chunks)}
 
 
 path = Path("build/qa/fontes/ensaio.pdf")
