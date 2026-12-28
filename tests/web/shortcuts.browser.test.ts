@@ -68,9 +68,10 @@ test("SM-14 · rejeitar colisão, aplicar o atalho de acento e mostrá-lo na bus
   await page.keyboard.press("Control+k");
   await field.fill("letra");
   await button(page,"Letra").first().click();
-  const text=dialog(page,"Letra").locator("textarea, input:not([type=hidden])").first();
+  const text=dialog(page,"Letra").locator('textarea[name="value"]');
   await text.fill("pa");
   await text.press("p");
+  expect(await text.inputValue()).toBe("pap");
   expect(await current(page)).toEqual(p);
   await page.keyboard.press("Escape");
   await keys(page);
