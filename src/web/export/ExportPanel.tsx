@@ -3,12 +3,13 @@ import { Archive, AudioLines, Cloud, Download, FileCode2, FileMusic, FileText, L
 import type { Project } from "../../core/archive";
 import { resolveMix, type Mix } from "../../core/play/mix";
 import { playbackWarnings } from "../../core/play/indications";
-import { performanceBars } from "../../core/play/route";
+import { timing } from "../../core/play/timeline";
+import { clock } from "../../core/play/plan";
 import { layoutFor, pagePlan } from "../../layout/part";
 import { freezeExport, type Format, type OutputOptions } from "../../workers/export/frozen";
 import type { Account } from "../cloud/session";
 import { preloadDrive } from "../drive";
-import { instrumentFor, ratio } from "../music";
+import { instrumentFor } from "../music";
 import { ScoreSheet } from "../ScoreSheet";
 import { downloadFile } from "./deliver";
 import type { Delivery, Destination } from "./useDelivery";
@@ -78,8 +79,8 @@ export function ExportPanel({p,nativeProject=p,partId:initial,mix,account,confir
   const chosen=useMemo(()=>resolveMix(p,mix,scope,part?[part]:[]),[p,mix,scope,part]);
   const [estimate,warnings]=useMemo(()=>{
     try {
-      const route=performanceBars(p.score,p.layouts.bpm??96,clip?start-1:0,linear,clip?end-1:undefined);
-      const seconds=route.reduce((n,bar)=>n+ratio(bar.duration)*240/bar.bpm,0);
+      const {bars:route,tempos,ticks}=timing(p,clip?start-1:0,linear,clip?end-1:undefined);
+      const seconds=clock(tempos)(ticks);
       return ["cerca de "+readable((seconds+0.25)*24000), chosen.length?playbackWarnings(p,route,chosen.map(t=>t.partId)):[]] as const;
     } catch { return ["confira a ordem de execução",[]] as const; }
   },[p,clip,start,end,linear,chosen]);

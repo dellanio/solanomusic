@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Project } from "../core/archive";
-import type { Staff } from "../core/model";
+import { staffs, type Staff } from "../core/model";
+import { endingSpans } from "../core/play/route";
+import { quarter } from "../core/play/tempo";
+import type { Fraction } from "../core/time";
 import { layoutFor, type SystemRow } from "../layout/part";
 import { Staff as MusicStaff, type StaffProps } from "./Staff";
 import { rowMetrics } from "./engraveSvg";
@@ -79,12 +82,27 @@ export function ScoreSheet({
   const instrument = instrumentFor(p,active.id);
   const bars=p.score.parts[0]!.measures;
   let currentNumber:number | undefined;
-  const headers=bars.map(bar=>{
+  const endings=endingSpans(p.score);
+  const lines=staffs(p.score);
+  let unit:Fraction=p.layouts.tempoUnit ?? quarter;
+  let rate=p.layouts.bpm ?? 96;
+  const headers=bars.map((bar,index)=>{
+    const mark=lines.find(line=>line.measures[index]?.bpm!==undefined)?.measures[index];
+    const target=lines.find(line=>line.measures[index]?.tempoTo!==undefined)?.measures[index]?.tempoTo;
+    if (mark?.bpm!==undefined) {
+      rate=mark.bpm;
+      unit=mark.tempoUnit ?? quarter;
+    }
+    const ending=endings.get(index);
     if (bar.startNumber!==undefined) currentNumber=bar.startNumber;
     const result={
       ...(currentNumber!==undefined && !layout.hideNumbers ? {number:currentNumber} : {}),
-      ...(bar.bpm!==undefined ? {bpm:bar.bpm} : {}),
+      ...(mark || target || (!index && (p.layouts.tempoUnit || (p.layouts.bpm && p.layouts.bpm!==96)))
+        ? {bpm:rate,unit} : {}),
+      ...(target!==undefined ? {target} : {}),
+      ...(ending ? {ending} : {}),
     };
+    if (target!==undefined) rate=target;
     if (currentNumber!==undefined) currentNumber++;
     return result;
   });
@@ -136,7 +154,7 @@ export function ScoreSheet({
                   </button>}
                   <MusicStaff measures={staff.measures} printing={printing}
                     label={title} metrics={metrics} instrument={staff.instrument}
-                    headers={index===0 ? headers.slice(row.start,row.start+row.measures.length) : undefined}
+                    headers={index===0 ? headers.slice(row.start,row.start+row.measures.length) : []}
                     staffSize={layout.staffSize ?? 7} showTab={layout.showTab !== false}
                     selected={selected} cursor={cursor} voice={shown}
                     offset={staff.offset} onPick={onPick}/>

@@ -1,3 +1,6 @@
+import type { EndingSpan } from "../core/play/route";
+import { quarter, tempoUnits } from "../core/play/tempo";
+import type { Fraction } from "../core/time";
 import { diagramGeometry, type ChordDiagramData } from "../core/harmony";
 import type { MusicEvent } from "../core/model";
 
@@ -128,17 +131,67 @@ export function versesOnStaff(svg:SVGSVGElement, anchors:Anchor[], left:number, 
   return y-8;
 }
 
-export type BarLabel={number?:number; bpm?:number};
-export function barLabels(svg:SVGSVGElement, labels:BarLabel[]|undefined, lefts:number[], top:number) {
-  if (!labels?.some(label=>label.number!==undefined || label.bpm!==undefined)) return top;
+export type BarLabel = {
+  number?:number; bpm?:number; unit?:Fraction; target?:number; ending?:EndingSpan;
+};
+
+/** Símbolo vetorial de metrônomo, inclusive em máquinas sem fonte musical. */
+function tempoGlyph(svg:SVGSVGElement, info:BarLabel, x:number, y:number, width:number) {
+  const unit=info.unit??quarter;
+  const [n]=unit;
+  const type=tempoUnits.find(t=>t.value.join("/")===unit.join("/"))!;
+  const value=String(info.bpm)+(info.target ? " → "+info.target : "");
+  const group=add(svg,"g",{
+    "data-tempo-mark":info.bpm!, "data-unit":unit.join("/"), "data-target":info.target??"",
+    role:"img","aria-label":type.name+" a "+value+" bpm",
+  });
+  // Um símbolo com dois números pode ser mais largo que uma anacruse.
+  const scale=Math.min(1,Math.max(0.68,width/(35+8*value.length)));
+  group.setAttribute("transform","translate("+x+" "+y+") scale("+scale+")");
+  const hollow=type.xml==="whole" || type.xml==="half";
+  add(group,"ellipse",{cx:5,cy:-3,rx:4,ry:2.7,fill:hollow?"none":ink,
+    transform:"rotate(-20 5 -3)",stroke:ink,"stroke-width":1.5});
+  if (type.xml!=="whole") add(group,"line",{x1:9,x2:9,y1:-4,y2:-18,stroke:ink,"stroke-width":1.4});
+  const flags=type.xml==="16th"?2:type.xml==="eighth"?1:0;
+  for(let i=0;i<flags;i++) {
+    const y=-18+5*i;
+    add(group,"path",{d:"M9 "+y+" q8 4 5 11 q0 -6 -5 -8 Z",fill:ink});
+  }
+  if(n===3) add(group,"circle",{cx:14,cy:-3,r:1.45,fill:ink});
+  label(group,18,-1,"= "+value,{"font-size":14,"text-anchor":"start"});
+}
+
+export function barLabels(svg:SVGSVGElement, labels:BarLabel[]|undefined, lefts:number[], top:number,
+                          right=svg.viewBox.baseVal.width) {
+  if (!labels?.length) return top;
+  if (labels.some(label=>label.ending)) {
+    top-=24;
+    for (const [index,info] of labels.entries()) {
+      if (!info.ending) continue;
+      const {number,edge}=info.ending;
+      const x=lefts[index]!,end=lefts[index+1]??right;
+      const host=add(svg,"g",{"data-ending":number+"-"+edge,role:"img","aria-label":"Casa "+number});
+      const line=(a:number,b:number,c:number,d:number)=>
+        add(host,"line",{x1:a,y1:b,x2:c,y2:d,stroke:ink,"stroke-width":1.4});
+      line(x,top+2,end,top+2);
+      if (edge==="start" || edge==="single") {
+        line(x,top+2,x,top+20);
+        label(host,x+6,top+17,number+".",{"text-anchor":"start","font-weight":650});
+      }
+      if (edge==="end" || (edge==="single" && number===1)) line(end,top+2,end,top+20);
+    }
+  }
+  if (!labels.some(label=>label.number!==undefined || label.bpm!==undefined)) return top;
   for (const [index,info] of labels.entries()) {
     const x=lefts[index];
     if (x===undefined) continue;
     if (info.number!==undefined) label(svg,x+2,top-3,String(info.number),{
       "data-bar-number":info.number, "text-anchor":"start", "font-size":12,
     });
-    if (info.bpm!==undefined) label(svg,x+(info.number===undefined ? 2 : 12+String(info.number).length*8),
-      top-3,"♩ = "+info.bpm,{"data-tempo-mark":info.bpm,"text-anchor":"start","font-size":14});
+    if (info.bpm!==undefined) {
+      const left=x+(info.number===undefined ? 2 : 12+String(info.number).length*8);
+      tempoGlyph(svg,info,left,top-3,(lefts[index+1]??right)-left-4);
+    }
   }
-  return top-22;
+  return top-25;
 }

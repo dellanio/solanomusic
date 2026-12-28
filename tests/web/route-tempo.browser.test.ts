@@ -1,3 +1,4 @@
+import { mkdir } from "node:fs/promises";
 import { expect, test } from "vitest";
 import { button, check, current, dialog, duet, scene } from "./accessible";
 
@@ -12,6 +13,8 @@ test("troca a unidade de referência e indica um andamento final para a coluna i
   await panel.getByLabel("Andamento no fim do compasso", { exact: true }).fill("60");
   await panel.getByText(/120.*90.*semínimas/i).first().waitFor();
   await check(page, "andamento-unidade");
+  await mkdir("build/qa", { recursive: true });
+  await page.screenshot({ path: "build/qa/pulso-720.png", scale: "css" });
   await button(page, "Confirmar").click();
   await panel.waitFor({ state: "hidden" });
   const after = await current(page);
@@ -20,6 +23,8 @@ test("troca a unidade de referência e indica um andamento final para a coluna i
   }
   const tempo = page.locator('[data-tempo-mark="80"][data-unit="3/8"][data-target="60"]');
   expect(await tempo.count()).toBe(1);
+  await page.setViewportSize({ width:1440, height:960 });
+  await page.screenshot({ path: "build/qa/variacao-1440.png", scale: "css" });
   await button(page, "Desfazer").click();
   expect(await current(page)).toEqual(before);
 }), 35000);
@@ -47,6 +52,8 @@ test("o aviso de Coda ausente leva à referência impressa e oferece a ordem lin
   await panel.getByText("Ordem de execução e velocidade", { exact: true }).click();
   await panel.locator(".route").filter({ hasText: "12 → 13" }).waitFor();
   await check(page, "forma-linear");
+  await mkdir("build/qa", { recursive: true });
+  await page.screenshot({ path: "build/qa/forma-360.png", scale: "css" });
 }, true), 35000);
 
 test("a volta extensa acompanha três compassos na grade e a casa final não vaza para a segunda pauta", () => scene(async page => {
@@ -64,4 +71,7 @@ test("a volta extensa acompanha três compassos na grade e a casa final não vaz
   await page.locator(".staff svg").first().waitFor();
   expect(await page.locator("[data-ending]").evaluateAll(nodes => nodes.map(n => n.getAttribute("data-ending"))))
     .toEqual(["1-start", "1-middle", "1-end", "2-single"]);
+  await page.setViewportSize({ width:1440, height:960 });
+  await mkdir("build/qa", { recursive: true });
+  await page.screenshot({ path: "build/qa/casas-1440.png", scale: "css" });
 }), 35000);

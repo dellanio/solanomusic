@@ -507,7 +507,8 @@ export function drawRow(
     if (measure.rehearsal) stave.setSection(measure.rehearsal, 0);
     const endings = measure.voices.flatMap((v) => v.events.flatMap((e) => e.marks ?? []));
     const volta = ["volta1", "volta2"].filter((id) => endings.includes(id)).map((id) => id.slice(-1) + ".");
-    if (volta.length) stave.setVoltaType(VoltaType.BEGIN_END, volta.join(", "), 22);
+    if (volta.length && (!headers || (headers.length && !headers[areas.length]?.ending)))
+      stave.setVoltaType(VoltaType.BEGIN_END, volta.join(", "), 22);
     stave.setContext(context).draw();
     if (metrics?.length && margin > 0) stave.setNoteStartX(Math.max(stave.getNoteStartX(),x + margin + 7));
     const area = {
@@ -551,7 +552,7 @@ export function drawRow(
     }
   }
   if (anchors.length) bottom = versesOnStaff(svg, anchors, areas[0]!.start, width-3, bottom);
-  top = barLabels(svg, headers, areas.map(a=>a.left), top);
+  top = barLabels(svg, headers, areas.map(a=>a.left), top, width-3);
   if (showTab && instrument?.strings?.length) bottom = tablature(svg,areas,instrument,bottom + 6);
   svg.setAttribute("viewBox", `0 ${top} ${width} ${bottom - top}`);
   svg.setAttribute("width", String(width));

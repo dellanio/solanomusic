@@ -35,7 +35,7 @@ function splitExercises(p: Project):Project[] {
 export function soundNotes(p:Project,options:PlaybackOptions,mp3=false) {
   const tracks=resolveMix(p,options.mix,options.scope,options.parts);
   const bars=performanceBars(p.score,p.layouts.bpm??96,options.startMeasure??0,
-    Boolean(options.linear),options.endMeasure);
+    Boolean(options.linear),options.endMeasure,p.layouts.tempoUnit);
   const warnings=playbackWarnings(p,bars,tracks.map(item=>item.partId));
   if(mp3) warnings.unshift("Síntese aproximada, 44,1 kHz, estéreo, 192 kbit/s.");
   return warnings;

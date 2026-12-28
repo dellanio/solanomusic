@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Project } from "../../core/archive";
 import type { Mix } from "../playback";
+import { RouteIssue } from "../../core/play/route";
 import { studyBars } from "../../core/play/study";
 import { playbackWarnings } from "../../core/play/indications";
 import { staffs } from "../../core/model";
@@ -77,7 +78,7 @@ type Props = {
   onJump?: (index: number) => void;
 };
 
-export function Mixer({ p, volume, settings, current = 0, selection = [] }: Props) {
+export function Mixer({ p, volume, settings, current = 0, selection = [], onJump }: Props) {
   const [reset, setReset] = useState(false);
   const [master, setMaster] = useState(Math.round(volume * 100));
   const total = p.score.parts[0]!.measures.length;
@@ -85,17 +86,28 @@ export function Mixer({ p, volume, settings, current = 0, selection = [] }: Prop
   const [range, setRange] = useState(!!settings.range);
   const [from, setFrom] = useState(String((settings.range?.from ?? current) + 1));
   const [to, setTo] = useState(String((settings.range?.to ?? total - 1) + 1));
-  const { route, warnings } = useMemo(() => {
+  const numbers = useMemo(() => {
+    let last = 0;
+    return p.score.parts[0]!.measures.map(m => last = m.startNumber ?? last + 1);
+  }, [p]);
+  const { route, warnings, issue, jumps } = useMemo(() => {
     try {
       const order = studyBars(p, {
         linear, startMeasure: range ? Number(from) - 1 : current,
         ...(range ? { endMeasure: Number(to) - 1 } : {}),
       });
-      return { route: order.map(bar => bar.index + 1).join(" → "), warnings: playbackWarnings(p, order) };
+      const jumps = order.flatMap((bar, i) => {
+        const next = order[i + 1];
+        if (!next || next.index === bar.index + 1) return [];
+        return [{ step: i + 1, from: bar.index, to: next.index }];
+      });
+      return { route: order.map(bar => numbers[bar.index]).join(" → "), warnings: playbackWarnings(p, order),
+        issue: undefined, jumps };
     } catch (err) {
-      return { route: err instanceof Error ? err.message : "Confira as repetições.", warnings: [] };
+      return { route: err instanceof Error ? err.message : "Confira as repetições.", warnings: [], jumps: [],
+        issue: err instanceof RouteIssue ? err : undefined };
     }
-  }, [p, current, range, linear, from, to]);
+  }, [p, current, range, linear, from, to, numbers]);
 
   function applySelection() {
     const ids = new Set(selection);
@@ -121,12 +133,25 @@ export function Mixer({ p, volume, settings, current = 0, selection = [] }: Prop
       <label className="flag"><input type="checkbox" name="linear" checked={linear}
         onChange={e => setLinear(e.target.checked)}/>Tocar sem saltos</label>
     </div>
+    {issue && <div role="alert">
+      <p>Compasso {numbers[issue.index] ?? issue.index + 1} · {issue.reason}</p>
+      <p>Revise o destino ou marque “Tocar sem saltos” para o ensaio linear.</p>
+      {onJump && numbers[issue.index] !== undefined && <button type="button" className="outline"
+        onClick={() => onJump(issue.index)}>Ir ao compasso {numbers[issue.index]}</button>}
+    </div>}
     {warnings.length > 0 && <div role="status">
       {warnings.map(warning => <p key={warning}>{warning}</p>)}
     </div>}
     <details>
       <summary>Ordem de execução e velocidade</summary>
-      <p className="route" aria-live="polite">{route}</p>
+      {!issue && <p className="route" aria-live="polite">{route}</p>}
+      {jumps.length > 0 && <details>
+        <summary>Saltos da sequência ({jumps.length})</summary>
+        <ol>{jumps.slice(0, 64).map(jump => <li key={jump.step}>
+          Passo {jump.step} · compasso {numbers[jump.from]} → {numbers[jump.to]}
+        </li>)}</ol>
+        {jumps.length > 64 && <p>Os demais saltos aparecem na ordem completa acima.</p>}
+      </details>}
       <label>Velocidade de estudo (%)<input type="number" min={25} max={200} step={1}
         name="speed" defaultValue={settings.speed} required/></label>
       <div className="ensemble-actions">
