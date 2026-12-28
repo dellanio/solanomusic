@@ -1,0 +1,279 @@
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import { afterEach, expect, test, vi } from "vitest";
+import { readProject, type Project } from "../../../src/core/archive";
+import { createApi } from "../../../src/api/http";
+import { Scores, type Documents } from "../../../src/api/scores";
+import ensemble from "../../fixtures/ensemble.json";
+
+// Compartilhar o mesmo banco entre instâncias, com transações serializadas como no adaptador.
+function database(): Documents {
+  const rows = new Map<string, unknown>();
+  const read = async (path: string) => structuredClone(rows.get(path));
+  let tail = Promise.resolve();
+  return {
+    read,
+    async list(path) {
+      return [...rows].filter(([key]) => key.slice(0, key.lastIndexOf("/")) === path).map(([, row]) => row);
+    },
+    atomic(work) {
+      const run = tail.then(async () => {
+        const changes = new Map<string, unknown>();
+        const result = await work({ read, write: (path, value) => changes.set(path, structuredClone(value)) });
+        changes.forEach((value, key) => rows.set(key, value));
+        return result;
+      });
+      tail = run.then(() => undefined, () => undefined);
+      return run;
+    },
+  };
+}
+
+const owner = "conta-a", visitor = "conta-b";
+const origin = "https://editor.example";
+const label = new TextEncoder().encode("entrega de teste");
+const servers = new Set<ReturnType<typeof createApi>>();
+afterEach(async () => {
+  for (const server of servers) {
+    server.close();
+    await once(server, "close");
+  }
+  servers.clear();
+});
+
+async function start(db = database(), options: object = {}) {
+  const scores = new Scores(db);
+  const verify = async (uid: string) => ({ uid, firebase: { sign_in_provider: "google.com" } });
+  const api = Reflect.apply(createApi, undefined, [scores, [origin], verify, options]) as ReturnType<typeof createApi>;
+  servers.add(api);
+  api.listen(0, "127.0.0.1");
+  await once(api, "listening");
+  const baseUrl = "http://127.0.0.1:" + (api.address() as AddressInfo).port;
+  const call = (path: string, uid = owner, method = "GET", body?: unknown) =>
+    fetch(baseUrl + path, {
+      method,
+      headers: { Origin: origin, Authorization: uid ? "Bearer " + uid : "", "Content-Type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  const save = (revision: number) => {
+    const project = structuredClone(ensemble);
+    project.score.title = "Ensaio na revisão " + revision;
+    project.score.revision = revision;
+    return scores.save(owner, "ensemble", { base: revision - 1, operationId: "r" + revision, project });
+  };
+  const post = (data: unknown, uid = owner) => call("/exports", uid, "POST", data);
+  async function submit(data: unknown): Promise<string> {
+    const response = await post(data);
+    expect(response.status).toBe(202);
+    const result = await response.json();
+    expect(result.jobId).toEqual(expect.any(String));
+    return "/jobs/" + result.jobId;
+  }
+  async function waitFor(path: string, status: string) {
+    await vi.waitFor(async () => {
+      const response = await call(path);
+      expect(response.status).toBe(200);
+      expect((await response.json()).status).toBe(status);
+    }, { interval: 10, timeout: 2500 });
+  }
+  return { save, call, post, submit, waitFor };
+}
+
+const request = { scoreId: "ensemble", revisionId: 1, format: "solano", operationId: "exportar" };
+function gate() {
+  let unblock!: () => void;
+  const waiting = new Promise<void>(resolve => { unblock = resolve; });
+  return { unblock, waiting };
+}
+
+test("SM-51 aceita 202, enfileira por titular e entrega r18 mesmo depois de salvar r19", async () => {
+  const hold = gate();
+  const { save, submit, call, waitFor } = await start(database(), {
+    renderers: { pdf: async () => { await hold.waiting; return label; } },
+  });
+  for (let revision = 1; revision <= 18; revision++) await save(revision);
+  const first = await submit({ ...request, format: "pdf", operationId: "primeiro", revisionId: 18 });
+  await waitFor(first, "processing");
+  const path = await submit({ ...request, revisionId: 18 });
+  expect(await (await call(path)).json()).toMatchObject({ status: "queued", revisionId: 18 });
+  expect((await call(path + "/download")).status).toBe(409);
+  await save(19);
+  hold.unblock();
+  await waitFor(path, "ready");
+  const result = await call(path + "/download");
+  expect(result.status).toBe(200);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(result.headers.get("content-disposition")).toMatch(/attachment.*\.solano/);
+  const reopened = await readProject(new Uint8Array(await result.arrayBuffer()));
+  expect(reopened).toMatchObject({ status: "ok", project: { score: { title: "Ensaio na revisão 18" } } });
+});
+
+test("I05 um segundo UID não cria, consulta, cancela nem baixa um pedido alheio", async () => {
+  const { save, submit, post, call, waitFor } = await start();
+  await save(1);
+  const path = await submit(request);
+  await waitFor(path, "ready");
+  expect((await post(request, visitor)).status).toBe(404);
+  expect((await post({ ...request, uid: owner }, visitor)).status).toBe(422);
+  for (const [url, method] of [[path, "GET"], [path, "DELETE"], [path + "/download", "GET"]] as const) {
+    const response = await call(url, visitor, method);
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toMatch(/ensemble|Ensaio|solano|revisionId/);
+    expect((await call(url, "", method)).status).toBe(401);
+  }
+  expect((await call(path + "/download")).status).toBe(200);
+  expect((await call(path, owner, "OPTIONS")).headers.get("access-control-allow-methods")).toContain("DELETE");
+});
+
+test("reenvios concorrentes compartilham o pedido e não permitem trocar escopo ou formato", async () => {
+  let runs = 0;
+  const { save, submit, post, waitFor } = await start(database(), {
+    renderers: { pdf: () => { runs++; return label; } },
+  });
+  await save(1);
+  const body = { ...request, format: "pdf", parts: ["p0"] };
+  const [a, b] = await Promise.all([submit(body), submit(body)]);
+  expect(a).toBe(b);
+  await waitFor(a, "ready");
+  expect(await submit(body)).toBe(a);
+  expect(runs).toBe(1);
+  expect((await post({ ...body, parts: ["p1"] })).status).toBe(409);
+  expect((await post(request)).status).toBe(409);
+});
+
+test("cancelar um trabalho ativo ou em espera impede a publicação tardia", async () => {
+  const hold = gate();
+  let signal: AbortSignal | undefined;
+  const { save, submit, waitFor, call } = await start(database(), {
+    renderers: { pdf: async (_project: Project, _request: unknown, s: AbortSignal) => {
+      signal = s;
+      await hold.waiting;
+      return label;
+    } },
+  });
+  await save(1);
+  const active = await submit({ ...request, format: "pdf" });
+  await vi.waitFor(() => expect(signal).toBeDefined());
+  const queued = await submit({ ...request, operationId: "espera" });
+  for (const path of [queued, active]) {
+    expect((await call(path, owner, "DELETE")).status).toBe(200);
+    expect((await call(path, owner, "DELETE")).status).toBe(200);
+  }
+  expect(signal!.aborted).toBe(true);
+  hold.unblock();
+  const after = await submit({ ...request, operationId: "ultimo" });
+  await waitFor(after, "ready");
+  for (const path of [queued, active]) {
+    expect((await call(path + "/download")).status).toBe(409);
+    await waitFor(path, "cancelled");
+  }
+});
+
+test("uma segunda instância lê os blocos da entrega, e o prazo encerra acesso e download", async () => {
+  let now = 100;
+  const db = database();
+  const bytes = new Uint8Array(1024 * 1024 + 1);
+  bytes[0] = 73;
+  bytes[bytes.length - 1] = 71;
+  const options = { now: () => now, ttlMs: 1000, renderers: { pdf: () => bytes } };
+  const a = await start(db, options);
+  await a.save(1);
+  const path = await a.submit({ ...request, format: "pdf" });
+  await a.waitFor(path, "ready");
+  const b = await start(db, options);
+  const output = new Uint8Array(await (await b.call(path + "/download")).arrayBuffer());
+  expect([output.length, output[0], output.at(-1)]).toEqual([bytes.length, 73, 71]);
+  now += 1001;
+  expect((await b.call(path)).status).toBe(404);
+  expect((await a.call(path + "/download")).status).toBe(404);
+});
+
+test("limita a fila, rejeita resultado excessivo e oculta detalhes internos do processador", async () => {
+  const hold = gate();
+  const { save, submit, post, waitFor, call } = await start(database(), {
+    maxPending: 1, maxBytes: 16,
+    renderers: {
+      pdf: async () => { await hold.waiting; return new Uint8Array(17); },
+      mp3: () => { throw new Error("detalhe privado do serviço"); },
+    },
+  });
+  await save(1);
+  const path = await submit({ ...request, format: "pdf" });
+  expect((await post({ ...request, operationId: "outro" })).status).toBe(429);
+  hold.unblock();
+  await waitFor(path, "failed");
+  const broken = await submit({ ...request, format: "mp3", operationId: "outro" });
+  await waitFor(broken, "failed");
+  expect(await (await call(broken)).text()).not.toContain("privado");
+  expect((await call(broken + "/download")).status).toBe(409);
+});
+
+test("a validação rejeita escopo inválido e a saída MIDI só inclui a parte pedida", async () => {
+  const { save, submit, post, waitFor, call } = await start();
+  await save(1);
+  expect((await post({ ...request, revisionId: 2 })).status).toBe(404);
+  for (const invalid of [
+    { revisionId: 0 }, { format: "exe" }, { parts: ["outra"] }, { parts: ["p0", "p0"] },
+    { options: { scope: "bad" } }, { options: { mix: { p0: { pan: 2 } } } },
+    { options: { mix: { outra: { solo: true } } } }, { options: { owner: "outra" } },
+  ]) expect((await post({ ...request, ...invalid })).status).toBe(422);
+  const path = await submit({ ...request, format: "midi", parts: ["p0"] });
+  await waitFor(path, "ready");
+  const response = await call(path + "/download");
+  expect(response.headers.get("content-type")).toMatch(/audio\/midi/);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  expect([...bytes.slice(0, 4)]).toEqual([77, 84, 104, 100]);
+  expect(bytes[11]).toBe(2);
+});
+
+test("uma falha por tempo libera a próxima tarefa sem publicar um resultado atrasado", async () => {
+  const hold = gate();
+  const { save, submit, waitFor, call } = await start(database(), {
+    timeoutMs: 120, renderers: { pdf: async () => { await hold.waiting; return label; } },
+  });
+  await save(1);
+  const first = await submit({ ...request, format: "pdf" });
+  const next = await submit({ ...request, operationId: "segunda" });
+  await waitFor(first, "failed");
+  await waitFor(next, "ready");
+  hold.unblock();
+  expect((await call(first + "/download")).status).toBe(409);
+});
+
+test("retoma uma execução interrompida ao consultar a fila, sem substituir o resultado novo", async () => {
+  const db = database(), hold = gate();
+  let now = 0;
+  const clock = { now: () => now, timeoutMs: 10_000, ttlMs: 60_000 };
+  const first = await start(db, { ...clock, renderers: { pdf: async () => {
+    await hold.waiting;
+    return new Uint8Array([1]);
+  } } });
+  await first.save(1);
+  const path = await first.submit({ ...request, format: "pdf" });
+  await first.waitFor(path, "processing");
+  now += 11_000;
+  const second = await start(db, { ...clock, renderers: { pdf: () => new Uint8Array([2]) } });
+  await second.waitFor(path, "ready");
+  hold.unblock();
+  const next = await first.submit({ ...request, operationId: "apos-retomada" });
+  await first.waitFor(next, "ready");
+  const download = await first.call(path + "/download");
+  expect([...new Uint8Array(await download.arrayBuffer())]).toEqual([2]);
+});
+
+test("o renderizador recebe a mistura autorizada e pode devolver avisos ao dono", async () => {
+  const mix = { p0: { volume: 0.7, pan: -0.4, instrument: "clarinet" } };
+  let received: unknown;
+  const { save, submit, call, waitFor } = await start(database(), {
+    renderers: { mp3: (_project: Project, data: unknown) => {
+      received = data;
+      return { bytes: label, warnings: ["Síntese aproximada."] };
+    } },
+  });
+  await save(1);
+  const body = { ...request, format: "mp3", parts: ["p0"], options: { mix, scope: "current" } };
+  const path = await submit(body);
+  await waitFor(path, "ready");
+  expect(received).toMatchObject(body);
+  expect(await (await call(path)).json()).toMatchObject({ warnings: ["Síntese aproximada."], download: path + "/download" });
+});

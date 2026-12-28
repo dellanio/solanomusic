@@ -85,6 +85,23 @@ test.runIf(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMUL
       expect((await restored.json()).revision).toBe(3);
       expect((await (await call(a)).json()).project).toEqual(project);
       expect((await (await call(a, "/revisions/2")).json()).project).toEqual(next);
+      // SM-51 usa a revisão maior que 1 MiB e o mesmo isolamento por UID do histórico.
+      const jobs = "http://127.0.0.1:" + (api.address() as AddressInfo).port;
+      const auth = (user: typeof a) => ({ Authorization: "Bearer " + user.idToken, "Content-Type": "application/json" });
+      const submitted = await fetch(jobs + "/exports", {
+        method: "POST", headers: auth(a),
+        body: JSON.stringify({ scoreId: project.score.id, revisionId: 1, operationId: "fila", format: "solano" }),
+      });
+      expect(submitted.status).toBe(202);
+      const job = jobs + "/jobs/" + (await submitted.json()).jobId;
+      expect((await fetch(job, { headers: auth(b) })).status).toBe(404);
+      await expect.poll(async () => {
+        const state = await fetch(job, { headers: auth(a) });
+        return (await state.json()).status;
+      }, { timeout: 12_000 }).toBe("ready");
+      const download = await fetch(job + "/download", { headers: auth(a) });
+      expect((await download.arrayBuffer()).byteLength).toBeGreaterThan(1024 * 1024);
+      expect((await fetch(job + "/download", { headers: auth(b) })).status).toBe(404);
       const dbUrl =
         "http://" +
         process.env.FIRESTORE_EMULATOR_HOST +
@@ -97,6 +114,7 @@ test.runIf(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMUL
       expect(direct.status).toBe(403);
       await getAuth(app).updateUser(a.localId, { disabled: true });
       expect((await call(a)).status).toBe(401);
+      expect((await fetch(job, { headers: auth(a) })).status).toBe(401);
     } finally {
       api.close();
       await once(api, "close");
