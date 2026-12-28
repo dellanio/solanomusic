@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import type { Page } from "playwright-core";
 import { expect,test } from "vitest";
+import { setHit } from "../../src/core/instruments/kit";
 import { createScore,writeAt } from "../../src/web/music";
 import { button,check,current,dialog,enter,focus,scene,tab } from "./accessible";
 import { openStored } from "./stored-project";
@@ -95,6 +96,9 @@ for(const width of [360,1440]) {
     expect.soft(paused).toMatch(/Edição.*Compasso 41, tempo 2 \+ 1\/3, Voz 1/i);
     expect.soft(await location.innerText()).toContain("Compasso 42");
     expect.soft(await location.innerText()).toContain("Voz 2");
+    const answer=p.score.parts[1]!.measures[2]!.voices[1]!.events[0]!;
+    const staff=page.locator(".staff:has(.staff-selection line)").first();
+    expect.soft(await staff.locator('[data-event-id="'+answer.id+'"]').count()).toBeGreaterThan(0);
     await capture(page,"ensaio-pausado",width);
     await activate("Eventos e propriedades");
     const panel=dialog(page,"Eventos e propriedades");
@@ -135,3 +139,45 @@ for(const width of [360,1440]) {
     expect(await current(page)).toEqual(p);
   },width===360),35000);
 }
+
+test("SM-57 · Enter na pauta de uma parte isolada lê o golpe de outra parte sem mover a edição",()=>scene(async page=>{
+  await page.setViewportSize({width:1440,height:960});
+  const p=createScore("Leitura do golpe",["flute","kit"],3);
+  p.layouts.bpm=20;
+  for (const part of p.score.parts) part.measures[0]!.startNumber=40;
+  writeAt(p.score.parts[0]!.measures[1]!.voices[0]!,[0,1],[1,1],60);
+  const voice=p.score.parts[1]!.measures[2]!.voices[1]!;
+  writeAt(voice,[0,1],[1,4],46);
+  const attack=voice.events[0]!;
+  const kit=p.instruments[1]!;
+  if (attack.kind!=="note") throw new Error("A amostra precisa de um golpe.");
+  setHit(kit,attack,"open");
+  const hit=kit.kit!.find(h=>h.id==="open")!.name;
+  await openStored(page,p);
+  await page.locator(".staff svg").first().waitFor();
+  const view=page.getByRole("combobox",{name:"Vista da partitura"});
+  await view.selectOption(p.score.parts[0]!.id);
+  await page.keyboard.press("Tab");
+  await position(page);
+  const editing=await status(page).innerText();
+  const before=await page.locator(".staff-selection line").first().getAttribute("x1");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(x=>document.querySelector(".staff-selection line")?.getAttribute("x1")!==x,before);
+  await page.keyboard.press("Space");
+  await button(page,"Continuar").waitFor();
+  await enter(page,button(page,"Avançar evento"));
+  expect.soft(await status(page).innerText()).toContain(hit);
+  await tab(page,page.locator(".staff:has(.staff-selection line)").first());
+  await page.keyboard.press("Enter");
+  const panel=dialog(page,"Eventos e propriedades");
+  const info=await panel.getByRole("region",{name:"Evento em foco"}).innerText();
+  expect.soft(info).toContain(hit);
+  expect.soft(info).toContain("Compasso 42 (posição 3)");
+  expect.soft(info).toContain("Voz 2");
+  await page.keyboard.press("Escape");
+  await panel.waitFor({state:"hidden"});
+  await enter(page,button(page,"Parar"));
+  expect(await status(page).innerText()).toBe(editing);
+  expect(await view.inputValue()).toBe(p.score.parts[0]!.id);
+  expect(await current(page)).toEqual(p);
+}),45000);
