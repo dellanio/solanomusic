@@ -4,7 +4,8 @@ import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { unzipSync } from "fflate";
+import { strFromU8, unzipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
 import { readProject } from "../../src/core/archive";
 
 test("histórico local não substitui o original e o ZIP reabre sem rede nem login", async () => {
@@ -56,18 +57,37 @@ test("histórico local não substitui o original e o ZIP reabre sem rede nem log
     await button("Drive").click();
     await button("Baixar projeto editável").waitFor();
     await button("Biblioteca").click();
-    const zip = page.waitForEvent("download");
+    await page.evaluate(() => {
+      localStorage.setItem("aula-ficticia", "marca-interna-do-aparelho");
+      document.body.dataset.particular = "marca-interna-da-sessao";
+    });
+    const zip = page.waitForEvent("download", { timeout: 30000 });
     await button("Preparar aula offline").click();
     const files = unzipSync(await readFile(await (await zip).path()));
-    expect(Object.keys(files).sort()).toEqual(["Como abrir.txt", "Partitura.solano", "SolanoMusic.html"]);
+    expect(Object.keys(files).sort()).toEqual(["Como abrir.txt", "Partitura.pdf", "Partitura.solano", "SolanoMusic.html"]);
+    for (const contents of Object.values(files)) {
+      expect(Buffer.from(contents).includes("marca-interna-do-aparelho")).toBe(false);
+      expect(Buffer.from(contents).includes("marca-interna-da-sessao")).toBe(false);
+    }
     const part = await readProject(files["Partitura.solano"]!);
     if (part.status === "unsupported") throw new Error(part.message);
     expect(part.project.score.title).toBe("Estudos de ritmo (cópia)");
+    const instructions = strFromU8(files["Como abrir.txt"]!);
+    expect(instructions).toContain("Partitura.pdf");
+    expect(instructions).toContain("Partitura.solano");
+    expect(instructions).toContain("SolanoMusic.html");
+    expect(instructions).toContain("r" + part.project.score.revision);
+    expect(instructions).toMatch(/sem (?:rede|internet|conexão)/i);
     expect(Buffer.compare(files["SolanoMusic.html"]!, await readFile("dist/index.html"))).toBe(0);
     const path = join(dir, "SolanoMusic.html");
     await writeFile(path, files["SolanoMusic.html"]!);
     await page.unrouteAll();
     await page.context().setOffline(true);
+    const pdfPath = join(dir, "Partitura.pdf");
+    await writeFile(pdfPath, files["Partitura.pdf"]!);
+    const pdf = await PDFDocument.load(await readFile(pdfPath));
+    expect(pdf.getTitle()).toBe(part.project.score.title);
+    expect(pdf.getPageCount()).toBeGreaterThan(0);
     await page.goto(pathToFileURL(path).href);
     await button("Minhas partituras").click();
     expect(await button("Preparar aula offline").count()).toBe(0);

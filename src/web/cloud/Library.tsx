@@ -30,7 +30,7 @@ import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
 import { patchSummary, type Revision } from "./client";
 import { checkpoints, saveCheckpoint, restoreCheckpoint, copyOf } from "./checkpoints";
-import { lesson } from "./lesson";
+import { lesson, LessonSessionError } from "./lesson";
 
 const tabs = [
   ["Biblioteca", Library],
@@ -103,6 +103,15 @@ export function LibraryView({
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState("");
+  const [expiredLesson, setExpiredLesson] = useState(false);
+  const preparation = useRef<AbortController | null>(null);
+  const prepareButton = useRef<HTMLButtonElement>(null);
+  const [cancelled, setCancelled] = useState(false);
+  useEffect(() => {
+    if (cancelled && !busy) prepareButton.current?.focus();
+  }, [cancelled, busy]);
+  useEffect(() => () => { preparation.current?.abort(); }, [account]);
   const [fetching, setFetching] = useState(false);
   const [acceptLoss, setAcceptLoss] = useState(false);
   const [remember, setRemember] = useState(false);
@@ -130,6 +139,7 @@ export function LibraryView({
       : "Não foi possível concluir. Confira a conexão e tente novamente.";
   function to(next: LibraryPage) {
     setTab(next);
+    setCancelled(false);
     setError("");
     setNote("");
     setLeave(false);
@@ -139,6 +149,7 @@ export function LibraryView({
   async function work(action: () => Promise<void> | void) {
     if (lock.current) return;
     lock.current = true;
+    setCancelled(false);
     setBusy(true);
     onLock(true);
     setError("");
@@ -215,6 +226,31 @@ export function LibraryView({
   function rescue() {
     return work(async () => download(project.score.title, "solano", await writeProject(project)));
   }
+  function prepare() {
+    return work(async () => {
+      const controller = new AbortController();
+      preparation.current = controller;
+      setExpiredLesson(false);
+      setPreparing("Preparando aula…");
+      const revision = project.score.revision;
+      try {
+        await lesson(project, { account, signal: controller.signal, stage: setPreparing });
+        if (!controller.signal.aborted) {
+          setNote("ZIP preparado para a edição r" + revision + ". Confira o download, extraia a pasta e abra Partitura.pdf sem rede antes da aula.");
+        }
+      } catch (error) {
+        if (controller.signal.aborted) {
+          setCancelled(true);
+          return;
+        }
+        if (error instanceof LessonSessionError) setExpiredLesson(true);
+        throw error;
+      } finally {
+        preparation.current = null;
+        setPreparing("");
+      }
+    });
+  }
   function send(newFile: boolean) {
     return work(async () => {
       if (newFile) setChanged(false);
@@ -241,7 +277,7 @@ export function LibraryView({
           </button>
         ))}
       </nav>
-      <div className="lib-body" aria-busy={fetching || busy}>
+      <div className="lib-body" aria-busy={!preparing && (fetching || busy)}>
         {note && (
           <div className="success-message" role="status">
             <Check size={18} />
@@ -250,7 +286,16 @@ export function LibraryView({
         )}
         {error && <p role="alert">{error}</p>}
         {sync?.error && <p role="alert">{sync.error}</p>}
-        {busy && <p role="status">Aguarde…</p>}
+        {busy && !preparing && <p role="status">Aguarde…</p>}
+        {preparing && (
+          <div className="lib-section" style={{ marginBottom: 16 }}>
+            <p role="status" id="lesson-stage">{preparing}</p>
+            <button type="button" className="outline" autoFocus aria-describedby="lesson-stage"
+              onClick={() => preparation.current?.abort()}>
+              Cancelar preparo
+            </button>
+          </div>
+        )}
         {fetching && !busy && <p role="status">Atualizando…</p>}
         <fieldset disabled={busy}>
           {(sync?.conflict || sync?.localError) && account && (
@@ -506,6 +551,7 @@ export function LibraryView({
                         <p role="alert">
                           Sessão interrompida com alterações pendentes. Entre na mesma conta sem fechar a aba
                           para retomar a edição. Se usava um aparelho pessoal, marque a opção abaixo.
+                          Para dar a aula sem login, abra Partitura.pdf do pacote que já baixou.
                         </p>
                       )}
                       {unsavedGuest && (
@@ -699,21 +745,26 @@ export function LibraryView({
           )}
           {tab === "Biblioteca" && location.protocol !== "file:" && (
             <div className="lesson">
-              <Action
-                run={() =>
-                  void work(async () => {
-                    await lesson(project);
-                    setNote("Pacote gerado. Confira o download e extraia os arquivos antes da aula.");
-                  })
-                }
-              >
+              <button type="button" className="outline" ref={prepareButton} onClick={() => void prepare()}
+                aria-describedby={cancelled ? "lesson-cancelled" : undefined}>
                 <Download size={19} />
                 Preparar aula offline
-              </Action>
+              </button>
+              {cancelled && <small id="lesson-cancelled" role="status">Preparo cancelado. Nenhum pacote foi baixado.</small>}
               <small>
-                O ZIP inclui o editor e a partitura sem login. Guarde-o em um aparelho pessoal. Para uma cópia
-                de leitura, use Exportar e salve como PDF.
+                Edição em tela · r{project.score.revision}. O ZIP inclui o editor, o projeto .solano, o PDF e as instruções.
+                Esses arquivos abrem sem login. Guarde o pacote em um aparelho pessoal.
               </small>
+              {account && !account.trusted && (
+                <small>Em aparelho compartilhado, leve o ZIP e remova os arquivos locais ao sair.</small>
+              )}
+              {expiredLesson && account && configured && (
+                <>
+                  {unsaved && <p role="alert">Baixe sua edição em memória antes de entrar novamente.</p>}
+                  {unsaved && account.trusted && <Action run={rescue}>Baixar edição em memória</Action>}
+                  <Action run={() => void work(() => login(account.trusted))}>Entrar novamente</Action>
+                </>
+              )}
             </div>
           )}
         </fieldset>
