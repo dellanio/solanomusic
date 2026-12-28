@@ -46,7 +46,8 @@ import { categories, commands, byId, type Command } from "./catalog";
 import { Palette } from "./Palette";
 import type { StaffProps } from "./Staff";
 import { staffs, partFor } from "../core/model";
-import { Players, HitPicker, Tuning, updateTuning, updatePlayers, putHit } from "./ensemble/Players";
+import { Players, Tuning, updateTuning, updatePlayers } from "./ensemble/Players";
+import { Percussion, submitPercussion } from "./ensemble/Percussion";
 import { Mixer, defaultRehearsal, readRehearsal, previewTone } from "./ensemble/Mixer";
 import { fitTab, movePart } from "./ensemble/formation";
 import { toggleChordPitch } from "./ensemble/tablature";
@@ -783,7 +784,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             break;
           }
           case "tuning": updateTuning(d,pos,part.id,data); break;
-          case "hit": return putHit(d,part.id,pos,input,get("hit"));
+          case "hit": return submitPercussion(d,part.id,pos,input,data);
         }
       });
       open(null);
@@ -895,7 +896,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       </header>
       <main className="workspace" ref={workspace} onScroll={onScroll} aria-label="Partitura">
         <div className="paper-area">
-          {(p.score.parts.length>1 || inst.strings || inst.kit) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
+          {(p.score.parts.length>1 || inst.strings || inst.percussion) && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
             {p.score.parts.length>1 && <select aria-label="Vista da partitura" value={partId ?? ""} onChange={e=>{
               const id = e.target.value;
               setSingle(Boolean(id));
@@ -912,7 +913,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
               {display.layouts.view==="concert" ? "Som real" : "Escrita"}
             </button>
             {inst.strings && <button onClick={()=>open("tuning")}>Afinação e TAB</button>}
-            {inst.kit && <button onClick={()=>open("hit")}>Mapa de percussão</button>}
+            {inst.percussion && <button onClick={()=>open("hit")}>Mapa de percussão</button>}
             <button type="button" aria-label="Editar formação" onClick={()=>open("instruments")}><Plus size={16}/><span className="mode-text">Instrumento</span></button>
           </div>}
           <ScoreSheet project={display} pages={pages} partId={partId} active={staff}
@@ -1082,7 +1083,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
             onSelect={id=>chooseStaff(id,count-1)}
             onOpen={open}/>}
           {panel==="tuning" && <Tuning p={p} id={part.id} pos={pos}/>}
-          {panel==="hit" && <HitPicker inst={inst} onSound={previewTone}/>}
+          {panel==="hit" && <Percussion p={p} partId={part.id} onSound={previewTone}/>}
           {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids}
             onJump={index=>{open(null);jump(staff.id,index,voice,[0,1]);}}/>}
           {panel==="tuplet" && <TupletFields bar={printedNumber} voice={voice+1}/>}
