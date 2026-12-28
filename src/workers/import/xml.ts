@@ -2,8 +2,9 @@ import { parseProject, type Override, type Project } from "../../core/archive";
 import type { Measure, MusicEvent } from "../../core/model";
 import { keyFor } from "../../layout/part";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
-import { countProject, diff, emptyCounts, type Counts, type XmlReport } from "./diff";
-import { partReview, reviewLink, reviewMeasure, type PartReview } from "./xml-review";
+import { countPart, countProject, diff, emptyCounts, type Counts, type XmlReport } from "./diff";
+import { partReview, type PartReview } from "./review";
+import { reviewLink, reviewMeasure } from "./xml-review";
 import { inspectArchive, type XmlFormat } from "./limits";
 import { barline, directions } from "./xml-directions";
 import { lyricDefaults, planVerses } from "./xml-lyrics";
@@ -403,7 +404,7 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
     if (!staff) for (const ending of endings) mark(bar.voices[0]!.events[0]!, ending);
     target.measures.push(bar);
   }
-  proof.finish(bars, extent);
+  proof.finish(bars, extent, tracks.reduce((n, lines) => n + lines.filter(Boolean).length, 0));
 }
 
 type Links = Pick<Context, "slurs" | "ties" | "stops" | "verses">;
@@ -562,7 +563,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
       if (sourceParts.length > 1) overrides.push({ partId: part.id, ...settings });
     }
     for (const [s, staff] of staves.entries()) checkLinks(staff, links, alert, review, s);
-    review.result = countProject({ ...project, instruments: [profile], score: { ...project.score, parts: [part] } });
+    review.result = countPart(part, profile.percussion, review.measures);
     for (const key of Object.keys(source) as (keyof Counts)[]) {
       if (key !== "measures") source[key] += review.source[key];
     }

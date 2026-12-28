@@ -1,6 +1,8 @@
 import { parseProject, type Project } from "../../core/archive";
 import type { Measure, MusicEvent } from "../../core/model";
 import { fraction, type Fraction } from "../../core/time";
+import type { Attacks, PartReview } from "./review";
+import { reviewMidiPart, type MidiOrigin, type MidiOrigins } from "./midi-review";
 import { countProject, emptyCounts, type XmlReport } from "./diff";
 
 export type MidiGrid = 8 | 12 | 16 | 24 | 32;
@@ -12,7 +14,7 @@ export type MidiTrack = {
   channels: number[];
   notes: number;
   percussion: boolean;
-  parts: { partId: string; channel: number; program: number }[];
+  parts: { partId: string; channel: number; program: number; splitAt?: number }[];
 };
 
 export type MidiPreview = {
@@ -21,9 +23,10 @@ export type MidiPreview = {
   version: "0" | "1";
   ppq: number;
   grid: MidiGrid;
+  splitAt?: number;
   tracks: MidiTrack[];
   alternatives: { grid: MidiGrid; changed: number; errorTicks: number }[];
-  report: XmlReport;
+  report: XmlReport & { parts: PartReview[]; attacks: Attacks };
 };
 
 type RawNote = {
@@ -36,7 +39,7 @@ type RawNote = {
 };
 type Change = { tick: number; bpm?: number; meter?: Fraction };
 type BarSpan = { start: number; end: number; meter: Fraction; bpm: number };
-type GridNote = RawNote & { extra: number[] };
+type GridNote = RawNote & { extra: number[]; before: MidiOrigin[] };
 type Warn = (message: string) => void;
 
 function rejectMidi(reason: string, status = 422): never {
@@ -260,6 +263,7 @@ function splitLines(notes: GridNote[]) {
     );
     if (chord) {
       chord.extra.push(note.midi);
+      chord.before.push(...note.before);
       continue;
     }
     const free = lines.find(line => line.at(-1)!.end <= note.start);
@@ -298,6 +302,7 @@ function writeVoice(
   program: number,
   id: () => string,
   warn: Warn,
+  origins: MidiOrigins,
 ) {
   let index = 0;
   let dynamic = "mf";
@@ -332,8 +337,10 @@ function writeVoice(
         marks.push(level);
       }
       if (note.end > span.end) marks.push("tie");
+      const eventId = id();
+      if (start === note.start) origins.set(eventId, note.before);
       events.push({
-        kind: "note", id: id(), midi: note.midi,
+        kind: "note", id: eventId, midi: note.midi,
         start: fraction(start - span.start, units), duration: fraction(end - start, units),
         ...(note.extra.length ? { extra: [...note.extra] } : {}),
         ...(marks.length ? { marks } : {}),
@@ -360,7 +367,10 @@ function measureNumber(bars: BarSpan[], position: number) {
 }
 
 /** Converte em memória para a prévia. A confirmação e a criação da obra pertencem à interface. */
-export function readMidi(bytes: Uint8Array, grid: MidiGrid = 16): MidiPreview {
+export function readMidi(bytes: Uint8Array, grid: MidiGrid = 16, splitAt?: number): MidiPreview {
+  if (splitAt !== undefined && (!Number.isInteger(splitAt) || splitAt < 1 || splitAt > 127)) {
+    rejectMidi("altura de divisão das mãos fora de 1 a 127.");
+  }
   if (!grids.includes(grid)) rejectMidi("grade de quantização inválida.");
   const warnings = new Set<string>();
   const losses = new Set<string>();
@@ -379,7 +389,7 @@ export function readMidi(bytes: Uint8Array, grid: MidiGrid = 16): MidiPreview {
     gridRelease = Math.max(gridRelease, position.end);
     last = Math.max(last, position.end);
     const extra: number[] = [];
-    return { ...note, ...position, extra };
+    return { ...note, ...position, extra, before: [note] };
   }));
   // Uma pausa depois da última liberação pode mudar mesmo quando todas
   // as notas estão na grade. Comparar os dois intervalos sem arredondar.
@@ -391,6 +401,8 @@ export function readMidi(bytes: Uint8Array, grid: MidiGrid = 16): MidiPreview {
   const parts: Project["score"]["parts"] = [];
   const instruments: Project["instruments"] = [];
   const changed = new Set<number>();
+  const reviews: PartReview[] = [];
+  const attacks = { source: 0, result: 0 };
   let serial = 0;
   const id = () => "midi-" + ++serial;
   let voiceBars = 0;
@@ -403,43 +415,63 @@ export function readMidi(bytes: Uint8Array, grid: MidiGrid = 16): MidiPreview {
       const channelNotes = adjusted[index]!.filter(n => n.channel === channel);
       const percussion = channel === 10;
       const program = channelNotes[0]!.program;
-      const lines = splitLines(channelNotes);
+      const split = splitAt !== undefined && !percussion &&
+        channelNotes.some(n => n.midi < splitAt) && channelNotes.some(n => n.midi >= splitAt);
+      const upper = splitLines(split ? channelNotes.filter(n => n.midi >= splitAt!) : channelNotes);
+      const lower = split ? splitLines(channelNotes.filter(n => n.midi < splitAt!)) : [];
+      const voices = upper.length + lower.length;
       source.notes += channelNotes.length;
       if (percussion) source.percussion += channelNotes.length;
       if (!percussion) {
-        for (let i = 0; i < lines.length; i++) {
+        for (let i = 0; i < voices; i++) {
           if (melodic === 10) melodic++;
           if (melodic !== channel) warn("A exportação MIDI redistribui os canais melódicos por voz. Os originais constam na prévia.");
           if (melodic > 16) warn("Mais de 15 vozes melódicas. Separe as partes antes de exportar MIDI.");
           melodic++;
         }
       }
-      voiceBars += lines.length * bars.length;
+      voiceBars += voices * bars.length;
       if (voiceBars > 20000) rejectMidi("a conversão ultrapassa 20 mil compassos de voz.", 413);
       const partId = id();
       const instrumentId = id();
-      const measures: Measure[] = bars.map((span, i) => {
-        const m: Measure = { id: id(), meter: span.meter, voices: [] };
-        const duration = span.end - span.start;
-        if (duration < span.meter[0] * units / span.meter[1]) m.pickup = fraction(duration, units);
-        if (i && bars[i - 1]!.bpm !== span.bpm) Object.assign(m, { bpm: span.bpm });
-        if (!i && percussion) m.clef = "percussion";
-        return m;
-      });
-      for (const line of lines) writeVoice(line, bars, measures, program, id, warn);
+      const origins: MidiOrigins = new Map();
+      function staff(lines: GridNote[][], bass = false) {
+        const measures: Measure[] = bars.map((span, i) => {
+          const m: Measure = { id: id(), meter: span.meter, voices: [] };
+          const duration = span.end - span.start;
+          if (duration < span.meter[0] * units / span.meter[1]) m.pickup = fraction(duration, units);
+          if (i && bars[i - 1]!.bpm !== span.bpm) m.bpm = span.bpm;
+          if (!i && percussion) m.clef = "percussion";
+          if (!i && bass) m.clef = "bass";
+          return m;
+        });
+        for (const line of lines) writeVoice(line, bars, measures, program, id, warn, origins);
+        return measures;
+      }
       const suffix = track.channels.length > 1 ? " · canal " + channel : "";
       const name = track.name.slice(0, 200 - suffix.length) + suffix;
-      const profile = { id: instrumentId, name, writtenOffset: 0, program, percussion, sound: "synth" as const };
-      instruments.push(profile);
-      parts.push({ id: partId, instrumentId, measures });
-      track.parts.push({ partId, channel, program });
+      instruments.push({ id: instrumentId, name, writtenOffset: 0, program, percussion, sound: "synth",
+        ...(split ? { grand: true } : {}) });
+      const part = { id: partId, instrumentId, measures: staff(upper),
+        ...(split ? { staves: [{ id: id(), measures: staff(lower, true) }] } : {}) };
+      parts.push(part);
+      track.parts.push({ partId, channel, program, ...(split ? { splitAt: splitAt! } : {}) });
+      const input = notes[index]!.filter(n => n.channel === channel);
+      const review = reviewMidiPart(part, name, percussion, ppq, input, origins,
+        (n, d) => measureNumber(bars, n * units / d));
+      reviews.push(review);
+      attacks.source += review.attacks.source;
+      attacks.result += review.attacks.result;
     }
   }
   if (changed.size) {
     const list = [...changed].sort((a, b) => a - b).slice(0, 24).join(", ");
     warn("Quantização alterou notas. Confira os compassos " + list + (changed.size > 24 ? "…" : "."));
   }
-  warn("A escrita, as vozes e as divisões de mãos são estimativas. Confira a cópia em som real.");
+  warn("A escrita e as vozes são estimativas. Confira a cópia em som real.");
+  if (splitAt !== undefined) warn(parts.some(p => p.staves) ?
+    "Divisão estimada pela altura. Confira em especial os cruzamentos entre as mãos." :
+    "Nenhum canal melódico tem notas dos dois lados do corte. Mantida uma pauta por canal.");
   const score = { id: crypto.randomUUID(), title: tracks[0]!.name, revision: 0, parts };
   const layouts = { view: "concert", bpm: bars[0]!.bpm, breaks: [parts[0]!.measures[0]!.id] };
   const project = parseProject({ score, instruments, layouts });
@@ -449,6 +481,7 @@ export function readMidi(bytes: Uint8Array, grid: MidiGrid = 16): MidiPreview {
   if (result.ties) warn("Notas através de barras foram divididas e ligadas, preservando os ataques.");
   return {
     project, format: "midi", version: format ? "1" : "0", ppq, grid, tracks, alternatives,
-    report: { source, result, losses: [...losses], warnings: [...warnings] },
+    ...(splitAt !== undefined ? { splitAt } : {}),
+    report: { source, result, parts: reviews, attacks, losses: [...losses], warnings: [...warnings] },
   };
 }

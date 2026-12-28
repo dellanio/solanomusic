@@ -6,7 +6,7 @@ import { keyFor } from "../../layout/part";
 import { isSpacer, printedHands } from "../../layout/piano";
 import { displayPitch } from "../../core/pitch";
 import type { Counts } from "../../workers/import/diff";
-import type { Difference, PartReview } from "../../workers/import/xml-review";
+import type { Difference, PartReview } from "../../workers/import/review";
 import type { MidiGrid, MidiPreview } from "../../workers/import/midi";
 import { instrumentFor } from "../music";
 import { Staff } from "../Staff";
