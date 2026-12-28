@@ -101,6 +101,28 @@ def pdf(path: Path, case: dict, view: str, sample: dict) -> int:
         return len(paper)
 
 
+def screen(path: Path, sample: dict) -> None:
+    # Captura independente do SVG. Uma linha da pauta sozinha, uma haste ou
+    # um alvo transparente não devem satisfazer os dois lados da cabeça.
+    bitmap = pymupdf.Pixmap(path.read_bytes())
+    require((bitmap.width, bitmap.height) == (1440, 1080), "captura da tela incompleta")
+    require(len(sample["screen"]["notes"]) == 4, "faltou um ataque na tela")
+    for i, point in enumerate(sample["screen"]["notes"]):
+        x, y, gap = point["px"], point["py"], point["gap"]
+        require(gap > 0 and gap < x < bitmap.width-gap and gap < y < bitmap.height-gap,
+                f"ataque {i+1} fora da captura")
+        for side in (-1, 1):
+            # Omitir a linha que passa pelo centro e a linha imediatamente
+            # acima ou abaixo de uma nota no espaço.
+            dark = sum(
+                max(bitmap.pixel(a, b)[:3]) < 160
+                for a in range(math.floor(x-gap/2), math.ceil(x+gap/2))
+                for b in range(math.floor(y-gap/2), math.ceil(y+gap/2))
+                if abs(a+0.5-x) < 0.44*gap and 0.15*gap < side*(b+0.5-y) < 0.41*gap
+            )
+            require(dark >= 2, f"ataque {i+1} sem tinta na metade {side:+d} da cabeça")
+
+
 def format_values(values: list) -> str:
     return ",".join(map(str, values))
 
@@ -120,7 +142,9 @@ def inspect(case: dict, run: str) -> tuple[list, bool]:
         stored = source
         checks["arquivo"] = True
         require(not source["issues"], ", ".join(source["issues"]))
-        checks["tela"] = len(source["results"]) == 2
+        for view in VIEWS:
+            screen(ROOT / f"{key}-{view}.png", source["results"][view])
+        checks["tela"] = True
     except Exception as exc:
         errors.append(f"edição e tela · {exc}")
     if stored:

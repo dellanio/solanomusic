@@ -108,7 +108,7 @@ function targetStep(anchor:Anchor,offset:number) {
   return 7*(Math.floor(pitch/12)-1)+[0,0,1,1,2,3,3,4,4,5,5,6][pitch%12]!-lines[anchor.clef];
 }
 
-type Point={step:number; x:number; y:number; tab:string|null; inPage:boolean};
+type Point={px:number;py:number;gap:number;step:number; x:number; y:number; tab:string|null; inPage:boolean};
 type Snapshot={instrument:string; staves:number; notes:Point[]};
 type PrintResult=Awaited<ReturnType<typeof window.solanoPrint>>;
 
@@ -133,7 +133,7 @@ async function sample({anchors,frozen}:{anchors:Anchor[];frozen?:Frozen})
       // A distância entre duas linhas é de 10 unidades no SVG sem escala.
       const bottom=bar.y.baseVal.value+50;
       const tab=paper.querySelector('[data-tab-event="'+a.id+'"]')?.textContent ?? null;
-      notes.push({step:(bottom-rect.y.baseVal.value-rect.height.baseVal.value/2)/5,
+      notes.push({px:x,py:y,gap:box.height/2,step:(bottom-rect.y.baseVal.value-rect.height.baseVal.value/2)/5,
         x:(x-page.x)*k,y:(y-page.y)*k,tab,inPage:x>=page.left && x<=page.right && y>=page.top && y<=page.bottom});
     }
     last={instrument:paper.querySelector(".instrument")?.textContent?.trim() ?? "",
@@ -172,7 +172,7 @@ beforeAll(async()=>{
 },60000);
 afterAll(async()=>{ await browser?.close(); });
 
-async function editorProof(project:Project,anchors:Anchor[]) {
+async function editorProof(project:Project,anchors:Anchor[],image:string) {
   const page=await browser.newPage(options);
   page.setDefaultTimeout(8000);
   const errors:string[]=[];
@@ -184,7 +184,9 @@ async function editorProof(project:Project,anchors:Anchor[]) {
     },project);
     await page.goto(editorURL);
     await page.locator('[data-event-id="'+anchors[3]!.id+'"]').first().waitFor({state:"attached"});
+    await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
     const result=await page.evaluate(sample,{anchors});
+    await page.screenshot({path:image,animations:"disabled",scale:"css"});
     expect(errors).toEqual([]);
     return result.svg;
   } finally { await page.close(); }
@@ -211,7 +213,7 @@ test.each(cases)("SM-36 $id · edição, arquivo, tela, prova, PDF e MIDI", asyn
     try {
       expect(Buffer.from(midiBytes(current)).equals(music)).toBe(true);
       const frozen=freezeExport(current,{format:"pdf",partId:project.score.parts[0]!.id});
-      const screen=await editorProof(current,anchors);
+      const screen=await editorProof(current,anchors,output+"-"+view+".png");
       const {svg:paper,pdf}=await press.evaluate(sample,{anchors,frozen});
       if (!pdf || pdf.mime!=="application/pdf" || !pdf.content) throw new Error("A saída não contém um PDF.");
       await writeFile(output+"-"+view+".pdf",Buffer.from(pdf.content,"base64"));
