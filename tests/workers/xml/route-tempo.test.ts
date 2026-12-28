@@ -44,8 +44,13 @@ test("M10 · casas, Segno, D.S. e Coda mantêm a mesma ordem ao circular entre X
   expect(xml).toContain('<ending number="1" type="start"/>');
   expect(xml).toContain('<ending number="1" type="stop"/>');
   expect(xml).toContain('<ending number="2" type="start"/>');
-  expect(xml).toContain("dalsegno=");
-  expect(xml).toContain("tocoda=");
+  const segno = xml.match(/<sound segno="([^"]+)"/)?.[1];
+  const coda = xml.match(/<sound coda="([^"]+)"/)?.[1];
+  expect(segno).toBeTruthy();
+  expect(coda).toBeTruthy();
+  expect(segno).not.toEqual(coda);
+  expect(xml).toContain('dalsegno="' + segno + '"');
+  expect(xml).toContain('tocoda="' + coda + '"');
   const reopened = readXml(writeXml(p, "mxl").bytes);
   expect(expandRoute(reopened.project.score)).toEqual([0, 1, 2, 0, 3, 4, 5, 6, 4, 5, 8]);
 });

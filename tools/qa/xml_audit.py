@@ -179,8 +179,11 @@ def notation(name, doc):
         require(q("//ending/@number") == ["1", "1", "2", "2"], "Casas numeradas")
         require(q("//ending/@type") == ["start", "stop", "start", "discontinue"], "Limites das casas")
         require(q("//repeat/@direction") == ["forward", "backward"], "Barras do ritornelo")
-        require(q("//sound/@segno") == q("//sound/@dalsegno") == ["1"], "D.S. e Segno")
-        require(q("//sound/@tocoda") == q("//sound/@coda") == ["1"], "Salto e Coda")
+        segno = q("//sound/@segno")
+        coda = q("//sound/@coda")
+        require(len(segno) == len(coda) == 1 and segno != coda, "Destinos distintos de Segno e Coda")
+        require(segno == q("//sound/@dalsegno"), "D.S. e Segno")
+        require(coda == q("//sound/@tocoda"), "Salto e Coda")
     if name == "andamento":
         require(q("//metronome/beat-unit/text()") == ["quarter", "half", "half"], "Unidade do metrônomo")
         require(len(q("//metronome/beat-unit-dot")) == 1, "Ponto da semínima inicial")
