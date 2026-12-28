@@ -24,6 +24,7 @@ async function interrupted() {
   const control = {
     hidden: false, reads: 0, writes: 0, upload: new Uint8Array(),
     media: new Uint8Array(original), metadata: null as Metadata | null,
+    alternate: null as Metadata | null, expireAlternate: false,
   };
   const identity = "pessoa@example.test";
   const client = () => new DriveClient("controle", "id-local", identity);
@@ -42,7 +43,8 @@ async function interrupted() {
     if (pathname.endsWith("/generateIds")) return Response.json({ ids: [control.metadata ? "copia-2" : "copia-1"] });
     if (r.method === "POST") {
       pending = await r.json() as Metadata;
-      if (control.metadata?.id === pending.id) return new Response(null, { status: 409 });
+      if (control.metadata?.id === pending.id || control.alternate?.id === pending.id)
+        return new Response(null, { status: 409 });
       return new Response(null, { headers: {
         Location: "https://www.googleapis.com/upload/drive/v3/files?upload_id=local",
       } });
@@ -50,20 +52,23 @@ async function interrupted() {
     if (r.method === "PUT") {
       control.writes++;
       const bytes = new Uint8Array(await r.arrayBuffer());
-      if (control.metadata) return Response.json({
-        ...pending, version: "1", size: String(bytes.length), sha256Checksum: await digest(bytes),
-      });
+      if (control.metadata) {
+        control.alternate = {
+          ...pending, version: "1", size: String(bytes.length), sha256Checksum: await digest(bytes),
+        };
+        return control.expireAlternate ? new Response(null, { status: 401 }) : Response.json(control.alternate);
+      }
       control.upload = bytes;
       control.metadata = { ...pending, version: "1", size: String(control.upload.length) };
       return new Response(null, { status: 401 });
     }
     if (pathname.endsWith("/files"))
-      return Response.json({ files: control.hidden || !control.metadata ? [] : [control.metadata] });
+      return Response.json({ files: control.hidden ? [] : [control.metadata, control.alternate].filter(Boolean) });
     if (searchParams.get("alt") === "media") {
       control.reads++;
       return new Response(control.media);
     }
-    return Response.json(control.metadata);
+    return Response.json(pathname.endsWith("/copia-2") ? control.alternate : control.metadata);
   });
   const drive = client();
   await drive.connect();
@@ -132,6 +137,23 @@ test("SM-33 após alteração externa uma nova cópia da mesma revisão recebe o
   expect(alternate.id).not.toBe(control.metadata!.id);
   expect(alternate.name).not.toBe(control.metadata!.name);
   expect(alternate.name).toMatch(/Edição A.*r4\.solano$/);
+  expect(control.media).toEqual(new Uint8Array(external));
+  expect(control.writes).toBe(2);
+});
+
+test.each([true, false])("I04 a nova cópia perde o recibo e a edição externa permanece, busca oculta %s", async hidden => {
+  const { drive, source, external, control, retry } = await interrupted();
+  const first = await retry();
+  control.media = new Uint8Array(external);
+  control.metadata!.version = "2";
+  await expect(drive.save(source, 4, "pedido", first)).rejects.toBeInstanceOf(DriveChangedError);
+  control.expireAlternate = true;
+  await expect(drive.save(source, 4, "pedido-novo")).rejects.toThrow(/expirou/);
+  await drive.connect();
+  control.hidden = hidden;
+  await expect(drive.save(source, 4, "pedido-novo", first)).resolves.toMatchObject({
+    id: "copia-2", requestId: "pedido-novo", name: control.alternate!.name,
+  });
   expect(control.media).toEqual(new Uint8Array(external));
   expect(control.writes).toBe(2);
 });
