@@ -24,6 +24,9 @@ import {
   VoltaType,
   type RenderContext,
 } from "vexflow/bravura";
+import { transposeChord } from "../core/harmony";
+import { positions } from "../core/instruments/tab";
+import type { Instrument } from "../core/instruments/profile";
 import type { Measure, MusicEvent } from "../core/model";
 import { compare, sum, type Fraction } from "../core/time";
 import { byId } from "./catalog";
@@ -115,6 +118,7 @@ function makeItem(
   stemDirection: number,
   state: Map<string, string>,
   centered: boolean,
+  instrument?: Instrument,
 ): Item {
   const duration = writtenDuration(event.duration, event.tuplet ? 3 : undefined);
   const pitches =
@@ -123,6 +127,14 @@ function makeItem(
           spellPitch(midi + offset, key, i ? undefined : event.accidental),
         )
       : [];
+  if (event.kind === "note" && event.hit && instrument?.kit) {
+    const hit = instrument.kit.find(h=>h.id===event.hit);
+    if (hit) {
+      const line = hit.line-1 + Math.floor((5-(instrument.lines ?? 5))/2);
+      const step = 30+line*2;
+      pitches[0] = { key: "cdefgab"[step%7]!+"/"+Math.floor(step/7), sign:"" };
+    }
+  }
   const head = event.kind === "note" && event.head ? "/" + event.head : "";
   if (event.kind === "note" && event.stem) stemDirection = event.stem === "up" ? 1 : -1;
   const note = new StaveNote({
@@ -147,6 +159,12 @@ function makeItem(
     state.set(position, actual);
   });
   if (!centered) for (let i = 0; i < duration.dots; i++) Dot.buildAndAttach([note], { all: true });
+  if (event.kind === "note" && event.grace?.length) {
+    const graces = event.grace.map(midi => new GraceNote({
+      keys: [spellPitch(midi+offset,key).key], duration: "8", slash:true,
+    }));
+    note.addModifier(new GraceNoteGroup(graces, true), 0);
+  }
   const labels = (event.marks ?? []).filter(
     (id) => id !== "volta1" && id !== "volta2" && !spans.has(id) && !addMark(note, id),
   );
@@ -205,7 +223,7 @@ function shape<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<strin
   return node;
 }
 
-function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area) {
+function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area, offset: number) {
   const { event, labels } = item;
   const { bottom, gap } = area;
   let above = Math.min(bottom - 4 * gap - 15, ...item.note.getYs().map((y) => y - 14));
@@ -239,7 +257,7 @@ function annotate(svg: SVGSVGElement, item: Item, x: number, area: Area) {
     else above -= music ? 24 : 17;
   };
   if (event.kind === "note") {
-    if (event.chord) label(event.chord, false, false, true);
+    if (event.chord) label(transposeChord(event.chord,offset), false, false, true);
     for (const verse of event.lyrics?.length ? event.lyrics : [event.lyric]) {
       if (verse) label(verse, true);
     }
@@ -277,6 +295,7 @@ function drawMeasure(
   active: number,
   offset: number,
   lines: Map<number, Item[]>,
+  instrument?: Instrument,
 ) {
   const { measure, clef, key } = area;
   const occupied = measure.voices.map(
@@ -303,6 +322,7 @@ function drawMeasure(
         multiple ? (index % 2 ? -1 : 1) : 0,
         state,
         centered,
+        instrument,
       );
       items.push(item);
       const line = lines.get(index) ?? [];
@@ -381,14 +401,56 @@ function measurePlan(measures: Measure[]) {
   });
 }
 
+export type RowMetric = {margin:number;weight:number};
+export function rowMetrics(staves: Measure[][]): RowMetric[] {
+  const plans = staves.map(measurePlan);
+  return plans[0]?.map((_,i) => ({
+    margin: Math.max(...plans.map(p=>p[i]!.margin)),
+    weight: Math.max(...plans.map(p=>p[i]!.weight)),
+  })) ?? [];
+}
+
+function tablature(svg: SVGSVGElement, areas: Area[], instrument: Instrument, y: number) {
+  const group = shape("g", {class:"linked-tab","pointer-events":"none"});
+  const strings = instrument.strings!.length;
+  const gap = 13;
+  for (const area of areas) {
+    for (let i=0;i<strings;i++) group.append(shape("line",{
+      x1:area.left, x2:area.right, y1:y+i*gap, y2:y+i*gap, stroke:"#222", "stroke-width":0.8,
+    }));
+    for (const x of [area.left,area.right]) group.append(shape("line",{
+      x1:x,x2:x,y1:y,y2:y+(strings-1)*gap,stroke:"#222",
+    }));
+    for (const head of area.heads) {
+      const e = head.event;
+      if (e.kind !== "note" || head.midi===undefined) continue;
+      const pos = head.midi===e.midi && e.tab ? e.tab : positions(instrument,head.midi)[0];
+      const text = shape("text",{
+        x:head.x,y:y+((pos?.string??1)-1)*gap+4, "text-anchor":"middle",
+        "font-size":12,"font-family":"Inter, sans-serif","font-weight":600,
+        fill:pos?"#121717":"#912019",stroke:"white","stroke-width":3,"paint-order":"stroke",
+        "data-tab-event":e.id,
+      });
+      text.textContent = pos ? String(pos.fret) : "?";
+      group.append(text);
+    }
+  }
+  svg.append(group);
+  return y+(strings-1)*gap+12;
+}
+
 export function drawRow(
   host: HTMLDivElement,
   measures: Measure[],
   voice: number,
   offset: number,
   printing = false,
+  metrics?: RowMetric[],
+  instrument?: Instrument,
+  staffSize = 7,
+  showTab = true,
 ) {
-  const plan = measurePlan(measures);
+  const plan = measurePlan(measures).map((bar,i)=>({...bar,...metrics?.[i]}));
   const totalWeight = plan.reduce((sum, m) => sum + m.weight, 0);
   const margins = plan.reduce((sum, m) => sum + m.margin, 0);
   // Keep the same musical grid at 60–200%. Only the SVG display size should scale.
@@ -397,7 +459,7 @@ export function drawRow(
     : Number(getComputedStyle(host).getPropertyValue("--zoom")) || 1;
   // A área útil de 170 mm em A4 corresponde a 7 mm entre as linhas extremas da pauta.
   const width = Math.max(
-    printing ? Math.round((170 * 40) / 7) : Math.round(host.clientWidth / zoom),
+    printing ? Math.round((170 * 40) / staffSize) : Math.round(host.clientWidth / zoom * 7 / staffSize),
     32 * totalWeight + margins + 6,
     240,
   );
@@ -418,6 +480,10 @@ export function drawRow(
     const { measure, clef, key, prevKey, showClef, showKey, showMeter, margin, weight } = part;
     const w = margin + ((width - margins - 6) * weight) / totalWeight;
     const stave = new Stave(x, 8, w, { clef, leftBar: x === 3 });
+    if (instrument?.percussion && instrument.lines && instrument.lines < 5) {
+      const firstLine = Math.floor((5-instrument.lines)/2);
+      stave.setConfigForLines(Array.from({length:5},(_,i)=>({visible:i>=firstLine && i<firstLine+instrument.lines!})));
+    }
     if (showClef) stave.addClef(clef);
     if (showKey && (key !== "C" || prevKey !== "C")) stave.addKeySignature(key, prevKey);
     if (showMeter) stave.addTimeSignature(measure.meter.join("/"));
@@ -428,6 +494,7 @@ export function drawRow(
     const volta = ["volta1", "volta2"].filter((id) => endings.includes(id)).map((id) => id.slice(-1) + ".");
     if (volta.length) stave.setVoltaType(VoltaType.BEGIN_END, volta.join(", "), 22);
     stave.setContext(context).draw();
+    if (metrics?.length && margin > 0) stave.setNoteStartX(Math.max(stave.getNoteStartX(),x + margin + 7));
     const area = {
       measure,
       clef,
@@ -441,7 +508,7 @@ export function drawRow(
       heads: [],
     };
     areas.push(area);
-    for (const item of drawMeasure(context, stave, area, voice, offset, lines))
+    for (const item of drawMeasure(context, stave, area, voice, offset, lines, instrument))
       annotations.push({ area, item });
     x += w;
   }
@@ -454,10 +521,11 @@ export function drawRow(
   for (const { area, item } of annotations) {
     const head = area.heads.find((h) => h.event === item.event);
     if (!head) continue;
-    const bounds = annotate(svg, item, head.x, area);
+    const bounds = annotate(svg, item, head.x, area, offset);
     top = Math.min(top, bounds.top);
     bottom = Math.max(bottom, bounds.bottom);
   }
+  if (showTab && instrument?.strings?.length) bottom = tablature(svg,areas,instrument,bottom + 6);
   svg.setAttribute("viewBox", `0 ${top} ${width} ${bottom - top}`);
   svg.setAttribute("width", String(width));
   svg.setAttribute("height", String(bottom - top));

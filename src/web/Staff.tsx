@@ -2,11 +2,17 @@ import { useLayoutEffect, useRef, type DragEvent, type KeyboardEvent, type Mouse
 import type { Measure, Voice } from "../core/model";
 import { compare, sum, type Fraction } from "../core/time";
 import { beatAt, pitchAt } from "./engrave";
-import { drawRow, highlight } from "./engraveSvg";
+import type { Instrument } from "../core/instruments/profile";
+import { drawRow, highlight, type RowMetric } from "./engraveSvg";
 
 export type StaffProps = {
   measures: Measure[];
   printing?: boolean;
+  label?: string;
+  metrics?: RowMetric[];
+  instrument?: Instrument;
+  showTab?: boolean;
+  staffSize?: number;
   voice: number;
   selected: string[];
   offset: number;
@@ -79,7 +85,7 @@ export function Staff(props: StaffProps) {
     current.current = props;
   });
   // Selection and playback can change without engraving the same score again.
-  const notation = JSON.stringify([props.measures, props.voice, props.offset, props.printing]);
+  const notation = JSON.stringify([props.measures, props.voice, props.offset, props.printing, props.instrument, props.metrics, props.staffSize, props.showTab]);
   useLayoutEffect(() => {
     const node = host.current!;
     let active = true;
@@ -89,7 +95,8 @@ export function Staff(props: StaffProps) {
       const { measures, voice, offset, selected, cursor } = current.current;
       width = node.clientWidth;
       try {
-        row.current = drawRow(node, measures, voice, offset, current.current.printing);
+        const { printing, metrics, instrument, staffSize, showTab } = current.current;
+        row.current = drawRow(node, measures, voice, offset, printing, metrics, instrument, staffSize, showTab);
         highlight(row.current, selected, cursor);
       } catch (error) {
         row.current = null;
@@ -151,7 +158,7 @@ export function Staff(props: StaffProps) {
       className="staff"
       role="group"
       tabIndex={0}
-      aria-label={`Pauta, voz ${props.voice + 1}`}
+      aria-label={`Pauta, voz ${props.voice + 1}${props.label ? " · " + props.label : ""}`}
       style={{ width: "100%", minWidth: 0, cursor: "crosshair", userSelect: "none" }}
       onClick={(e) => pick(e)}
       onKeyDown={enter}

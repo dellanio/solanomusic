@@ -1,6 +1,6 @@
 import { LibraryView, type LibraryPage, useStatus } from "./cloud/Library";
 import type { Account } from "./cloud/session";
-import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import {
   Cloud,
@@ -42,17 +42,19 @@ import { addPickup, setPickup } from "../core/pickup";
 import { copyRegion } from "../core/region";
 import { categories, commands, byId, type Command } from "./catalog";
 import { Palette } from "./Palette";
-import { Staff, type StaffProps } from "./Staff";
+import type { StaffProps } from "./Staff";
+import { staffs, partFor } from "../core/model";
+import { pagePlan, keyFor } from "../layout/part";
+import { ScoreSheet } from "./ScoreSheet";
+import { instrumentFor, staffOf, appendExercise } from "./music";
 import { initial, library, save, download, prefix } from "./storage";
 import {
   allEvents,
-  blank,
   createScore,
   demo,
   duplicate,
   instruments,
   locate,
-  paginate,
   profile,
   ratio,
   reorder,
@@ -213,23 +215,30 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [page, setPage] = useState(1);
   const clipboard = useRef<{ ids: string[] } | null>(null);
   const mobile = width <= 920;
-  const ms = p.score.parts[0]!.measures;
-  const inst = p.instruments.find((i) => i.id === p.score.parts[0]!.instrumentId)!;
+  const [single, setSingle] = useState(false);
+  const staff = staffOf(p,pos.voiceId);
+  const part = partFor(p.score,staff.id);
+  const ms = staff.measures;
+  const inst = instrumentFor(p,staff.id);
+  const partId = single ? part.id : undefined;
   const offset = p.layouts.view === "written" ? inst.writtenOffset : 0;
   const point = locate(p, pos.voiceId, pos.start);
   const voice = point.m.voices.indexOf(point.v);
-  const printPages = paginate(p, 4);
-  const pages = printing
-    ? printPages
-    : mobile
-      ? paginate(p, width < 540 ? 2 : 3)
-      : second && width < 1130
-        ? paginate(p, 2)
-        : printPages;
-  const attributes = pages
-    .flat()
-    .flatMap((r) => r.measures)
-    .find((m) => m.id === point.m.id)!;
+  const columns = mobile ? width < 540 ? 2 : 3 : second && width < 1130 ? 2 : 4;
+  const printPages = useMemo(()=>pagePlan(p,4,partId),[p,partId]);
+  const pages = useMemo(()=>printing || columns===4 ? printPages : pagePlan(p,columns,partId,true),
+    [p,columns,printing,partId,printPages]);
+  const preceding = ms.slice(0,ms.indexOf(point.m)+1).reverse();
+  const attributes = {
+    key:keyFor(preceding.find(m=>m.key)?.key ?? "C",offset),
+    clef:preceding.find(m=>m.clef)?.clef ?? inst.clef ?? "treble",
+  };
+  function chooseStaff(id: string, at = 0) {
+    const other = staffs(p.score).find(s=>s.id===id);
+    const bar = other?.measures[at];
+    if (!bar) return;
+    select({voiceId:(bar.voices[voice] ?? bar.voices[0]!).id,start:[0,1],ids:[]});
+  }
   const count = ms.indexOf(point.m) + 1;
   const beat = +(1 + ratio(pos.start) * point.m.meter[1]).toFixed(2);
   const active = [
@@ -323,6 +332,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     past.current = [];
     future.current = [];
     clipboard.current = null;
+    setSingle(false);
     setInput(defaults);
     setState({ p: project, pos: cursorAt(project) });
     open(null);
@@ -420,7 +430,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     setSearch((n) => n + 1);
   }
   function move(direction: number) {
-    const events = notesOf(p, voice),
+    const events = notesOf(p, voice, pos.voiceId),
       index = events.findIndex((e) => e.id === point.e.id);
     const next = events[index + direction];
     if (next) select(selectedPosition(p, next.id));
@@ -554,8 +564,6 @@ export function App({ account, interrupted }: { account: Account | null; interru
       if (file.size > 8 * 1024 * 1024) throw new Error("Limite de 8 MiB por projeto.");
       const result = await readProject(new Uint8Array(await file.arrayBuffer()));
       if (result.status === "unsupported") throw new Error(result.message);
-      if (result.project.score.parts.length !== 1)
-        throw new Error("A edição de conjuntos ainda não está disponível. O original foi preservado.");
       result.project.score.id = uid();
       load(result.project);
     } catch (error) {
@@ -581,7 +589,11 @@ export function App({ account, interrupted }: { account: Account | null; interru
     const value = get("value");
     try {
       if (panel === "create") {
-        load(createScore(get("title") || "Sem título", get("instrument"), Number(get("bars"))));
+        const value = get("instrument");
+        const preset = value === "duet" ? ["flute","clarinet"] :
+          value === "ensemble" ? ["clarinet","alto","flute","piano","voice","kit"] :
+          value === "choir" ? ["soprano","contralto","vocal-tenor","vocal-bass"] : value;
+        load(createScore(get("title") || "Sem título", preset, Number(get("bars"))));
         showPalette(true);
         setSearch(0);
         requestTab((prev) => ({ tab: "Notas", seq: prev.seq + 1 }));
@@ -663,8 +675,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
                     writtenOffset: Number(get("offset")),
                   }
                 : profile(get("instrument"));
-            d.instruments = [next];
-            d.score.parts[0]!.instrumentId = next.id;
+            if (next.id !== inst.id) {
+              if (!d.instruments.some(i=>i.id===next.id)) d.instruments.push(next);
+              partFor(d.score,staff.id).instrumentId = next.id;
+            }
             d.layouts.view = get("view") === "concert" ? "concert" : "written";
             break;
           }
@@ -787,40 +801,29 @@ export function App({ account, interrupted }: { account: Account | null; interru
       </header>
       <main className="workspace" ref={workspace} onScroll={onScroll} aria-label="Partitura">
         <div className="paper-area">
-          {pages.map((rows, index) => (
-            <article className="paper" key={index} aria-label={"Página " + (index + 1)}>
-              {index === 0 ? (
-                <div className="score-title">
-                  <button className="piece" onClick={() => open("rename")}>
-                    {p.score.title}
-                  </button>
-                  <button className="instrument" onClick={() => open("instruments")}>
-                    {inst.name}
-                    {p.layouts.view === "concert" ? " · som real" : ""}
-                  </button>
-                </div>
-              ) : (
-                <h2 className="later-title">{p.score.title}</h2>
-              )}
-              <div className="systems">
-                {rows.map((row) => (
-                  <section key={row.measures[0]!.id} className="system">
-                    {row.first && <span className="exercise-number">{row.group + 1}.</span>}
-                    <Staff
-                      measures={row.measures}
-                      printing={printing}
-                      selected={printing ? [] : sounding ? [sounding] : pos.ids}
-                      cursor={sounding || printing ? null : pos}
-                      voice={voice}
-                      offset={offset}
-                      onPick={pick}
-                    />
-                  </section>
-                ))}
-              </div>
-              <span className="folio">{index + 1}</span>
-            </article>
-          ))}
+          {p.score.parts.length>1 && !printing && <div className="score-strip" role="group" aria-label="Grade e partes">
+            <select aria-label="Vista da partitura" value={partId ?? ""} onChange={e=>{
+              const id = e.target.value;
+              setSingle(Boolean(id));
+              if (id) chooseStaff(id,count-1);
+              workspace.current?.scrollTo(0,0);
+            }}>
+              <option value="">Grade geral</option>
+              {p.score.parts.map((item,i)=><option key={item.id} value={item.id}>
+                {i+1}. {instrumentFor(p,item.id).name}
+              </option>)}
+            </select>
+            <button type="button" aria-pressed={p.layouts.view==="concert"}
+              onClick={()=>setState({p:{...p,layouts:{...p.layouts,view:p.layouts.view==="concert"?"written":"concert"}},pos})}>
+              {p.layouts.view==="concert" ? "Som real" : "Escrita"}
+            </button>
+            <button type="button" aria-label="Editar formação" onClick={()=>open("instruments")}><Plus size={16}/><span className="mode-text">Instrumento</span></button>
+          </div>}
+          <ScoreSheet project={p} pages={pages} partId={partId} active={staff}
+            printing={printing} voice={voice} onPick={pick} onStaff={chooseStaff}
+            selected={printing ? [] : sounding ? [sounding] : pos.ids}
+            cursor={sounding || printing ? null : pos}
+            onTitle={()=>open("rename")} onInstrument={()=>open("instruments")}/>
         </div>
       </main>
       <nav className="rail" aria-label="Ferramentas do projeto">
@@ -965,7 +968,12 @@ export function App({ account, interrupted }: { account: Account | null; interru
               <label>
                 Instrumento
                 <select name="instrument" defaultValue="flute">
-                  {instrumentOptions}
+                  <optgroup label="Formações">
+                    <option value="duet">Dueto · flauta e clarinete em Si♭</option>
+                    <option value="ensemble">Conjunto · seis instrumentos</option>
+                    <option value="choir">Coro · quatro vozes</option>
+                  </optgroup>
+                  <optgroup label="Instrumentos e vozes">{instrumentOptions}</optgroup>
                 </select>
               </label>
               <label>
@@ -1056,10 +1064,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
                 cls="outline"
                 click={() =>
                   change((d) => {
-                    const group = [blank(), blank()];
-                    d.score.parts[0]!.measures.push(...group);
-                    d.layouts.breaks.push(group[0]!.id);
-                    return { voiceId: group[0]!.voices[0]!.id, start: [0, 1], ids: [] };
+                    return { voiceId: appendExercise(d,staff.id), start: [0,1], ids: [] };
                   })
                 }
               >

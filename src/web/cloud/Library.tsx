@@ -659,8 +659,6 @@ export function LibraryView({
                             void work(async () => {
                               account!.sync.assertSwitchable();
                               const copy = copyOf(await drive.open(file.id));
-                              if (copy.score.parts.length !== 1)
-                                throw new Error("A edição de conjuntos ainda não está disponível.");
                               load(copy);
                             })
                           }
