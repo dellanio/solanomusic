@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import { type Project, writeProject } from "../../core/archive";
 import { download, library, loadScore } from "../storage";
-import { demo, uid } from "../music";
+import { createScore, demo, uid } from "../music";
+import { MoveToTrash, PrivacyPanel, TrashPanel } from "./Trash";
 import type { Draft } from "../drafts";
 import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
@@ -339,12 +340,20 @@ export function LibraryView({
                 </div>
                 {account
                   ? scores.map((it) => (
-                      <Item
-                        key={it.id}
-                        text={it.title}
-                        label={"Revisão " + it.revision + " · " + date(it.updated)}
-                        run={() => void work(() => openRemote(it.id))}
-                      />
+                      <div className="library-row" key={it.id + ":" + it.revision}>
+                        <Item
+                          text={it.title}
+                          label={"Revisão " + it.revision + " · " + date(it.updated)}
+                          run={() => void work(() => openRemote(it.id))}
+                        />
+                        <MoveToTrash account={account} work={work} notify={setNote} refresh={again} item={it}
+                          detach={moved => {
+                            if (id === moved) {
+                              account.sync.detach(moved);
+                              load(createScore("Sem título", "piano", 8), true);
+                            }
+                          }} />
+                      </div>
                     ))
                   : guestItems.map((it) => (
                       <Item
@@ -369,6 +378,9 @@ export function LibraryView({
                   Abrir exemplo de ritmo
                 </button>
               </section>
+              {account && (
+                <TrashPanel key={reload} account={account} work={work} notify={setNote} refresh={again} />
+              )}
               <button type="button" className="help-link" onClick={help}>
                 Atalhos e ajuda
               </button>
@@ -537,6 +549,9 @@ export function LibraryView({
                     </p>
                   )}
                 </section>
+              )}
+              {account && (
+                <PrivacyPanel account={account} work={work} notify={setNote} refresh={again} />
               )}
               <section className="lib-section status-list">
                 <h3>Salvamento</h3>

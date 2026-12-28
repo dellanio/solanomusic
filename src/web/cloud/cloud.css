@@ -221,3 +221,47 @@ dialog:has(.library-panel) form {
     display: none;
   }
 }
+
+.library-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 7px;
+}
+.library-row .score-link span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.library-row .score-link svg {
+  flex: none;
+}
+.lib-body .trash-trigger,
+.lib-body button.danger {
+  min-height: 44px;
+  color: #912d1d;
+  background: #fff0ed;
+  border-radius: 10px;
+}
+.lib-body .trash-trigger {
+  padding: 0;
+}
+.privacy-box {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  border: 1px solid #dce7e5;
+  border-radius: 10px;
+  padding: 12px;
+}
+.privacy-box input {
+  margin-top: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.lib-body .privacy-box button {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  padding-block: 8px;
+}
