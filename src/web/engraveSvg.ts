@@ -656,16 +656,34 @@ export function drawRow(
   return { svg, areas };
 }
 
+// Cada desenho ganha um SVG próprio. A chave fraca permite descartá-lo
+// ao trocar de página, tamanho ou revisão, mesmo durante o ensaio.
+const painted = new WeakMap<SVGSVGElement,{key:string;layer:Element}>();
+
 export function highlight(
   row: ReturnType<typeof drawRow>,
   selected: string[],
   cursor: { voiceId: string; start: Fraction } | null,
 ) {
   const { svg, areas } = row;
-  svg.querySelectorAll(".staff-selection").forEach((el) => el.remove());
   const active = new Set(selected);
+  const local:string[]=[];
+  let voiceHere=false;
+  for(const area of areas) {
+    if(cursor && area.measure.voices.some(voice=>voice.id===cursor.voiceId)) voiceHere=true;
+    if(active.size) for(const head of area.heads) {
+      if(active.has(head.event.id)) local.push(head.event.id);
+    }
+  }
+  // Ao atravessar uma pauta sem seleção, apague a marca anterior uma vez.
+  // A posição em outra pauta e a seleção de outras notas não afetam este SVG.
+  const key=JSON.stringify([voiceHere ? [cursor!.voiceId,cursor!.start] : null,local]);
+  const old=painted.get(svg);
+  if(old?.key===key && old.layer.parentNode===svg) return;
+  old?.layer.remove();
   const layer = shape("g", { class: "staff-selection", "pointer-events": "none" });
   svg.prepend(layer);
+  painted.set(svg,{key,layer});
   for (const area of areas) {
     for (const head of area.heads) {
       const marked = active.has(head.event.id);
