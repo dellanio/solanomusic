@@ -1,0 +1,66 @@
+[
+  {
+    "name": "clarinete.pdf",
+    "pages": 2,
+    "sizes": [
+      {
+        "w": 792,
+        "h": 612,
+        "vectors": 46,
+        "fonts": 3,
+        "fontReferences": 5,
+        "readerDelta": 1.314
+      },
+      {
+        "w": 792,
+        "h": 612,
+        "vectors": 46,
+        "fonts": 2,
+        "fontReferences": 2,
+        "readerDelta": 0.6634
+      }
+    ]
+  },
+  {
+    "name": "flauta.pdf",
+    "pages": 1,
+    "sizes": [
+      {
+        "w": 595.276,
+        "h": 841.89,
+        "vectors": 96,
+        "fonts": 3,
+        "fontReferences": 5,
+        "readerDelta": 1.9105
+      }
+    ]
+  },
+  {
+    "name": "folha.pdf",
+    "pages": 1,
+    "sizes": [
+      {
+        "w": 595.276,
+        "h": 841.89,
+        "vectors": 219,
+        "fonts": 2,
+        "fontReferences": 4,
+        "readerDelta": 2.2218
+      }
+    ]
+  },
+  {
+    "name": "grade.pdf",
+    "pages": 1,
+    "sizes": [
+      {
+        "w": 595.276,
+        "h": 841.89,
+        "vectors": 190,
+        "fonts": 3,
+        "fontReferences": 6,
+        "readerDelta": 2.8547
+      }
+    ]
+  }
+]
