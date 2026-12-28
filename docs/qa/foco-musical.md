@@ -1,6 +1,6 @@
 # SM-57 · Leitura por teclado e foco na pauta
 
-A rodada local de 28 de dezembro de 2026 complementa o [roteiro de acessibilidade](acessibilidade.md). Os caminhos da página 22 e os comandos da página 30 da [especificação](../solanomusic-especificacao.pdf#page=30) orientam o teste. A base foi `6218692` e a versão conferida foi `af8cdd564d`. As obras são sintéticas e os testes locais dispensam credenciais e rede após abrir o editor. O cenário de reabertura serve a página compilada diretamente no teste.
+A rodada local de 28 de dezembro de 2026 complementa o [roteiro de acessibilidade](acessibilidade.md). Os caminhos da página 22 e os comandos da página 30 da [especificação](../solanomusic-especificacao.pdf#page=30) orientam o teste. A primeira rodada conferiu a versão `af8cdd564d` sobre a base `6218692`. As obras são sintéticas e os testes locais dispensam credenciais e rede após abrir o editor. O cenário de reabertura serve a página compilada diretamente no teste.
 
 ## O que foi reproduzido
 
@@ -22,10 +22,27 @@ Na amostra de clarinete, o navegador expunha caracteres de uso privado da fonte 
 
 Em uma inspeção complementar de piano, flauta, bateria e violão, a árvore do Chromium também ficou livre desses códigos. Nas pautas com altura definida, a mudança de Dó maior para Lá menor aparece na descrição do segundo compasso da linha. Na bateria, a descrição da clave de percussão e da fórmula dispensa o nome de uma tonalidade.
 
-O inspetor identifica instrumento e mão, altura escrita e real, figura, sinais, estrofes, cifra e texto. No piano, o nome da pauta descreve onde a nota aparece. O inspetor identifica a mão que a executa. Há duas diferenças importantes entre posição de edição e posição de leitura.
+O inspetor identifica instrumento e mão, altura escrita e real, figura, sinais, estrofes, cifra e texto. No piano, o nome da pauta descreve onde a nota aparece. O inspetor identifica a mão que a executa.
 
-- Em uma conferência adicional, Ctrl+G levou ao compasso 3, tempo 2 mais 1/3. O rodapé mostrou 2,33, o inspetor informou o início do evento no tempo 2 e o campo de posição conservou 1/3 ao reabrir. Confirmar com músicos se a distinção está clara em subdivisões e pausas longas.
-- Com a reprodução pausada, **Avançar evento** mudou a marca na pauta. A região de estado manteve a posição do editor. Verificar se quem acompanha o ensaio por voz precisa ouvir também o ponto de reprodução após o avanço manual.
+## Tempo de edição e evento ouvido
+
+A [prova de leitura e pausa](../../tests/web/pulso-leitura.browser.test.ts) usa obras de três compassos, numerados de 40 a 42. Em 360 × 800 px, os controles de reprodução são acionados por toque simulado. O roteiro em 1440 × 960 px usa o teclado. A prova de nome longo redimensiona também a janela com toque simulado. Ctrl+G leva à segunda posição da obra, impressa como 41, na voz 1 da flauta.
+
+| Ação | Observação antes da correção | Resultado verificado |
+|---|---|---|
+| Ir ao tempo 2 mais 1/3 durante uma semibreve e pressionar Enter | O rodapé arredondava para 2,33. A leitura indicava apenas o tempo 1. | O rodapé conserva 2 + 1/3. O leitor informa o tempo 1 como início da nota e 2 + 1/3 como posição do cursor. O tempo 2 mais 1/2 continua a aparecer como 2,5. |
+| Pausar e avançar duas vezes | O marcador seguia o ensaio, mas a leitura continuava no ponto de edição. No terceiro compasso a seleção destacava uma pausa da flauta. | O leitor informa Dó4 na voz 1 e depois Mi4 no tempo 3 da voz 2, Eco. O ataque seguinte está na voz 2 do clarinete, Resposta, compasso 42, tempo 1. O teste localiza o identificador da nota na pauta do cursor e confere Ré4 escrito e Dó4 real. |
+| Abrir **Eventos e propriedades** durante a pausa, sair com Esc e parar | O leitor abria na flauta, embora o ataque fosse do clarinete. | A região **Evento em foco** informa o clarinete e separa a edição mantida na flauta. Após parar, Ctrl+G conserva compasso 2, tempo 2, fração 1/3 e voz 1. A obra inteira mantém a revisão e o conteúdo originais. |
+| Mostrar só a flauta, avançar até um golpe de outra parte e pressionar Enter na pauta | Enter lia uma pausa da flauta na voz 1 e deslocava a edição para o compasso 42. | O leitor identifica o chimbal aberto pelo nome do mapa e informa o compasso 42 e a voz 2. Ao sair e parar, a vista continua na flauta e a edição volta a ser anunciada no mesmo ponto. |
+| Escolher a breve e alternar a pausa com R | A indicação do modo de edição exibia 1/0.5, inclusive na pausa. | A indicação usa os nomes **Breve** e **Pausa · Breve**. Na tela estreita, o texto do modo fica disponível ao leitor de tela e a paleta identifica a figura. |
+| Abrir **Entrada MIDI** com a breve escolhida | A descrição do teclado virtual também exibia 1/0.5. | A duração aparece como **Breve (2/1)**. A posição usa o compasso impresso 41, tempo 2 + 1/3 e voz 1. A prova não solicita acesso a um dispositivo MIDI. |
+| Usar uma voz com o nome “Resposta ao chamado do instrumento de sopro” | Em 360 px a paleta cobria o número do compasso. Em 512 × 384 px o texto excedia a altura disponível. | A faixa mantém o compasso, o tempo e o número da voz visíveis. Somente o nome pode receber reticências. A descrição acessível do botão, sua dica e o evento em foco mantêm o nome completo. |
+
+A unidade do tempo segue o denominador da fórmula de compasso. O rodapé conserva o valor exato com vírgula quando bastam até duas casas e usa uma fração reduzida nas demais subdivisões. Durante a reprodução contínua, a região de estado mantém a posição de edição para evitar uma sequência de anúncios a cada ataque. Ao pausar, a posição anunciada é a do último marcador musical recebido, que pode preceder o instante exato da pausa no relógio de áudio. **Avançar evento** segue os ataques previstos pela prévia.
+
+As capturas do artefato `solanomusic-provas` usam os nomes `tempo-fracao`, `ensaio-pausado`, `leitura-pausada`, `figura-breve` e `midi-breve`, cada qual com os sufixos `-360.png` e `-1440.png`. A prova de nome longo acrescenta `voz-pausada-360.png`, `voz-pausada-512.png` e `voz-pausada-1440.png`. O teste também verifica o idioma, executa a auditoria automatizada do diálogo durante a pausa e compara a obra salva após a leitura.
+
+Em uma conferência local separada da suíte, o Chromium também abriu uma obra com o compasso 41 em 6/8. Nas larguras de 360, 512 e 1440 px, a leitura manteve o tempo 2 + 1/3 da edição enquanto o ensaio avançava ao compasso seguinte. Depois de visitar a pausa seguinte e voltar, **Ir para este evento** encerrou a prévia e levou a edição ao clarinete. A revisão continuou em zero.
 
 ## Alcance e pendências
 
@@ -43,9 +60,12 @@ Executar `npm run build` e, se necessário, definir `CHROME_PATH` para o execut�
 npx --no-install vitest run --maxWorkers=2 --hookTimeout=35000 \
   tests/web/foco-musical.browser.test.ts \
   tests/web/foco-piano.browser.test.ts \
+  tests/web/pulso-leitura.browser.test.ts \
   tests/web/writing-keys.browser.test.ts \
   tests/web/reading.browser.test.ts \
   tests/web/cross-staff.browser.test.ts
 ```
 
-`npm run build` e a conferência de tipos passaram. Em `npm run check`, 665 testes passaram e três que dependem dos emuladores ficaram fora da rodada. `npm run test:web` aprovou 118 testes em 43 arquivos. Desse total, 12 cobrem foco e leitura no arquivo `foco-musical.browser.test.ts` e dois cobrem as mãos do piano em `foco-piano.browser.test.ts`.
+Na primeira rodada, `npm run build` e a conferência de tipos passaram. Em `npm run check`, 665 testes passaram e três que dependem dos emuladores ficaram fora da rodada. `npm run test:web` aprovou 118 testes em 43 arquivos. Desse total, 12 cobrem foco e leitura no arquivo `foco-musical.browser.test.ts` e dois cobrem as mãos do piano em `foco-piano.browser.test.ts`.
+
+A rodada complementar conferiu a revisão `8222037811` sobre `e78b5e9`. A compilação local passou, assim como os 665 testes isolados e 126 testes de navegador em 44 arquivos. As três provas de emuladores ficaram fora do comando local. Oito dos 126 casos pertencem a `pulso-leitura.browser.test.ts`. A [execução no Actions](https://github.com/dellanio/solanomusic/actions/runs/52310974946/job/161781218251) contém a conferência de navegador e as capturas da revisão.
