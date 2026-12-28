@@ -212,3 +212,78 @@ test("uma cifra só recebe a tríade guia se o músico ativar a opção", () => 
   guided.handle();
   expect(audioPlan(p).notes).toHaveLength(1);
 });
+
+test("buscar o oitavo compasso em 3/4 a 100 bpm não perde o ataque por arredondamento", () => {
+  const p = score(9);
+  p.layouts.bpm = 100;
+  for (const m of p.score.parts[0]!.measures) {
+    m.meter = [3,4];
+    m.voices[0]!.events[0]!.duration = [3,4];
+  }
+  const { handle, device, advance, cursors } = prepare(p);
+  handle.seek?.(7);
+  advance(0.2);
+  expect(cursors).toEqual(["n0-7"]);
+  expect(device().sources).toHaveLength(1);
+  handle();
+});
+
+test("7/8 com 2+2+3 e 3+2+2 separa a contagem, os acentos e as mudanças de andamento", () => {
+  const p = score(2);
+  const bars = p.score.parts[0]!.measures;
+  for (const [i, m] of bars.entries()) {
+    m.meter = [7,8];
+    m.voices[0]!.events[0]!.duration = [7,8];
+    Object.assign(m, { groups: i ? [3,2,2] : [2,2,3] });
+  }
+  bars[1]!.bpm = 60;
+  const { device, advance } = prepare(p, { countIn: true, metronome: true });
+  advance(7.2);
+  const beats = device().sources.filter(s => s.end - s.at < 0.1);
+  expect(beats.map(b => Math.round(1000 * (b.at - beats[0]!.at)))).toEqual([
+    0,500,1000,1750,2250,2750,3500,5000,6000,
+  ]);
+  expect(beats.map(b => b.hz === beats[0]!.hz)).toEqual([
+    true,false,false,true,false,false,true,false,false,
+  ]);
+  expect(audioPlan(p).seconds).toBe(5.25);
+});
+
+test("anacruse de 3 colcheias termina nos últimos grupos de 7/8 sem inventar tempo forte", () => {
+  const p = score(2);
+  const bars = p.score.parts[0]!.measures;
+  for (const m of bars) {
+    m.meter = [7,8];
+    Object.assign(m, { groups: [3,2,2] });
+    m.voices[0]!.events[0]!.duration = [7,8];
+  }
+  bars[0]!.pickup = [3,8];
+  bars[0]!.voices[0]!.events[0]!.duration = [3,8];
+  const { device, advance } = prepare(p, { metronome: true });
+  advance(3);
+  const beats = device().sources.filter(s => s.end - s.at < 0.1);
+  const origin = device().sources.find(s => s.end - s.at > 0.1)!.at;
+  expect(beats.map(b => Math.round(1000 * (b.at - origin)))).toEqual([250,750,1500,2000]);
+  expect(beats[1]!.hz).toBeGreaterThan(beats[0]!.hz);
+});
+
+test("o conjunto lê os grupos da pauta silenciada e rejeita agrupamentos incompatíveis", () => {
+  const p = reference(1);
+  p.score.parts.length = 2;
+  p.layouts.bpm = 120;
+  const [a,b] = p.score.parts.map(part => part.measures[0]!);
+  for (const m of [a!, b!]) {
+    m.meter = [7,8];
+    m.voices[0]!.events[0]!.duration = [7,8];
+  }
+  Object.assign(b!, { groups: [2,3,2] });
+  const { device, advance } = prepare(p, { metronome: true, mix: { p1: { mute: true } } });
+  advance(2);
+  const beats = device().sources.filter(s => s.end - s.at < 0.1);
+  expect(beats.map(b => Math.round(1000 * (b.at - beats[0]!.at)))).toEqual([0,500,1250]);
+  for (const groups of [[2,2,3], [2,2], [1.5,2.5,3], [0,7], []]) {
+    const attempt = structuredClone(p);
+    Object.assign(attempt.score.parts[0]!.measures[0]!, { groups });
+    expect(() => audioPlan(attempt)).toThrow(/compasso 1.*agrupamento/i);
+  }
+});
