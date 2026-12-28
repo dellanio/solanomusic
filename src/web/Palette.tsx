@@ -609,13 +609,18 @@ export function Palette({
       </div>
       {positionMenu && (
         <div className="pa-position" role="group" aria-label="Posição">
-          {desk.mobile ? (
+          {desk.mobile ? (<>
             <button type="button" onClick={()=>{
               desk.toggleTray();
               setPositionMenu(false);
               pinButton.current?.focus();
             }}>{desk.shortTray?"Mais espaço para os símbolos":"Mais espaço para a pauta"}</button>
-          ) : (["left", "right", "free", "reset"] as const).map((side) => (
+            <button type="button" onClick={()=>{
+              desk.flipTray();
+              setPositionMenu(false);
+              pinButton.current?.focus();
+            }}>{desk.above?"Abaixo da pauta":"Acima da pauta"}</button>
+          </>) : (["left", "right", "free", "reset"] as const).map((side) => (
             <button
               key={side}
               type="button"

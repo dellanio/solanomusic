@@ -3,7 +3,7 @@ import { useState } from "react";
 export type Point = { x:number; y:number };
 export type Placement = Point | "left" | "right";
 type Sides = { primary: Placement; secondary: Placement };
-type Desk = { wide:Sides; compact:Sides; shortTray:boolean };
+type Desk = { wide:Sides; compact:Sides; shortTray:boolean; above:boolean };
 type Owner = { id:string; trusted:boolean } | null;
 const initial = ():Sides => ({primary:"left",secondary:"right"});
 
@@ -23,7 +23,7 @@ export function placeAt(sides:Sides, other:boolean, position:Placement):Sides {
 }
 
 function read(key:string | undefined, guest:boolean):Desk {
-  const fresh = {wide:initial(),compact:initial(),shortTray:false};
+  const fresh = {wide:initial(),compact:initial(),shortTray:false,above:false};
   if(!key) return fresh;
   try {
     const raw=localStorage.getItem(key);
@@ -43,6 +43,7 @@ function read(key:string | undefined, guest:boolean):Desk {
         fresh[name]=placeAt({primary:item.primary,secondary:item.secondary},false,item.primary);
     }
     fresh.shortTray=data?.shortTray===true;
+    fresh.above=data?.above===true;
     return fresh;
   } catch { return fresh; }
 }
@@ -61,8 +62,10 @@ export function useWorkspace(width:number, owner:Owner) {
   }
   return {
     ...desk[name], shortTray:desk.shortTray, mobile:width<=920,
+    above:desk.above,
+    flipTray:()=>save({...desk,above:!desk.above}),
     toggleTray:()=>save({...desk,shortTray:!desk.shortTray}),
-    reset:()=>save({wide:initial(),compact:initial(),shortTray:false}),
+    reset:()=>save({wide:initial(),compact:initial(),shortTray:false,above:false}),
     position:(other:boolean,next:Placement)=>save({...desk,[name]:placeAt(desk[name],other,next)}),
   };
 }

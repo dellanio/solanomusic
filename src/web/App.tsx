@@ -649,7 +649,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         selected.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
     });
     return ()=>cancelAnimationFrame(id);
-  },[mobile,desk.shortTray,printing,width]);
+  },[mobile,desk.shortTray,desk.above,palette,printing,width]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -958,7 +958,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   };
   return (
     <div
-      className={"editor" + (palette ? " tray-open" : "") + (desk.shortTray ? " short-tray" : "")}
+      className={"editor" + (palette ? " tray-open" : "") + (desk.shortTray ? " short-tray" : "") + (desk.above ? " top-tray" : "")}
       style={{ "--zoom": zoom / 100 } as CSSProperties}
     >
       <header className="topbar">
