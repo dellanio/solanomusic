@@ -88,6 +88,11 @@ test("SM-18 colagem, sobras e duas estrofes persistem na voz de origem a 360 pix
     const after=measures.flatMap(m=>m.voices[0]!.events).filter(e=>e.kind==="note");
     expect(after.map(n=>n.id)).toEqual(notes.map(n=>n.id));
     expect(after.map(n=>n.lyrics)).toEqual([["Vai‿o","Tut-"],["lu-","to"],["ar","qui"],["_","_"]]);
+    const svg=page.locator(".staff svg");
+    expect(await svg.locator("[data-verse-number]").allTextContents()).toEqual(expect.arrayContaining(["1.","2."]));
+    expect(await svg.locator("[data-melisma]").count()).toBeGreaterThanOrEqual(2);
+    expect(await svg.locator("text").allTextContents()).not.toContain("_");
+    await page.screenshot({path:"build/qa/estrofes-360.png",animations:"disabled"});
     expect(errors).toEqual([]);
   } finally { await browser.close(); }
 },45000);
@@ -120,6 +125,11 @@ test("SM-19 a caixa avisa sobre texto livre e conserva a pestana depois de trans
     await box.getByRole("img",{name:/pestana/i}).waitFor();
     await screen(page,"cifra-1440");
     await confirm(page);
+    const diagram=page.locator(".staff svg [data-chord-diagram]");
+    expect(await diagram.count()).toBe(1);
+    expect(await diagram.getAttribute("aria-label")).toMatch(/pestana/i);
+    expect(await diagram.locator("circle").count()).toBeGreaterThanOrEqual(6);
+    await page.screenshot({path:"build/qa/diagrama-1440.png",animations:"disabled"});
     await open(page,"Transpor");
     await field("value").fill("2");
     await confirm(page);
