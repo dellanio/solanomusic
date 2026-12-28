@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { expect, test } from "vitest";
 
@@ -41,6 +41,21 @@ test("SM-35 · interrompe a transferência do editor, recusa sessão injetada e 
       return route.fulfill({ body, contentType: "text/html" });
     });
     const button = (name: string) => page.getByRole("button", { name, exact: true });
+    async function capture(state: "preparo" | "pronta") {
+      await mkdir("build/qa", { recursive: true });
+      const anchor = state === "preparo" ? button("Cancelar preparo") : page.locator(".lib-body .success-message");
+      await anchor.waitFor();
+      for (const [width, height] of [[360, 800], [1440, 900]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await anchor.scrollIntoViewIfNeeded();
+        const dimensions = await page.locator("dialog, .library-panel, .lib-body")
+          .evaluateAll(elements => elements.map(el => el.scrollWidth <= el.clientWidth + 1));
+        expect(dimensions, "Largura de " + width + " px").toEqual([true, true, true]);
+        await page.screenshot({ path: "build/qa/aula-" + state + "-" + width + ".png", animations: "disabled" });
+      }
+      await page.setViewportSize({ width: 390, height: 850 });
+    }
     await page.goto(url + "?via=controle-ficticio");
     await button("Minhas partituras").click();
     const prepare = button("Preparar aula offline");
@@ -49,6 +64,7 @@ test("SM-35 · interrompe a transferência do editor, recusa sessão injetada e 
     await start;
     expect(downloads).toEqual([]);
     expect(await page.locator(".lib-body .success-message").count()).toBe(0);
+    await capture("preparo");
     await button("Cancelar preparo").click();
     release();
     await page.getByText(/preparo cancelado/i).waitFor();
@@ -67,6 +83,7 @@ test("SM-35 · interrompe a transferência do editor, recusa sessão injetada e 
     const file = await result;
     expect(await file.failure()).toBeNull();
     await page.locator(".lib-body .success-message").filter({ hasText: /Partitura\.pdf/i }).waitFor();
+    await capture("pronta");
     expect(downloads).toHaveLength(1);
     expect(privateHeaders).toEqual([]);
     expect(errors).toEqual([]);
