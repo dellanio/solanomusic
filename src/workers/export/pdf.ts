@@ -8,7 +8,7 @@ import { musicSymbols as special } from "../../layout/glyphs";
 
 export type Typeface = "body" | "title" | "subtitle" | "music";
 export type Printable = {
-  type:"text"; x:number; y:number; font:Typeface; size:number; value:string; knockout?:boolean; white?:boolean;
+  type:"text"; x:number; y:number; font:Typeface; size:number; value:string; stretch?:number; knockout?:boolean; white?:boolean;
 } | {
   type:"path"; d:string; matrix:readonly [number,number,number,number,number,number];
   fill:boolean; stroke:number; white?:boolean;
@@ -59,6 +59,11 @@ export async function writePdf(title:string, pages:PageProof[], resources:Resour
         page.pushOperators(popGraphicsState());
         continue;
       }
+      // O navegador já entregou a posição de cada letra com textLength
+      // aplicado. Ajuste somente o contorno horizontal em torno dessa origem.
+      const condensed=item.stretch!==undefined && item.stretch>0 && item.stretch<1;
+      if(condensed) page.pushOperators(pushGraphicsState(),
+        concatTransformationMatrix(item.stretch!,0,0,1,item.x*(1-item.stretch!),0));
       let x=item.x;
       for (const ch of item.value.normalize("NFC")) {
         const cp=ch.codePointAt(0)!;
@@ -102,6 +107,7 @@ export async function writePdf(title:string, pages:PageProof[], resources:Resour
         page.drawText(ch,{x,y:item.y,size:item.size,color:item.white?white:ink});
         x+=width;
       }
+      if(condensed) page.pushOperators(popGraphicsState());
     }
   }
   return doc.save({addDefaultPage:false});

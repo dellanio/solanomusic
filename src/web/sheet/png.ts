@@ -31,6 +31,8 @@ function paint({width,height,items}:PageProof) {
           box.actualBoundingBoxAscent+box.actualBoundingBoxDescent+1.2);
         ctx.restore();
       }
+      const stretch=item.stretch??1;
+      if(stretch>0 && stretch<1) ctx.transform(stretch,0,0,1,item.x*(1-stretch),0);
       ctx.fillText(item.value,item.x,y);
     } else {
       const [a,b,c,d,e,f]=item.matrix;

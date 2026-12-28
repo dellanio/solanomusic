@@ -61,12 +61,14 @@ export function measureProof(paper:HTMLElement, width:number, height:number, inc
       if (el instanceof SVGTextElement) {
         const size=css(style.fontSize)*Math.hypot(c,d)*k;
         const value=el.textContent??"";
+        const stretch=Number(el.getAttribute("data-stretch")??1);
         let index=0;
         for (const ch of value) {
           if (index>=el.getNumberOfChars()) break;
           const pos=el.getStartPositionOfChar(index).matrixTransform(matrix);
           const code=ch.codePointAt(0)!;
           items.push({type:"text",x:x0(pos.x),y:y0(pos.y),size,value:ch,
+            ...(stretch>0 && stretch<1?{stretch}:{}),
             ...(style.fill==="rgb(255, 255, 255)"?{white:true}:{}),
             font:code>=0xe000&&code<=0xf8ff?"music":"body",
             ...(el.hasAttribute("data-tab-event")?{knockout:true}:{})});

@@ -120,6 +120,8 @@ export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],indivi
       if(clipped || bounds.left<paper.left-tol || bounds.right>paper.right+tol ||
          bounds.top<paper.top-tol || bounds.bottom>paper.bottom+tol)
         issue(anchor,"Texto cortado ou fora da página",true,title);
+      if(svg && Number(el.getAttribute("data-stretch")??1)<0.7)
+        issue(anchor,"Texto muito comprimido. Reduza os compassos por sistema");
       if(svg) {
         // O retângulo tipográfico de Bravura inclui ascendentes invisíveis. Use a caixa de tinta.
         if(el.hasAttribute("data-annotation") && /[\ue000-\uf8ff]/u.test(value)) continue;

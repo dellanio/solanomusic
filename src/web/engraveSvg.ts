@@ -231,7 +231,25 @@ function shape<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<strin
   return node;
 }
 
-function annotate(svg:SVGSVGElement,item:Item,x:number,area:Area,offset:number,positions?:Map<string,LabelPosition>) {
+type Band={left:number;right:number;top:number;bottom:number};
+
+/** Reserva a caixa da indicação. Um deslocamento manual é intencional e não se sobrescreve. */
+function lane(placed:Band[],x:number,initial:number,width:number,low:boolean,music:boolean,fixed:boolean) {
+  const left=x-width/2,right=x+width/2;
+  const up=music?18:14, down=music?6:4;
+  let y=initial;
+  if(!fixed) {
+    for(let pass=0;pass<placed.length;pass++) {
+      const hit=placed.find(b=>left<b.right+2 && right>b.left-2 && y-up<b.bottom+1 && y+down>b.top-1);
+      if(!hit) break;
+      y=low ? hit.bottom+up+1 : hit.top-down-1;
+    }
+  }
+  placed.push({left,right,top:y-up,bottom:y+down});
+  return y;
+}
+
+function annotate(svg:SVGSVGElement,item:Item,x:number,area:Area,offset:number,placed:Band[],positions?:Map<string,LabelPosition>) {
   const { event, labels } = item;
   const { bottom, gap } = area;
   let above = Math.min(bottom - 4 * gap - 15, ...item.note.getYs().map((y) => y - 14));
@@ -246,7 +264,7 @@ function annotate(svg:SVGSVGElement,item:Item,x:number,area:Area,offset:number,p
     if (!value || rule?.visible===false) return;
     if (rule && rule.side!=="auto") low=rule.side==="below";
     const px=x+(rule?.dx??0)*gap;
-    const py=(low?below:above)+(rule?.dy??0)*gap;
+    let py=(low?below:above)+(rule?.dy??0)*gap;
     const text = shape("text", {
       "data-annotation":feature,
       "data-owner":event.id,
@@ -264,9 +282,12 @@ function annotate(svg:SVGSVGElement,item:Item,x:number,area:Area,offset:number,p
     const length = text.getComputedTextLength();
     const room = Math.max(36, Math.min(area.end - area.start, 2 * Math.min(x - area.left, area.right - x)));
     if (length > room) {
+      text.setAttribute("data-stretch",String(room/length));
       text.setAttribute("textLength", String(room));
       text.setAttribute("lengthAdjust", "spacingAndGlyphs");
     }
+    py=lane(placed,px,py,Math.min(length,room),low,music,Boolean(rule));
+    text.setAttribute("y",String(py));
     if (low) below=Math.max(below,py)+(music?24:17);
     else above=Math.min(above,py)-(music?24:17);
   };
@@ -574,10 +595,17 @@ export function drawRow(
   // Use the actual positions of heads, stems and labels for vertical spacing.
   let top = 0;
   let bottom = rowHeight;
+  const placed:Band[]=[];
+  // Priorizar a voz que foi posicionada explicitamente. Evita empurrar a
+  // indicação manual quando outra voz divide o mesmo tempo.
+  if(exceptions?.size) {
+    const owners=new Set([...exceptions.values()].map(rule=>rule.eventId));
+    annotations.sort((a,b)=>Number(owners.has(b.item.event.id))-Number(owners.has(a.item.event.id)));
+  }
   for (const { area, item } of annotations) {
     const head = area.heads.find((h) => h.event === item.event);
     if (!head) continue;
-    const bounds = annotate(svg, item, head.x, area, offset, exceptions);
+    const bounds = annotate(svg, item, head.x, area, offset, placed, exceptions);
     top = Math.min(top, bounds.top);
     bottom = Math.max(bottom, bounds.bottom);
   }
