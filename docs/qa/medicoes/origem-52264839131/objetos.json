@@ -1,0 +1,540 @@
+{
+  "component": "@pdf-lib/fontkit@1.1.1",
+  "inventory": "fontkit-auditoria.json",
+  "checkedAgainst": "585f8f12fc64324966fb7579c7427e5326f633bf",
+  "method": "Conferência independente por caminho e objeto Git com inventory.packages e inventory.data. Cada entrada usa a revisão indicada. Os nomes em unconfirmed ficam sem confirmação direta. Em notice, o texto público sem espaços nas extremidades foi procurado em tools/qa/licenses/fontkit.txt. A ausência de um objeto examinado é indicada por null.",
+  "entries": [
+    {
+      "name": "@pdf-lib/brotli",
+      "version": "0.0.0",
+      "repository": "Hopding/brotli.js",
+      "revision": "9e1b097706fefb429808d7ffaa6629d6bed6ea1c",
+      "matched": [
+        "dec/bit_reader.js",
+        "dec/context.js",
+        "dec/decode.js",
+        "dec/dictionary-data-compressed.js",
+        "dec/dictionary.bin.js",
+        "dec/dictionary.js",
+        "dec/huffman.js",
+        "dec/prefix.js",
+        "dec/streams.js",
+        "dec/transform.js",
+        "decompress.js"
+      ],
+      "unconfirmed": [],
+      "notice": null
+    },
+    {
+      "name": "@pdf-lib/restructure",
+      "version": "0.0.1",
+      "repository": "Hopding/restructure",
+      "revision": "8af8c49f3a63681d90554be1600d1b381ff9114d",
+      "matched": [],
+      "unconfirmed": [
+        "index.js",
+        "src/Array.js",
+        "src/Bitfield.js",
+        "src/Boolean.js",
+        "src/Buffer.js",
+        "src/DecodeStream.js",
+        "src/EncodeStream.js",
+        "src/Enum.js",
+        "src/LazyArray.js",
+        "src/Number.js",
+        "src/Optional.js",
+        "src/Pointer.js",
+        "src/Reserved.js",
+        "src/String.js",
+        "src/Struct.js",
+        "src/VersionedStruct.js",
+        "src/utils.js"
+      ],
+      "notice": null
+    },
+    {
+      "name": "@pdf-lib/unicode-properties",
+      "version": "0.0.1",
+      "repository": "Hopding/unicode-properties",
+      "revision": "6d5bf7baeb9ab501706fac329058d7f75a323e55",
+      "matched": [],
+      "unconfirmed": [
+        "es/data.json",
+        "es/index.js",
+        "es/trie.json"
+      ],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "6c581545597ab72f5c3848c43169a603478f57da",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "base64-arraybuffer",
+      "version": "0.1.5",
+      "repository": "niklasvh/base64-arraybuffer",
+      "revision": "e9457ccb7b140f5ae54a2880c8e9b967ffb03a7d",
+      "matched": [
+        "lib/base64-arraybuffer.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE-MIT",
+        "gitBlob": "ed27b41b252ac2adbbbb3dfd6606a32c972948e9",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "base64-js",
+      "version": "1.3.0",
+      "repository": "beatgammit/base64-js",
+      "revision": "e331da161ff0af7f7745b738b2217ebb35c62c49",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "96d3f68a09620657bcbdbfd3fe47cc0b4b834924",
+        "verbatimAfterTrim": false
+      }
+    },
+    {
+      "name": "base64-js",
+      "version": "1.3.1",
+      "repository": "beatgammit/base64-js",
+      "revision": "3c7872b37c994e1d8ee91314b5975b0730692ff6",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "6d52b8acfbe771e96a1b862c620f00efd7d48d1e",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "buffer",
+      "version": "5.6.0",
+      "repository": "feross/buffer",
+      "revision": "d7b15a178294ebc85368aac87b0831dc48d6fba8",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "d6bf75dcf1f6f701d4a8fc502f01f93e9d1284f2",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "clone",
+      "version": "1.0.4",
+      "repository": "pvorb/clone",
+      "revision": "3095b1b4182ea1babc453b3a46924754831b66bf",
+      "matched": [
+        "clone.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "cc3c87bc3bfd853333eb78ca931e4df3afbff89f",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "deep-equal",
+      "version": "1.1.1",
+      "repository": "inspect-js/node-deep-equal",
+      "revision": "7f21ce5ca6ac3d62f183071a12f58b9fd010bd34",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "9b0ea42eeec39e3f25136c2b50cdbce114169e3b",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "define-properties",
+      "version": "1.1.3",
+      "repository": "ljharb/define-properties",
+      "revision": "e5478e3d2880b90a97daa62d76abed34d91154dd",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "8c271c14b62fa20621eac06b1fb298602f82324a",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "dfa",
+      "version": "1.2.0",
+      "repository": "foliojs/dfa",
+      "revision": "3f5e603e5082caedabefefdf53e8a6ca3111e966",
+      "matched": [],
+      "unconfirmed": [
+        "index.js"
+      ],
+      "notice": null
+    },
+    {
+      "name": "es-abstract",
+      "version": "1.17.5",
+      "repository": "ljharb/es-abstract",
+      "revision": "3641bbb4196ad6bc31d443bd2fbdb81c61fb664e",
+      "matched": [
+        "GetIntrinsic.js",
+        "helpers/callBind.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "8c271c14b62fa20621eac06b1fb298602f82324a",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "function-bind",
+      "version": "1.1.1",
+      "repository": "Raynos/function-bind",
+      "revision": "1213f807066d1cb8d39a0592d5118f4b1f03de4a",
+      "matched": [
+        "implementation.js",
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "62d6d237ff179b118746a64a34967f7ff4b5dff8",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "has-symbols",
+      "version": "1.0.1",
+      "repository": "inspect-js/has-symbols",
+      "revision": "132fe9ce5c2e443e0570606d4568a242eb86b5f5",
+      "matched": [
+        "index.js",
+        "shams.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "df31cbf3c064d00ba5f15a3bb13c957b598b96a1",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "has",
+      "version": "1.0.3",
+      "repository": "tarruda/has",
+      "revision": "4edf96f2dec87ad6b6e68482e8f6d7c8eb7e07e6",
+      "matched": [
+        "src/index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE-MIT",
+        "gitBlob": "ae7014d385df3d0f4f9ad107bc5458935bed727a",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "iconv-lite",
+      "version": "0.4.24",
+      "repository": "pillarjs/iconv-lite",
+      "revision": "efbbb0937ca8dda1c14e0b69958b9d6f20771f7a",
+      "matched": [
+        "encodings/dbcs-codec.js",
+        "encodings/dbcs-data.js",
+        "encodings/index.js",
+        "encodings/internal.js",
+        "encodings/sbcs-codec.js",
+        "encodings/sbcs-data-generated.js",
+        "encodings/sbcs-data.js",
+        "encodings/tables/big5-added.json",
+        "encodings/tables/cp936.json",
+        "encodings/tables/cp949.json",
+        "encodings/tables/cp950.json",
+        "encodings/tables/eucjp.json",
+        "encodings/tables/gb18030-ranges.json",
+        "encodings/tables/gbk-added.json",
+        "encodings/tables/shiftjis.json",
+        "encodings/utf16.js",
+        "encodings/utf7.js",
+        "lib/bom-handling.js",
+        "lib/extend-node.js",
+        "lib/index.js",
+        "lib/streams.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "d518d8376af9faa47af875d83c8cdd51a11f9099",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "ieee754",
+      "version": "1.1.13",
+      "repository": "feross/ieee754",
+      "revision": "4971f0e802c2cbdfad7791bd223c53e37b4ebb85",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "5aac82c78c2d9982865f4432ab6a9b5d77aa9245",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "is-arguments",
+      "version": "1.0.4",
+      "repository": "inspect-js/is-arguments",
+      "revision": "0f6224b1b5f77362a186b8d3a7d7b767e704e67e",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "47b7b5078fce38783c58381828d9a7f762db7866",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "is-date-object",
+      "version": "1.0.2",
+      "repository": "inspect-js/is-date-object",
+      "revision": "e7e895d71f6820547627ce21a719632c17f3700f",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "b43df444e518288ceef6eaa9badd33388191b1d3",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "is-regex",
+      "version": "1.0.5",
+      "repository": "inspect-js/is-regex",
+      "revision": "840278ad33eb09c12a47d819b86274287b3144d5",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "47b7b5078fce38783c58381828d9a7f762db7866",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "object-is",
+      "version": "1.1.2",
+      "repository": "es-shims/object-is",
+      "revision": "f320ccf74845a3d4a7da7b03153c60c28955eb57",
+      "matched": [
+        "implementation.js",
+        "index.js",
+        "polyfill.js",
+        "shim.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "47b7b5078fce38783c58381828d9a7f762db7866",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "object-keys",
+      "version": "1.1.1",
+      "repository": "ljharb/object-keys",
+      "revision": "ba2c1989270c7de969aa8498fc3b7c8e677806f3",
+      "matched": [
+        "implementation.js",
+        "index.js",
+        "isArguments.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "28553fdd06841b14fea43a5093bea3a5773fe1e0",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "process-es6",
+      "version": "0.11.6",
+      "repository": "calvinmetcalf/node-process-es6",
+      "revision": "6c218e5f68b918226380abec10c08587f240503e",
+      "matched": [
+        "browser.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "b8c1246cf49cbdc3084c7b33f69ec64cb019a42a",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "regexp.prototype.flags",
+      "version": "1.3.0",
+      "repository": "es-shims/RegExp.prototype.flags",
+      "revision": "f1b1ec0c2e036840204766ecbc8a3a1ff095f163",
+      "matched": [
+        "implementation.js",
+        "index.js",
+        "polyfill.js",
+        "shim.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "9a8e1e0e62e4ae491803129b6a939d0654946f02",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "rollup-plugin-node-builtins",
+      "version": "2.1.2",
+      "repository": "calvinmetcalf/rollup-plugin-node-builtins",
+      "revision": "385b27079d74dff17eaaff87215078b407f44946",
+      "matched": [
+        "src/es6/events.js",
+        "src/es6/inherits.js",
+        "src/es6/readable-stream/buffer-list.js",
+        "src/es6/readable-stream/duplex.js",
+        "src/es6/readable-stream/passthrough.js",
+        "src/es6/readable-stream/readable.js",
+        "src/es6/readable-stream/transform.js",
+        "src/es6/readable-stream/writable.js",
+        "src/es6/stream.js",
+        "src/es6/util.js"
+      ],
+      "unconfirmed": [],
+      "notice": null
+    },
+    {
+      "name": "rollup-plugin-node-globals",
+      "version": "1.4.0",
+      "repository": "calvinmetcalf/rollup-plugin-node-globals",
+      "revision": "9ef911c16e33a43e306394d19b7066fa64629403",
+      "matched": [
+        "src/global.js"
+      ],
+      "unconfirmed": [],
+      "notice": null
+    },
+    {
+      "name": "safer-buffer",
+      "version": "2.1.2",
+      "repository": "ChALkeR/safer-buffer",
+      "revision": "e8ac214944eda30e1e6c6b7d7e7f6a21cf7dce7c",
+      "matched": [
+        "safer.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "4fe9e6f10036e619c2407f08ead54802bbfbcbd1",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "string_decoder",
+      "version": "0.10.31",
+      "repository": "nodejs/string_decoder",
+      "revision": "d46d4fd87cf1d06e031c23f1ba170ca7d4ade9a0",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "6de584a48f5c897d27bfe9922f976297c07cae02",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "tiny-inflate",
+      "version": "1.0.2",
+      "repository": "foliojs/tiny-inflate",
+      "revision": "3ec48d93136ddabfd4829cb0312840e675b71053",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": null
+    },
+    {
+      "name": "tiny-inflate",
+      "version": "1.0.3",
+      "repository": "foliojs/tiny-inflate",
+      "revision": "f4999b9c77263a97eb3a6942be247ece85a3d457",
+      "matched": [
+        "index.js"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "6291454829be6a266438f11110e7656581683f0c",
+        "verbatimAfterTrim": true
+      }
+    },
+    {
+      "name": "unicode-trie",
+      "version": "0.3.1",
+      "repository": "foliojs/unicode-trie",
+      "revision": "0e19655c9c291c133e577bcacd2c25b7c82455f7",
+      "matched": [],
+      "unconfirmed": [
+        "index.js"
+      ],
+      "notice": null
+    },
+    {
+      "name": "codepoints",
+      "version": "1.3.0",
+      "repository": "foliojs/codepoints",
+      "revision": "9004b7fa6d806891aec4e0c1a06ce3c912e86fd2",
+      "matched": [
+        "data/ArabicShaping.txt",
+        "data/Blocks.txt",
+        "data/CaseFolding.txt",
+        "data/CompositionExclusions.txt",
+        "data/DerivedNormalizationProps.txt",
+        "data/EastAsianWidth.txt",
+        "data/IndicPositionalCategory.txt",
+        "data/IndicSyllabicCategory.txt",
+        "data/PropertyValueAliases.txt",
+        "data/Scripts.txt",
+        "data/SpecialCasing.txt",
+        "data/UnicodeData.txt",
+        "data/extracted/DerivedNumericValues.txt"
+      ],
+      "unconfirmed": [],
+      "notice": {
+        "path": "LICENSE",
+        "gitBlob": "34d142021809672bcbbd880ec9c8957d9c474dd2",
+        "verbatimAfterTrim": true
+      }
+    }
+  ]
+}

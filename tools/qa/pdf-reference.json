@@ -1,0 +1,38 @@
+{
+  "revision": "daa213998cf690eb55ea1de99ce2d84f90b32aa7",
+  "source": "https://github.com/dellanio/solanomusic/actions/runs/52269630234/job/161643105359",
+  "input": {
+    "title": "7d74015e950c2fb66519c7295b8155621d22200ae2ca2a4c6b43ce3c490cac87",
+    "subtitle": "7ed00e7c9cdf16ab7e2fd2361fe45d4f0b61263cd60aae398b27b7ee08108827",
+    "body": "a414b48aa577ef2c62ebb135341ddeef33ee26a4f5dc9f787f93c1aab08ebb50",
+    "music": "5c25278c208ca455dc7c3c0c95d833e134aca6d740a023767af50d0dfa06ef82"
+  },
+  "bytes": 189912,
+  "report": {
+    "mupdf": {
+      "pixels": [
+        1191,
+        1684
+      ],
+      "rgb": "81c7145e8412b3dae250a0d39d068a737b7e1f610bd93cb7bf534d868e5db297"
+    },
+    "poppler": {
+      "pixels": [
+        1191,
+        1684
+      ],
+      "rgb": "6220eb2a129530bb4d8c6842af3df409f5ef9e4f9f3704b4dd047599ecae82ab"
+    },
+    "text": {
+      "mupdf": "CançãodeSãoLuísÓrgão,flautaeclarineteAção,café,avô,coraçãoemão.0123456789ElisãoentresílabasDórémi",
+      "poppler": "CançãodeSãoLuísÓrgão,flautaeclarineteAção,café,avô,coraçãoemão.0123456789ElisãoentresílabasDórémi"
+    },
+    "vectors": 14,
+    "size": [
+      0,
+      0,
+      595.276,
+      841.89
+    ]
+  }
+}

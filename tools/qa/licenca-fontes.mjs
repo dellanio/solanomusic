@@ -74,32 +74,68 @@ export function inspect(id, candidate) {
   };
 }
 
-async function fetchFile(id, file) {
+function recoveryDelay(retryAfter, attempt) {
+  const backoff = 1000 * 2 ** (attempt - 1);
+  if (!retryAfter) return backoff;
+  const delay = /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - Date.now();
+  if (Number.isNaN(delay)) return backoff;
+  return Math.max(backoff, delay);
+}
+
+function timedOut(error, signal) {
+  return error?.name === "TimeoutError" ||
+    (error?.name === "AbortError" && signal.reason?.name === "TimeoutError") ||
+    ["ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"]
+      .includes(error?.cause?.code ?? error?.code);
+}
+
+export async function fetchFile(id, file, pause = ms => new Promise(done => setTimeout(done, ms))) {
   const spec = origin(id);
-  if (!allowed(spec, file)) throw new Error("Arquivo fora da seleção de software.");
-  const url = "https://raw.githubusercontent.com/" + spec.repository + "/" + spec.revision + "/" + file;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const response = await fetch(url, {
-      credentials: "omit", redirect: "error", signal: AbortSignal.timeout(25_000),
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      if (attempt < 3 && [429, 502, 503, 504].includes(response.status)) {
-        await new Promise(done => setTimeout(done, 1000 * attempt));
-        continue;
+  if (!allowed(spec, file) || !/^[a-f0-9]{40}$/.test(spec.inputs[file]))
+    throw new Error("Arquivo fora da seleção de software.");
+  const raw = "https://raw.githubusercontent.com/" + spec.repository + "/" + spec.revision + "/" + file;
+  const blob = "https://api.github.com/repos/" + spec.repository + "/git/blobs/" + spec.inputs[file];
+  let alternate = false;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const signal = AbortSignal.timeout(25_000);
+    let status, retryAfter, bytes;
+    try {
+      const response = await fetch(alternate ? blob : raw, {
+        credentials: "omit", redirect: "error", signal,
+        ...(alternate ? { headers: { Accept: "application/vnd.github.raw+json" } } : {}),
+      });
+      if (response.ok) {
+        const chunks = [];
+        let size = 0;
+        for await (const part of response.body) {
+          size += part.length;
+          if (size > maxSource) throw new Error("Fonte excedeu o tamanho aceito em " + file);
+          chunks.push(part);
+        }
+        bytes = Buffer.concat(chunks);
+      } else {
+        status = response.status;
+        retryAfter = response.headers.get("Retry-After");
+        await response.body?.cancel();
       }
-      throw new Error("Fonte indisponível para " + file + " (HTTP " + response.status + ").");
+    } catch (error) {
+      if (!timedOut(error, signal)) throw error;
     }
-    const chunks = [];
-    let size = 0;
-    for await (const part of response.body) {
-      size += part.length;
-      if (size > maxSource) throw new Error("Fonte excedeu o tamanho aceito em " + file);
-      chunks.push(part);
+    if (bytes) {
+      // O mesmo limite e o mesmo objeto Git para as duas rotas. Conteúdo
+      // incorreto nunca provoca nova tentativa nem mudança de origem.
+      verifyFile(id, file, bytes);
+      return bytes;
     }
-    const bytes = Buffer.concat(chunks);
-    verifyFile(id, file, bytes);
-    return bytes;
+    const reason = status ? "HTTP " + status : "tempo esgotado";
+    const transient = !status || status === 429 || (status >= 500 && status < 600);
+    const wait = recoveryDelay(retryAfter, attempt);
+    if (!transient || attempt === 5 || wait > 30_000)
+      throw new Error("Fonte indisponível para " + file + " (" + reason + ").");
+    // Um limite de frequência nunca é motivo para trocar de rota. Em caso
+    // de 5xx ou timeout persistente, pedir os bytes do mesmo objeto público.
+    if (attempt >= 3 && status !== 429) alternate = true;
+    await pause(wait);
   }
 }
 

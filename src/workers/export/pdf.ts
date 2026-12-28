@@ -1,10 +1,11 @@
-import fontkit from "@pdf-lib/fontkit";
+import { music, registerText, type Resources, type TextFace } from "./pdf-metrics";
 import {
   PDFDocument, concatTransformationMatrix, popGraphicsState, pushGraphicsState, rgb,
   type PDFFont,
 } from "pdf-lib";
 
-export type Typeface = "body" | "title" | "subtitle" | "music";
+export type { Resources } from "./pdf-metrics";
+export type Typeface = TextFace | "music";
 export type Printable = {
   type:"text"; x:number; y:number; font:Typeface; size:number; value:string; knockout?:boolean; white?:boolean;
 } | {
@@ -12,7 +13,6 @@ export type Printable = {
   fill:boolean; stroke:number; white?:boolean;
 };
 export type PageProof = { width:number; height:number; items:Printable[] };
-export type Resources = Record<Typeface, Uint8Array>;
 
 const ink=rgb(0.065,0.07,0.07);
 const white=rgb(1,1,1);
@@ -33,16 +33,12 @@ export async function writePdf(title:string, pages:PageProof[], resources:Resour
   doc.setCreator("SolanoMusic");
   doc.setProducer("SolanoMusic");
   doc.setLanguage("pt-BR");
-  doc.registerFontkit(fontkit);
-  const music=fontkit.create(resources.music);
-  const shapes=new Map<number,string>();
-  const fonts=new Map<Typeface,{face:PDFFont; chars:Set<number>}>();
-  async function font(id:Typeface) {
+  const embed=await registerText(doc,resources);
+  const fonts=new Map<TextFace,{face:PDFFont; chars:Set<number>}>();
+  async function font(id:TextFace) {
     const found=fonts.get(id);
     if (found) return found;
-    // O recorte desta versão de Inter gera caracteres pesquisáveis, mas
-    // sem contorno em alguns leitores. Manter o arquivo de texto integral.
-    const face=await doc.embedFont(resources[id],{subset:id!=="body"});
+    const face=await embed(id);
     const value={face,chars:new Set(face.getCharacterSet())};
     fonts.set(id,value);
     return value;
@@ -67,10 +63,9 @@ export async function writePdf(title:string, pages:PageProof[], resources:Resour
         const symbol=special.get(cp);
         if (item.font==="music" || symbol!==undefined) {
           const code=symbol??cp;
-          const glyph=music.glyphForCodePoint(code);
-          const path=shapes.get(code)??glyph.path.toSVG();
-          if (!glyph.id || !path) missing(cp,index);
-          shapes.set(code,path);
+          const glyph=music.glyph(code);
+          if (!glyph) missing(cp,index);
+          const {path}=glyph;
           const size=symbol===undefined?item.size:item.size*1.5;
           const scale=size/music.unitsPerEm;
           const baseline=symbol===undefined?item.y:item.y+item.size*0.28;
