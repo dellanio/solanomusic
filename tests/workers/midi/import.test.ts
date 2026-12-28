@@ -74,6 +74,9 @@ test("preserva fórmula, mudança de andamento, programa e dinâmica na volta ao
   const { p, measures: m } = example(2);
   p.layouts.bpm = 120;
   Object.assign(m[1]!, { bpm: 60, meter: [3, 4] });
+  const left = p.score.parts[0]!.staves![0]!.measures[1]!;
+  left.meter = [3,4];
+  for (const v of left.voices) v.events[0]!.duration = [3,4];
   Object.assign(m[1]!.voices[0]!.events[0]!, { duration: [3, 4], marks: ["ff", "program:72"] });
   const bytes = midiBytes(p);
   const result = preview(bytes);
