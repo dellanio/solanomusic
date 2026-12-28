@@ -1,5 +1,5 @@
 import { parseProject, type Project } from "../core/archive";
-import { analyzeChord } from "../core/harmony";
+import { transposeHarmony } from "../core/harmony";
 import { validateTab } from "../core/instruments/tab";
 import { parseScore, partFor, staffs, type Staff, type Voice } from "../core/model";
 import { copyRegion } from "../core/region";
@@ -97,11 +97,7 @@ export function transposeProject(p: Project, delta: number) {
         if (note.extra) note.extra = note.extra.map(move);
         if (note.grace) note.grace = note.grace.map(move);
         delete note.accidental;
-        if (note.chord) {
-          const chord = analyzeChord(note.chord, delta);
-          if (chord.review) throw new Error("Revise a cifra no compasso " + (index+1) + " antes de transpor.");
-          note.chord = chord.text;
-        }
+        if (note.chord || note.diagram) transposeHarmony(note,delta);
         if (profile.strings) fitTab(profile, note);
       }
     }
