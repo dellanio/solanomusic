@@ -238,8 +238,10 @@ export function Mixer({ p, volume, settings, current = 0, selection = [], onJump
       return <fieldset className="channel" key={part.id}>
         <legend>{i+1}. {inst.name}</legend>
         <span className="helper">
-          {missing ? "Sem timbre. Selecione um substituto ou use o modo leve para ensaiar."
+          {!selected ? "O timbre escolhido saiu da obra. Selecione outro."
+            : selected.sound === "none" ? "Perfil apenas para notação."
             : (selected.id !== inst.id ? "Substituto · " + selected.name + ". " : "") + soundFallback(selected) + "."}
+          {missing && selected && !status && (light ? " Guia leve ativado." : " Escolha um substituto ou use o modo leve.")}
           {reason && " Faixa " + reason + "."}
           {channel.volume === 0 && " O teste usa 35% sem mudar o volume da faixa."}
         </span>

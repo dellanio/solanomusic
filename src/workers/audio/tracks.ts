@@ -24,7 +24,7 @@ export function audioTracks(
   const issues: string[] = [];
   const changes: string[] = [];
   const omitted: string[] = [];
-  const heard: typeof tracks = [];
+  const heard: { partId: string; name: string }[] = [];
   for (const part of p.score.parts) {
     if (selected.size && !selected.has(part.id)) continue;
     const original = profiles.get(part.instrumentId)!;
@@ -47,7 +47,9 @@ export function audioTracks(
       continue;
     }
     if (chosen.id !== original.id) changes.push(original.name + " → " + chosen.name);
-    heard.push(track);
+    // A lista identifica os músicos da grade. O perfil substituto pode
+    // ser compartilhado por várias partes e aparece no aviso de timbre.
+    heard.push({partId: part.id, name: original.name});
   }
   const warnings: string[] = [];
   if (changes.length) warnings.push("Substituições de timbre. " + changes.join(", ") + ".");
