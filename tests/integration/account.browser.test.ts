@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -93,6 +93,41 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     const panel = page.locator("dialog");
     const tab = (name: string) => panel.getByRole("button", { name, exact: true });
     const email = randomUUID() + "@example.com";
+
+    async function recordView(view: "biblioteca" | "privacidade") {
+      await mkdir("build/qa", { recursive: true });
+      const previous = page.viewportSize()!;
+      const body = panel.locator(".lib-body");
+      const top = await body.evaluate(el => el.scrollTop);
+      const name = view === "biblioteca" ? "Salvas na conta" : "Privacidade e armazenamento";
+      const heading = panel.getByRole("heading", { name, exact: true });
+      try {
+        await heading.waitFor();
+        await page.mouse.move(1, 1);
+        for (const width of [360, 1440]) {
+          await page.setViewportSize({ width, height: width === 360 ? 800 : 900 });
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+          });
+          // Rolar a seção real evita exibir o identificador da conta sintética.
+          await heading.evaluate(el => {
+            const parent = el.closest(".lib-body")!;
+            parent.scrollTop += el.getBoundingClientRect().top - parent.getBoundingClientRect().top - 10;
+          });
+          expect(await body.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+          await page.screenshot({
+            path: join("build/qa", view + "-" + width + ".png"),
+            animations: "disabled",
+            caret: "hide",
+            scale: "css",
+          });
+        }
+      } finally {
+        await page.setViewportSize(previous);
+        await body.evaluate((el, y) => { el.scrollTop = y; }, top);
+      }
+    }
 
     await page.goto(origin);
     await button("Conta e sincronização").click();
@@ -245,6 +280,7 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await panel.getByLabel("Filtrar por pasta").selectOption({ label: "Ensaios" });
     expect(await article.locator("svg.score-thumb").count()).toBe(1);
     await panel.getByRole("button", { name: /Arranjo a recuperar.*Revisão 4/ }).waitFor();
+    await recordView("biblioteca");
     const trash = tab("Mover Arranjo a recuperar para a lixeira");
     expect(await trash.count()).toBe(1);
     await trash.click();
@@ -259,6 +295,7 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await panel.waitFor({ state: "hidden" });
     await page.locator(".cloud-trigger").getByText("Rev. 4").waitFor();
     await button("Conta e sincronização").click();
+    await recordView("privacidade");
     await tab("Limpar cópias confirmadas").click();
     await tab("Confirmar limpeza neste aparelho").click();
     await panel.getByText(/Limpeza concluída/).waitFor();
