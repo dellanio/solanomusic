@@ -574,11 +574,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 21 50 51
 
 - **Aceite** — Abrir grade, folha e parte transposta em dois leitores. Contagem e quebras iguais à prova. Sem ferramentas impressas, fontes ausentes ou sobreposição de letra. I06.
-- **Testes** — tests/web/press.browser, exercise-sheet.browser, tests/workers/pdf e tools/qa/pdf.py
-- **Resultado** — Leituras independentes por Poppler e MuPDF, conferência de tinta e de dimensão da pauta. Prova isolada e folha completa têm os títulos e contagens corretos.
-- **Evidências, commit e PR** — [Registro](aula.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [7740f763](https://github.com/dellanio/solanomusic/commit/7740f763886f0acbd7d105320505dca36e831b7d) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
-- **Pendências** — Amostras controladas, sem inspeção de repertório real ou papel.
-- **Próxima ação** — Ampliar a verificação de colisões, cortes e viradas de folha.
+- **Testes** — I06, tests/acceptance/impressao.py, Poppler e MuPDF. Conferência de dez páginas digitais e três controles negativos.
+- **Resultado** — Grade A4, quatro exercícios em uma folha de flauta, clarinete em Carta paisagem e cópias do ZIP. Desvio vertical máximo reduziu de 64,3942 para 0,3051 pt. 48 cabeças, 96 palavras e 318 letras conferidas.
+- **Evidências, commit e PR** — [Registro](impressao-i06.md) · [CI 52296299410](https://github.com/dellanio/solanomusic/actions/runs/52296299410) · commit [5c8907fb](https://github.com/dellanio/solanomusic/commit/5c8907fbea14ddf271a2ab37c34417a3e1501f13) · [PR #21](https://github.com/dellanio/solanomusic/pull/21)
+- **Pendências** — Faltam prova física, leitura por músicos e aceitação do serviço em homologação.
+- **Próxima ação** — Conferir legibilidade e viradas em papel e repetir a entrega no ambiente contratado.
 
 ## 53 · Gerar MIDI
 
