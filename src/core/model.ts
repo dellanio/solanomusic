@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { tempoUnits } from "./play/tempo";
+import { validateCrossStaff } from "./instruments/cross-staff";
 import { chordFields } from "./chord-data";
 import { compare, fraction, sum, type Fraction } from "./time";
 
@@ -30,6 +31,7 @@ const base = {
 };
 const musicalEvent = z.discriminatedUnion("kind", [
   z.object({
+    crossStaff: z.literal(true).optional(),
     ...base, ...chordFields, kind: z.literal("note"), midi: natural.max(127),
     head: z.enum(["X", "CX", "DI", "SQ", "TU", "TD", "CI"]).optional(),
     tab: z.object({ string: positive.max(24), fret: natural.max(48) }).strict().optional(),
@@ -160,6 +162,7 @@ export function collectIds(score: Score) {
 
 /** A montagem de partes admite trechos incompletos. Um projeto publicável exige a grade inteira. */
 export function validateGrid(score: Score) {
+  validateCrossStaff(score);
   const reference = score.parts[0]?.measures;
   if (!reference?.length) throw new Error("A grade deve conter ao menos um compasso.");
   // Um arquivo importado pode declarar os acentos em apenas uma pauta.
