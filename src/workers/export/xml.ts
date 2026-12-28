@@ -2,6 +2,7 @@ import { strToU8, zipSync } from "fflate";
 import { parseProject, type Project } from "../../core/archive";
 import type { Measure, MusicEvent } from "../../core/model";
 import type { Fraction } from "../../core/time";
+import { keyFor } from "../../layout/part";
 import { maxXmlBytes, type XmlFormat } from "../import/limits";
 import { invalid, over } from "../import/xml-nodes";
 import {
@@ -152,18 +153,21 @@ function settings(profile: Instrument, warn: Warn) {
 function attributes(bars: Measure[], first: boolean, divisions: number, profile: Instrument, warn: Warn) {
   const number = (i: number) => bars.length > 1 ? ' number="' + (i + 1) + '"' : "";
   const keys = bars.map((bar, i) => {
-    if (!bar.key) return "";
-    const mode = bar.key.endsWith("m") ? "minor" : "major";
-    const pos = (mode === "minor" ? minor : major).indexOf(bar.key);
+    const offset = profile.percussion ? 0 : profile.writtenOffset;
+    if (!bar.key && (!first || offset % 12 === 0)) return "";
+    const written = keyFor(bar.key ?? "C", offset);
+    const mode = written.endsWith("m") ? "minor" : "major";
+    const pos = (mode === "minor" ? minor : major).indexOf(written);
     if (pos === -1) {
-      warn("Armadura sem equivalente — " + bar.key + ".");
+      warn("Armadura escrita sem equivalente — " + written + ".");
       return "";
     }
     return "<key" + number(i) + ">" + wrap("fifths", pos - 7) + wrap("mode", mode) + "</key>";
   }).join("");
   const [beats, unit] = bars[0]!.meter;
   if (bars.some(b => b.meter[0] !== beats || b.meter[1] !== unit)) invalid("Fórmulas diferentes nas pautas da parte.");
-  const time = wrap("time", wrap("beats", beats) + wrap("beat-type", unit));
+  const groups = bars.find(bar => bar.groups)?.groups;
+  const time = wrap("time", wrap("beats", groups?.join("+") ?? beats) + wrap("beat-type", unit));
   const signs = bars.map((bar, i) => {
     const code = bar.clef ?? (first ? (i ? "bass" : profile.clef ?? (profile.percussion ? "percussion" : "treble")) : undefined);
     if (!code) return "";
@@ -280,6 +284,9 @@ function writeEvent(e: MusicEvent, previous: MusicEvent | undefined, next: Music
       "<rest/>" + duration + appearance + ratio + where + (notation ? wrap("notations", notation) : "") + "</note>";
   }
   let output = before;
+  if (e.gate !== undefined) {
+    warn("Duração de execução de " + e.gate + "% sem equivalente portátil. A figura escrita foi mantida.");
+  }
   for (const midi of e.grace ?? []) {
     const slash = has(e, "acciaccatura") ? "yes" : "no";
     const grace = part.profile.percussion ? unpitched(midi, undefined, context) : pitched(midi, context);
@@ -317,12 +324,14 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
   const part = project.score.parts[partIndex]!;
   const staves = [part, ...(part.staves ?? [])];
   const breaks = new Set(project.layouts.breaks);
-  const keys = staves.map(() => "C");
+  const keys = staves.map(() => keyFor("C", output.profile.percussion ? 0 : output.profile.writtenOffset));
+  let printed = 0;
   const words = new Map<number, boolean[]>();
   let xml = "";
   const { profile } = output;
   for (const [i, primary] of part.measures.entries()) {
     const bars = staves.map(s => s.measures[i]!);
+    printed = primary.startNumber ?? printed + 1;
     const warn: Warn = message => alert(profile.name + ", c. " + (i + 1) + " — " + message);
     const divisions = resolution(bars);
     let body = i && bars.some(b => breaks.has(b.id)) ? '<print new-system="yes"/>' : "";
@@ -337,7 +346,10 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
     }
     for (const [s, bar] of bars.entries()) {
       if (bar.voices.length > 4) invalid("Mais de quatro vozes por pauta.");
-      if (bar.key) keys[s] = bar.key;
+      if (bar.key) keys[s] = keyFor(bar.key, profile.percussion ? 0 : profile.writtenOffset);
+      if (s && bar.startNumber !== undefined && bar.startNumber !== printed) {
+        warn("A referência de numeração da pauta principal prevalece nesta parte.");
+      }
       const signature = keys[s]!;
       const flats = (signature.endsWith("m") ? minor : major).indexOf(signature) < 7;
       if (s && ((bar.bpm && bar.bpm !== bpm) || (bar.bar && bar.bar !== primary.bar))) {
@@ -359,7 +371,7 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
         }
       }
     }
-    xml += '<measure number="' + (i + 1) + '"' + (primary.pickup ? ' implicit="yes"' : "") + ">" +
+    xml += '<measure number="' + printed + '"' + (primary.pickup ? ' implicit="yes"' : "") + ">" +
       body + ending(primary.bar) + "</measure>";
     if (xml.length > maxXmlBytes) over();
   }

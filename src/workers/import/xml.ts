@@ -1,5 +1,6 @@
 import { parseProject, type Project } from "../../core/archive";
 import type { Measure, MusicEvent } from "../../core/model";
+import { keyFor } from "../../layout/part";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
 import { countProject, diff, emptyCounts, type Counts, type XmlReport } from "./diff";
 import { inspectArchive, type XmlFormat } from "./limits";
@@ -12,7 +13,7 @@ export type ImportedXml = { project: Project; format: XmlFormat; version: string
 type Part = Project["score"]["parts"][number];
 type SourcePart = { meta: Node; measures: Node[] };
 type Staff = { measures: Measure[]; voices: Map<string, number> };
-type State = { meter: Fraction; divisions: number; staves: Staff[] };
+type State = { meter: Fraction; groups?: number[]; nextNumber: number; divisions: number; staves: Staff[] };
 
 // Normalizar as duas organizações sem duplicar a árvore de notas.
 function parts(root: Node) {
@@ -63,17 +64,14 @@ function attributes(node: Node, bars: Measure[], index: number, state: State, co
   }
   if (child(node, "time")) {
     const meter = required(node, "time");
-    const beats = integer(required(meter, "beats").text.trim(), 1, 1024, "numerador do compasso");
+    const parts = required(meter, "beats").text.trim().split("+");
+    if (parts.length > 64) invalid("Mais de 64 grupos de pulsação.");
+    const groups = parts.map(n => integer(n.trim(), 1, parts.length === 1 ? 1024 : 64, "numerador do compasso"));
     const unit = integer(required(meter, "beat-type").text.trim(), 1, 1024, "denominador do compasso");
-    state.meter = [beats, unit];
+    state.meter = [groups.reduce((a, b) => a + b, 0), unit];
+    if (groups.length > 1) state.groups = groups;
+    else delete state.groups;
     for (const bar of bars) bar.meter = state.meter;
-  }
-  for (const item of all(node, "key")) {
-    const mode = value(item, "mode") ?? "major";
-    const fifths = integer(value(item, "fifths"), -7, 7, "armadura");
-    if (mode !== "minor" && mode !== "major") warn("Confira o modo da armadura.");
-    const targets = item.attrs.number ? [bars[staffIndex(item.attrs.number, state)]!] : bars;
-    for (const bar of targets) bar.key = (mode === "minor" ? minor : major)[fifths + 7]!;
   }
   for (const clef of all(node, "clef")) {
     const i = staffIndex(clef.attrs.number, state);
@@ -98,6 +96,16 @@ function attributes(node: Node, bars: Measure[], index: number, state: State, co
       }
       profile.writtenDiatonic = distance;
     }
+  }
+  // A armadura vem antes de transpose no XML. Aplicar o intervalo já conhecido.
+  for (const item of all(node, "key")) {
+    const mode = value(item, "mode") ?? "major";
+    const fifths = integer(value(item, "fifths"), -7, 7, "armadura");
+    if (mode !== "minor" && mode !== "major") warn("Confira o modo da armadura.");
+    const targets = item.attrs.number ? [bars[staffIndex(item.attrs.number, state)]!] : bars;
+    const written = (mode === "minor" ? minor : major)[fifths + 7]!;
+    const real = keyFor(written, profile.percussion ? 0 : -profile.writtenOffset);
+    for (const bar of targets) bar.key = real;
   }
   for (const item of node.children) {
     if (!["divisions", "staves", "time", "key", "clef", "staff-details", "transpose"].includes(item.name)) {
@@ -148,6 +156,15 @@ function tuplet(node: Node, lane: Lane, event: MusicEvent, { warn, id }: Context
 function convertBar(input: Node, index: number, state: State, context: Context) {
   const { id, source, warn } = context;
   const bars: Measure[] = state.staves.map(() => ({ id: id(), meter: state.meter, voices: [] }));
+  const printed = input.attrs.number;
+  if (printed !== undefined && printed !== String(state.nextNumber)) {
+    if (/^(0|[1-9][0-9]{0,5})$/.test(printed)) {
+      state.nextNumber = Number(printed);
+      for (const bar of bars) bar.startNumber = state.nextNumber;
+    } else warn("Numeração não representável. Foi mantida a sequência dos compassos.");
+  }
+  if (input.attrs.text && input.attrs.text !== printed) warn("Confira o texto exibido na numeração do compasso.");
+  state.nextNumber++;
   const tracks: Lane[][] = bars.map(() => []);
   const signs = directions(context);
   let cursor: Fraction = [0, 1];
@@ -275,6 +292,7 @@ function convertBar(input: Node, index: number, state: State, context: Context) 
   if (shorter && !pickup) warn("Compasso incompleto. O tempo restante recebeu pausas ocultas.");
   for (const [staff, bar] of bars.entries()) {
     if (pickup) bar.pickup = extent;
+    if (state.groups) bar.groups = state.groups.slice();
     const target = state.staves[staff]!;
     for (let i = 0; i < Math.max(1, target.voices.size); i++) {
       const lane = tracks[staff]![i];
@@ -367,7 +385,7 @@ function convert(root: Node, reference?: Partial<Counts>) {
     const attrs = child(measures[0]!, "attributes");
     const count = integer((attrs && value(attrs, "staves")) ?? "1", 1, 4, "pautas");
     const staves: Staff[] = Array.from({ length: count }, () => ({ measures: [], voices: new Map() }));
-    const state: State = { meter: [4, 4], divisions: 1, staves };
+    const state: State = { meter: [4, 4], nextNumber: 1, divisions: 1, staves };
     const links: Pick<Context, "slurs" | "ties"> = { slurs: new Map(), ties: new Map() };
     if (count === 2) profile.grand = true;
     const part: Part = { id: id(), instrumentId: profile.id, measures: staves[0]!.measures };

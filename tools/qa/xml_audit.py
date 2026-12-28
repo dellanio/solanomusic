@@ -190,6 +190,8 @@ def notation(name, doc):
         require(q("//note/notehead/text()") == ["x", "x", "x", "circle-x"], "Cabeças da bateria")
         require(set(q("//midi-channel/text()")) == {"10"}, "Canal da bateria")
     if name == "conjunto":
+        require(q("//part[1]/measure/attributes/key/fifths/text()") == ["2"], "Armadura escrita do clarinete")
+        require(q("//part[2]/measure/attributes/key/fifths/text()") == ["3"], "Armadura escrita do sax alto")
         require(q("//part[4]/measure/attributes/staves/text()") == ["2"], "Piano em duas pautas")
         require(q("//part[4]/measure/attributes/clef/sign/text()") == ["G", "F"], "Claves do piano")
         require(q("//part/measure/note/pitch/step/text()") == ["D", "A", "C", "C", "C", "C"], "Alturas escritas")
