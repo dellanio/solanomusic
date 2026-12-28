@@ -1,0 +1,49 @@
+  estacoes:
+    name: MIDI em LMMS e Rosegarden
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: mode
+        run: |
+          if git log -1 --format=%s | grep -Fq '[validar-estacoes]'; then
+            echo 'measure=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Gerar o SMF original e abrir nas duas estações de áudio
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          npm ci --ignore-scripts --engine-strict --no-audit --no-fund
+          npx --no-install tsx tools/qa/midi.ts
+          bash tools/qa/estacoes/verificar.sh
+      - name: Diagnóstico das duas importações
+        if: always() && steps.mode.outputs.measure == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          root = Path("build/qa/estacoes")
+          for path in sorted(root.glob("*.log")):
+              for line in path.read_text(errors="replace")[-3000:].splitlines():
+                  print(f"{path.name} | {line[:350]}")
+          for path in [root / "estacoes.json", *sorted(root.glob("*.png"))]:
+              if path.exists() and path.stat().st_size < 220000:
+                  value = base64.b64encode(path.read_bytes()).decode()
+                  for pos in range(0, len(value), 3000):
+                      print(f"SM_COLETA {path.name} {pos} {value[pos:pos+3000]}")
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: estacoes-de-audio
+          retention-days: 14
+          path: |
+            build/qa/ensaio.mid
+            build/qa/estacoes/
