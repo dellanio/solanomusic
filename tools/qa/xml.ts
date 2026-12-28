@@ -1,16 +1,48 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { midiBytes } from "../../src/core/play/midi";
+import { timing } from "../../src/core/play/timeline";
 import { countProject } from "../../src/workers/import/diff";
 import { readXml } from "../../src/workers/import/xml";
 import { writeXml } from "../../src/workers/export/xml";
 import { controls } from "../../tests/workers/xml/controls";
 import { diagram, fiveInFour } from "../../tests/workers/xml/advanced-controls";
 
+/** Notas de controle, uma por compasso. A chave MIDI identifica a coluna. */
+function sequence(count: number) {
+  const p = controls.marcos();
+  const part = p.score.parts[0]!;
+  part.measures = part.measures.slice(0, count);
+  for (const [i, m] of part.measures.entries()) {
+    m.voices[0]!.events = [{ kind: "note", id: "teste-" + i, midi: 60 + i, start: [0, 1], duration: [1, 1] }];
+  }
+  return p;
+}
+
+function forma() {
+  const p = sequence(9);
+  p.score.title = "M10 · Casas e D.S. al Coda";
+  const m = p.score.parts[0]!.measures;
+  m[0]!.bar = "repeatStart";
+  m[2]!.bar = "repeatEnd";
+  for (const [index, mark] of [[1, "volta1"], [3, "volta2"], [4, "segno"],
+    [5, "toCoda"], [6, "ds"], [8, "coda"]] as const) m[index]!.voices[0]!.events[0]!.marks = [mark];
+  return p;
+}
+
+function andamento() {
+  const p = sequence(3);
+  p.score.title = "Unidade e variação gradual";
+  Object.assign(p.layouts, { bpm: 80, tempoUnit: [3, 8] });
+  Object.assign(p.score.parts[0]!.measures[1]!, { bpm: 60, tempoUnit: [1, 2], tempoTo: 40 });
+  return p;
+}
+
 // Sem argumentos de entrada. Somente controles internos entram nos artefatos.
 const directory = "build/qa/xml";
 mkdirSync(directory, { recursive: true });
 const checks = [];
-for (const [name, create] of Object.entries({ ...controls, diagrama: diagram, quintina: fiveInFour })) {
+for (const [name, create] of Object.entries({ ...controls, diagrama: diagram, quintina: fiveInFour, forma, andamento })) {
   const project = create();
   const expected = countProject(project);
   for (const format of ["musicxml", "mxl"] as const) {
@@ -20,7 +52,12 @@ for (const [name, create] of Object.entries({ ...controls, diagrama: diagram, qu
     concert.layouts.view = "concert";
     assert.deepEqual(writeXml(concert, format).bytes, bytes, "Divergência de vistas em " + filename);
     writeFileSync(directory + "/" + filename, bytes);
-    const { report } = readXml(bytes, expected);
+    const { report, project: reopened } = readXml(bytes, expected);
+    if (name === "forma" || name === "andamento") {
+      assert.deepEqual(timing(reopened).tempos, timing(project).tempos);
+      assert.deepEqual(timing(reopened).bars.map(b => b.index), timing(project).bars.map(b => b.index));
+      if (format === "musicxml") writeFileSync(directory + "/" + name + ".mid", midiBytes(project));
+    }
     checks.push({ filename, expected, report, warnings });
     console.log("SM_XML", filename, bytes.length, "bytes", report.losses.length, "perdas");
   }

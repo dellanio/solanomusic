@@ -52,6 +52,9 @@ EXPECTED = {
 
 
 EXPECTED["diagrama"] = EXPECTED["cordas"]
+EXPECTED["forma"] = [[[(1, 0, 12, key)] for key in range(60, 69)]]
+EXPECTED["andamento"] = [[[(1, 0, 12, key)] for key in range(60, 63)]]
+ROUTE = [60, 61, 62, 60, 63, 64, 65, 66, 64, 65, 68]
 EXPECTED["quintina"] = [[[
     *((1, Fraction(3 * n, 5), Fraction(3, 5), None if n == 2 else 64) for n in range(5)),
     *EXPECTED["versos"][0][0][1:],
@@ -172,6 +175,18 @@ def timeline(doc):
 
 def notation(name, doc):
     q = doc.xpath
+    if name == "forma":
+        require(q("//ending/@number") == ["1", "1", "2", "2"], "Casas numeradas")
+        require(q("//ending/@type") == ["start", "stop", "start", "discontinue"], "Limites das casas")
+        require(q("//repeat/@direction") == ["forward", "backward"], "Barras do ritornelo")
+        require(q("//sound/@segno") == q("//sound/@dalsegno") == ["1"], "D.S. e Segno")
+        require(q("//sound/@tocoda") == q("//sound/@coda") == ["1"], "Salto e Coda")
+    if name == "andamento":
+        require(q("//metronome/beat-unit/text()") == ["quarter", "half", "half"], "Unidade do metrônomo")
+        require(len(q("//metronome/beat-unit-dot")) == 1, "Ponto da semínima inicial")
+        require(q("//metronome/per-minute/text()") == ["80", "60", "40"], "Pulso escrito")
+        require(q("//sound/@tempo") == ["120", "120", "80"], "Semínimas por minuto")
+        require(q("//direction-type/words/text()") == ["rit."], "Variação gradual")
     if name == "ornamentos":
         require(q("//grace/@slash") == ["yes"] and len(q("//time-modification[actual-notes=3 and normal-notes=2]")) == 3,
                 "Apojatura e tercina")
@@ -216,6 +231,21 @@ def notation(name, doc):
         require(q("//part[5]//lyric/text/text()") == ["Lá"] and q("//part[4]//root-step/text()") == ["C"], "Voz e cifra")
 
 
+def check_native_midi(name):
+    midi = mido.MidiFile(str(OUT / (name + ".mid")))
+    keys = [e.note for t in midi.tracks[1:] for e in t if e.type == "note_on" and e.velocity]
+    if name == "forma":
+        require(keys == ROUTE, "Ordem do MIDI do editor")
+    else:
+        import math
+        require(keys == [60, 61, 62], "Ataques durante a variação")
+        tempo = [e.tempo for e in midi.tracks[0] if e.type == "set_tempo"]
+        require(len(tempo) > 8 and tempo[0] == 500000 and tempo[-1] == 750000, "Extremos do andamento gradual")
+        require(tempo == sorted(tempo), "Ritardando invertido")
+        require(abs(midi.length - (5 + 6 * math.log(1.5))) < 0.001, "Duração integrada do MIDI")
+    return {"keys": keys, "seconds": midi.length, "ppq": midi.ticks_per_beat}
+
+
 def inspect_reader(source):
     # loadFile entrega também o contêiner MXL diretamente ao leitor.
     reader = verovio.toolkit()
@@ -227,10 +257,13 @@ def inspect_reader(source):
     counts = Counter(etree.QName(e).localname for e in nodes if isinstance(e.tag, str))
     played = mido.MidiFile(file=BytesIO(base64.b64decode(reader.renderToMIDI())))
     attacks = []
+    tempos = []
     for track in played.tracks:
         tick = 0
         for event in track:
             tick += event.time
+            if event.type == "set_tempo":
+                tempos.append([tick, event.tempo])
             if event.type == "note_on" and event.velocity:
                 attacks.append([tick, event.note, event.channel + 1])
     return {
@@ -243,6 +276,7 @@ def inspect_reader(source):
         "tablature": [[e.get("tab.course"), e.get("tab.fret")] for e in mei.xpath("//*[@tab.fret]")],
         "ppq": played.ticks_per_beat,
         "attacks": sorted(attacks),
+        "tempos": tempos,
     }
 
 
@@ -268,12 +302,15 @@ def reader_differences(name, data):
         compare("tab.course/tab.fret", sorted(data["tablature"]), [["1", "0"], ["2", "8"], ["4", "10"]])
     if name == "bateria":
         compare("grace", data["grace"], 1)
-    if name != "ornamentos":
+    if name == "forma":
+        compare("route", [event[1] for event in data["attacks"]], ROUTE)
+    if name not in ("ornamentos", "forma"):
         # O segundo ataque de Sol em versos é uma continuação de ligadura.
         expected = {"marcos": [53, 55, 57], "versos": [48, 50, 60, 62, 64, 65, 67, 69], "cordas": [62, 66, 69],
                     "bateria": [36, 37, 38, 42, 42, 46], "conjunto": [36, 38, 48, 60, 60, 60, 72]}
         expected["diagrama"] = expected["cordas"]
         expected["quintina"] = [48, 50, 62, 64, 64, 64, 64, 64, 65, 67, 69]
+        expected["andamento"] = [60, 61, 62]
         compare("midi", sorted(event[1] for event in data["attacks"]), expected[name])
     return warnings
 
@@ -329,6 +366,8 @@ def audit():
         check("mxl", lambda: check_package(packed, plain, schemas["container"]))
         check("timeline", lambda: require(timeline(doc) == expected, "Altura, voz, início ou duração"))
         check("notation", lambda: notation(name, doc))
+        if name in ("forma", "andamento"):
+            check("nativeMidi", lambda: record.update(midi=check_native_midi(name)))
         samples = [r for r in reloaded if r["filename"] in (xml.name, mxl.name)]
         check("roundTrip", lambda: require(len(samples) == 2 and all(
             not r["report"]["losses"] and r["report"]["result"] == r["expected"] for r in samples
