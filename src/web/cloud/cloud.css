@@ -363,3 +363,31 @@ dialog:has(.library-panel) form {
   .lib-body .score-link .score-thumb { width: 44px; }
   .lib-body .catalog-card .score-link { gap: 8px; padding: 8px; }
 }
+
+/* O conteúdo intrínseco de um campo de edição não define a largura das
+   colunas do diálogo. Permitir quebra sem ocultar controles nas bordas. */
+.library-panel,
+.lib-body .lib-section,
+.lib-body .lesson {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lib-body fieldset,
+.lib-body fieldset > *,
+.lib-section > *,
+.catalog-card > *,
+.privacy-box > *,
+.privacy-box input,
+.catalog-filter > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.lib-body fieldset,
+.catalog-card,
+.lib-body .lib-section {
+  inline-size: 100%;
+}
+.lib-body .lib-head { flex-wrap: wrap; }
+@media (max-width: 410px) {
+  .lib-body .privacy-box { padding: 9px; }
+  .lib-body .privacy-box input { padding-inline: 8px; }
+}

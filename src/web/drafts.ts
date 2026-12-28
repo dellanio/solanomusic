@@ -267,13 +267,30 @@ export class DraftStore {
     return removed;
   }
 
+  private eraseModels() {
+    try {
+      globalThis.localStorage?.removeItem("solano:formacoes:conta:" + this.uid);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  releaseSharedModels() {
+    if (!this.trusted) this.eraseModels();
+  }
+
   // Uso exclusivo do encerramento confirmado. O índice inclui também uma
   // eventual cópia inválida que não pôde ser interpretada por list().
   eraseOwner() {
     return this.enqueue(async () => {
       this.memory.clear();
       this.observed.clear();
-      if (!globalThis.indexedDB) return;
+      const modelsRemoved = this.eraseModels();
+      const checkModels = () => {
+        if (!modelsRemoved) throw new Error("Limpe os dados deste site para remover os modelos locais.");
+      };
+      if (!globalThis.indexedDB) return checkModels();
       const db = await openDatabase();
       try {
         await new Promise<void>((resolve, reject) => {
@@ -292,6 +309,7 @@ export class DraftStore {
       } finally {
         db.close();
       }
+      checkModels();
     });
   }
 

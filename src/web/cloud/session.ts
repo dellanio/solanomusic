@@ -176,6 +176,7 @@ export class Account {
   }
   dispose() {
     this.closed = true;
+    this.sync.store.releaseSharedModels();
     this.sync.dispose();
     this.api.dispose();
     this.disconnect();

@@ -53,8 +53,16 @@ test("a biblioteca local filtra, organiza e duplica a obra escolhida sem alterar
     await panel.getByLabel("Nome da partitura", { exact: true }).fill("Linha de estudo");
     for (const width of [320, 360, 768, 1440]) {
       await page.setViewportSize({ width, height: 780 });
-      expect(await page.locator("dialog, .lib-body, .library-panel").evaluateAll(
-        items => items.map(node => node.scrollWidth - node.clientWidth)), String(width)).toEqual([0, 0, 0]);
+      const overflow = await page.locator("dialog, .lib-body, .library-panel").evaluateAll(
+        items => items.map(node => node.scrollWidth - node.clientWidth));
+      const details = overflow.some(Boolean) ? await page.locator(".lib-body").evaluate(body => {
+        const right = body.getBoundingClientRect().left + body.clientWidth - 6;
+        return Array.from(body.querySelectorAll("*"))
+          .filter(node => node.getBoundingClientRect().right > right + 0.5)
+          .slice(0, 18).map(node => [node.tagName, node.classList.value,
+            Math.round(node.getBoundingClientRect().right - right)]);
+      }) : [];
+      expect(overflow, width + " px " + JSON.stringify(details)).toEqual([0, 0, 0]);
     }
     await page.setViewportSize({ width: 360, height: 780 });
     await tab("Guardar título").click();
