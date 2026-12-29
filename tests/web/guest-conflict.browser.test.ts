@@ -7,12 +7,13 @@ import { createScore } from "../../src/web/music";
 import { button, current, dialog, scene } from "./accessible";
 import { openStored, reloadStored } from "./stored-project";
 
-async function tabs(page: Page, title = "Ensaio") {
+async function tabs(page: Page, title = "Ensaio", beforeOther?: () => Promise<void>) {
   await page.setViewportSize({width:1440,height:960});
   const score = createScore("Ensaio","flute",4);
   score.score.title = title;
   await openStored(page,score);
   await button(page,"Salvo neste navegador").waitFor();
+  await beforeOther?.();
   const other = await page.context().newPage();
   other.setDefaultTimeout(6000);
   await other.setViewportSize({width:1440,height:960});
@@ -160,5 +161,88 @@ test("SM-26 uma falha de cota mantém a edição na tela e permite baixar o arqu
   expect(file.project.score.title).toBe("Ensaio sem espaço");
   expect(file.project.score.parts).toEqual(score.score.parts);
   expect((await current(page)).score.title).toBe("Ensaio");
+  await other.close();
+}),35000);
+
+// O evento chega diretamente a window. No Chromium, um listener registrado
+// após a montagem pode rodar depois do editor mesmo com captura habilitada.
+async function holdNotice(page: Page) {
+  await page.addInitScript(()=>{
+    window.addEventListener("storage",event=>{
+      if (!event.key?.startsWith("solano:obra:")) return;
+      event.stopImmediatePropagation();
+      Object.assign(window,{heldScoreKey:event.key});
+    },true);
+  });
+}
+
+async function checkNotice(page: Page,id: string,title: string) {
+  await page.waitForFunction(key=>Reflect.get(window,"heldScoreKey")===key,"solano:obra:"+id);
+  expect(await page.locator(".filename").textContent()).toBe(title);
+}
+
+test("SM-26 a gravação confere a revisão mesmo sem receber o evento da outra aba",()=>scene(async page=>{
+  await holdNotice(page);
+  const {other,score}=await tabs(page);
+  await rename(other,"Versão B");
+  await checkNotice(page,score.score.id,"Ensaio");
+  const original=await current(other);
+  expect(original.score.title).toBe("Versão B");
+  await rename(page,"Versão A");
+  const copy=await current(page);
+  expect(copy.score.id).not.toBe(score.score.id);
+  expect(copy.score.title).toBe("Versão A (cópia)");
+  expect(copy.score.parts).toEqual(score.score.parts);
+  expect(await page.locator(".filename").textContent()).toBe(copy.score.title);
+  await rename(page,"Nova versão A");
+  expect((await current(page)).score.id).toBe(copy.score.id);
+  await page.keyboard.press("Control+z");
+  expect(await current(page)).toEqual(copy);
+  await reloadStored(page,copy.score.id);
+  expect(await page.evaluate(id=>JSON.parse(localStorage.getItem("solano:obra:"+id)!).project,
+    score.score.id)).toEqual(original);
+  await other.close();
+}),35000);
+
+test("SM-26 uma alteração não notificada durante a consulta à biblioteca impede a exclusão",()=>scene(async page=>{
+  await holdNotice(page);
+  const {other,score}=await tabs(page);
+  await button(page,"Minhas partituras").click();
+  await button(page,"Ações da partitura").click();
+  await button(page,"Mover Ensaio para a lixeira").click();
+  await rename(other,"Versão B");
+  await checkNotice(page,score.score.id,"Ensaio");
+  await button(page,"Confirmar envio à lixeira").click();
+  await button(page,"Salvar edição pendente").waitFor();
+  expect((await current(page)).score.title).toBe("Versão B");
+  expect(await page.evaluate(id=>JSON.parse(localStorage.getItem("solano:ficha:"+id)??"{}").trash??null,
+    score.score.id)).toBeNull();
+  await button(page,"Salvar edição pendente").click();
+  expect((await current(page)).score.title).toBe("Ensaio (cópia)");
+  await other.close();
+}),35000);
+
+test.each([true,false])("SM-26 desfazer e refazer na cópia preservam o histórico anterior ao conflito (aviso retido %s)",delayed=>scene(async page=>{
+  if (delayed) await holdNotice(page);
+  const {other,score}=await tabs(page,"Ensaio",()=>rename(page,"Primeira edição"));
+  await rename(other,"Segunda edição");
+  const external=await current(other);
+  expect(external.score.title).toBe("Segunda edição");
+  if (delayed) await checkNotice(page,score.score.id,"Primeira edição");
+  else await button(page,"Salvar agora").waitFor();
+  // A primeira ação após a mudança na outra aba já é um desfazer.
+  await page.keyboard.press("Control+z");
+  const undone=await current(page);
+  expect(undone.score.id).not.toBe(score.score.id);
+  expect(undone.score.title).toBe("Ensaio (cópia)");
+  expect(await button(page,"Refazer").isEnabled()).toBe(true);
+  await page.keyboard.press("Control+y");
+  const redone=await current(page);
+  expect(redone.score.id).toBe(undone.score.id);
+  expect(redone.score.title).toBe("Primeira edição (cópia)");
+  await page.keyboard.press("Control+z");
+  expect(await current(page)).toEqual(undone);
+  expect(await page.evaluate(id=>JSON.parse(localStorage.getItem("solano:obra:"+id)!).project,
+    score.score.id)).toEqual(external);
   await other.close();
 }),35000);

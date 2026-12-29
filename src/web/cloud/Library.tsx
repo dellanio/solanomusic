@@ -84,6 +84,7 @@ export function LibraryView({
   localSaved,
   unsavedGuest,
   savePending,
+  checkGuest,
   interrupted,
   load,
   create,
@@ -98,6 +99,7 @@ export function LibraryView({
   localSaved: boolean;
   unsavedGuest: boolean;
   savePending: () => void;
+  checkGuest: () => boolean;
   interrupted: boolean;
   load: (p: Project, attached?: boolean) => void;
   create: () => void;
@@ -180,6 +182,10 @@ export function LibraryView({
   const again = () => refresh((n) => n + 1);
   async function work(action: () => Promise<void> | void) {
     if (lock.current) return;
+    if (checkGuest()) {
+      setError("A obra mudou em outra aba. Salve a cópia pendente antes de continuar.");
+      return;
+    }
     lock.current = true;
     setCancelled(false);
     setBusy(true);

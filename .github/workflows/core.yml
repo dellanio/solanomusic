@@ -69,8 +69,9 @@ jobs:
           .venv/bin/python tools/qa/pdf.py
           .venv/bin/python tools/qa/pdf_fonts.py
           .venv/bin/python -B tests/acceptance/impressao.py
+      # Manter a saída de erros legível. Os PNG continuam no artefato em caso de falha.
       - name: Provas visuais do ensaio sintético
-        if: always()
+        if: success()
         run: |
           .venv/bin/python - <<'PY'
           import base64
@@ -301,6 +302,9 @@ jobs:
           pactl load-module module-null-sink sink_name=solano rate=48000
           pactl set-default-sink solano
           npx vitest run tests/integration/browsers.browser.test.ts
+      - name: Conferir conflitos do visitante no Chromium
+        if: steps.mode.outputs.measure == 'true'
+        run: npx vitest run --no-file-parallelism --reporter=verbose tests/web/guest-conflict.browser.test.ts tests/web/guest-recovery.browser.test.ts
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always() && steps.mode.outputs.measure == 'true'
         with:

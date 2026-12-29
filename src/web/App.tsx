@@ -88,7 +88,7 @@ import { Polyphony } from "./ensemble/Polyphony";
 import { Exercises } from "./sheet/Exercises";
 import { instrumentFor, staffOf } from "./music";
 import { initial, library, save } from "./storage";
-import { localConflict } from "./cloud/local";
+import { assertLocalRevision, LocalConflictError, localConflict } from "./cloud/local";
 import {
   allEvents,
   demo,
@@ -259,6 +259,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
   const locked = useRef(false);
   const [libraryPage, setLibraryPage] = useState<LibraryPage>(interrupted || loginMessage ? "Conta" : "Biblioteca");
   function shelf(page: LibraryPage = "Biblioteca") {
+    checkGuest();
     setLibraryPage(page);
     open("library");
   }
@@ -389,7 +390,39 @@ export function App({ account, interrupted, loginMessage = "" }: {
     if (which!=="span") setSpan(null);
     setPanel(which);
   }
-  function persist(project: Project, manual = false) {
+  function detachGuest(project: Project) {
+    const id = uid();
+    const fork = (source: Project) => ({
+      ...source, score: { ...source.score, id, title: copyTitle(source.score.title) },
+    });
+    // O primeiro comando depois do conflito pode ser o próprio desfazer.
+    // Remapear também o refazer, sem copiar as partes nem perder o cursor.
+    const remap = (snapshot: Snapshot) => ({ ...snapshot, p: fork(snapshot.p) });
+    const copy = fork(project);
+    past.current = past.current.map(remap);
+    future.current = future.current.map(remap);
+    setState(prev => prev.p.score.id === project.score.id ? { ...prev, p: copy } : prev);
+    dirtyGuest.current = true;
+    setSaved(false);
+    return copy;
+  }
+  function pendingCopy() {
+    detachGuest(p);
+    notify("Alteração em outra aba. Esta edição virou uma cópia. Salve para mantê-la.");
+  }
+  function checkGuest() {
+    if (account || !saved) return false;
+    try { assertLocalRevision(p); }
+    catch (error) {
+      if (error instanceof LocalConflictError) {
+        pendingCopy();
+        return true;
+      }
+      // A indisponibilidade do armazenamento não deve impedir o resgate por download.
+    }
+    return false;
+  }
+  function persist(project: Project, manual = false, previous = p) {
     if (account) {
       void account.sync
         .edit(project, manual)
@@ -405,15 +438,25 @@ export function App({ account, interrupted, loginMessage = "" }: {
         .catch(fail);
       return;
     }
+    let separated = false;
     try {
-      save(project);
+      try {
+        save(project, previous);
+      } catch (error) {
+        if (!(error instanceof LocalConflictError)) throw error;
+        // O evento de outra aba pode não ter chegado antes da gravação.
+        separated = true;
+        save(detachGuest(project));
+      }
       dirtyGuest.current = false;
       setSaved(true);
-      if (manual) notify("Salvo neste navegador.");
+      if (separated) notify("Alteração em outra aba. Sua edição foi salva como cópia.");
+      else if (manual) notify("Salvo neste navegador.");
     } catch {
       dirtyGuest.current = true;
       setSaved(false);
-      notify("Sem espaço local. Exporte uma cópia .solano.");
+      notify(separated ? "Cópia pendente. Baixe a edição em memória na biblioteca."
+        : "Sem espaço local. Exporte uma cópia .solano.");
     }
   }
   function savePending() {
@@ -424,7 +467,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
   }
   function load(project: Project, attached = false) {
     // A janela pode estar aberta desde antes do conflito entre abas.
-    if (!account && dirtyGuest.current) {
+    if (!account && (dirtyGuest.current || (!attached && checkGuest()))) {
       setIssue("Salve a edição pendente antes de trocar de partitura.");
       return false;
     }
@@ -466,7 +509,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
     setZoom(100);
     workspace.current?.scrollTo(0, 0);
     setPage(1);
-    if (!attached) persist(project);
+    if (!attached) persist(project, false, project);
     else if (!account) setSaved(library().some(item => item.id === project.score.id));
     return true;
   }
@@ -890,21 +933,11 @@ export function App({ account, interrupted, loginMessage = "" }: {
   useEffect(() => {
     if (account) return;
     function conflict(ev: StorageEvent) {
-      if (!localConflict(p.score.id, ev)) return;
-      const id = uid();
-      setState(prev => prev.p.score.id !== p.score.id ? prev : ({
-        ...prev,
-        p: { ...prev.p, score: { ...prev.p.score, id, title: copyTitle(prev.p.score.title) } },
-      }));
-      dirtyGuest.current = true;
-      setSaved(false);
-      notify("Alteração em outra aba. Esta edição virou uma cópia. Salve para mantê-la.");
-      past.current = [];
-      future.current = [];
+      if (localConflict(p.score.id, ev)) pendingCopy();
     }
     window.addEventListener("storage", conflict);
     return () => window.removeEventListener("storage", conflict);
-  }, [p.score.id, account]);
+  }, [p, account]);
   useEffect(() => {
     const beforeLeave = (e: BeforeUnloadEvent) => {
       const status = account?.sync.snapshot();
@@ -1338,6 +1371,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
               localSaved={saved}
               unsavedGuest={dirtyGuest.current}
               savePending={savePending}
+              checkGuest={checkGuest}
               interrupted={interrupted}
               load={load}
               create={() => open("create")}
