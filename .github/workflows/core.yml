@@ -490,10 +490,11 @@ jobs:
           kit="$RUNNER_TEMP/remontagem"
           node tools/qa/licenca-fontes.mjs coletar lamejs "$base"
           docker build --iidfile "$base/image.id" -f tools/qa/licenca-deps.Dockerfile "$base/deps"
-          node tools/qa/licenca-fontes.mjs compilar lamejs "$base/fontes" "$(cat "$base/image.id")"
+          node tools/qa/licenca-fontes.mjs compilar lamejs "$base/fontes" "$(cat "$base/image.id")" "$base/recomposto.js"
+          SM61_FONTES="$base/fontes" npx vitest run tools/qa/remontagem.test.ts tools/qa/licenca-fontes.test.ts
           node tools/qa/remontagem.mjs preparar "$base/fontes" "$kit"
           node tools/qa/remontagem.mjs conferir "$kit"
-          node tools/qa/prova-remontagem.mjs "$kit"
+          node tools/qa/prova-remontagem.mjs "$kit" "$base/recomposto.js"
           git diff --exit-code
   origem:
     name: Comparar componentes na origem (${{ matrix.lib }})
