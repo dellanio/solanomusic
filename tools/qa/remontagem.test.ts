@@ -26,7 +26,8 @@ test("SM-61 · fontes do editor têm identidade Git e bytes verificados", () => 
   expect(names.length).toBeGreaterThan(100);
   expect(names.every(selectEditorFile)).toBe(true);
   for (const path of ["LICENSE", "vite.config.ts", "vite.press.ts", "src/workers/audio/encode.ts",
-    "src/press/index.html", "tools/qa/pdf-fonts.ts", "tools/qa/licenses.ts"]) expect(names).toContain(path);
+    "src/press/index.html", "tools/qa/pdf-fonts.ts", "tools/qa/licenses.ts",
+    "tools/qa/pdf_table.py", "tools/qa/pdf-reference.json", "tools/qa/requirements-pdf.txt"]) expect(names).toContain(path);
   expect(files["src/workers/audio/encode.ts"].toString()).toContain("@breezystack/lamejs");
 });
 
