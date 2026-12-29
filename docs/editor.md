@@ -6,7 +6,7 @@ Para recuperar versões ou levar o editor a uma aula sem internet, consulte [Bib
 
 ## Duas paletas independentes
 
-A paleta **Escrita** fica à esquerda. Escolha **Outra paleta** para abrir **Símbolos**. Ambas oferecem o mesmo catálogo e permitem manter abas diferentes visíveis. Cada coluna tem rolagem própria. A folha se ajusta quando a segunda paleta ocupa a direita. O cabeçalho com seis pontos move a paleta. O alfinete permite encaixar, soltar ou restaurar. Para reposicionar pelo teclado, foque o cabeçalho e use as setas. Shift amplia o passo. Enter confirma e Esc cancela.
+A paleta **Escrita** fica à esquerda. Escolha **Outra paleta** para abrir **Símbolos**. Ambas oferecem o mesmo catálogo e permitem manter abas diferentes visíveis. Cada coluna tem rolagem própria. A folha se ajusta quando a segunda paleta ocupa a direita. O cabeçalho com seis pontos move a paleta. O alfinete permite encaixar, soltar ou restaurar. Para reposicionar pelo teclado, foque o cabeçalho e use as setas. Shift amplia o passo. Enter confirma. Esc ou sair do controle cancela a prévia. No alfinete, use Enter e Tab para alcançar a primeira opção. Percorra as posições com ↑ e ↓, confirme com Enter ou volte ao alfinete com Esc. Ao alternar entre a bandeja e a paleta com uma opção em foco, o menu fecha e o foco volta ao alfinete.
 
 ![Duas paletas de escrita em computador](qa/editor-desktop.png)
 
@@ -20,6 +20,8 @@ A paleta **Escrita** fica à esquerda. Escolha **Outra paleta** para abrir **Sí
 | Alt + 6 | Texto | Estrofes, cifras, texto livre, marca de ensaio, andamento, transposição e indicações de tempo |
 | Alt + 7 | Técnica | Oito cabeças de nota, direção da haste, arcadas, harmônicos, técnicas de cordas, pedal e dedilhado |
 | Alt + 8 | Favoritos | Seleção pessoal de ferramentas das sete outras abas, comum às duas paletas e salva neste navegador |
+
+Em **Favoritos**, pressione Tab para chegar ao primeiro comando. ↑ e ↓ percorrem a coluna atual. → leva à estrela e ← volta ao comando. Use Espaço na estrela ou Alt + Enter no comando para removê-lo. O foco segue para o próximo item da mesma coluna, ou para o anterior no fim da lista. Ao esvaziar a lista, o foco volta à aba. ↑ na primeira linha também volta à aba. Para aplicar um favorito, use Enter no comando.
 
 São 171 comandos distintos, incluindo os 160 comandos da edição 0.3.0. Alguns mudam a forma de entrada ou abrem um diálogo. Os demais aplicam alterações à seleção ou ao compasso ativo. O [catálogo](../src/web/catalog.ts) associa cada comando a um identificador estável, um nome em português, um grupo e termos de busca.
 

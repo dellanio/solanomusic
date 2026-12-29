@@ -44,7 +44,7 @@ import { ChordFields, applyChord } from "./lyrics/ChordFields";
 import { LyricFields, applyLyrics } from "./lyrics/LyricFields";
 import { addPickup, setPickup } from "../core/pickup";
 import { categories, commands, byId, type Command } from "./catalog";
-import { Palette } from "./Palette";
+import { Palette, type PaletteRequest } from "./Palette";
 import { useWorkspace } from "./input/workspace";
 import type { StaffProps } from "./Staff";
 import { staffs, partFor } from "../core/model";
@@ -297,7 +297,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
   const [palette, showPalette] = useState(true),
     [second, setSecond] = useState(false);
   const [search, setSearch] = useState(0);
-  const [requestedTab, requestTab] = useState<{tab:string;seq:number;focus?:boolean;term?:string}>({ tab: "", seq: 0 });
+  const [requestedTab, requestTab] = useState<PaletteRequest>({ tab: "", seq: 0 });
   const [continuous,setContinuous]=useState(false);
   const [printing, setPrinting] = useState(false);
   const [width, setWidth] = useState(window.innerWidth);
@@ -785,7 +785,8 @@ export function App({ account, interrupted, loginMessage = "" }: {
         const tab=other.dataset.tab ?? "Notas";
         const term=other.querySelector<HTMLInputElement>('input[type="search"]')?.value;
         showPalette(true);
-        requestTab(old=>({tab,seq:old.seq+1,focus:true,...(term!==undefined?{term}:{})}));
+        const focus = active?.closest(".pa-grip, .pa-position, .pa-pin") ? "position" : "tab";
+        requestTab(old=>({tab,seq:old.seq+1,focus,...(term!==undefined?{term}:{})}));
       }
       setWidth(window.innerWidth);
     };
@@ -841,7 +842,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
           e.preventDefault();
           showPalette(true);
           setSearch(0);
-          requestTab((prev) => ({ tab: categories[index]!, seq: prev.seq + 1, focus:true }));
+          requestTab((prev) => ({ tab: categories[index]!, seq: prev.seq + 1, focus:"tab" }));
         }
         return;
       }

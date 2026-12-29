@@ -6,6 +6,19 @@
 
 A [verificação da busca](busca-legivel.md) repete o percurso com uma nota selecionada, avalia a leitura dos 171 resultados e confere o foco na bandeja curta. Os avisos de contraste que exigem análise manual permanecem no relatório do axe.
 
+### Favoritos e posição das paletas
+
+Os [seis testes de teclado](../../tests/web/paleta-teclado.browser.test.ts) abrem uma obra sintética com um Fá selecionado no primeiro compasso. Em 360 e 1440 px, antes da correção, ↓ no primeiro favorito mudou a altura MIDI de 65 para 64 e a revisão de 0 para 1. Ao estreitar a janela com uma opção de posição em foco, Delete substituiu a nota por pausa. As provas comparam o projeto salvo por inteiro e conferem se o elemento focado tem contorno visível e centro desobstruído.
+
+| Percurso | Resultado verificado em Chromium local |
+| --- | --- |
+| Favoritos em [360 px](telas/favoritos-teclado-360.png) e [1440 px](telas/favoritos-teclado-1440.png) | Setas percorrem itens e estrelas. Espaço e Alt + Enter removem itens mantendo a coluna. Enter no comando aplica o acento. Ctrl + Z restaura a obra. Backspace ainda edita a busca e Delete volta a funcionar após sair dela. |
+| Duas paletas em 1024 px | A remoção aparece nas duas listas. O foco permanece na segunda paleta até a lista esvaziar e volta à aba dela. |
+| Posição em 1440 px | Tab alcança a primeira posição, ↓ passa à seguinte e Esc retorna ao alfinete. Shift + A e Delete no menu preservam a obra. Tab cancela o movimento sem confirmação. |
+| 1440 → 360 → 1440 px e segunda paleta em 1440 → 768 → 1440 px | Ao trocar o conjunto de opções, o menu fecha e o alfinete visível recebe o foco. A seleção sobrevive a Delete. Ao ocultar o pegador da primeira paleta, Backspace também preserva a nota. |
+
+As capturas usam janelas do Chromium com densidade 2 e escala CSS. O recorte no alto da folha em 360 px decorre da rolagem até a seleção. A validação com leitores de tela e dispositivos físicos continua pendente.
+
 ## Foco da figura selecionada com mouse e teclado
 
 **29 de dezembro de 2026 · [PR #67](https://github.com/dellanio/solanomusic/pull/67)** · [Reprodução](https://github.com/dellanio/solanomusic/commit/da4425d75e23f1418f46035db985c7f57cd1c34e) · [Correção](https://github.com/dellanio/solanomusic/commit/8ddc488088ea80ff85bb36228b704bf3cd0bf201)
