@@ -63,7 +63,7 @@ function music(font: Font) {
   return { unitsPerEm: font.unitsPerEm, rows };
 }
 
-function pack() {
+export function pack(_independent?: string) {
   const load = createRequire(import.meta.url);
   const entry = load.resolve("@pdf-lib/fontkit");
   if (sha(readFileSync(entry)) !== tool) throw new Error("Reveja a origem do analisador de fontes.");
