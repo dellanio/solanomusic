@@ -548,7 +548,7 @@ export function LibraryView({
                     })))}>Baixar diagnóstico local</Action>
                   </section>
                 ))}
-                <Catalog account={account} reportDamage={reportDamage} items={account ? scores : guestItems}
+                <Catalog account={account} busy={busy} reportDamage={reportDamage} items={account ? scores : guestItems}
                   key={account?.id ?? "visitante-" + catalogReset}
                   activeId={id} load={load} openRemote={openRemote} unsavedGuest={unsavedGuest}
                   work={work} notify={setNote} refresh={again}
