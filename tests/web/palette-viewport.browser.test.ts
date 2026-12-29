@@ -325,11 +325,25 @@ test("SM-12 · a escrita em paisagem oferece nove figuras sem rolar a partir de 
   await panel.getByRole("button", {name:"Posição da paleta"}).tap();
   await button(page, "Mais espaço para a pauta").tap();
   const last = group.last();
-  const small = await area(content);
-  const figure = await area(last);
-  expect(figure.y + figure.height).toBeLessThanOrEqual(small.y + small.height);
+  for (const [width, height] of [[800,360], [568,320]] as const) {
+    await page.setViewportSize({ width, height });
+    const small = await area(content);
+    const figure = await area(last);
+    expect(figure.y + figure.height).toBeLessThanOrEqual(small.y + small.height);
+  }
   await panel.locator('[data-command="mode-rest"]').tap();
   await last.tap();
+  expect(await last.getAttribute("aria-pressed")).toBe("true");
+  await panel.getByRole("button", {name:"Buscar símbolos"}).tap();
+  const input = panel.getByRole("searchbox");
+  await input.fill("fermata");
+  for (const [width, height] of [[360,800], [568,320]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await input.inputValue()).toBe("fermata");
+    expect(await input.evaluate(el => el === document.activeElement)).toBe(true);
+    expect(await panel.locator(".pa-detail").count()).toBe(0);
+  }
+  await page.keyboard.press("Escape");
   expect(await last.getAttribute("aria-pressed")).toBe("true");
   expect(await current(page)).toEqual(p);
 }, true), 30000);
