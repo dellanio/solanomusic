@@ -524,7 +524,7 @@ jobs:
       - name: Selecionar a prova
         id: mode
         run: |
-          if [ "$id" = fontkit ] && git log -1 --format=%s | grep -Fq '[reproduzir-unicode]'; then
+          if [ "$id" = fontkit ] && git log -1 --format=%s | grep -Eq '\[(reproduzir-unicode|validar-p0)\]'; then
             echo "unicode=true" >> "$GITHUB_OUTPUT"
           fi
           if git log -1 --format=%s | grep -Eq '\[(conferir-fontes|validar-p0)\]'; then
@@ -545,6 +545,7 @@ jobs:
           docker build --iidfile "$base/image.id" -f tools/qa/licenca-deps.Dockerfile "$base/deps"
           node tools/qa/licenca-fontes.mjs compilar unicode "$base/fontes" "$(cat "$base/image.id")" |
             tee build/qa/origem/unicode.json
+          bash tools/qa/reproduzir-geradores.sh "$base/image.id"
       - name: Comparar componentes na origem
         if: steps.mode.outputs.measure == 'true'
         run: |
