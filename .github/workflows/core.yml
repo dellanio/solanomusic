@@ -456,6 +456,45 @@ jobs:
           retention-days: 14
           path: build/qa/
           if-no-files-found: ignore
+  remontagem:
+    name: Remontar o editor e verificar a troca do codificador
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Selecionar a prova
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Fq '[remontar-mp3]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Verificar seleção e integridade das fontes
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit --engine-strict
+          npx vitest run tools/qa/remontagem.test.ts
+      - name: Conferir a origem, recompor e trocar o módulo em cópia descartável
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/codec"
+          kit="$RUNNER_TEMP/remontagem"
+          node tools/qa/licenca-fontes.mjs coletar lamejs "$base"
+          docker build --iidfile "$base/image.id" -f tools/qa/licenca-deps.Dockerfile "$base/deps"
+          node tools/qa/licenca-fontes.mjs compilar lamejs "$base/fontes" "$(cat "$base/image.id")"
+          node tools/qa/remontagem.mjs preparar "$base/fontes" "$kit"
+          node tools/qa/remontagem.mjs conferir "$kit"
+          node tools/qa/prova-remontagem.mjs "$kit"
+          git diff --exit-code
   origem:
     name: Comparar componentes na origem (${{ matrix.lib }})
     strategy:
