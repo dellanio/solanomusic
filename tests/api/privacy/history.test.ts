@@ -79,3 +79,32 @@ test.each([{ digest: undefined }, { updated: 0 }, { restoredFrom: 1 }, { revisio
     expect((await call(path)).status).toBe(200);
   },
 );
+
+test("SM-24 · um recibo órfão não confirma um salvamento após a limpeza", async () => {
+  const { save, clock, rows, call } = await setup();
+  await save(0);
+  await save(1);
+  const root = userPath(owner) + "/scores/s_pauta";
+  const key = root + "/operations/o_r1";
+  Object.assign(rows.get(key) as object, { updated: 0 });
+  clock.now += 31 * day;
+  await call(path + "/revisions");
+  expect(rows.has(key)).toBe(true);
+  expect(rows.has(root + "/revisions/1")).toBe(false);
+  const before = structuredClone(rows);
+  expect((await save(0)).status).toBe(404);
+  expect(rows).toEqual(before);
+});
+
+test.each([{ revision: 2 }, { updated: 0 }, { restoredFrom: 1 }])(
+  "SM-24 · um recibo divergente não confirma uma gravação (%j)", async change => {
+    const { save, rows } = await setup();
+    await save(0);
+    await save(1);
+    const key = userPath(owner) + "/scores/s_pauta/operations/o_r1";
+    Object.assign(rows.get(key) as object, change);
+    const before = structuredClone(rows);
+    expect((await save(0)).data).toMatchObject({ code: "revision_damaged", revision: 1 });
+    expect(rows).toEqual(before);
+  },
+);
