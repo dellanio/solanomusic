@@ -323,6 +323,14 @@ jobs:
           pactl load-module module-null-sink sink_name=solano rate=48000
           pactl set-default-sink solano
           npx vitest run tests/integration/browsers.browser.test.ts
+      - name: Percorrer criação, paleta, mixagem, importação e exportação nos dois motores
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          status=0
+          for motor in firefox webkit; do
+            SOLANO_ACESSO="$motor" npx vitest run --reporter=verbose tests/web/accessibility.browser.test.ts || status=1
+          done
+          exit "$status"
       - name: Conferir conflitos do visitante no Chromium
         if: steps.mode.outputs.measure == 'true'
         run: npx vitest run --no-file-parallelism --reporter=verbose tests/web/guest-conflict.browser.test.ts tests/web/guest-recovery.browser.test.ts

@@ -32,14 +32,19 @@ export async function audit(page: Page, scene: string) {
       incomplete: compact(result.incomplete),
     };
   });
+  const browser = page.context().browser();
+  if (!browser) throw new Error("Motor do navegador não identificado na verificação de acesso.");
+  const browserName = browser.browserType().name();
   const evidence = {
     scene, revision: process.env.GITHUB_SHA, run: process.env.GITHUB_RUN_ID,
-    browser: page.context().browser()?.version(), ...report,
+    browserName, browser: browser.version(), ...report,
   };
   await mkdir("build/qa", { recursive: true });
-  await writeFile("build/qa/acesso-" + scene + ".json", JSON.stringify(evidence, null, 2));
+  const prefix = browserName === "chromium" ? "" : browserName + "-";
+  await writeFile("build/qa/acesso-" + prefix + scene + ".json", JSON.stringify(evidence, null, 2));
   console.info("SM_ACESSO", scene, "regras aprovadas", report.passed.length,
     "violações", JSON.stringify(report.violations.map(v => v.id)),
     "revisão manual", JSON.stringify(report.incomplete.map(v => v.id)));
-  return report;
+  if (prefix) console.info("SM_MOTOR", browserName, browser.version(), scene, report.width, report.height, report.scale);
+  return evidence;
 }

@@ -1,13 +1,19 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { chromium, type Browser, type Locator, type Page } from "playwright-core";
+import { chromium, firefox, webkit, type Browser, type Locator, type Page } from "playwright-core";
 import { afterAll, beforeAll, expect } from "vitest";
 import { parseProject } from "../../src/core/archive";
 import { audit } from "../../tools/qa/acesso";
 
 let browser: Browser;
 beforeAll(async () => {
-  browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
+  const name = process.env.SOLANO_ACESSO ?? "chromium";
+  if (name === "firefox") browser = await firefox.launch();
+  else if (name === "webkit") browser = await webkit.launch();
+  else if (name === "chromium")
+    browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
+  else throw new Error("Motor de acessibilidade inválido.");
+  expect(browser.browserType().name()).toBe(name);
 }, 35000);
 afterAll(async () => { await browser?.close(); }, 20000);
 
@@ -23,7 +29,18 @@ async function scene(action: (page: Page) => Promise<void>, touch = false) {
   page.on("pageerror", e => errors.push(e.message));
   page.setDefaultTimeout(6000);
   try {
-    await page.goto(pathToFileURL(resolve("dist/index.html")).href);
+    const file = resolve("dist/index.html");
+    if (browser.browserType().name() === "chromium") {
+      await page.goto(pathToFileURL(file).href);
+    } else {
+      // O armazenamento em file: varia por motor. Entregar o mesmo HTML em
+      // uma origem local interceptada e recusar qualquer requisição externa.
+      const url = "http://127.0.0.1/";
+      await context.route("**/*", route => route.request().url() === url
+        ? route.fulfill({ path: file, contentType: "text/html; charset=utf-8" })
+        : route.abort());
+      await page.goto(url);
+    }
     await page.locator(".staff svg").first().waitFor();
     await page.context().setOffline(true);
     await action(page);
