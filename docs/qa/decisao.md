@@ -14,6 +14,8 @@ A [conferência de intercâmbio](musicxml.md) atende ao aceite técnico de SM-49
 
 A [revisão da retomada no Drive](drive-retomada.md) cobre prazos, mudanças de destino e atraso de indexação com respostas controladas. Permanecem abertas as provas de consentimento, transferência entre aparelhos e recuperação em domínio autorizado.
 
+A [remontagem do editor](remontagem.md) passou com o codificador MP3 recompilado, inclusive no teste de substituição e decodificação offline. A distribuição continua suspensa até concluir as revisões pendentes e garantir a entrega do material correspondente à edição escolhida.
+
 ## Responsáveis e condições para reabrir a decisão
 
 | Fluxo | Situação e evidência | Responsável e nova prova |
