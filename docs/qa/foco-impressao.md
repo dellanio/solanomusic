@@ -38,8 +38,8 @@ A correção segue a origem do texto impresso. Em um exercício sem título pró
 
 A partir da segunda página, **Ir para o cabeçalho** edita o cabeçalho da grade ou da parte em prova, com o mesmo limite de 120 caracteres do painel **Página**. Deixe o campo vazio para voltar a usar o título naquela vista. Quando o cabeçalho já é herdado, o aviso abre a origem diretamente.
 
-Em `685df55`, cinco percursos falharam antes da correção. Na primeira página do exercício isolado sem nome, o aviso indicava o título do exercício vazio. Na página 2, todos os avisos levavam à pauta. Os novos testes distribuem os cenários entre 360, 720, 768, 1024 e 1440 px. Eles comparam a revisão inteira após confirmar e desfazer a edição, incluindo os textos das outras vistas, a margem e a quebra de página.
+Na revisão [c8c1f599](https://github.com/dellanio/solanomusic/commit/c8c1f59984d47e786761cebe1136d44596125477), cinco percursos falharam antes da correção. Na primeira página do exercício isolado sem nome, o aviso indicava o título do exercício vazio. Na página 2, todos os avisos levavam à pauta. Os novos testes distribuem os cenários entre 360, 720, 768, 1024 e 1440 px. Eles comparam a revisão inteira após confirmar e desfazer a edição, incluindo os textos das outras vistas, a margem e a quebra de página.
 
-Com a correção `b66caff`, a compilação passou. Os 11 controles de foco e os outros 26 dos seis arquivos relacionados passaram no Chromium 158. O axe-core 4.10.3 aprovou 15 regras em cada uma das duas telas de cabeçalho, sem violações ou resultados inconclusivos. As capturas usam teclado no navegador de teste.
+Com a correção [2bef08e2](https://github.com/dellanio/solanomusic/commit/2bef08e23fd0d4d52414ea07fc824e3a8bab395f), a compilação passou. Os 11 controles de foco e os outros 26 dos seis arquivos relacionados passaram no Chromium 158. O axe-core 4.10.3 aprovou 15 regras em cada uma das duas telas de cabeçalho, sem violações ou resultados inconclusivos. As capturas usam teclado no navegador de teste.
 
 [Cabeçalho da parte em 360 × 800](telas/cabecalho-360.png) · [Cabeçalho da grade em 1440 × 900](telas/cabecalho-1440.png)
