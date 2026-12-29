@@ -71,8 +71,43 @@ for (const width of [360, 1440]) {
     expect(applied.score.parts[0]!.measures[0]!.voices[0]!.events[0]!.marks).toContain("accent");
     await page.keyboard.press("Control+z");
     expect(await current(page)).toEqual(project);
+    await page.keyboard.press("Control+k");
+    const input = panel.getByRole("searchbox");
+    await input.fill("flautas");
+    await page.keyboard.press("Backspace");
+    expect(await input.inputValue()).toBe("flauta");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Delete");
+    await settle(page);
+    expect(await current(page)).not.toEqual(project);
   }), 25000);
 }
+
+test("SM-57 · só a paleta que removeu o favorito reposiciona o foco", () => scene(async page => {
+  const {project, panel} = await selected(page, 1024);
+  await page.keyboard.press("Alt+2");
+  for (const id of ["accent", "tenuto"]) {
+    await panel.locator('[data-command="' + id + '"]').press("Alt+Enter");
+  }
+  await page.keyboard.press("Alt+8");
+  await button(page, "Abrir segunda paleta").click();
+  const second = page.locator('[data-palette="secondary"]');
+  const tab = second.getByRole("tab", {name:"Favoritos"});
+  await tab.click();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await settle(page);
+  await focus(second.locator(".pa-star"), "Estrela restante na segunda paleta");
+  expect(await panel.locator(".pa-result").count()).toBe(1);
+  await page.keyboard.press("Space");
+  await settle(page);
+  await focus(tab, "Aba da segunda paleta quando a lista esvazia");
+  expect(await panel.locator(".pa-empty").count()).toBe(1);
+  await page.keyboard.press("Backspace");
+  await settle(page);
+  expect(await current(page)).toEqual(project);
+}), 20000);
 
 test("SM-11 · ajustar a posição não escreve, transpõe ou apaga a nota", () => scene(async page => {
   const {project, panel} = await selected(page);
