@@ -75,4 +75,47 @@ for (const [width,height] of sizes) {
     await preview.waitFor({state:"hidden"});
     expect(await current(page)).toEqual(original);
   }),42000);
+
+  test("SM-57 · Ir para a pauta abre o evento indicado por Enter e permite voltar à prova em "+width+" px",()=>scene(async page=>{
+    await page.setViewportSize({width,height});
+    const p=createScore("Duas leituras",["flute","clarinet"],6);
+    const first=p.score.parts[0]!.measures;
+    p.layouts.breaks=[first[0]!.id,first[3]!.id];
+    const part=p.score.parts[1]!;
+    const voice=part.measures[4]!.voices[0]!;
+    const id=writeAt(voice,[1,4],[1,4],64);
+    voice.events.find(e=>e.id===id)!.text="Bússola 🧭";
+    await openStored(page,p);
+    await page.locator(".staff svg").first().waitFor();
+    await enter(page,button(page,"Exportar"));
+    const proof=dialog(page,"Exportar");
+    const block=proof.getByLabel("Exercício da exportação");
+    const scope=proof.getByLabel("Escopo da exportação");
+    for (const field of [block,scope]) {
+      await tab(page,field);
+      await page.keyboard.press("End");
+    }
+    expect(await scope.inputValue()).toBe(part.id);
+    await enter(page,button(page,"Ver prova"));
+    const issue=proof.getByRole("button",{name:/glifo U\+1F9ED.*Ir para a pauta/i});
+    await enter(page,issue);
+    await proof.waitFor({state:"hidden"});
+    await settle(page);
+    const staff=page.locator(".staff").filter({has:page.locator('[data-event-id="'+id+'"]')});
+    expect(await staff.locator(".staff-selection line").count()).toBe(1);
+    await focus(staff,"O aviso deve colocar o teclado na pauta do evento");
+    await page.keyboard.press("Enter");
+    const reader=dialog(page,"Eventos e propriedades");
+    expect(await reader.isVisible(),"Enter deve ler o evento indicado pelo aviso").toBe(true);
+    const event=await reader.getByRole("region",{name:"Evento em foco"}).innerText();
+    for(const item of ["Clarinete","Compasso 5","Tempo 2","Voz 1","Bússola 🧭"]) expect(event).toContain(item);
+    await page.keyboard.press("Escape");
+    await reader.waitFor({state:"hidden"});
+    await focus(staff,"Esc volta à pauta indicada");
+    await enter(page,button(page,"Voltar à prova"));
+    await issue.waitFor();
+    expect(await block.inputValue()).toBe("1");
+    expect(await scope.inputValue()).toBe(part.id);
+    expect(await current(page)).toEqual(p);
+  }),48000);
 }
