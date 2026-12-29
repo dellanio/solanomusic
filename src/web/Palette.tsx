@@ -514,6 +514,8 @@ export function Palette({
     const title = toolLabel(item, rest);
     const key=visibleKey(keys,item.id);
     const pressed = active.includes(item.id);
+    const showIcon = !detailed || (!["action", "text", "mode"].includes(item.kind) &&
+      toolGlyph(item, rest).toLowerCase() !== title.toLowerCase());
     return (
       <button
         key={item.id}
@@ -538,9 +540,7 @@ export function Palette({
         onMouseEnter={() => setPreview(item)}
         onFocus={() => setPreview(item)}
       >
-        {(!detailed || !["action", "text", "mode"].includes(item.kind)) && (
-          <ToolIcon tool={item} rest={rest} />
-        )}
+        {showIcon && <ToolIcon tool={item} rest={rest} />}
         {item.kind === "clef" && ["alto", "tenor"].includes(item.value) && (
           <small aria-hidden="true">{item.value === "alto" ? 3 : 4}</small>
         )}
