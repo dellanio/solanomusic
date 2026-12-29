@@ -1,6 +1,27 @@
 # SolanoMusic
 
-Projeto de um editor de partituras online em português brasileiro para professores, músicos e arranjadores. O primeiro fluxo de uso reúne quatro exercícios em uma folha A4. Para o ensaio, o músico poderá adaptar partes, conferir a transposição e preparar arquivos para impressão e estudo.
+Editor de partituras em português brasileiro para escrever, preparar aulas e ensaiar com um conjunto. A obra abre localmente no navegador. A biblioteca online usa uma API autenticada e o acesso ao Google Drive é opcional.
+
+## Editor web · 0.6.0-alpha.1
+
+**Prévia para validação.** A [decisão de lançamento](docs/qa/decisao.md) separa os testes técnicos das provas que dependem de professores, músicos, dispositivos e contas reais. A integração do código na branch principal mantém o piloto fechado.
+
+![Editor com escrita à esquerda, sinais à direita e folha A4 ao centro](docs/qa/editor-desktop.png)
+
+Abra o exemplo **Estudos de ritmo** e escolha **Outra paleta**. Experimente manter **Notas** à esquerda e **Sinais** à direita. Selecione uma nota e escolha uma articulação. Use **Ctrl + K** para procurar um símbolo pelo nome ou **Alt + 1 a 8** para ir direto a uma aba. No celular, **Escrita** abre e recolhe as ferramentas.
+
+Com Node.js 24.24.0 e npm, execute `npm ci --ignore-scripts` e `npm run dev`. Para obter um HTML portátil, use `npm run build` e abra `dist/index.html` no navegador. O editor salva as mudanças no armazenamento local do navegador. Antes de trocar de navegador, aparelho ou endereço, exporte uma cópia em **Projeto editável (.solano)**.
+
+Clique em **SolanoMusic → Histórico** para guardar uma versão e restaurá-la como cópia. A opção **Preparar aula offline** na biblioteca da versão web compilada baixa o editor e a partitura em um ZIP. O ícone de nuvem abre a situação da conta e do Drive.
+
+- [Como rever a grade, exportar arquivos e retomar uma edição](docs/qa/integracao-p0.md)
+- [Estado de cada uma das 63 tarefas](docs/qa/progresso.md)
+- [Biblioteca, histórico, cópia offline e configuração do Firebase](docs/conta.md)
+- [Testes da fase 3 e pendências de homologação](docs/qa/fase-3.md)
+- [Guia das duas paletas, das oito abas e dos atalhos](docs/editor.md)
+- [Validação do editor e limites da fase 2](docs/qa/fase-2.md)
+- [Prova do núcleo e comparação entre motores](docs/qa/fase-1.md)
+- [Protocolo de entrevistas](docs/research/segmentos.md)
 
 ## Documentação 2.0
 
@@ -10,15 +31,23 @@ Projeto de um editor de partituras online em português brasileiro para professo
 | [Plano de implementação](docs/solanomusic-plano.md) | Seis etapas, 63 tarefas e 22 casos de aceitação. |
 | [Protótipo interativo em HTML](docs/solanomusic-interativo.html) | Paleta móvel, escrita e som real do clarinete, simulação de exportação e busca no relatório. |
 
-## Como experimentar
+## Como experimentar o protótipo da especificação
 
 [Baixe o HTML](https://raw.githubusercontent.com/dellanio/solanomusic/main/docs/solanomusic-interativo.html) e abra o arquivo em um navegador com JavaScript habilitado. A demonstração é independente e dispensa instalação. Use **Mover a paleta**, **Experimentar a pauta** ou **Simular exportação** no início do documento.
 
 ## Estado do projeto
 
-A versão 2.0 se refere à documentação. As demonstrações ilustram decisões de interface. O editor completo, a reprodução, a geração dos arquivos, a autenticação com Firebase e o acesso ao Google Drive ainda fazem parte do plano de desenvolvimento.
+A edição 2.0 identifica a documentação aprovada. O programa tem versão própria.
 
-A migração inicial prevê MusicXML. O suporte direto a arquivos do Encore e do Finale depende de testes de fidelidade por formato e versão.
+| Para fazer | Recurso disponível | Limite a verificar |
+| --- | --- | --- |
+| Adaptar uma aula | Até oito vozes por pauta, duas paletas, 171 comandos, exercícios independentes, letras, cifras e atalhos | A primeira nota em 90 segundos precisa de medição com pessoas. |
+| Preparar um ensaio | Grade, partes vinculadas, piano, TAB, afinações, mapa de percussão e instrumentos pessoais | 66 perfis com controles técnicos. Os 128 da expansão continuam fora da seleção inicial. |
+| Ouvir o arranjo | Percurso musical, trecho A–B, mistura completa ou atual, metrônomo e reprodução leve | Os timbres são aproximações. Falta avaliação instrumental. |
+| Entregar a obra | PDF, MIDI tipo 1, MP3 estéreo, MusicXML, MXL e projeto editável `.solano` | Confira os alertas e a revisão antes de enviar. |
+| Recuperar material | Histórico da conta, rascunhos, cópia no Drive e pacote para aula offline | Autenticação e armazenamento testados em ambiente controlado. Homologação com Google pendente. |
+
+Para migrar do Encore ou do Finale, preserve o original e gere uma cópia MusicXML ou MIDI em um aplicativo compatível. A leitura direta de [Encore](docs/research/enc.md) e [Finale](docs/research/musx.md) está desativada. Leia as [diferenças conhecidas de intercâmbio](docs/qa/musicxml-integridade.md).
 
 ## Continuidade do projeto
 
@@ -29,14 +58,14 @@ A migração inicial prevê MusicXML. O suporte direto a arquivos do Encore e do
 
 Com a cópia principal atualizada, use a configuração do repositório em [orca.yaml](orca.yaml). Nas configurações do repositório no Orca, habilite a execução do setup e selecione **orca.yaml only** como origem dos comandos. Deixe em branco o campo de script local. Autorize o comando se o Orca solicitar. O agente aguarda a conclusão da preparação da nova worktree.
 
-O [script de configuração](tools/orca_setup.py) cria ou reutiliza uma `.venv` própria da worktree, instala as dependências de documentação e confirma as importações. Use Python 3.12 com suporte a `venv` e `pip`. Para rodar manualmente na raiz de uma worktree existente, use o comando disponível no computador.
+O [script de configuração](tools/orca_setup.py) prepara a documentação e os leitores de PDF e MIDI em `.venv` e instala o núcleo de acordo com `package-lock.json`. Use Python 3.12 com `venv` e `pip`, Node.js 24.24.0 e npm. O `npm ci` substitui as dependências da pasta `node_modules` da worktree. Para rodar manualmente na raiz de uma worktree existente, use o comando disponível no computador.
 
 | Sistema | Comando |
 | --- | --- |
 | macOS, Linux e WSL | `python3 tools/orca_setup.py` |
 | Windows com o inicializador Python | `py -3.12 tools/orca_setup.py` |
 
-Se `python3` não estiver disponível no Windows, selecione **Local only** no Orca e cole o comando de Windows no campo de script local. Não compartilhe a pasta `.venv` entre worktrees.
+Se `python3` não estiver disponível no Windows, selecione **Local only** no Orca e cole o comando de Windows no campo de script local. Mantenha `.venv` e `node_modules` separados em cada worktree.
 
 **Variáveis de ambiente** podem ficar em branco. Nesta etapa não há migrações de banco nem credenciais obrigatórias para Google, Firebase ou Drive. Em worktrees Git locais, o [arquivo de inclusão](.worktreeinclude) permite ao Orca copiar apenas o `.env.local` ignorado pelo Git, se ele existir na raiz da cópia principal. Reserve esse arquivo para configurações de desenvolvimento sem segredos. Use **Secrets** no Orca para valores sensíveis. Executar o script manualmente não copia arquivos de ambiente.
 

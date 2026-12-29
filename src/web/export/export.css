@@ -1,0 +1,84 @@
+dialog:has(.export-panel) { max-width:min(590px,95vw); }
+dialog:has(.export-panel) .modal-heading {
+  position:sticky; top:0; z-index:3; background:#fff;
+  box-shadow:0 -24px white; padding-bottom:5px;
+  border-bottom:1px solid #d5e5e3;
+}
+dialog:has(.export-panel) { scroll-padding-block:64px 24px; }
+/* A prova contém suas próprias seções, uma por sistema musical. */
+.export-panel,.export-panel > section { display:grid; gap:12px; min-width:0; }
+.export-panel { font-size:15px; }
+.export-panel > section { gap:8px; border-top:1px solid #dae7e4; padding:7px 0; }
+.export-panel > section:first-of-type { border-top:0; }
+.export-panel h3 { font-size:17px; margin:0; font-weight:680; }
+.export-panel p,.export-panel small { font-size:14px; font-weight:440; line-height:1.45; color:#395b58; overflow-wrap:anywhere; }
+.export-panel select { font-size:15px; text-overflow:ellipsis; }
+.export-target,.output-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+.output-heading button,.link-output { font-weight:625; color:#00695e; padding:0 6px; }
+.link-output { justify-self:start; text-align:start; }
+.export-target [role=group] { display:flex; background:#edf5f3; padding:3px; border-radius:12px; }
+.export-target button { padding:7px 13px; font-weight:620; font-size:15px; }
+.export-target button[aria-pressed=true] { background:#00695e; color:#fff; }
+.output-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.export-panel .output-file {
+  display:grid;
+  align-items:center;
+  grid-template-columns:22px 1fr auto;
+  text-align:left;
+  min-height:66px;
+  border:1px solid #aacac5;
+  border-radius:12px;
+  background:#fff;
+  color:#00695e;
+  padding:9px 12px;
+}
+.export-panel .output-file:enabled:hover { border-color:#00695e; background:#f0f9f6; }
+.output-file b { font-weight:675; color:#123536; }
+.output-file small,.receipt small { display:block; }
+.export-panel details { margin:0; }
+.export-panel .flag { padding:0; }
+.export-panel .flag input { flex:none; }
+.export-panel details label { margin-top:0; }
+.receipt { background:#edf7f3; padding:12px!important; border-radius:12px; }
+.receipt .pair button { font-size:14px; padding:5px 10px; }
+.receipt p[role=alert] { color:#8e281c; }
+.export-preview { background:#dfebe9; border-radius:12px; padding:12px; max-height:42dvh; overflow:auto; }
+.proof-scale { width:max-content; margin:auto; zoom:0.56; }
+.proof-scale [data-syllable] { text-rendering:geometricPrecision; }
+.proof-scale .paper + .paper { margin-top:14px; }
+@media(max-width:550px) {
+  .export-panel { gap:9px; }
+  .output-grid { gap:6px; }
+  .export-panel .output-file { grid-template-columns:1fr; gap:3px; padding:8px; font-size:15px; }
+  .output-file svg { display:none; }
+  .output-file small { font-size:13px; }
+  .export-target { gap:9px; }
+  .proof-scale { zoom:0.32; }
+}
+@media print { .export-panel {display:none!important;} }
+.proof-warnings {
+  padding:10px 12px; background:#fff6db; color:#68450e; border-radius:12px;
+  line-height:1.45; overflow-wrap:anywhere;
+}
+.proof-warnings[data-blocked="true"] {background:#fff0eb;color:#892d1d;}
+.proof-warnings ol {list-style:none;margin:4px 0;padding:0;}
+.proof-warnings button {text-align:left;display:grid;min-height:44px;width:100%;padding:8px 6px;color:#00594e;font-size:14px;}
+.proof-warnings li button {border-top:1px solid #bda570;border-radius:0;gap:3px;}
+.proof-warnings li strong {color:#123536;}
+.proof-warnings li span:last-child {font-weight:650;}
+.proof-warnings button:hover {background:#ffffffa6;}
+.file-preview {min-width:0;}
+.file-preview>.link-output {
+  display:flex; align-items:center; gap:8px; padding:0; min-height:44px;
+  color:#00695e; font-size:15px; line-height:1.4;
+}
+.file-preview>.link-output[aria-expanded=true] svg:last-child {transform:rotate(180deg);}
+.file-preview>div:not([hidden]) {
+  display:grid; gap:10px; min-width:0; padding:13px;
+  border:1px solid #b4cec8; border-radius:12px; background:#f5faf9;
+}
+.file-preview :is(label,select) {min-width:0;max-width:100%;}
+.file-preview :is(button,summary) {min-height:44px;}
+.file-preview [data-file-bytes],.file-preview li {overflow-wrap:anywhere;min-width:0;}
+.file-preview [data-file-bytes] {padding-block:6px;line-height:1.5;color:#123536;}
+.file-preview>div [role=alert] {color:#8e281c;}

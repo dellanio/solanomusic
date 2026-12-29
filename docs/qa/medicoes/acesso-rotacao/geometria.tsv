@@ -1,0 +1,12 @@
+largura_px	altura_px	area_pauta_px	altura_cursor_px	cursor_visivel	menor_lado_px	excesso_horizontal_px
+360	800	266	42	sim	44	0
+800	360	91	64	sim	44	0
+512	384	105	61	sim	44	0
+384	512	73	45	sim	44	0
+480	320	66	57	sim	44	0
+568	320	66	47	sim	44	0
+640	360	91	54	sim	44	0
+720	540	222	61	sim	44	0
+768	1024	420	64	sim	44	0
+1024	768	694	47	sim	44	0
+1440	1080	1006	61	sim	44	0

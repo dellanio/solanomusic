@@ -1,0 +1,396 @@
+.cloud-trigger {
+  color: var(--accent);
+  white-space: nowrap;
+  gap: 6px;
+  font-size: 14px;
+}
+.cloud-trigger.pending {
+  background: #fff4d8;
+  color: #794600;
+}
+.cloud-trigger.attention {
+  background: #ffece7;
+  color: #9b3520;
+}
+dialog:has(.library-panel) {
+  max-width: min(540px, 95vw);
+  overflow: hidden;
+}
+dialog:has(.library-panel) form {
+  max-height: 88dvh;
+  gap: 12px;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.library-panel {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  font-size: 16px;
+  line-height: 1.45;
+  gap: 12px;
+}
+.lib-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  background: #ecf3f2;
+  border: 1px solid #e3eeeb;
+  border-radius: 13px;
+  padding: 4px;
+}
+.lib-tabs button {
+  color: #3b5f5b;
+  font-size: 14px;
+  gap: 5px;
+  padding: 0 4px;
+}
+.lib-tabs [aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 700;
+  background: white;
+  box-shadow: 0 2px 5px #2354511c;
+}
+.lib-body {
+  margin: 0;
+  padding: 6px 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.lib-body :is(button, input, select):focus-visible {
+  outline-offset: -3px;
+}
+.lib-body fieldset,
+.lib-section,
+.lesson {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.lib-body fieldset {
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lib-body .pair button {
+  flex: 1;
+  padding-inline: 8px;
+}
+.lib-body .pair svg,
+.status-list svg {
+  width: 19px;
+  flex: none;
+}
+.lib-section h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 670;
+  letter-spacing: -0.015em;
+}
+.lib-section + .lib-section,
+.lesson {
+  border-top: 1px solid #dce7e5;
+  padding-top: 16px;
+}
+.success-message,
+.lib-body > [role="alert"],
+.conflict {
+  border-radius: 9px;
+  padding: 11px 14px;
+  background: #ffece7;
+  color: #8e3418;
+  margin-bottom: 12px;
+}
+.success-message {
+  background: var(--soft);
+  color: #08564b;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.success-message svg {
+  flex: none;
+}
+.lib-head,
+.revision,
+.status-list p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.lib-body small,
+.revision small,
+.score-link small {
+  display: block;
+  font-size: 13px;
+  font-weight: 450;
+  color: #466864;
+}
+.lib-body .score-link,
+.revision {
+  min-height: 64px;
+  background: #f0f6f5;
+  gap: 12px;
+  justify-content: flex-start;
+  text-align: left;
+  line-height: 1.5;
+  padding: 10px 13px;
+  border-radius: 10px;
+}
+.score-link svg,
+.revision strong,
+.lib-body .help-link {
+  color: var(--accent);
+}
+.score-link svg:last-child,
+.revision button,
+.revision strong,
+.status-list strong {
+  margin-left: auto;
+}
+.revision strong,
+.status-list strong {
+  font-size: 14px;
+  text-align: right;
+}
+.lib-section label.remember {
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+  gap: 11px;
+  padding: 8px 0;
+}
+.remember input {
+  width: 21px;
+  height: 21px;
+  min-height: 0;
+  margin: 0;
+  flex-shrink: 0;
+}
+.lesson {
+  gap: 7px;
+}
+.lesson small {
+  text-align: center;
+}
+@media (max-width: 1360px) {
+  .cloud-trigger span {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  dialog:has(.library-panel) form {
+    padding: 12px 14px 18px;
+    gap: 8px;
+  }
+  .lib-tabs button {
+    flex-direction: column;
+    font-size: clamp(12px, 3.65vw, 14px);
+    gap: 2px;
+    min-height: 53px;
+    padding: 0;
+  }
+  .lib-body .pair button {
+    font-size: 14px;
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .lib-body .pair button svg {
+    width: 17px;
+  }
+  .lib-head h3,
+  .lib-section h3 {
+    font-size: 15px;
+  }
+  .status-list p,
+  .status-list strong {
+    font-size: 13px;
+  }
+}
+@media (max-width: 374px) {
+  .export svg:last-child {
+    display: none;
+  }
+  .lib-body .pair button svg {
+    display: none;
+  }
+}
+@media (max-width: 330px) {
+  .brand svg {
+    display: none;
+  }
+}
+
+.lib-body .trash-trigger,
+.lib-body button.danger {
+  min-height: 44px;
+  color: #912d1d;
+  background: #fff0ed;
+  border-radius: 10px;
+}
+.lib-body .trash-trigger {
+  padding: 0;
+}
+.privacy-box {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  border: 1px solid #dce7e5;
+  border-radius: 10px;
+  padding: 12px;
+}
+.privacy-box input {
+  margin-top: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.lib-body .privacy-box button {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  padding-block: 8px;
+}
+
+.lib-body .revision {
+  flex-wrap: wrap;
+}
+.revision > span {
+  flex: 1 1 135px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.revision > span > b {
+  display: block;
+  color: var(--accent);
+}
+.revision .privacy-box {
+  order: 1;
+  width: 100%;
+}
+.revision .privacy-box button {
+  width: 100%;
+  margin: 0;
+}
+
+.catalog-filter,
+.score-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.catalog-filter input,
+.catalog-filter select,
+.privacy-box label {
+  min-width: 0;
+  width: 100%;
+}
+.catalog-filter input { grid-column: 1 / -1; }
+.catalog-filter select { text-overflow: ellipsis; }
+.catalog-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 12px;
+  border: 1px solid #dce7e5;
+  gap: 6px;
+  padding: 6px;
+  min-width: 0;
+}
+.catalog-card .score-link {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  white-space: normal;
+}
+.catalog-card .score-link span,
+.catalog-card .score-link b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.score-link .score-thumb {
+  flex: none;
+  width: 62px;
+  background: white;
+  border-radius: 6px;
+}
+.catalog-card .library-tags {
+  color: var(--accent);
+  font-weight: 600;
+}
+.score-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.score-tools small {
+  flex: 1;
+  min-width: 65px;
+  padding-left: 6px;
+}
+.score-tools > button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.score-tools .privacy-box { flex: 1 1 100%; min-width: 0; }
+.score-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.score-actions button,
+.catalog-filter button {
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  padding: 7px;
+  font-size: 14px;
+}
+.score-actions button svg {
+  flex: none;
+  width: 16px;
+}
+.score-tools [aria-pressed="true"],
+.catalog-filter [aria-pressed="true"] {
+  color: #855500;
+  background: #fff1cd;
+}
+@media (max-width: 410px) {
+  .catalog-filter, .score-actions { grid-template-columns: minmax(0, 1fr); }
+  .lib-body .score-link .score-thumb { width: 44px; }
+  .lib-body .catalog-card .score-link { gap: 8px; padding: 8px; }
+}
+
+/* O conteúdo intrínseco de um campo de edição não define a largura das
+   colunas do diálogo. Permitir quebra sem ocultar controles nas bordas. */
+.library-panel,
+.lib-body .lib-section,
+.lib-body .lesson {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lib-body fieldset,
+.lib-body fieldset > *,
+.lib-section > *,
+.catalog-card > *,
+.privacy-box > *,
+.privacy-box input,
+.catalog-filter > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.lib-body fieldset,
+.catalog-card,
+.lib-body .lib-section {
+  inline-size: 100%;
+}
+.lib-body .lib-head { flex-wrap: wrap; }
+@media (max-width: 410px) {
+  .lib-body .privacy-box { padding: 9px; }
+  .lib-body .privacy-box input { padding-inline: 8px; }
+}

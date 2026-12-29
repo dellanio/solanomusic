@@ -1,0 +1,338 @@
+dialog:has(.import-panel) {
+  max-width: min(606px, 95vw);
+  overflow: hidden;
+}
+dialog:has(.import-panel) form {
+  max-height: 88dvh;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+}
+.import-panel,
+.import-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  gap: 12px;
+}
+.import-panel {
+  grid-template-rows: minmax(0, 1fr) auto;
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.import-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 8px 6px;
+  margin: 0 -8px;
+}
+.import-panel .modal-actions {
+  position: static;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--edge);
+}
+.import-file,
+.import-sample figcaption,
+.import-bars,
+.import-original > div,
+.import-loss strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.import-file {
+  color: #41615e;
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+.import-file svg,
+.import-loss svg {
+  flex: none;
+}
+.import-file small {
+  font-size: inherit;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.import-review h3 {
+  font: 700 23px/1.26 Lora, Georgia, serif;
+  margin: 2px 0 4px;
+}
+.import-review header p:first-child {
+  color: var(--accent);
+  font-weight: 670;
+}
+.import-panel p {
+  line-height: 1.5;
+  font-size: 15px;
+}
+.import-sample {
+  margin: 0;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  min-width: 0;
+}
+.import-sample figcaption {
+  justify-content: space-between;
+  padding: 4px 10px;
+  background: #f1f7f5;
+  border-radius: 11px 11px 0 0;
+  font-size: 14px;
+}
+.import-sample select {
+  margin: 0;
+  min-width: 0;
+  font-size: 16px;
+  background: white;
+}
+.import-sample [role="img"] {
+  padding: 6px 16px;
+  pointer-events: none;
+  overflow: hidden;
+}
+.import-sample .staff {
+  --zoom: 1;
+}
+.import-sample > p {
+  padding: 12px;
+}
+.import-bars {
+  flex: none;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.import-midi label {
+  display: block;
+  margin-bottom: 8px;
+}
+.import-midi select {
+  font-size: 16px;
+}
+.import-midi ul {
+  list-style: none;
+  padding: 0;
+  max-height: 8rem;
+  overflow: auto;
+  margin: 10px 0 0;
+}
+.import-midi li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 1px solid var(--edge);
+  font-size: 14px;
+  padding: 7px 0;
+  gap: 4px 12px;
+}
+.import-panel .import-loss,
+.import-panel .import-hints {
+  border-radius: 9px;
+  padding: 12px 14px;
+  font-size: 15px;
+}
+.import-panel .import-hints {
+  background: #fff5d9;
+  color: #644706;
+}
+.import-panel .import-loss {
+  background: #ffece7;
+  color: #842e19;
+}
+.import-hints p,
+.import-loss p {
+  margin-top: 4px;
+  color: inherit;
+}
+.import-panel summary {
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 620;
+  font-size: 15px;
+}
+.import-loss ul,
+.import-hints ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+.import-comparison {
+  border-block: 1px solid var(--edge);
+}
+.import-comparison table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.import-comparison th:first-child {
+  text-align: left;
+}
+.import-comparison th,
+.import-comparison td {
+  padding: 5px 7px;
+  border-bottom: 1px solid #e5eeeb;
+}
+.import-comparison thead {
+  background: var(--soft);
+}
+.import-comparison tbody th {
+  font-weight: 500;
+}
+.import-comparison .changed {
+  font-weight: 700;
+  color: #842e19;
+  background: #fff1e9;
+}
+.import-comparison p,
+.import-original p {
+  margin: 12px 0;
+}
+.import-original > div {
+  flex-wrap: wrap;
+}
+.import-original .outline {
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+@media (max-width: 510px) {
+  .import-sample figcaption {
+    flex-direction: column;
+    gap: 0;
+    padding: 8px 8px 0;
+  }
+  .import-sample [role="img"] {
+    padding: 4px 8px;
+  }
+  .import-original .outline {
+    flex: 1 1 124px;
+    gap: 6px;
+    padding-inline: 5px;
+  }
+}
+
+.import-comparison select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+.import-checks {
+  margin: 12px 0;
+  font-size: 15px;
+}
+.import-checks ul {
+  padding-left: 1.25rem;
+  margin: 6px 0;
+}
+.import-difference {
+  padding: 10px 0;
+  border-top: 1px solid var(--edge);
+}
+.import-difference button {
+  white-space: normal;
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.import-midi {
+  min-width: 0;
+}
+.import-midi select {
+  width: 100%;
+  min-width: 0;
+}
+.import-grids {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: right;
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0;
+}
+.import-grids th,
+.import-grids td {
+  padding: 6px 5px;
+  border-bottom: 1px solid #dce8e5;
+}
+.import-grids th:first-child {
+  text-align: left;
+  white-space: nowrap;
+}
+.import-grids tbody th {
+  font-weight: 500;
+}
+.import-grids [aria-current] {
+  background-color: #e3f5ef;
+  color: #07554d;
+  font-weight: 700;
+}
+.import-grids [aria-current] th {
+  box-shadow: inset 3px 0 #00695e;
+  padding-left: 8px;
+  font-weight: 700;
+}
+.import-midi label + p,
+.import-grids + p {
+  margin-bottom: 12px;
+}
+.import-midi .import-grids + p {
+  font-size: 14px;
+  color: #41615e;
+}
+.import-listen {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--edge);
+}
+.import-listen span {
+  flex: 1 1 132px;
+}
+.import-review .outline,
+.import-loss [data-retry] {
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+  line-height: 1.3;
+  padding: 6px 10px;
+}
+.import-comparison label {
+  display: block;
+  margin-top: 10px;
+}
+.import-comparison table,
+.import-comparison .outline {
+  margin-top: 8px;
+}
+
+.import-comparison .import-hints {
+  margin-top: 12px;
+}
+.import-map {
+  border-top: 1px solid var(--edge);
+  padding: 0 12px;
+}
+.import-map ul {
+  list-style: none;
+  max-height: 18rem;
+  overflow: auto;
+  padding: 0;
+  margin: 0 0 10px;
+}
+.import-map li {
+  display: grid;
+  font-size: 14px;
+  padding: 8px;
+  border-top: 1px solid var(--edge);
+}
+.import-map .import-unmapped {
+  color: #842e19;
+  font-weight: 600;
+}

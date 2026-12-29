@@ -1,0 +1,266 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 960
+  },
+  "headless": true,
+  "browser": "158.0.8127.88",
+  "offline": true,
+  "artifact": "32b168998bb8ab5c7e8315dfe62480bd92be7c439d7bee730f71da31f2ed17c2",
+  "fixtureBytes": 847294,
+  "project": {
+    "staves": 12,
+    "measures": 120,
+    "events": 10000
+  },
+  "method": {
+    "openMs": "Navegação local até o primeiro compasso visível com fontes prontas em dois quadros. Exclui a semeadura medida.",
+    "noteMs": "Enter de confirmação até o segundo quadro com o mesmo novo glifo à vista, confirmado pelo ID da nota gravada.",
+    "saveMs": "Enter até o retorno de localStorage.setItem da obra. Conferência do valor após a pintura e da primeira edição após recarga.",
+    "memory": "Heap JS usado em bytes e contagem DOM por CDP. Coleta forçada apenas após editar e medir.",
+    "scope": "Chrome do runner, primeiro acesso em novo contexto e recarga no mesmo contexto. Sem simulação de CPU ou RAM de dispositivo físico."
+  },
+  "cold": {
+    "decision": "incompleta",
+    "valid": 5,
+    "failed": [
+      "abertura",
+      "nota"
+    ],
+    "openMs": {
+      "limit": 4000,
+      "p50": 126544.5,
+      "p95": 138087.8,
+      "max": 138087.8,
+      "overLimit": 5
+    },
+    "noteMs": {
+      "limit": 100,
+      "p50": 716.6999999999534,
+      "p95": 777,
+      "max": 777,
+      "overLimit": 5
+    },
+    "saveMs": {
+      "limit": 250,
+      "p50": 55.199999999953434,
+      "p95": 65,
+      "max": 65,
+      "overLimit": 0
+    }
+  },
+  "warm": {
+    "decision": "incompleta",
+    "valid": 5,
+    "failed": [
+      "abertura",
+      "nota"
+    ],
+    "openMs": {
+      "limit": 4000,
+      "p50": 134267.30000000005,
+      "p95": 140374.00000000006,
+      "max": 140374.00000000006,
+      "overLimit": 5
+    },
+    "noteMs": {
+      "limit": 100,
+      "p50": 735.1000000000931,
+      "p95": 816.5,
+      "max": 816.5,
+      "overLimit": 5
+    },
+    "saveMs": {
+      "limit": 250,
+      "p50": 85.39999999996508,
+      "p95": 154,
+      "max": 154,
+      "overLimit": 0
+    }
+  },
+  "errors": [
+    "Rodada 6 · TimeoutError: page.waitForFunction: Timeout 30000ms exceeded."
+  ],
+  "rows": [
+    {
+      "phase": "cold",
+      "run": 1,
+      "rawOpenMs": 126550.90000000001,
+      "seedMs": 6.400000000001455,
+      "openMs": 126544.5,
+      "drawMs": 692.4000000000233,
+      "noteMs": 703.9000000000233,
+      "saveMs": 54.5,
+      "visible": true,
+      "persisted": true,
+      "heapBefore": 612084,
+      "heapOpen": 28388568,
+      "heapEdited": 25653972,
+      "heapAfterGc": 18297900,
+      "nodesOpen": 158088,
+      "nodesEdited": 133422
+    },
+    {
+      "phase": "warm",
+      "run": 1,
+      "rawOpenMs": 130596.30000000002,
+      "seedMs": 0,
+      "openMs": 130596.30000000002,
+      "drawMs": 714.8999999999651,
+      "noteMs": 725.7999999999884,
+      "saveMs": 85.39999999996508,
+      "visible": true,
+      "persisted": true,
+      "heapBefore": 19304620,
+      "heapOpen": 21568276,
+      "heapEdited": 45237580,
+      "heapAfterGc": 18711428,
+      "nodesOpen": 134962,
+      "nodesEdited": 134082
+    },
+    {
+      "phase": "cold",
+      "run": 2,
+      "rawOpenMs": 138095,
+      "seedMs": 7.2000000000116415,
+      "openMs": 138087.8,
+      "drawMs": 692.5,
+      "noteMs": 703.7000000000116,
+      "saveMs": 52.70000000001164,
+      "visible": true,
+      "persisted": true,
+      "heapBefore": 612084,
+      "heapOpen": 21801204,
+      "heapEdited": 24997948,
+      "heapAfterGc": 19403260,
+      "nodesOpen": 144936,
+      "nodesEdited": 133421
+    },
+    {
+      "phase": "warm",
+      "run": 2,
+      "rawOpenMs": 140374.00000000006,
+      "seedMs": 0,
+      "openMs": 140374.00000000006,
+      "drawMs": 804.8000000000466,
+      "noteMs": 816.5,
+      "saveMs": 154,
+      "visible": true,
+      "persisted": true,
+      "heapBefore": 19403260,
+      "heapOpen": 42283020,
+      "heapEdited": 57686516,
+      "heapAfterGc": 20683116,
+      "nodesOpen": 278474,
+      "nodesEdited": 269552
+    },
+    {
+      "phase": "cold",
+      "run": 3,
+      "rawOpenMs": 136738.40000000002,
+      "seedMs": 9.099999999976717,
+      "openMs": 136729.30000000005,
+      "drawMs": 705.5999999999767,
+      "noteMs": 716.6999999999534,
+      "saveMs": 57.79999999993015,
+      "visible": true,
+      "persisted": true,
+      "heapBefore": 612084,
+      "heapOpen": 18769588,
+      "heapEdited": 24947576,
+      "heapAfterGc": 19555344,
+      "nodesOpen": 144196,
+      "nodesEdited": 133421
+    },
+    {
+      "phase": "warm",
+      "run": 3,
+      "rawOpenMs": 134267.30000000005,
+      "seedMs": 0,
+      "openMs": 134267.30000000005,
+      "drawMs": 661,
+      "noteMs": 671.5999999999767,
+      "saveMs": 67.5,
+      "visible": true,
+      "persisted": true,
+      "heapBefore": 19555344,
+      "heapOpen": 37078108,
+      "heapEdited": 71650212,
+      "heapAfterGc": 18555480,
+      "nodesOpen": 272554,
+      "nodesEdited": 273600
+    },
+    {
+      "phase": "cold",
+      "run": 4,
+      "rawOpenMs": 118263.5,
+      "seedMs": 8.199999999953434,
+      "openMs": 118255.30000000005,
+      "drawMs": 710.0999999999767,
+      "noteMs": 721.1999999999534,
+      "saveMs": 65,
+      "visible": true,
+      "persisted": true,
+      "heapBefore": 612084,
+      "heapOpen": 22245860,
+      "heapEdited": 44468092,
+      "heapAfterGc": 18478568,
+      "nodesOpen": 150536,
+      "nodesEdited": 133422
+    },
+    {
+      "phase": "warm",
+      "run": 4,
+      "rawOpenMs": 127987.1000000001,
+      "seedMs": 0,
+      "openMs": 127987.1000000001,
+      "drawMs": 781.3999999999069,
+      "noteMs": 792.5999999998603,
+      "saveMs": 92.89999999990687,
+      "visible": true,
+      "persisted": true,
+      "heapBefore": 18478568,
+      "heapOpen": 38989140,
+      "heapEdited": 46893404,
+      "heapAfterGc": 18639464,
+      "nodesOpen": 295598,
+      "nodesEdited": 275590
+    },
+    {
+      "phase": "cold",
+      "run": 5,
+      "rawOpenMs": 124526.6000000001,
+      "seedMs": 7.5,
+      "openMs": 124519.1000000001,
+      "drawMs": 750.8999999999069,
+      "noteMs": 777,
+      "saveMs": 55.199999999953434,
+      "visible": true,
+      "persisted": true,
+      "heapBefore": 612084,
+      "heapOpen": 17710232,
+      "heapEdited": 25062488,
+      "heapAfterGc": 19718012,
+      "nodesOpen": 142744,
+      "nodesEdited": 133421
+    },
+    {
+      "phase": "warm",
+      "run": 5,
+      "rawOpenMs": 140320.5,
+      "seedMs": 0,
+      "openMs": 140320.5,
+      "drawMs": 723.4000000001397,
+      "noteMs": 735.1000000000931,
+      "saveMs": 57.10000000009313,
+      "visible": true,
+      "persisted": true,
+      "heapBefore": 19718012,
+      "heapOpen": 27391220,
+      "heapEdited": 27220700,
+      "heapAfterGc": 18563752,
+      "nodesOpen": 148750,
+      "nodesEdited": 135982
+    }
+  ]
+}

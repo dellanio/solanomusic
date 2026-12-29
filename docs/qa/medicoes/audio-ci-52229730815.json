@@ -1,0 +1,61 @@
+{
+  "ambiente": "ubuntu-24.04 · 4 processadores lógicos · 15 GiB · Node 24.24.0 · FFmpeg 6.1.1",
+  "commit": "ea7e5ecd48772028db97e3bee5845c883bc2fd7e",
+  "evidence": "https://github.com/dellanio/solanomusic/actions/runs/52229730815/job/161514570022",
+  "probe": {
+    "codec_name": "mp3",
+    "sample_rate": "44100",
+    "channels": 2,
+    "bit_rate": "192000"
+  },
+  "musicSeconds": 180,
+  "tailSeconds": 0.25,
+  "decodedSeconds": 180.29714285714286,
+  "errorMs": 47.14285714285893,
+  "peak": [
+    0.2615981698036194,
+    0.2615981698036194
+  ],
+  "rms": [
+    0.1062041279040341,
+    0.1062041279040341
+  ],
+  "intro": 0.2611595094203949,
+  "tail": 0.09823118895292282,
+  "repetitions": 30,
+  "p50Ms": 6610,
+  "p95Ms": 6822,
+  "timesMs": [
+    6895,
+    6822,
+    6587,
+    6472,
+    6430,
+    6391,
+    6403,
+    6459,
+    6629,
+    6632,
+    6588,
+    6593,
+    6760,
+    6665,
+    6584,
+    6537,
+    6667,
+    6658,
+    6689,
+    6713,
+    6628,
+    6603,
+    6659,
+    6572,
+    6568,
+    6608,
+    6610,
+    6648,
+    6638,
+    6667
+  ],
+  "scope": "Síntese e codificação locais, sem tempo de espera em fila."
+}

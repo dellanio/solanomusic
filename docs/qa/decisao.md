@@ -1,0 +1,27 @@
+# SM-63 · Decisão sobre o piloto
+
+**29 de dezembro de 2026 · 0.6.0-alpha.1 · NÃO LIBERAR o piloto.** A autorização para integrar o código na main permite consolidar o trabalho no repositório. A abertura do serviço continua suspensa. Faltam provas de uso por pessoas, do serviço Google em domínio autorizado e das condições de distribuição.
+
+## Base da avaliação
+
+O [relatório do PR #41](integracao-p0.md) detalha as 22 regressões, resultados por plataforma e falhas conhecidas. O [registro de tarefas](progresso.md) separa 43 aceites técnicos, 16 tarefas em validação e 4 bloqueadas. SM-63 registra esta decisão. Atingir uma meta de laboratório não encerra as provas de campo.
+
+O [ensaio ampliado](https://github.com/dellanio/solanomusic/actions/runs/52504123679) reproduziu uma queda do servidor sem credencial, corrigida e [retestada na imagem](https://github.com/dellanio/solanomusic/actions/runs/52504646877/job/162435039680). A [auditoria do motor de fontes](https://github.com/dellanio/solanomusic/actions/runs/52504123679/job/162433263176) mantém o resultado negativo da origem completa da dependência de compilação. A revisão de direitos é obrigatória antes da distribuição.
+
+## Responsáveis e condições para reabrir a decisão
+
+| Fluxo | Situação e evidência | Responsável e nova prova |
+| --- | --- | --- |
+| Criar, editar e preparar a aula | Hipótese docente sem validação. [Segmentação](../research/segmentos.md) e [piloto](../research/piloto.md) com 0/12 cada. | Pesquisa de produto deve conduzir as duas rodadas com consentimento, verificar uso semanal, nota em 90 s, 3/4 ganhos e 10/12 entregas sem ajuda. |
+| Escrita, partes e ensaio | Persistem revisão de legibilidade profissional, escuta física e conferência das [66 fichas](perfis.md). | Engenharia musical e revisores instrumentistas devem repetir M01–M11, conferir alturas, vozes, sinais, digitação e PDF de cada perfil. |
+| Conta privada, Drive e recuperação | [Cenários controlados](recuperacao.md) exercitam isolamento e restauração. A autorização em contas reais, o aparelho confiável e a expiração no Drive aguardam homologação. | Operação e responsável pelo serviço devem repetir I01–I05 e I11 com contas de teste autorizadas, revisar a retenção e provar recuperação no prazo. |
+| Entrega de PDF, MP3 e MIDI | [Vetores](impressao.md), [áudio](audio.md) e estrutura dos arquivos verificados em controles. LMMS e Rosegarden abriram o MIDI. Há limitações nas mudanças de programa. Faltam escuta física e confirmação de substituições de timbre. | Qualidade musical deve repetir I06–I10, abrir os arquivos nas versões registradas e confrontar a prova de impressão. |
+| Compatibilidade | [MusicXML/MXL](musicxml.md) exige aviso para a reprodução externa de oitava e capotraste. [Encore](../research/enc.md) e [Finale](../research/musx.md) sem acervo autorizado por versão. | Intercâmbio deve isolar perdas e revisar os relatórios. Manter leitores proprietários desabilitados até comprovar fidelidade. |
+| Acesso e velocidade | [Acessibilidade](acessibilidade.md) tem prova automática parcial. [Desempenho](desempenho.md) em CI não certifica os aparelhos e navegadores exigidos. | QA deve testar matriz estável e anterior, leitor de tela e toque com pessoas, conferir cada contraste e coletar 30 amostras por condição. |
+| Operação, privacidade e direitos | Custo faturado por minuto desconhecido e revisão de distribuição [em aberto](licencas.md), incluindo a [atribuição das dependências de fontes](fontkit.md). Política de retenção proposta precisa de avaliação. | Operação e responsáveis por privacidade e licenças devem conferir custos, termos, fornecedores, acesso, descarte, fontes e direitos de renderização. |
+
+## Delimitação
+
+Os leitores .enc e .musx podem permanecer indisponíveis no piloto se forem apresentados como tal e o caminho de conversão assistida preservar os originais. Essa exceção não libera escrita incorreta, restauração insegura ou falha de autorização. O índice de 128 perfis futuros, OCR, coedição e demais expansões P1/P2 permanecem fora da cobertura declarada.
+
+Ao revisar a decisão, registrar a versão exata, identificadores de execução, plataformas, perdas encontradas e a pessoa responsável pelo aceite em registro privado. Publicar aqui apenas função, conclusão e evidências sem dados pessoais. O aceite técnico não autoriza implantação.

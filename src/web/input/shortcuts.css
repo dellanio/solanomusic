@@ -1,0 +1,22 @@
+dialog:has(.key-settings) form { grid-template-columns:minmax(0,1fr); }
+.key-settings,.key-settings select { min-width:0; }
+.key-settings > button { width:100%; }
+.key-settings .key-toggle { display:flex; align-items:center; gap:9px; min-height:44px; }
+.key-settings .key-toggle input { margin:0; width:19px; height:19px; min-height:0; }
+.key-settings > div { background:#f1f7f6; border-radius:12px; padding:9px 14px; margin-top:8px; }
+.key-settings select { font-size:16px; margin:5px 0 0; background:white; }
+.key-settings label + select { margin-block-end:12px; }
+.key-settings p { font-size:14px; margin:3px 0 9px; }
+.key-settings p[role] { margin:8px 0 0; }
+.key-settings p:empty { display:none; }
+.key-set { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; gap:8px; margin-top:5px; }
+.key-set select { margin:0; padding-inline:7px; }
+.key-set button { font-size:14px; padding-inline:10px; }
+.key-settings .reset-keys { color:#00574d; padding-inline:3px; }
+.key-settings .reset-keys:hover { background:#ddeeea; }
+@media(max-width:500px) {
+  dialog:has(.key-settings) form { padding:12px 14px; gap:10px; }
+  .key-settings > div { padding-inline:10px; }
+  .key-set { grid-template-columns:minmax(105px,1fr) minmax(0,1.25fr); }
+  .key-set button { padding-inline:5px; white-space:normal; }
+}

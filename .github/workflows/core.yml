@@ -1,0 +1,629 @@
+name: Editor e núcleo musical
+on:
+  pull_request:
+    branches: [main, 'feat/**']
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    # A sequência completa já atingiu 12 minutos antes de terminar a leitura dos PDFs.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - run: python3 tools/orca_setup.py
+      - name: Conferir documentação e plano de 63 tarefas
+        run: |
+          python3 tools/documentacao/plano.py
+          python3 tools/documentacao/verificar_plano.py
+          .venv/bin/python tools/documentacao/gerar.py --conferir
+      - name: Ler MIDI em Mido e no JDK
+        run: |
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          node --import tsx tools/qa/midi.ts
+          .venv/bin/python tools/qa/midi.py
+      - run: npm run check
+      - name: Registrar falhas funcionais quando houver erro de tipagem
+        if: failure()
+        run: npm test
+      - name: Verificar a grade mesmo com falha na suíte isolada
+        if: failure()
+        run: |
+          npx vite build
+          npm run build:press
+          npm run test:web
+      - run: npm run build
+      - run: npm run test:web
+      - run: npm run test:layout
+      - run: npm run test:reference
+      - name: Reabrir as obras de controle em outra página
+        if: ${{ !cancelled() }}
+        run: npx vitest run tools/qa/scale-local.browser.test.ts
+      - name: Validar a conta no Firebase local
+        if: ${{ !cancelled() }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          npx --yes firebase-tools@15.40.0 emulators:exec --project demo-solano --only auth,firestore 'npm run test:emulators'
+      - name: Recuperar o backup em outro par de emuladores
+        if: ${{ !cancelled() }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          npx --yes --package=firebase-tools@15.40.0 -- node tools/qa/recuperacao.mjs
+      - name: Conferir os vetores com MuPDF e Poppler
+        if: ${{ !cancelled() && hashFiles('build/qa/folha.pdf') != '' }}
+        run: |
+          if ! command -v pdftoppm > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          .venv/bin/python tools/qa/pdf.py
+          .venv/bin/python tools/qa/pdf_fonts.py
+          .venv/bin/python -B tests/acceptance/impressao.py
+      - name: Provas visuais do ensaio sintético
+        if: always()
+        run: |
+          .venv/bin/python - <<'PY'
+          import base64
+          from io import BytesIO
+          from pathlib import Path
+          from PIL import Image
+          for path in sorted(Path("build/qa").glob("*.png")):
+              # As imagens de todas as provas continuam no artefato. Só emitir no
+              # log as capturas novas ou que ainda precisam de revisão visual.
+              published = Path("docs/qa/telas") / (path.stem + ".jpg")
+              if published.is_file() and path.stem not in ("dueto-360", "dueto-1440"):
+                  continue
+              with Image.open(path) as source:
+                  buf = BytesIO()
+                  source.convert("RGB").save(buf, format="JPEG", quality=86, optimize=True)
+                  data = base64.b64encode(buf.getvalue()).decode()
+                  for i in range(0,len(data),3000):
+                      print("SM_IMAGE",path.stem,i,data[i:i+3000])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: solanomusic-provas
+          if-no-files-found: ignore
+          path: build/qa/
+          retention-days: 14
+      - name: Conferir a árvore após os testes
+        if: always()
+        run: |
+          git status --short --ignored
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard)"
+  audio:
+    name: Prova de áudio
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar ensaio completo
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Fq '[medir-leve]'; then
+            echo "light=true" >> "$GITHUB_OUTPUT"
+          fi
+          if git log -1 --format=%s | grep -Fq '[medir-escala]'; then
+            echo "scale=true" >> "$GITHUB_OUTPUT"
+          fi
+          if git log -1 --format=%s | grep -Fq '[medir-audio]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true' || steps.mode.outputs.light == 'true' || steps.mode.outputs.scale == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Conferir gravação e reabertura em 30 rodadas por porte
+        if: steps.mode.outputs.scale == 'true'
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit --engine-strict
+          npx tsx tools/qa/scale.ts
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          data=base64.b64encode(Path("build/qa/scale.json").read_bytes()).decode()
+          for i in range(0,len(data),3000):
+              print("SM_COLETA","scale.json",i,data[i:i+3000])
+          PY
+      - name: Tocar obra média sem rede por cinco minutos
+        if: steps.mode.outputs.light == 'true'
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit --engine-strict
+          npx tsx tools/qa/light.ts
+      - name: Decodificar arquivo gerado após 30 renderizações
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          if ! command -v ffprobe > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          nproc
+          free -h
+          ffprobe -version | head -n 1
+          npm ci --ignore-scripts --no-fund --no-audit --engine-strict
+          npx tsx tools/qa/audio.ts
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && (steps.mode.outputs.measure == 'true' || steps.mode.outputs.light == 'true' || steps.mode.outputs.scale == 'true')
+        with:
+          name: ensaio-audio
+          path: |
+            build/qa/audio.json
+            build/qa/ensaio.mp3
+            build/qa/light.json
+            build/qa/scale.json
+          retention-days: 14
+  audio-service:
+    name: Prova do serviço de áudio e da planilha de custos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar a prova
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Fq '[medir-servico]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Preparar leitores independentes
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          npm ci --ignore-scripts --engine-strict --no-audit --no-fund
+          if ! command -v ffprobe >/dev/null || ! command -v libreoffice >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg libreoffice-calc
+          fi
+          ffprobe -version
+          libreoffice --version
+      - name: Exportar 30 vezes sem rede e conferir consumo por minuto
+        if: steps.mode.outputs.measure == 'true'
+        run: bash tools/qa/audio-service.sh
+      - name: Conservar medições do controle sintético
+        if: always() && steps.mode.outputs.measure == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for path in Path("build/qa/audio-service").glob("service.json"):
+              data = base64.b64encode(path.read_bytes()).decode()
+              for i in range(0, len(data), 3000):
+                  print("SM_COLETA", path.name, i, data[i:i+3000])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: prova-audio-servico
+          path: build/qa/audio-service/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  response:
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [360, 1440]
+    name: Resposta em ${{ matrix.width }} px
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar ensaio completo
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Fq '[medir-tela]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Medir a abertura e a edição com o navegador
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit --engine-strict
+          npx vite build
+          nproc
+          free -h
+          npx tsx tools/qa/performance.ts ${{ matrix.width }}
+      - name: Conferir a coleta das 30 rodadas
+        if: always() && steps.mode.outputs.measure == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for path in Path("build/qa").glob("performance-*.*"):
+              data=base64.b64encode(path.read_bytes()).decode()
+              for start in range(0,len(data),3000):
+                  print("SM_COLETA",path.name,start,data[start:start+3000])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: resposta-${{ matrix.width }}
+          path: build/qa/
+          if-no-files-found: ignore
+          retention-days: 14
+  browsers:
+    name: Outros navegadores
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar ensaio completo
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Fq '[navegadores]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Iniciar Firefox e WebKit em uma origem local
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit --engine-strict
+          npx vite build
+          npx playwright-core install --with-deps firefox webkit
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=solano rate=48000
+          pactl set-default-sink solano
+          npx vitest run tests/integration/browsers.browser.test.ts
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: outros-navegadores
+          path: build/qa/
+          if-no-files-found: ignore
+          retention-days: 14
+  interchange:
+    name: Conferir MusicXML e MXL em leitores independentes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar a prova
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Eq '\[(validar-xml|validar-p0)\]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Conferir MusicXML e MXL em leitores independentes
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit --engine-strict
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: lxml==6.2.1 verovio==6.5.0 mido==1.3.3
+          .venv/bin/python tools/qa/xml_audit.py --prepare
+          npx tsx tools/qa/xml.ts
+          .venv/bin/python tools/qa/xml_audit.py
+      - name: Conservar medições do controle sintético
+        if: always() && steps.mode.outputs.measure == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for path in Path("build/qa").glob("xml/*.json"):
+              data=base64.b64encode(path.read_bytes()).decode()
+              for i in range(0,len(data),3000):
+                  print("SM_COLETA",path.name,i,data[i:i+3000])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: prova-interchange
+          retention-days: 14
+          path: build/qa/
+          if-no-files-found: ignore
+  container:
+    name: Testar imagem privada sem publicação
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar a prova
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Eq '\[(validar-imagem|validar-p0)\]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Testar imagem privada sem publicação
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          docker build --tag solano-qa:local .
+          docker image inspect solano-qa:local --format '{{.Id}} {{.Size}} {{.Config.User}}'
+          docker run --rm --network none solano-qa:local node --version
+          docker run --rm --network none solano-qa:local chromium --version
+          docker run --rm --network none solano-qa:local dpkg-query -W chromium chromium-sandbox
+          mkdir -p build/qa/imagem
+          docker run --rm --network none solano-qa:local dpkg-query -W > build/qa/imagem/sistema.tsv
+          docker run --rm --network none solano-qa:local npm ls --omit=dev --all --json > build/qa/imagem/npm.json
+          curl --proto '=https' --fail --retry 2 --silent --show-error \
+            https://raw.githubusercontent.com/microsoft/playwright/v1.62.0/utils/docker/seccomp_profile.json \
+            -o "$RUNNER_TEMP/solano-chromium.json"
+          test "$(git hash-object "$RUNNER_TEMP/solano-chromium.json")" = "fddc05fb520affb145404e6f6f647ca96af8087d"
+          docker run --rm --network none --memory 2g --pids-limit 512 --shm-size 256m \
+            --security-opt "seccomp=$RUNNER_TEMP/solano-chromium.json" -i solano-qa:local \
+            node --import tsx --input-type=module < tools/qa/container.mjs
+      - name: Conservar medições do controle sintético
+        if: always() && steps.mode.outputs.measure == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for path in Path("build/qa").glob("imagem/sistema.tsv"):
+              data=base64.b64encode(path.read_bytes()).decode()
+              for i in range(0,len(data),3000):
+                  print("SM_COLETA",path.name,i,data[i:i+3000])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: prova-container
+          retention-days: 14
+          path: build/qa/
+          if-no-files-found: ignore
+  remote:
+    name: Medir confirmação autenticada com 10 Mbit e 80 ms
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar a prova
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Eq '\[(medir-remoto|validar-p0)\]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Medir confirmação autenticada com 10 Mbit e 80 ms
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          npm ci --ignore-scripts --no-fund --no-audit --engine-strict
+          npx --yes firebase-tools@15.40.0 emulators:exec --project demo-solano --only auth,firestore 'npx tsx tools/qa/remote.ts'
+      - name: Conservar medições do controle sintético
+        if: always() && steps.mode.outputs.measure == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for path in Path("build/qa").glob("remote.json"):
+              data=base64.b64encode(path.read_bytes()).decode()
+              for i in range(0,len(data),3000):
+                  print("SM_COLETA",path.name,i,data[i:i+3000])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: prova-remote
+          retention-days: 14
+          path: build/qa/
+          if-no-files-found: ignore
+  origem:
+    name: Comparar componentes na origem (${{ matrix.lib }})
+    strategy:
+      fail-fast: false
+      matrix:
+        lib: [lamejs, fontkit]
+    env:
+      id: ${{ matrix.lib }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar a prova
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Eq '\[(conferir-fontes|validar-p0)\]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Comparar componentes na origem
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-fund --no-audit
+          mkdir -p build/qa/origem
+          if [ "$id" = fontkit ]; then
+            npm view @pdf-lib/fontkit@1.1.1 version gitHead dist.integrity time --json --registry=https://registry.npmjs.org/ --ignore-scripts | tee build/qa/origem/publicacao.json
+          fi
+          base="$RUNNER_TEMP/$id"
+          node tools/qa/licenca-fontes.mjs coletar "$id" "$base"
+          docker build --iidfile "$base/image.id" -f tools/qa/licenca-deps.Dockerfile "$base/deps"
+          status=0
+          node tools/qa/licenca-fontes.mjs compilar "$id" "$base/fontes" "$(cat "$base/image.id")" > "build/qa/origem/$id.json" || status=$?
+          cat "build/qa/origem/$id.json"
+          audit=0
+          if [ "$id" = fontkit ]; then
+            node tools/qa/fontkit.mjs "$base/fontes" "$(cat "$base/image.id")" > build/qa/origem/fontkit-auditoria.json || audit=$?
+            cat build/qa/origem/fontkit-auditoria.json
+          fi
+          if [ "$status" = 2 ] || [ "$audit" = 2 ]; then
+            echo "::warning::O componente $id exige revisão de procedência antes de distribuir."
+            echo "### Distribuição de $id bloqueada por divergência" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$status" != 0 ] && [ "$status" != 2 ]; then exit "$status"; fi
+          if [ "$audit" != 0 ]; then exit "$audit"; fi
+          exit "$status"
+      - name: Conservar medições do controle sintético
+        if: always() && steps.mode.outputs.measure == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for path in Path("build/qa").glob("origem/*.json"):
+              data=base64.b64encode(path.read_bytes()).decode()
+              for i in range(0,len(data),3000):
+                  print("SM_COLETA",path.name,i,data[i:i+3000])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: prova-origem-${{ matrix.lib }}
+          retention-days: 14
+          path: build/qa/
+          if-no-files-found: ignore
+  perfis-p0:
+    name: Validar os 66 perfis com partitura, arquivo, PDF e MIDI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Selecionar a prova
+        id: mode
+        run: |
+          if git log -1 --format=%s | grep -Eq '\[(validar-perfis|validar-p0)\]'; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Validar os 66 perfis com partitura, arquivo, PDF e MIDI
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          python3 -m venv .venv
+          .venv/bin/python -m pip install pymupdf==1.26.6 mido==1.3.3
+          npm run build
+          ok=0
+          npx vitest run tests/qa/perfis.browser.test.ts || ok=$?
+          .venv/bin/python tests/qa/perfis.py || ok=$?
+          test -s build/qa/perfis-p0.tsv && cat build/qa/perfis-p0.tsv
+          exit "$ok"
+      - name: Conservar medições do controle sintético
+        if: always() && steps.mode.outputs.measure == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for path in Path("build/qa").glob("perfis-p0.tsv"):
+              data=base64.b64encode(path.read_bytes()).decode()
+              for i in range(0,len(data),3000):
+                  print("SM_COLETA",path.name,i,data[i:i+3000])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: prova-perfis-p0
+          retention-days: 14
+          path: build/qa/
+          if-no-files-found: ignore
+
+  estacoes:
+    name: MIDI em LMMS e Rosegarden
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: mode
+        run: |
+          if git log -1 --format=%s | grep -Fq '[validar-estacoes]'; then
+            echo 'measure=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: steps.mode.outputs.measure == 'true'
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Gerar o SMF original e abrir nas duas estações de áudio
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          npm ci --ignore-scripts --engine-strict --no-audit --no-fund
+          npx --no-install tsx tools/qa/midi.ts
+          bash tools/qa/estacoes/verificar.sh
+      - name: Diagnóstico das duas importações
+        if: always() && steps.mode.outputs.measure == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          root = Path("build/qa/estacoes")
+          for path in sorted(root.glob("*.log")):
+              for line in path.read_text(errors="replace")[-3000:].splitlines():
+                  print(f"{path.name} | {line[:350]}")
+          for path in [root / "estacoes.json", *sorted(root.glob("*.png"))]:
+              if path.exists() and path.stat().st_size < 220000:
+                  value = base64.b64encode(path.read_bytes()).decode()
+                  for pos in range(0, len(value), 3000):
+                      print(f"SM_COLETA {path.name} {pos} {value[pos:pos+3000]}")
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && steps.mode.outputs.measure == 'true'
+        with:
+          name: estacoes-de-audio
+          retention-days: 14
+          path: |
+            build/qa/ensaio.mid
+            build/qa/estacoes/

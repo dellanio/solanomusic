@@ -1,0 +1,67 @@
+id	instrumento	real_ou_golpes	escrita_ou_golpes	edicao_e_reabertura	tela	pdf_escrita	pdf_real	midi	revisao_musical	observacao
+soprano	Soprano	57,60,84,88	57,60,84,88	OK	OK	OK	OK	OK	pendente	
+mezzo	Mezzo-soprano	53,57,81,84	53,57,81,84	OK	OK	OK	OK	OK	pendente	
+contralto	Contralto	50,53,77,81	50,53,77,81	OK	OK	OK	OK	OK	pendente	
+vocal-tenor	Tenor	45,48,72,77	57,60,84,89	OK	OK	OK	OK	OK	pendente	
+baritone	Barítono	40,43,67,72	40,43,67,72	OK	OK	OK	OK	OK	pendente	
+vocal-bass	Baixo vocal	36,40,64,67	36,40,64,67	OK	OK	OK	OK	OK	pendente	
+piano	Piano	21,21,108,108	21,21,108,108	OK	OK	OK	OK	OK	pendente	
+electric-piano	Piano elétrico	28,28,100,100	28,28,100,100	OK	OK	OK	OK	OK	pendente	
+organ	Órgão eletrônico	36,36,96,96	36,36,96,96	OK	OK	OK	OK	OK	pendente	
+keyboard	Teclado arranjador	36,36,96,96	36,36,96,96	OK	OK	OK	OK	OK	pendente	
+accordion	Acordeon de piano	41,41,89,89	41,41,89,89	OK	OK	OK	OK	OK	pendente	
+recorder	Flauta doce soprano	72,72,98,98	60,60,86,86	OK	OK	OK	OK	OK	pendente	
+flute	Flauta transversal	59,60,96,98	59,60,96,98	OK	OK	OK	OK	OK	pendente	
+piccolo	Flautim	74,74,108,110	62,62,96,98	OK	OK	OK	OK	OK	pendente	
+oboe	Oboé	58,58,91,93	58,58,91,93	OK	OK	FALHA	FALHA	OK	pendente	PDF written · sem cabeça vetorial em (96.24, 173.86), deslocamento mais próximo (3.51, 0.0) / PDF concert · sem cabeça vetorial em (96.24, 173.86), deslocamento mais próximo (3.51, 0.0)
+clarinet	Clarinete em Si bemol	50,50,94,96	52,52,96,98	OK	OK	FALHA	FALHA	OK	pendente	PDF written · sem cabeça vetorial em (322.68, 121.32), deslocamento mais próximo (2.28, 0.0) / PDF concert · sem cabeça vetorial em (313.05, 123.94), deslocamento mais próximo (3.51, 0.0)
+bassoon	Fagote	34,34,75,79	34,34,75,79	OK	OK	FALHA	FALHA	OK	pendente	PDF written · sem cabeça vetorial em (96.22, 189.63), deslocamento mais próximo (3.51, 0.0) / PDF concert · sem cabeça vetorial em (96.22, 189.63), deslocamento mais próximo (3.51, 0.0)
+soprano-sax	Saxofone soprano	56,56,88,88	58,58,90,90	OK	OK	FALHA	FALHA	OK	pendente	PDF written · sem cabeça vetorial em (113.04, 168.61), deslocamento mais próximo (3.51, 0.0) / PDF concert · sem cabeça vetorial em (96.23, 168.61), deslocamento mais próximo (3.51, 0.0)
+alto	Saxofone alto	49,49,81,81	58,58,90,90	OK	OK	FALHA	FALHA	OK	pendente	PDF written · sem cabeça vetorial em (119.35, 168.61), deslocamento mais próximo (3.51, 0.0) / PDF concert · sem cabeça vetorial em (96.23, 178.59), deslocamento mais próximo (3.51, 0.0)
+tenor	Saxofone tenor	44,44,76,76	58,58,90,90	OK	OK	FALHA	FALHA	OK	pendente	PDF written · sem cabeça vetorial em (113.04, 168.61), deslocamento mais próximo (3.51, 0.0) / PDF concert · sem cabeça vetorial em (96.22, 186.48), deslocamento mais próximo (3.51, 0.0)
+baritone-sax	Saxofone barítono	36,36,69,69	57,57,90,90	OK	OK	OK	OK	OK	pendente	
+trumpet	Trompete em Si bemol	52,52,82,86	54,54,84,88	OK	OK	FALHA	FALHA	OK	pendente	PDF written · sem cabeça vetorial em (322.68, 123.94), deslocamento mais próximo (2.28, 0.0) / PDF concert · sem cabeça vetorial em (313.05, 128.67), deslocamento mais próximo (3.51, 0.0)
+horn	Trompa em Fá	34,35,77,81	41,42,84,88	OK	OK	FALHA	FALHA	OK	pendente	PDF written · sem cabeça vetorial em (106.25, 189.63), deslocamento mais próximo (2.28, 0.0) / PDF concert · sem cabeça vetorial em (96.22, 202.24), deslocamento mais próximo (3.5, 0.0)
+trombone	Trombone tenor	34,40,72,77	34,40,72,77	OK	OK	FALHA	FALHA	OK	pendente	PDF written · sem cabeça vetorial em (96.24, 186.99), deslocamento mais próximo (3.51, 0.0) / PDF concert · sem cabeça vetorial em (96.24, 186.99), deslocamento mais próximo (3.51, 0.0)
+euphonium	Eufônio	28,34,70,77	28,34,70,77	OK	OK	FALHA	FALHA	OK	pendente	PDF written · sem cabeça vetorial em (200.44, 187.00), deslocamento mais próximo (3.5, 0.0) / PDF concert · sem cabeça vetorial em (200.44, 187.00), deslocamento mais próximo (3.5, 0.0)
+tuba	Tuba	22,28,58,65	22,28,58,65	OK	OK	FALHA	FALHA	OK	pendente	PDF written · sem cabeça vetorial em (96.22, 189.10), deslocamento mais próximo (3.51, 0.0) / PDF concert · sem cabeça vetorial em (96.22, 189.10), deslocamento mais próximo (3.51, 0.0)
+violin	Violino	55,55,100,105	55,55,100,105	OK	OK	OK	OK	OK	pendente	
+viola	Viola de arco	48,48,88,93	48,48,88,93	OK	OK	OK	OK	OK	pendente	
+cello	Violoncelo	36,36,81,88	36,36,81,88	OK	OK	OK	OK	OK	pendente	
+bass	Contrabaixo acústico	24,28,67,74	36,40,79,86	OK	OK	OK	OK	OK	pendente	
+guitar	Violão de seis cordas	40,40,83,83	52,52,95,95	OK	OK	OK	OK	OK	pendente	
+guitar7	Violão de sete cordas	36,36,83,83	48,48,95,95	OK	OK	OK	OK	OK	pendente	
+tenor-guitar	Violão tenor	48,48,88,88	48,48,88,88	OK	OK	OK	OK	OK	pendente	
+electric-guitar	Guitarra elétrica	40,40,86,86	52,52,98,98	OK	OK	OK	OK	OK	pendente	
+bass4	Baixo elétrico de quatro cordas	28,28,67,67	40,40,79,79	OK	OK	OK	OK	OK	pendente	
+bass5	Baixo elétrico de cinco cordas	23,23,67,67	35,35,79,79	OK	OK	OK	OK	OK	pendente	
+ukulele	Ukulele	60,60,84,84	60,60,84,84	OK	OK	OK	OK	OK	pendente	
+cavaquinho	Cavaquinho	62,62,88,88	62,62,88,88	OK	OK	OK	OK	OK	pendente	
+bandolim	Bandolim	55,55,95,95	55,55,95,95	OK	OK	OK	OK	OK	pendente	
+viola-caipira	Viola caipira	47,47,83,83	59,59,95,95	OK	OK	OK	OK	OK	pendente	
+kit	Bateria acústica	36,36,51,51	36,36,51,51	OK	OK	OK	OK	OK	pendente	
+electronic-kit	Bateria eletrônica	35,35,51,51	35,35,51,51	OK	OK	OK	OK	OK	pendente	
+pandeiro	Pandeiro	54,54,64,64	54,54,64,64	OK	OK	OK	OK	OK	pendente	
+surdo	Surdo	37,37,43,43	37,37,43,43	OK	OK	OK	OK	OK	pendente	
+tamborim	Tamborim	62,62,65,65	62,62,65,65	OK	OK	OK	OK	OK	pendente	
+repinique	Repinique	37,37,63,63	37,37,63,63	OK	OK	OK	OK	OK	pendente	
+zabumba	Zabumba	36,36,37,37	36,36,37,37	OK	OK	OK	OK	OK	pendente	
+triangle	Triângulo	80,80,81,81	80,80,81,81	OK	OK	OK	OK	OK	pendente	
+agogo	Agogô	67,67,68,68	67,67,68,68	OK	OK	OK	OK	OK	pendente	
+ganza	Ganzá	69,69,70,70	69,69,70,70	OK	OK	OK	OK	OK	pendente	
+cuica	Cuíca	78,78,79,79	78,78,79,79	OK	OK	OK	OK	OK	pendente	
+reco-reco	Reco-reco	73,73,74,74	73,73,74,74	OK	OK	OK	OK	OK	pendente	
+tanta	Tantã	41,41,62,62	41,41,62,62	OK	OK	OK	OK	OK	pendente	
+atabaque	Atabaque	62,62,64,64	62,62,64,64	OK	OK	OK	OK	OK	pendente	
+snare	Caixa-clara	37,37,38,38	37,37,38,38	OK	OK	OK	OK	OK	pendente	
+bass-drum	Bumbo sinfônico	35,35,36,36	35,35,36,36	OK	OK	OK	OK	OK	pendente	
+cymbals	Pratos de choque	49,49,57,57	49,49,57,57	OK	OK	OK	OK	OK	pendente	
+suspended-cymbal	Prato suspenso	53,53,57,57	53,53,57,57	OK	OK	OK	OK	OK	pendente	
+timpani	Tímpanos	38,38,57,57	38,38,57,57	OK	OK	OK	OK	OK	pendente	
+xylophone	Xilofone	65,65,108,108	53,53,96,96	OK	OK	OK	OK	OK	pendente	
+marimba	Marimba	36,36,96,96	36,36,96,96	OK	OK	OK	OK	OK	pendente	
+vibraphone	Vibrafone	53,53,89,89	53,53,89,89	OK	OK	OK	OK	OK	pendente	
+glockenspiel	Glockenspiel	79,79,108,108	55,55,84,84	OK	OK	OK	OK	OK	pendente	
+synth-lead	Sintetizador solista	0,36,96,127	0,36,96,127	OK	OK	OK	OK	OK	pendente	
+synth-bass	Baixo sintetizado	0,24,64,127	0,24,64,127	OK	OK	OK	OK	OK	pendente	
+synth-pad	Sintetizador de ambiência	0,36,96,127	0,36,96,127	OK	OK	OK	OK	OK	pendente	

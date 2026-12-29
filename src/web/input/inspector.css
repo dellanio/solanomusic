@@ -1,0 +1,31 @@
+dialog:has(.event-reader) form { grid-template-columns:minmax(0,1fr); }
+.event-reader { display:grid; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.event-reader h3 { font-size:18px; margin:0 0 4px; overflow-wrap:anywhere; }
+.event-reader p { font-size:15px; }
+.reader-filters,.reader-nav {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+.reader-filters { grid-template-columns:minmax(0,2fr) minmax(72px,1fr); }
+.reader-filters select { min-width:0; font-size:16px; }
+.event-reader section { border-block-start:1px solid var(--edge); padding-top:12px; }
+.event-reader dl { margin-top:6px; }
+.event-reader dl > div { padding-block:4px; font-size:15px; }
+.event-reader dd { overflow-wrap:anywhere; color:#123536; }
+.reader-edit { display:flex; flex-wrap:wrap; gap:4px; }
+.reader-edit button { background:#e7f4f1; color:#00564d; flex:auto; }
+.reader-nav button { gap:3px; }
+.reader-nav button[aria-disabled="true"] {
+  cursor:default;
+  color:#536564;
+  background:#eef3f2;
+  border-style:dashed;
+}
+.reader-nav .primary { grid-column:1/-1; }
+@media(max-width:520px) {
+  dialog:has(.event-reader) form { padding:14px; gap:12px; }
+  dialog:has(.event-reader) h2 { font-size:19px; }
+  .event-reader { gap:8px; }
+  .reader-nav button { padding:0 6px; }
+}

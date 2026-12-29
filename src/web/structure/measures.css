@@ -1,0 +1,43 @@
+.ms-structure,
+.ms-structure .ms-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 14px;
+}
+.ms-structure :is(input,select,label) { min-width: 0; }
+.ms-structure p { font-size: 15px; overflow-wrap: anywhere; }
+.ms-structure .ms-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(160px,100%),1fr));
+  gap: 12px;
+}
+.ms-structure .ms-preview {
+  display: grid;
+  gap: 7px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 15px;
+}
+.ms-structure .ms-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ms-structure .ms-preview summary { line-height: 44px; font-weight: 600; }
+.ms-structure .ms-preview details p { max-height: 8em; overflow: auto; }
+.ms-structure .ms-confirm { display: flex; gap: 12px; align-items: center; min-height: 44px; }
+.ms-structure .ms-confirm input { width: 24px; height: 24px; min-height: 24px; flex: none; margin: 0; }
+.ms-structure .modal-actions { flex-wrap: wrap; gap: 8px; }
+
+dialog:has(.ms-structure) { scroll-padding-block: 88px 92px; }
+dialog:has(.ms-structure) .modal-heading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #fff;
+  margin: -6px -4px;
+  padding: 8px 4px;
+  border-bottom: 1px solid #dce9e5;
+}
+@media (max-height: 350px) {
+  dialog:has(.ms-structure) .modal-heading { position: static; }
+  dialog:has(.ms-structure) { scroll-padding-block-start: 12px; }
+}

@@ -1,0 +1,199 @@
+import { z } from "zod";
+import { identifier } from "../../core/model";
+import { cardFor, cardSchema, changePlacement, type LibraryItem, type Placement } from "../../core/library";
+import { entry, restore, type Listing } from "../storage-codec";
+
+export const prefix = "solano:obra:";
+export const activeKey = "solano:atual";
+const key = (id: string) => "solano:ficha:" + id;
+const natural = z.number().int().nonnegative().safe();
+const marker = z.object({ trashId: identifier, deletedAt: natural, expiresAt: natural }).strict();
+const record = z.object({
+  id: identifier, updated: natural, revision: natural, card: cardSchema,
+  trash: marker.optional(),
+}).strict();
+type RecordItem = z.infer<typeof record>;
+type Deleted = Listing & z.infer<typeof marker> & { revision: number };
+const cache = new Map<string, Pick<RecordItem, "updated" | "revision" | "card">>();
+
+function changed(): never {
+  throw new Error("A obra mudou em outra janela. Atualize a biblioteca.");
+}
+function state(id: string) {
+  const text = localStorage.getItem(key(id));
+  if (!text) return;
+  const meta = record.parse(JSON.parse(text));
+  if (meta.id !== id) changed();
+  return meta;
+}
+function remember(item: LibraryItem, trash?: z.infer<typeof marker>) {
+  const { id, updated, revision, card } = item;
+  const metadata = { id, updated, revision, card, trash };
+  // Somente a pequena ficha é gravada. Uma falha de cota preserva os bytes
+  // da partitura e o estado anterior da lixeira.
+  localStorage.setItem(key(id), JSON.stringify(record.parse(metadata)));
+  cache.delete(id);
+}
+function listing() {
+  const items: Listing[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const item = localStorage.key(i);
+      if (!item?.startsWith(prefix)) continue;
+      try {
+        const raw = entry(item.slice(prefix.length), localStorage.getItem(item));
+        const { id, title, updated } = raw;
+        if (raw.format !== "json" && raw.preview)
+          cache.set(id, { updated, revision: raw.preview.revision, card: raw.preview.card });
+        items.push({ id, title, updated });
+      } catch {
+        // Um item inválido não bloqueia as demais obras.
+      }
+    }
+  } catch {
+    // A biblioteca pode estar indisponível no modo privado.
+  }
+  return items.sort((a, b) => b.updated - a.updated);
+}
+
+function scan() {
+  const active: Listing[] = [];
+  const trash: Deleted[] = [];
+  for (const item of listing()) {
+    try {
+      const meta = state(item.id);
+      if (!meta?.trash || meta.updated !== item.updated) active.push(item);
+      else {
+        const deleted = { ...item, ...meta.trash, revision: meta.revision };
+        if (deleted.expiresAt > Date.now()) trash.push(deleted);
+        else remove(deleted);
+      }
+    } catch {
+      // Sem uma ficha válida, nunca expurgar uma obra nem expor um descarte.
+    }
+  }
+  return { active, trash };
+}
+
+export function library() {
+  return scan().active;
+}
+export function localTrash() {
+  return scan().trash.sort((a, b) => b.deletedAt - a.deletedAt);
+}
+export function loadScore(id: string) {
+  const raw = entry(id, localStorage.getItem(prefix + id));
+  const meta = state(id);
+  if (meta?.trash && meta.updated === raw.updated) throw new Error("Esta partitura está na lixeira.");
+  return restore(raw);
+}
+export function localDamage(id: string) {
+  if (!identifier.safeParse(id).success) return false;
+  try {
+    // A recuperação não pode revelar uma obra da lixeira ou reabrir
+    // uma obra que outra aba já excluiu.
+    if (state(id)?.trash || localStorage.getItem(prefix + id) === null) return false;
+  } catch { return false; }
+  try { loadScore(id); return false; } catch { return true; }
+}
+
+export function damagedLocal(visible: string[]) {
+  const known = new Set(visible);
+  const invalid: string[] = [];
+  try {
+    for (let index = 0; index < localStorage.length; index++) {
+      const source = localStorage.key(index);
+      if (!source?.startsWith(prefix)) continue;
+      const id = source.slice(prefix.length);
+      if (!known.has(id) && localDamage(id)) invalid.push(id);
+    }
+  } catch { /* O navegador pode bloquear a leitura do armazenamento. */ }
+  return invalid;
+}
+
+export function editionDate(id: string) {
+  const meta = state(id);
+  if (meta?.trash && localStorage.getItem(prefix + id) !== null)
+    throw new Error("Restaure a partitura da lixeira antes de salvar.");
+  return Math.max(Date.now(), (meta?.updated ?? 0) + 1, (cache.get(id)?.updated ?? 0) + 1);
+}
+function describe(item: Listing): LibraryItem {
+  const meta = state(item.id);
+  if (meta?.updated === item.updated && !meta.trash)
+    return { ...item, revision: meta.revision, card: meta.card };
+  const recent = cache.get(item.id);
+  if (recent?.updated === item.updated) {
+    // A pasta e as etiquetas podem ter mudado desde a gravação musical.
+    const card = meta ? {
+      ...recent.card, favorite: meta.card.favorite, folder: meta.card.folder,
+      tags: meta.card.tags, version: meta.card.version,
+    } : recent.card;
+    return { ...item, card, revision: recent.revision };
+  }
+  const project = loadScore(item.id);
+  const value = { updated: item.updated, revision: project.score.revision, card: cardFor(project, meta?.card) };
+  cache.set(item.id, value);
+  return { ...item, ...value };
+}
+export function localCatalog() {
+  const items: LibraryItem[] = [];
+  for (const row of library()) {
+    try {
+      items.push(describe(row));
+    } catch {
+      // Manter os bytes íntegros das outras obras acessíveis.
+    }
+  }
+  return items;
+}
+
+function selected(item: LibraryItem) {
+  const { id, title, updated } = entry(item.id, localStorage.getItem(prefix + item.id));
+  const meta = state(id);
+  if (item.updated !== updated || meta?.trash) changed();
+  const value = describe({ id, title, updated });
+  if (item.revision !== value.revision) changed();
+  return value;
+}
+export function selectedLocal(item: LibraryItem) {
+  return loadScore(selected(item).id);
+}
+export function organizeLocal(item: LibraryItem, input: Placement) {
+  const current = selected(item);
+  const card = changePlacement(current.card, item.card.version, input);
+  if (!card) changed();
+  remember({ ...current, card });
+}
+
+export function trashLocal(item: LibraryItem) {
+  const current = selected(item);
+  if (item.card.version !== current.card.version) changed();
+  const deletedAt = Date.now();
+  remember(current, {
+    deletedAt, trashId: crypto.randomUUID(), expiresAt: deletedAt + 30 * 86_400_000,
+  });
+}
+function verify(item: Deleted) {
+  const current = state(item.id);
+  if (!current?.trash || current.trash.trashId !== item.trashId || current.updated !== item.updated) changed();
+  const raw = entry(item.id, localStorage.getItem(prefix + item.id));
+  if (raw.updated !== current.updated) changed();
+  return { ...current, title: raw.title, trash: current.trash };
+}
+export function recoverLocal(item: Deleted) {
+  const current = verify(item);
+  if (current.trash.expiresAt <= Date.now()) throw new Error("O prazo de restauração terminou.");
+  remember(current);
+}
+function remove(item: Deleted) {
+  verify(item);
+  localStorage.removeItem("solano:marcos:" + item.id);
+  if (localStorage.getItem(activeKey) === item.id) localStorage.removeItem(activeKey);
+  localStorage.removeItem(prefix + item.id);
+  localStorage.removeItem(key(item.id));
+  cache.delete(item.id);
+}
+export function discardLocal(item: Deleted, confirm: string) {
+  if (confirm !== "EXCLUIR") throw new Error("Confirme a exclusão definitiva.");
+  remove(item);
+}

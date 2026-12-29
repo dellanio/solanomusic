@@ -1,0 +1,742 @@
+{
+  "revision": "832e3c25df76f6f6cbb4c66231c554c5c3030a13",
+  "versions": {
+    "lxml": "6.2.1",
+    "mido": "1.3.3",
+    "verovio": "6.5.0"
+  },
+  "schemaRevision": "799e2defb2ece0ae7bafe08dcbcac25b2c631d53",
+  "schemaSha256": {
+    "musicxml": "bfe37ed25a9ec00e6f2591d53df260b84efe12aed209ba3ac0a76f9287665a99",
+    "container": "deddcc2f51e856de21397bbe25e2cf304ca9e3253b0d25dcc6349c390bc22fa6",
+    "xml": "616a3077df5cfc954ac74a75abe9697b95eef7a85dbe09367d995a483e840eb5",
+    "xlink": "6e601f8eeb41618b50e4c7f944dff754e57ea43b602755470dda24c9c2f6df92"
+  },
+  "controls": {
+    "marcos": {
+      "failures": [],
+      "sha256": {
+        "marcos.musicxml": "4f6c427bc5560dd04270a3e2b92a8e364a0a69db6f05025096a9aefb9328d5bd",
+        "marcos.mxl": "8bc721f8d55a0d3a148357ec38991011a9b04dc1877a639efdd6b70fc19e286b"
+      },
+      "scoreXsd": true,
+      "mxl": true,
+      "timeline": true,
+      "notation": true,
+      "roundTrip": true,
+      "verovio": {
+        "pages": 3,
+        "mei": {
+          "measure": 203,
+          "staff": 203,
+          "layer": 203,
+          "note": 3,
+          "rest": 200,
+          "slur": 0,
+          "tie": 0,
+          "syl": 0,
+          "tuplet": 0,
+          "trill": 0,
+          "turn": 0,
+          "mordent": 0
+        },
+        "grace": 0,
+        "lyrics": [],
+        "tablature": [],
+        "ppq": 120,
+        "attacks": [
+          [
+            95520,
+            53,
+            1
+          ],
+          [
+            96000,
+            55,
+            1
+          ],
+          [
+            96960,
+            57,
+            1
+          ]
+        ]
+      },
+      "readerDifferences": [],
+      "reader": true
+    },
+    "ornamentos": {
+      "failures": [],
+      "sha256": {
+        "ornamentos.musicxml": "4f9748eb7b701c2a21810c28ea3931820d9723177779b43bb9eff02518daf5e6",
+        "ornamentos.mxl": "a0b9525e4e11dae0bc57e04ff4b1257ce8f503004d1c75c28f5e9ea72a580b95"
+      },
+      "scoreXsd": true,
+      "mxl": true,
+      "timeline": true,
+      "notation": true,
+      "roundTrip": true,
+      "verovio": {
+        "pages": 1,
+        "mei": {
+          "measure": 2,
+          "staff": 2,
+          "layer": 2,
+          "note": 7,
+          "rest": 0,
+          "slur": 0,
+          "tie": 0,
+          "syl": 0,
+          "tuplet": 1,
+          "trill": 1,
+          "turn": 1,
+          "mordent": 1
+        },
+        "grace": 1,
+        "lyrics": [],
+        "tablature": [],
+        "ppq": 120,
+        "attacks": [
+          [
+            0,
+            67,
+            1
+          ],
+          [
+            5,
+            62,
+            1
+          ],
+          [
+            40,
+            64,
+            1
+          ],
+          [
+            80,
+            65,
+            1
+          ],
+          [
+            120,
+            67,
+            1
+          ],
+          [
+            360,
+            69,
+            1
+          ],
+          [
+            480,
+            72,
+            1
+          ]
+        ]
+      },
+      "readerDifferences": [],
+      "reader": true
+    },
+    "versos": {
+      "failures": [],
+      "sha256": {
+        "versos.musicxml": "9926a3713740d37545cd32db92b15f144b6794e56f7e1458a502e32c38b53032",
+        "versos.mxl": "f0dc67ef5efeaf3cd356b6e91aa348b8f83e72037ff6ffa5370bc085d891f5e4"
+      },
+      "scoreXsd": true,
+      "mxl": true,
+      "timeline": true,
+      "notation": true,
+      "roundTrip": true,
+      "verovio": {
+        "pages": 1,
+        "mei": {
+          "measure": 2,
+          "staff": 2,
+          "layer": 4,
+          "note": 9,
+          "rest": 1,
+          "slur": 2,
+          "tie": 1,
+          "syl": 6,
+          "tuplet": 0,
+          "trill": 0,
+          "turn": 0,
+          "mordent": 0
+        },
+        "grace": 0,
+        "lyrics": [
+          "Ne",
+          "Sol",
+          "ve",
+          "a",
+          "zul",
+          "Luz"
+        ],
+        "tablature": [],
+        "ppq": 120,
+        "attacks": [
+          [
+            0,
+            48,
+            1
+          ],
+          [
+            0,
+            60,
+            1
+          ],
+          [
+            240,
+            62,
+            1
+          ],
+          [
+            360,
+            64,
+            1
+          ],
+          [
+            480,
+            50,
+            1
+          ],
+          [
+            480,
+            65,
+            1
+          ],
+          [
+            600,
+            67,
+            1
+          ],
+          [
+            840,
+            69,
+            1
+          ]
+        ]
+      },
+      "readerDifferences": [],
+      "reader": true
+    },
+    "cordas": {
+      "failures": [],
+      "sha256": {
+        "cordas.musicxml": "89d259092cd415181bdbe33c19311c7307c82d8986dc2a69a2c5c306c3cafaa7",
+        "cordas.mxl": "c0e05ede7a1bdfbfc510b2ba1f22820e1daa40af242a1d78ae08af26257713d9"
+      },
+      "scoreXsd": true,
+      "mxl": true,
+      "timeline": true,
+      "notation": true,
+      "roundTrip": true,
+      "verovio": {
+        "pages": 1,
+        "mei": {
+          "measure": 1,
+          "staff": 1,
+          "layer": 1,
+          "note": 3,
+          "rest": 0,
+          "slur": 0,
+          "tie": 0,
+          "syl": 0,
+          "tuplet": 0,
+          "trill": 0,
+          "turn": 0,
+          "mordent": 0
+        },
+        "grace": 0,
+        "lyrics": [],
+        "tablature": [
+          [
+            "4",
+            "10"
+          ],
+          [
+            "1",
+            "0"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "ppq": 120,
+        "attacks": [
+          [
+            0,
+            48,
+            1
+          ],
+          [
+            0,
+            52,
+            1
+          ],
+          [
+            0,
+            55,
+            1
+          ]
+        ]
+      },
+      "readerDifferences": [
+        {
+          "field": "midi",
+          "expected": [
+            62,
+            66,
+            69
+          ],
+          "observed": [
+            48,
+            52,
+            55
+          ]
+        }
+      ],
+      "reader": true
+    },
+    "bateria": {
+      "failures": [],
+      "sha256": {
+        "bateria.musicxml": "1e3ea90079c1bbc6eb1a39f693a2a056ae6b16717a8077a12561637328088f82",
+        "bateria.mxl": "a5670ba88b308a85b39fa70f87cd3efde6e5c3fed26b4437909ca42838f9da72"
+      },
+      "scoreXsd": true,
+      "mxl": true,
+      "timeline": true,
+      "notation": true,
+      "roundTrip": true,
+      "verovio": {
+        "pages": 1,
+        "mei": {
+          "measure": 1,
+          "staff": 1,
+          "layer": 2,
+          "note": 6,
+          "rest": 0,
+          "slur": 0,
+          "tie": 0,
+          "syl": 0,
+          "tuplet": 0,
+          "trill": 0,
+          "turn": 0,
+          "mordent": 0
+        },
+        "grace": 1,
+        "lyrics": [],
+        "tablature": [],
+        "ppq": 120,
+        "attacks": [
+          [
+            0,
+            36,
+            10
+          ],
+          [
+            0,
+            42,
+            10
+          ],
+          [
+            5,
+            38,
+            10
+          ],
+          [
+            120,
+            37,
+            10
+          ],
+          [
+            240,
+            42,
+            10
+          ],
+          [
+            360,
+            46,
+            10
+          ]
+        ]
+      },
+      "readerDifferences": [],
+      "reader": true
+    },
+    "conjunto": {
+      "failures": [],
+      "sha256": {
+        "conjunto.musicxml": "2f0ba73f3a8cf8b0ae040eee2278fa913f88f12d6968f5a04d3ae002ae12f459",
+        "conjunto.mxl": "40504d2d09f055736d54c64d88ffc15d1fde4df9c4c1855f948d7d0adbd871d2"
+      },
+      "scoreXsd": true,
+      "mxl": true,
+      "timeline": true,
+      "notation": true,
+      "roundTrip": true,
+      "verovio": {
+        "pages": 1,
+        "mei": {
+          "measure": 1,
+          "staff": 7,
+          "layer": 7,
+          "note": 7,
+          "rest": 0,
+          "slur": 0,
+          "tie": 0,
+          "syl": 1,
+          "tuplet": 0,
+          "trill": 0,
+          "turn": 0,
+          "mordent": 0
+        },
+        "grace": 0,
+        "lyrics": [
+          "Lá"
+        ],
+        "tablature": [],
+        "ppq": 120,
+        "attacks": [
+          [
+            0,
+            36,
+            1
+          ],
+          [
+            0,
+            38,
+            10
+          ],
+          [
+            0,
+            48,
+            1
+          ],
+          [
+            0,
+            60,
+            1
+          ],
+          [
+            0,
+            60,
+            1
+          ],
+          [
+            0,
+            60,
+            1
+          ],
+          [
+            0,
+            72,
+            1
+          ]
+        ]
+      },
+      "readerDifferences": [],
+      "reader": true
+    },
+    "diagrama": {
+      "failures": [],
+      "sha256": {
+        "diagrama.musicxml": "3aebc5c19707644ba546eac87deebe5de2a891d553e2b2c93096745ac55c55fc",
+        "diagrama.mxl": "58188b8c0d6c5d13b6d3efecbd5cb14b87efca4e303512869c0458df6835cd1f"
+      },
+      "scoreXsd": true,
+      "mxl": true,
+      "timeline": true,
+      "notation": true,
+      "roundTrip": true,
+      "verovio": {
+        "pages": 1,
+        "mei": {
+          "measure": 1,
+          "staff": 1,
+          "layer": 1,
+          "note": 3,
+          "rest": 0,
+          "slur": 0,
+          "tie": 0,
+          "syl": 0,
+          "tuplet": 0,
+          "trill": 0,
+          "turn": 0,
+          "mordent": 0
+        },
+        "grace": 0,
+        "lyrics": [],
+        "tablature": [
+          [
+            "4",
+            "10"
+          ],
+          [
+            "1",
+            "0"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "ppq": 120,
+        "attacks": [
+          [
+            0,
+            48,
+            1
+          ],
+          [
+            0,
+            52,
+            1
+          ],
+          [
+            0,
+            55,
+            1
+          ]
+        ]
+      },
+      "readerDifferences": [
+        {
+          "field": "midi",
+          "expected": [
+            62,
+            66,
+            69
+          ],
+          "observed": [
+            48,
+            52,
+            55
+          ]
+        }
+      ],
+      "reader": true
+    },
+    "quintina": {
+      "failures": [],
+      "sha256": {
+        "quintina.musicxml": "36272c89a674868d0e64c8e871f7f79bb4202411b546f66bd2d65b49d04bc600",
+        "quintina.mxl": "8d04c219ab4d3523179b1803495479b5d620206305bb93fddca97257c20f21ef"
+      },
+      "scoreXsd": true,
+      "mxl": true,
+      "timeline": true,
+      "notation": true,
+      "roundTrip": true,
+      "verovio": {
+        "pages": 1,
+        "mei": {
+          "measure": 2,
+          "staff": 2,
+          "layer": 4,
+          "note": 12,
+          "rest": 2,
+          "slur": 2,
+          "tie": 1,
+          "syl": 7,
+          "tuplet": 1,
+          "trill": 0,
+          "turn": 0,
+          "mordent": 0
+        },
+        "grace": 0,
+        "lyrics": [
+          "A",
+          "e",
+          "Un",
+          "ve",
+          "a",
+          "zul",
+          "Luz"
+        ],
+        "tablature": [],
+        "ppq": 120,
+        "attacks": [
+          [
+            0,
+            48,
+            1
+          ],
+          [
+            0,
+            64,
+            1
+          ],
+          [
+            24,
+            64,
+            1
+          ],
+          [
+            72,
+            64,
+            1
+          ],
+          [
+            96,
+            64,
+            1
+          ],
+          [
+            240,
+            62,
+            1
+          ],
+          [
+            360,
+            64,
+            1
+          ],
+          [
+            480,
+            50,
+            1
+          ],
+          [
+            480,
+            65,
+            1
+          ],
+          [
+            600,
+            67,
+            1
+          ],
+          [
+            840,
+            69,
+            1
+          ]
+        ]
+      },
+      "readerDifferences": [],
+      "reader": true
+    }
+  },
+  "tabComparison": [
+    {
+      "label": "base",
+      "capo": 0,
+      "writtenOffset": 0,
+      "expected": [
+        60,
+        64,
+        67
+      ],
+      "observed": [
+        60,
+        64,
+        67
+      ],
+      "positions": [
+        [
+          "4",
+          "10"
+        ],
+        [
+          "1",
+          "0"
+        ],
+        [
+          "2",
+          "8"
+        ]
+      ]
+    },
+    {
+      "label": "oitava",
+      "capo": 0,
+      "writtenOffset": 12,
+      "expected": [
+        60,
+        64,
+        67
+      ],
+      "observed": [
+        48,
+        52,
+        55
+      ],
+      "positions": [
+        [
+          "4",
+          "10"
+        ],
+        [
+          "1",
+          "0"
+        ],
+        [
+          "2",
+          "8"
+        ]
+      ]
+    },
+    {
+      "label": "capo",
+      "capo": 2,
+      "writtenOffset": 0,
+      "expected": [
+        62,
+        66,
+        69
+      ],
+      "observed": [
+        60,
+        64,
+        67
+      ],
+      "positions": [
+        [
+          "4",
+          "10"
+        ],
+        [
+          "1",
+          "0"
+        ],
+        [
+          "2",
+          "8"
+        ]
+      ]
+    },
+    {
+      "label": "ambos",
+      "capo": 2,
+      "writtenOffset": 12,
+      "expected": [
+        62,
+        66,
+        69
+      ],
+      "observed": [
+        48,
+        52,
+        55
+      ],
+      "positions": [
+        [
+          "4",
+          "10"
+        ],
+        [
+          "1",
+          "0"
+        ],
+        [
+          "2",
+          "8"
+        ]
+      ]
+    }
+  ]
+}

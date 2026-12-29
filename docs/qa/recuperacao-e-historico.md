@@ -1,0 +1,56 @@
+# Recuperar uma obra e conferir o histórico
+
+Este roteiro complementa a [continuidade entre contas e aparelhos](continuidade-de-conta.md) e o [preparo de aula](aula-offline.md). Cobre os fluxos de recuperação das páginas 37 e 38 com obras sintéticas, duas identidades de teste e uma cópia externa alterada. A conta e o Drive de uma pessoa ficam fora do ensaio.
+
+## Diante de uma revisão danificada
+
+1. Na biblioteca, abra a obra. Se o servidor confirmar um dano, confira o número da revisão e a data da última versão íntegra. Uma falha de rede ou de sessão interrompe a busca.
+2. Use **Baixar diagnóstico** para guardar o código do problema, o número afetado e o número recuperável. O JSON não leva título, autoria, identificação da pessoa ou conteúdo musical.
+3. **Baixar revisão íntegra** salva o projeto editável. **Recuperar como nova obra** cria outro identificador. A obra anterior e seu histórico continuam na conta.
+4. Se não houver revisão recuperável, confira os arquivos `.solano` já baixados. O modo visitante pode oferecer **Recuperar marco como cópia** quando há um marco local íntegro. A lixeira fica fora dessa busca.
+
+A prova I11 remove um bloco de cada uma das revisões 3 e 2 no Firestore local. Em 360 px, o navegador encontra a revisão 1, valida o diagnóstico e o download e cria outra obra. A abertura da revisão 3 original continua indicando dano. Os testes de API também trocam dois arquivos válidos com o mesmo título e identificador.
+
+O servidor vincula novas revisões aos bytes do arquivo por SHA-256. A leitura de revisões antigas continua verificando o arquivo, o identificador e o título. Sem o resumo da gravação original, essa leitura pode deixar passar a troca entre dois arquivos válidos da mesma obra. Quando o índice de uma revisão é inválido, o histórico ignora esse registro e mantém seus blocos isolados.
+
+## Decisões em caso de conflito
+
+| Condição | O que conferir |
+| --- | --- |
+| Duas abas | A comparação exibe conta de edição, títulos, horários, autoria musical, total de compassos e posições alteradas. **Manter as duas versões** conserva a gravação já confirmada e abre outra obra. A conta identifica o editor autenticado. Composição e arranjo vêm dos créditos da partitura. |
+| Revisão nomeada | O nome continua no histórico quando um marco é gravado. As revisões anteriores sem nome seguem a janela móvel de 30 dias. A revisão atual e as nomeadas permanecem disponíveis. Restaurar cria uma revisão adicional. |
+| Mudança estrutural | Na conta, a transação marca a versão confirmada anterior à alteração da estrutura. O modo visitante registra a edição anterior à aplicação. Abrir a prévia não cria um marco. |
+| Importação | A importação abre uma obra independente. Quando há revisão confirmada, o editor solicita um marco na obra anterior. A API confere proprietário e base. Se a solicitação falhar, a leitura do arquivo local continua e o editor avisa. |
+| Histórico de visitante | O navegador mantém até dez marcos por obra. Se um estiver inválido, os íntegros continuam recuperáveis. O editor preserva o registro danificado e recusa gravar por cima do conjunto. |
+| Sessão expirada | Uma fila em memória continua ligada ao mesmo proprietário, mesmo após duas expirações antes da retomada. A entrada de outra pessoa não recupera nem envia a edição anterior. Fechar a aba ou sair explicitamente pode descartá-la. |
+| Encerramento da conta | A aplicação verifica rascunhos antes e depois da confirmação de identidade. Edições pendentes bloqueiam o encerramento. Um registro danificado exige confirmação própria de descarte. A inspeção de uma sessão pessoal anterior usa apenas a identidade da conta que pediu o encerramento. |
+
+## Drive simulado
+
+A resposta de falta de espaço preserva a conexão e oferece o download local. Falta de permissão sobre um arquivo permite escolher outro. A perda do escopo autorizado exige nova conexão por gesto. O teste também distingue arquivo removido ou indisponível, limite temporário de solicitações e indisponibilidade do serviço. Uma resposta com várias razões é examinada sem reproduzir a mensagem privada do provedor.
+
+Ao abrir, o cliente compara a identificação do arquivo, a versão selecionada e o projeto que recebeu. Se o Drive fornecer o SHA-256 da versão atual, os bytes precisam conferir. Uma alteração externa legítima pode deixar o resumo inicial desatualizado.
+
+O cenário I04 usa dois projetos diferentes com o mesmo número de revisão na cópia e na conta. Cancelar a comparação preserva ambos. Abrir como nova obra troca o identificador. **Restaurar como nova revisão** exige outra confirmação, usa a revisão da conta como base e deixa o arquivo do Drive intacto. A repetição do mesmo pedido recebe o mesmo resultado. Uma gravação concorrente com outra operação e base antiga recebe conflito.
+
+## Reproduzir em ambiente isolado
+
+Use Node e as dependências do projeto, Chromium, Java e a CLI do Firebase. Configure `CHROME_PATH` quando o executável não estiver no canal padrão. No ensaio local, Auth e Firestore usaram endereços de loopback com portas próprias. O comando abaixo usa as portas do arquivo de configuração do repositório.
+
+```sh
+npm run typecheck
+npm test -- --maxWorkers=2
+npx vite build
+npx vitest run --no-file-parallelism --hookTimeout=35000 \
+  tests/web/history-recovery.browser.test.ts tests/web/library.browser.test.ts \
+  tests/web/library-catalog.browser.test.ts tests/web/measures.browser.test.ts \
+  tests/web/import.browser.test.ts tests/web/lesson.browser.test.ts
+firebase emulators:exec --project demo-solano --only auth,firestore \
+  'npx vitest run --no-file-parallelism tests/integration/continuity.browser.test.ts tests/api/firestore.emulator.test.ts'
+```
+
+O ensaio usa o seletor de identidade sintético de `tests/integration/continuity/auth-local.ts`. O serviço de Drive do teste fica em memória. Os dados de autenticação ficam no ambiente de teste. O controle de encerramento usa autenticação simulada e IndexedDB de teste, inclusive para simular uma edição simultânea. Não executamos fechamento de contas reais, consentimento do Google em produção, escolha de pastas externas ou uma restauração operacional de backups.
+
+## Resultado local
+
+A verificação de tipos e a compilação passaram. Na suíte sem navegador, 823 testes passaram e cinco ficaram de fora por dependerem de emuladores. A execução com Auth e Firestore locais cobriu quatro desses testes de API e nove cenários de continuidade no Chromium. O cenário I11 passou outra vez com as verificações finais do marco anterior à importação. Outros 15 testes de navegador passaram sem conta. A quinta prova que requer emuladores trata de restauração operacional e ficou fora deste ensaio.

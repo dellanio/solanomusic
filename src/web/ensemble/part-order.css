@@ -1,0 +1,48 @@
+.part-order { min-width:0; }
+.part-order details { margin-top:4px; }
+.part-order .part-handle { cursor:grab; gap:6px; min-height:44px; }
+.part-order .part-targets {
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  max-height:165px;
+  overflow:auto;
+  padding:5px 3px;
+  margin:8px 0;
+}
+.part-order [data-part-target] {
+  min-height:44px;
+  min-width:44px;
+  border:1px solid #648980;
+  border-radius:8px;
+  background:#fff;
+  color:#163c3c;
+}
+.part-order [data-part-target][aria-pressed=true] {
+  color:#fff;
+  background:#00695e;
+  border-color:#00695e;
+}
+.part-order-review {
+  padding:12px;
+  margin:8px 0;
+  border-radius:10px;
+  background:#e8f6f4;
+  overflow-wrap:anywhere;
+  font-size:15px;
+}
+.part-order-review ol { margin:6px 0 0; padding-inline-start:28px; }
+.part-order .ensemble-actions button { min-height:44px; padding:8px 10px; }
+
+.part-order .ordered-players button span { display:none; }
+@media (max-width:480px) {
+  .part-order details { margin-top:0; }
+  .part-order .helper { line-height:1.4; }
+  .part-order .part-targets { margin:4px 0; }
+  .part-order-review { padding:8px 12px; margin:6px 0; }
+  .part-order-review ol { margin-top:4px; }
+  .part-order .ordered-players { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .part-order .ordered-players label { grid-column:1/-1; }
+  .part-order .ordered-players button { display:flex; align-items:center; justify-content:center; gap:6px; }
+  .part-order .ordered-players button span { display:inline; font-size:14px; }
+}

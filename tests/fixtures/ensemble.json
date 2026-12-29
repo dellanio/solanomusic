@@ -1,0 +1,247 @@
+{
+  "score": {
+    "id": "ensemble",
+    "title": "Ensaio de conjunto",
+    "revision": 18,
+    "parts": [
+      {
+        "id": "p0",
+        "instrumentId": "clarinet",
+        "measures": [
+          {
+            "id": "m0",
+            "meter": [
+              4,
+              4
+            ],
+            "voices": [
+              {
+                "id": "v0",
+                "events": [
+                  {
+                    "id": "n0",
+                    "kind": "note",
+                    "start": [
+                      0,
+                      1
+                    ],
+                    "duration": [
+                      1,
+                      1
+                    ],
+                    "midi": 60
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p1",
+        "instrumentId": "alto",
+        "measures": [
+          {
+            "id": "m1",
+            "meter": [
+              4,
+              4
+            ],
+            "voices": [
+              {
+                "id": "v1",
+                "events": [
+                  {
+                    "id": "n1",
+                    "kind": "note",
+                    "start": [
+                      0,
+                      1
+                    ],
+                    "duration": [
+                      1,
+                      1
+                    ],
+                    "midi": 60
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p2",
+        "instrumentId": "flute",
+        "measures": [
+          {
+            "id": "m2",
+            "meter": [
+              4,
+              4
+            ],
+            "voices": [
+              {
+                "id": "v2",
+                "events": [
+                  {
+                    "id": "n2",
+                    "kind": "note",
+                    "start": [
+                      0,
+                      1
+                    ],
+                    "duration": [
+                      1,
+                      1
+                    ],
+                    "midi": 72
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p3",
+        "instrumentId": "piano",
+        "measures": [
+          {
+            "id": "m3",
+            "meter": [
+              4,
+              4
+            ],
+            "voices": [
+              {
+                "id": "v3",
+                "events": [
+                  {
+                    "id": "n3",
+                    "kind": "note",
+                    "start": [
+                      0,
+                      1
+                    ],
+                    "duration": [
+                      1,
+                      1
+                    ],
+                    "midi": 48,
+                    "chord": "C"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p4",
+        "instrumentId": "vocal",
+        "measures": [
+          {
+            "id": "m4",
+            "meter": [
+              4,
+              4
+            ],
+            "voices": [
+              {
+                "id": "v4",
+                "events": [
+                  {
+                    "id": "n4",
+                    "kind": "note",
+                    "start": [
+                      0,
+                      1
+                    ],
+                    "duration": [
+                      1,
+                      1
+                    ],
+                    "midi": 60,
+                    "lyric": "Lá"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p5",
+        "instrumentId": "kit",
+        "measures": [
+          {
+            "id": "m5",
+            "meter": [
+              4,
+              4
+            ],
+            "voices": [
+              {
+                "id": "v5",
+                "events": [
+                  {
+                    "id": "n5",
+                    "kind": "note",
+                    "start": [
+                      0,
+                      1
+                    ],
+                    "duration": [
+                      1,
+                      1
+                    ],
+                    "midi": 38
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "instruments": [
+    {
+      "id": "clarinet",
+      "name": "Clarinete em Si♭",
+      "writtenOffset": 2
+    },
+    {
+      "id": "alto",
+      "name": "Sax alto em Mi♭",
+      "writtenOffset": 9
+    },
+    {
+      "id": "flute",
+      "name": "Flauta",
+      "writtenOffset": 0
+    },
+    {
+      "id": "piano",
+      "name": "Piano",
+      "writtenOffset": 0
+    },
+    {
+      "id": "vocal",
+      "name": "Voz",
+      "writtenOffset": 0
+    },
+    {
+      "id": "kit",
+      "name": "Bateria",
+      "writtenOffset": 0
+    }
+  ],
+  "layouts": {
+    "view": "written",
+    "breaks": [
+      "m0"
+    ]
+  }
+}

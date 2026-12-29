@@ -1,0 +1,51 @@
+dialog:has(.exercise-list) { max-width:min(536px,94vw); }
+dialog:has(.exercise-list) form {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);
+  max-height:calc(89dvh - 2px);
+  padding-block:12px;
+  gap:8px;
+}
+.page-settings {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:14px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  margin-inline:-9px;
+  padding:7px 9px 14px;
+  scroll-padding:12px;
+}
+.exercise-list {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  font-size:15px;
+}
+.exercise-list h3 { margin:0; font-size:18px; }
+.exercise-list summary { font-weight:600; padding:10px 0; line-height:24px; }
+.exercise-list :is(section,details,label,input) { min-width:0; }
+.exercise-list p { overflow-wrap:anywhere; }
+.exercise-list [data-exercise] { border:1px solid #cadad7; border-radius:12px; padding:6px 10px 1px; }
+.exercise-list [data-target=true] { outline:2px solid #00695e; background:#e8f6f4; }
+.exercise-label { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:5px; }
+.exercise-label input { min-height:44px; font-size:16px; padding:8px; margin:0; }
+.exercise-tools, .exercise-images { display:flex; align-items:center; flex-wrap:wrap; gap:3px; }
+.exercise-tools span { color:#385454; font-variant-numeric:tabular-nums; margin-inline-end:auto; }
+.exercise-list button { padding:7px 9px; min-height:44px; min-width:44px; }
+.exercise-list .move-handle { cursor:grab; gap:2px; font-weight:650; padding:4px; }
+.exercise-images { gap:6px; margin-bottom:10px; }
+.exercise-images button { font-size:15px; flex:auto; }
+.exercise-range { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr)); }
+.copy-measures { border-block:1px solid #d8e6e4; }
+.copy-measures[open] { padding-bottom:12px; }
+.copy-measures :is(p,button) { margin-top:12px; }
+.copy-measures input[type=file] { padding:8px; font-size:15px; }
+.exercise-status { overflow-wrap:anywhere; font-size:15px; }
+.exercise-status span:not(:empty) { display:block; padding:8px; border-radius:6px; background:#eef5f4; }
+.exercise-status [role=alert] { background:#ffefe8; }
+@media(max-width:420px) {
+  .exercise-list [data-exercise] { padding-inline:7px; }
+  .exercise-tools { gap:0; }
+  .exercise-tools span { font-size:14px; }
+}
