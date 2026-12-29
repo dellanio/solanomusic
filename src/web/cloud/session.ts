@@ -15,7 +15,7 @@ import {
   type User,
 } from "firebase/auth";
 import { DraftStore } from "../drafts";
-import { DriveClient, type DriveItem } from "../drive";
+import { DriveClient, type DriveFolder, type DriveItem } from "../drive";
 import { uid } from "../music";
 import { CloudApi, ApiFailure, configFrom } from "./client";
 import { Sync } from "./sync";
@@ -100,6 +100,7 @@ export class Account {
   private closed = false;
   private driveCopies = new Map<string, DriveItem>();
   private requests = new Map<string, string>();
+  #driveRequests = new Map<string, { request: string; folder: DriveFolder | null; confirmed: boolean }>();
   readonly trusted: boolean;
   constructor(user: User, personal: boolean, recovered?: DraftStore) {
     if (recovered && (recovered.uid !== user.uid || recovered.trusted)) throw new ApiFailure(401);
@@ -116,7 +117,7 @@ export class Account {
       }
     });
     this.sync = new Sync(recovered ?? new DraftStore(user.uid, this.trusted), this.api);
-    this.drive = config?.driveId && google ? new DriveClient(config.driveId, google.uid, this.email) : null;
+    this.drive = config?.driveId && google ? new DriveClient(config.driveId, google.uid, this.email, config.picker) : null;
   }
   private async checkClosing(discardDamaged: boolean) {
     this.sync.assertSwitchable();
@@ -173,26 +174,42 @@ export class Account {
   lastDrive(id: string) {
     return this.driveCopies.get(id);
   }
+  drivePlan(p: Project, base: number, forceNew = false) {
+    if (!this.drive) return;
+    const key = p.score.id + ":" + base;
+    const previous = forceNew ? undefined : this.#driveRequests.get(key);
+    const selected = this.drive.folder;
+    const different = previous && (previous.folder?.id !== selected?.id || previous.folder?.name !== selected?.name);
+    // Se o POST pode ter ocorrido, recuperar o recibo original antes de criar
+    // em outro lugar. Uma nova cópia explícita recebe seu próprio pedido.
+    const retry = !!(different && previous && !previous.confirmed && this.drive.reserved(previous.request));
+    const entry = !different || retry ? previous : undefined;
+    const name = this.drive.copyName(p, base, entry?.request);
+    return { key, entry, name, folder: entry ? entry.folder : selected, retry };
+  }
+
   async saveDrive(p: Project, forceNew = false) {
     const { pending, base, sending } = this.sync.snapshot();
+    if (this.closed || auth?.currentUser?.uid !== this.id) throw new ApiFailure(401);
     if (!this.drive || !base || pending || sending)
       throw new Error("Sincronize a revisão com a conta antes de enviar ao Drive.");
     const score = p.score.id;
-    const key = score + ":" + base;
-    if (forceNew || !this.requests.has(key)) this.requests.set(key, uid());
+    const plan = this.drivePlan(p, base, forceNew)!;
+    const entry = plan.entry ?? { request: uid(), folder: plan.folder, confirmed: false };
+    this.#driveRequests.set(plan.key, entry);
     const copy = await this.drive.save(
-      p,
-      base,
-      this.requests.get(key)!,
-      forceNew ? undefined : this.lastDrive(score),
+      p, base, entry.request, forceNew ? undefined : this.lastDrive(score), entry.folder,
     );
-    if (this.closed) throw new ApiFailure(401);
+    if (this.closed || auth?.currentUser?.uid !== this.id || this.#driveRequests.get(plan.key) !== entry)
+      throw new ApiFailure(401);
+    entry.confirmed = true;
     this.driveCopies.set(score, copy);
     return copy;
   }
   disconnect() {
     this.drive?.disconnect();
     this.driveCopies.clear();
+    this.#driveRequests.clear();
   }
   private finish() {
     this.closed = true;

@@ -34,6 +34,7 @@ export function configFrom(env: Record<string, unknown>) {
       firebase,
       url: remote.href.replace(/\/$/, ""),
       driveId: value("VITE_GOOGLE_DRIVE_CLIENT_ID"),
+      picker: { key: value("VITE_GOOGLE_PICKER_API_KEY"), appId: value("VITE_GOOGLE_PICKER_APP_ID") },
       emulator,
     };
   } catch {

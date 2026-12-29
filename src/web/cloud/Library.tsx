@@ -26,6 +26,7 @@ import { PrivacyPanel, TrashPanel } from "./Trash";
 import { AccountData } from "./AccountData";
 import { NameRevision } from "./NameRevision";
 import type { Draft } from "../drafts";
+import { DriveDestination } from "../drive/Destination";
 import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { configured, login, logout, type Account } from "./session";
 import { ApiFailure, credits, DamagedRevision, patchSummary, type Remote, type Revision } from "./client";
@@ -104,6 +105,7 @@ export function LibraryView({
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [preparing, setPreparing] = useState("");
   const [expiredLesson, setExpiredLesson] = useState(false);
   const preparation = useRef<AbortController | null>(null);
@@ -142,6 +144,7 @@ export function LibraryView({
   const drive = account?.drive;
   const previous = account?.lastDrive(id);
   const confirmed = !!sync?.base && !sync.pending && !sync.sending;
+  const plan = confirmed && tab === "Drive" ? account?.drivePlan(project, sync.base, changed) : undefined;
   const guestItems = useMemo(() => account || tab !== "Biblioteca" ? [] : localCatalog(),
     [account, tab, reload, id, project.score.revision]);
   const damagedItems = useMemo(() => {
@@ -799,7 +802,9 @@ export function LibraryView({
                 </>
               ) : (
                 <>
-                  <p>{account?.email} · Meu Drive</p>
+                  {drive.connected && account ? <DriveDestination key={account.id} drive={drive} email={account.email}
+                    disabled={busy} onChange={again} onChoosing={setChoosing} /> :
+                    <p className="drive-project-name">{account?.email} · <bdi>{drive.folder?.name ?? "Meu Drive"}</bdi></p>}
                   {!drive.connected ? (
                     <>
                       <p>
@@ -821,15 +826,24 @@ export function LibraryView({
                     </>
                   ) : (
                     <>
-                      <p>
-                        {confirmed
-                          ? project.score.title + " · r" + sync.base + ".solano"
-                          : "Confirme uma revisão na conta antes de enviar a cópia."}
-                      </p>
-                      <Action accent disabled={!confirmed} run={() => void send(changed)}>
+                      {plan && sync ? <>
+                        <div className="drive-project-name">
+                          <small>Projeto editável · revisão {sync.base}</small>
+                          <p><bdi>{plan.name}</bdi></p>
+                        </div>
+                        {plan.retry && <p className="drive-receipt" role="status">Envio pendente em <bdi>{plan.folder?.name ?? "Meu Drive"}</bdi>.
+                          Confira a cópia anterior ou solicite outra na pasta escolhida.</p>}
+                      </> : <p>Confirme uma revisão na conta antes de enviar a cópia.</p>}
+                      <Action accent disabled={!confirmed || choosing} run={() => void send(changed)}>
                         <Save size={18} />
-                        {changed ? "Criar outra cópia" : "Salvar cópia no Drive"}
+                        {changed ? "Criar outra cópia" : plan?.retry ? "Conferir envio anterior" : "Salvar cópia no Drive"}
                       </Action>
+                      {plan?.retry && sync && <>
+                        <p className="drive-project-name"><bdi>{drive.copyName(project, sync.base)}</bdi></p>
+                        <Action disabled={!confirmed || choosing} run={() => void send(true)}>
+                          Criar outra cópia nesta pasta
+                        </Action>
+                      </>}
                       {choice && account && (
                         <section className="lib-section conflict" aria-label="Comparar cópias">
                           <strong>A cópia do Drive difere da obra na conta</strong>
@@ -873,7 +887,7 @@ export function LibraryView({
                           account?.disconnect();
                           compareFile(null);
                           setFiles([]);
-                          setNote("Acesso encerrado neste aparelho. Os arquivos permanecem no Drive.");
+                          setNote("Acesso encerrado neste aparelho. Os arquivos permanecem no Drive e podem herdar as permissões da pasta.");
                         }}
                       >
                         Desconectar neste aparelho

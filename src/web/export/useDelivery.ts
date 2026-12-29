@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { Artifact, Frozen } from "../../workers/export/frozen";
 import type { Account } from "../cloud/session";
+import type { DriveFolder } from "../drive";
 import { downloadFile, produce, verifyLocal } from "./deliver";
 import { exportFromAccount } from "../cloud/exports";
 
 export type Destination = "download" | "drive";
-type Task = { frozen:Frozen; destination:Destination; remote:boolean };
+type Task = { frozen:Frozen; destination:Destination; remote:boolean; folder?:DriveFolder|null };
 type Status = {
   task:Task;
   stage:string;
@@ -18,10 +19,19 @@ const message=(e:unknown)=>e instanceof Error && e.name!=="ZodError"?e.message:"
 
 /** Resultados ficam somente na memória da sessão. Uma tentativa usa sempre os mesmos bytes. */
 export function useDelivery(account:Account|null, notice:(text:string)=>void) {
-  const [status,setStatus]=useState<Status|null>(null);
+  const [result,setResult]=useState<{owner: Account|null; item: Status}|null>(null);
+  const status=result?.owner===account?result.item:null;
+  const setStatus=(item: Status|null)=>setResult(item?{owner:account,item}:null);
   const controller=useRef<AbortController|null>(null);
   const saving=useRef(false);
-  useEffect(()=>()=>{ controller.current?.abort(); },[account]);
+  useEffect(()=>{
+    setResult(null);
+    return ()=>{
+      controller.current?.abort();
+      controller.current=null;
+      saving.current=false;
+    };
+  },[account]);
 
   function cancel() {
     if (saving.current) return;
@@ -39,7 +49,7 @@ export function useDelivery(account:Account|null, notice:(text:string)=>void) {
       if (!account?.drive) throw new Error("O Drive não está configurado nesta conta.");
       await account.drive.connect();
       signal.throwIfAborted();
-      await account.drive.saveArtifact(file);
+      await account.drive.saveArtifact(file,task.folder ?? null);
       if (signal.aborted) return;
       setStatus({task,file,busy:false,stage:"Salvo no Drive"});
       notice("Arquivo salvo no Drive · r"+file.revision);
@@ -47,11 +57,15 @@ export function useDelivery(account:Account|null, notice:(text:string)=>void) {
       if (signal.aborted) return;
       setStatus({task,file,busy:false,stage:"Pronto para baixar",error:message(e)});
       notice("Confira o Drive em Exportar. O arquivo continua disponível para baixar.");
-    } finally { saving.current=false; }
+    } finally { if (controller.current?.signal===signal) saving.current=false; }
   }
 
   async function run(task:Task, prepared?:Artifact) {
     if (saving.current) return;
+    // A ausência de escolha também é uma decisão. Uma nova tentativa do
+    // mesmo arquivo não deve tomar a pasta aberta depois no painel.
+    if (task.destination==="drive" && task.folder===undefined)
+      task={...task,folder:account?.drive?.folder ?? null};
     controller.current?.abort();
     controller.current=new AbortController();
     const signal=controller.current.signal;

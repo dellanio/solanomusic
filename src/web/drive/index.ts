@@ -2,6 +2,8 @@ import { z } from "zod";
 import { readProject, writeProject, type Project } from "../../core/archive";
 import { identifier } from "../../core/model";
 import { authorize, type Grant } from "./oauth";
+import { folderMime, selectFolder, type DriveFolder, type PickerConfig } from "./picker";
+export type { DriveFolder } from "./picker";
 export { preloadDrive } from "./oauth";
 
 export type DriveItem = {
@@ -35,7 +37,7 @@ const origin = "https://www.googleapis.com";
 const base = origin + "/drive/v3";
 const uploadPath = "/upload/drive/v3/files";
 const mime = "application/octet-stream";
-const fields = "id,name,version,size,mimeType,trashed,appProperties,sha256Checksum";
+const fields = "id,name,version,size,mimeType,trashed,appProperties,sha256Checksum,parents";
 const query = "trashed = false and appProperties has { key='solano' and value='1' }";
 const fileId = z.string().regex(/^[\w-]+$/);
 const requestKey = identifier.max(100);
@@ -48,6 +50,7 @@ const file = z.object({
   size: z.coerce.number().int().nonnegative(),
   trashed: z.literal(false).optional(),
   sha256Checksum: z.string().optional(),
+  parents: z.array(fileId).optional(),
   appProperties: z.object({
     solano: z.literal("1"),
     checksum: z.string().length(64),
@@ -115,7 +118,20 @@ async function readBytes(response: Response, signal: AbortSignal, expectedSize?:
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
+function copyName(title: string, revision: number, ordinal: number): string {
+  const base = title.replace(/[\\/\p{Cc}]/gu, " ").trim().slice(0, 150) || "Partitura";
+  return base + (ordinal > 1 ? " · cópia " + ordinal : "") + " · r" + revision + ".solano";
+}
+
+const folderChanged = () => new Error("A pasta de destino mudou. Selecione a pasta novamente ou inicie outro pedido.");
+const folderData = z.object({
+  id: fileId, name: z.string().min(1).max(1024).regex(/^[^\u0000-\u001f\u007f]+$/),
+  mimeType: z.literal(folderMime), trashed: z.literal(false),
+  capabilities: z.object({ canAddChildren: z.literal(true) }),
+});
+
 type Reservation = {
+  folder: DriveFolder | null;
   scoreId: string; revision: number; checksum: string;
   id?: string; writing?: Promise<DriveItem>;
 };
@@ -129,13 +145,96 @@ export class DriveClient {
   #reservations = new Map<string, ProjectReservation>();
   #artifacts = new Map<string, ArtifactReservation>();
 
+  #folder: DriveFolder | null = null;
+  #known = new WeakSet<DriveFolder>();
+  #selection: AbortController | undefined;
+  readonly #picker: PickerConfig | undefined;
   readonly #clientId: string;
   readonly #googleId: string;
   readonly #email: string;
-  constructor(clientId: string, googleId: string, email: string) {
+  constructor(clientId: string, googleId: string, email: string, picker?: PickerConfig) {
+    this.#picker = picker?.key && /^\d+$/.test(picker.appId) ? picker : undefined;
     this.#clientId = clientId;
     this.#googleId = googleId;
     this.#email = email;
+  }
+
+  get folder() { return this.#folder; }
+  get canPickFolder() { return !!this.#picker; }
+
+  useRoot() {
+    this.#selection?.abort();
+    this.#folder = null;
+  }
+
+  async pickFolder(signal?: AbortSignal) {
+    const grant = this.session();
+    if (!this.#picker) throw new Error("Este endereço ainda não tem um seletor de pastas configurado.");
+    this.#selection?.abort();
+    const current = this.#selection = new AbortController();
+    const abort = AbortSignal.any([grant.signal, current.signal, ...(signal ? [signal] : [])]);
+    try {
+      const id = await selectFolder(this.#picker, () => {
+        if (this.session() !== grant) throw expired();
+        return grant.token;
+      }, abort);
+      if (!id) return null;
+      abort.throwIfAborted();
+      const folder = await this.readFolder(grant, id, abort);
+      abort.throwIfAborted();
+      if (grant !== this.session()) throw expired();
+      this.#known.add(folder);
+      this.#folder = folder;
+      return folder;
+    } finally {
+      if (this.#selection === current) this.#selection = undefined;
+    }
+  }
+
+  private async readFolder(grant: Grant, id: string, signal: AbortSignal) {
+    const params = new URLSearchParams({
+      fields: "id,name,mimeType,trashed,capabilities(canAddChildren)", supportsAllDrives: "true",
+    });
+    const response = await this.request(grant, base + "/files/" + id + "?" + params, { signal })
+      .catch(error => {
+        if (error instanceof Missing) throw new Error("A pasta do Drive foi removida ou está indisponível.");
+        throw error;
+      });
+    const meta = folderData.safeParse(await response.json().catch(() => null));
+    signal.throwIfAborted();
+    if (!meta.success || meta.data.id !== id || !meta.data.name.trim())
+      throw new Error("Pasta indisponível ou sem permissão para criar arquivos. Escolha outra pasta ou use Meu Drive.");
+    return Object.freeze({ id, name: meta.data.name });
+  }
+
+  private sendingSession() {
+    if (this.#selection) throw new Error("Aguarde a seleção da pasta antes de enviar.");
+    return this.session();
+  }
+
+  private async verifyFolder(grant: Grant, folder: DriveFolder | null) {
+    if (!folder) return;
+    if (!this.#known.has(folder)) throw folderChanged();
+    const current = await this.readFolder(grant, folder.id, grant.signal);
+    if (current.name !== folder.name) throw folderChanged();
+  }
+
+  private verifyParent(folder: DriveFolder | null, parents?: string[]) {
+    if (folder && (parents?.length !== 1 || parents[0] !== folder.id)) throw folderChanged();
+  }
+
+  private nextCopy(scoreId: string, revision: number) {
+    return 1 + [...this.#reservations.values()]
+      .filter(other => other.scoreId === scoreId && other.revision === revision).length;
+  }
+
+  copyName(project: Project, revision: number, requestId?: string) {
+    const slot = requestId && this.#reservations.get(requestId);
+    return copyName(project.score.title, revision, slot ? slot.ordinal : this.nextCopy(project.score.id, revision));
+  }
+
+  reserved(requestId: string) {
+    return !!this.#reservations.get(requestId)?.id;
   }
 
   get connected() {
@@ -161,6 +260,8 @@ export class DriveClient {
   // Interrompe o uso local. O revoke do GIS revogaria todas as permissões do app.
   disconnect() {
     this.#session.abort();
+    this.useRoot();
+    this.#known = new WeakSet();
     this.#grant = undefined;
     this.#reservations.clear();
     this.#artifacts.clear();
@@ -183,7 +284,7 @@ export class DriveClient {
       response = await fetch(url, {
         ...init,
         headers,
-        signal: grant.signal,
+        signal: init.signal ?? grant.signal,
         cache: "no-store",
         credentials: "omit",
         redirect: "error",
@@ -255,7 +356,7 @@ export class DriveClient {
     const params = new URLSearchParams({
       q: filter,
       fields: "nextPageToken,incompleteSearch,files(" + fields + ")",
-      spaces: "drive",
+      spaces: "drive", supportsAllDrives: "true", includeItemsFromAllDrives: "true",
       orderBy: "modifiedTime desc",
       pageSize: "100",
     });
@@ -292,7 +393,7 @@ export class DriveClient {
   }
 
   private async info(grant: Grant, id: string) {
-    const response = await this.request(grant, base + "/files/" + fileId.parse(id) + "?fields=" + fields);
+    const response = await this.request(grant, base + "/files/" + fileId.parse(id) + "?supportsAllDrives=true&fields=" + fields);
     const metadata = file.safeParse(await response.json());
     grant.signal.throwIfAborted();
     if (!metadata.success || metadata.data.id !== id) throw new DriveChangedError();
@@ -322,8 +423,8 @@ export class DriveClient {
   }
 
   /** Envia a revisão pronta. A reautorização só ocorre em connect(), por gesto do usuário. */
-  async saveArtifact(input: DriveArtifact): Promise<DriveItem> {
-    const grant = this.session();
+  async saveArtifact(input: DriveArtifact, folder = this.#folder): Promise<DriveItem> {
+    const grant = this.sendingSession();
     const { requestId, scoreId, revision, name, mime } = input;
     const suffix = extensions.get(mime);
     if (!requestKey.safeParse(requestId).success || !identifier.safeParse(scoreId).success ||
@@ -342,9 +443,11 @@ export class DriveClient {
     const data = new Uint8Array(input.bytes);
     const digest = await checksum(data);
     grant.signal.throwIfAborted();
+    if (folder && !this.#known.has(folder)) throw folderChanged();
     let slot = this.#artifacts.get(requestId);
+    if (slot && slot.folder?.id !== folder?.id) throw folderChanged();
     if (!slot) {
-      slot = { scoreId, revision, name, mime, checksum: digest };
+      slot = { scoreId, revision, name, mime, checksum: digest, folder };
       this.#artifacts.set(requestId, slot);
     }
     if (slot.scoreId !== scoreId || slot.revision !== revision || slot.name !== name ||
@@ -365,7 +468,7 @@ export class DriveClient {
       q: "trashed = false and appProperties has { key='solanoArtifact' and value='1' }" +
          " and appProperties has { key='requestId' and value='" + requestId + "' }",
       fields: "nextPageToken,incompleteSearch,files(" + fields + ")",
-      spaces: "drive",
+      spaces: "drive", supportsAllDrives: "true", includeItemsFromAllDrives: "true",
       pageSize: "2",
     });
     const seen = new Set<string>();
@@ -401,6 +504,7 @@ export class DriveClient {
           props.scoreId + props.scoreEnd !== scoreId || props.checksum !== slot.checksum) {
         throw new DriveChangedError();
       }
+      this.verifyParent(slot.folder, parsed.data.parents);
       await this.verifyContent(grant, id, size, sha256Checksum, slot.checksum);
       slot.id = id;
       return { id, name, version, scoreId, revision, requestId };
@@ -408,6 +512,7 @@ export class DriveClient {
 
     const matches = await this.findArtifact(grant, requestId);
     if (matches.length) return confirm(matches[0]);
+    await this.verifyFolder(grant, slot.folder);
     if (!slot.id) {
       const ids = await this.request(grant, base + "/files/generateIds?count=1&space=drive&type=files");
       slot.id = z.object({ ids: z.tuple([fileId]) }).parse(await ids.json()).ids[0];
@@ -421,14 +526,15 @@ export class DriveClient {
       ...(scoreId.length > 100 ? { scoreEnd: scoreId.slice(100) } : {}),
     };
     try {
-      const start = await this.request(grant, origin + uploadPath + "?uploadType=resumable&fields=" + fields, {
+      const start = await this.request(grant, origin + uploadPath + "?uploadType=resumable&supportsAllDrives=true&fields=" + fields, {
         method: "POST",
         headers: {
           "Content-Type": "application/json; charset=UTF-8",
           "X-Upload-Content-Type": mime,
           "X-Upload-Content-Length": String(data.length),
         },
-        body: JSON.stringify({ id: slot.id, name, mimeType: mime, appProperties }),
+        body: JSON.stringify({ id: slot.id, name, mimeType: mime, appProperties,
+            ...(slot.folder ? { parents: [slot.folder.id] } : {}) }),
       });
       const location = start.headers.get("Location");
       if (!location) throw incomplete();
@@ -445,7 +551,7 @@ export class DriveClient {
     } catch (error) {
       if (!(error instanceof AlreadyExists)) throw error;
       // O PUT anterior pode ter sido aceito antes do 401 e ainda não constar da busca.
-      const current = await this.request(grant, base + "/files/" + slot.id + "?fields=" + fields);
+      const current = await this.request(grant, base + "/files/" + slot.id + "?supportsAllDrives=true&fields=" + fields);
       return confirm(await current.json());
     }
   }
@@ -455,8 +561,9 @@ export class DriveClient {
     revision: number,
     requestId: string,
     previous?: DriveItem,
+    folder = this.#folder,
   ): Promise<DriveItem> {
-    const grant = this.session();
+    const grant = this.sendingSession();
     if (!Number.isSafeInteger(revision) || revision < 1 || !requestKey.safeParse(requestId).success) {
       throw new Error("Confirme uma revisão na conta antes de salvar no Drive.");
     }
@@ -468,11 +575,12 @@ export class DriveClient {
     grant.signal.throwIfAborted();
     // Um pedido novo para a mesma revisão ganha outro nome. Repetir o pedido
     // que ficou sem recibo conserva o nome e a reserva da primeira tentativa.
+    if (folder && !this.#known.has(folder)) throw folderChanged();
     const slot: ProjectReservation = this.#reservations.get(requestId) ?? {
       scoreId, revision, checksum: digest,
-      ordinal: 1 + [...this.#reservations.values()]
-        .filter(other => other.scoreId === scoreId && other.revision === revision).length,
+      ordinal: this.nextCopy(scoreId, revision), folder,
     };
+    if (slot.folder?.id !== folder?.id) throw folderChanged();
     if (slot.scoreId !== scoreId || slot.revision !== revision) throw incomplete();
     if (slot.checksum !== digest) throw new DriveChangedError();
     if (slot.writing) return slot.writing;
@@ -503,6 +611,7 @@ export class DriveClient {
           item.revision !== revision || item.requestId !== requestId ||
           metadata.size !== data.byteLength || metadata.appProperties.checksum !== slot.checksum)
         throw new DriveChangedError();
+      this.verifyParent(slot.folder, metadata.parents);
       await this.verifyContent(grant, item.id, data.byteLength, metadata.sha256Checksum, slot.checksum);
       slot.id = item.id;
       return item;
@@ -523,6 +632,7 @@ export class DriveClient {
     const matches = await this.find(grant, requestId);
     if (matches.length > 1) throw incomplete();
     if (matches[0]) return confirm(matches[0]);
+    await this.verifyFolder(grant, slot.folder);
 
     // Uma busca vazia pode ocorrer antes de o Drive indexar o arquivo. Reutilizar o
     // ID reservado também nessa janela impede uma segunda criação após falha de rede.
@@ -530,15 +640,7 @@ export class DriveClient {
       const ids = await this.request(grant, base + "/files/generateIds?count=1&space=drive&type=files");
       slot.id = z.object({ ids: z.tuple([fileId]) }).parse(await ids.json()).ids[0];
     }
-    const name =
-      (title
-        .replace(/[\\/\p{Cc}]/gu, " ")
-        .trim()
-        .slice(0, 150) || "Partitura") +
-      (slot.ordinal > 1 ? " · cópia " + slot.ordinal : "") +
-      " · r" +
-      revision +
-      ".solano";
+    const name = copyName(title, revision, slot.ordinal);
     // Cada propriedade admite 124 bytes incluindo a chave. IDs do modelo têm até 128 caracteres ASCII.
     const appProperties = {
       solano: "1",
@@ -551,7 +653,7 @@ export class DriveClient {
     try {
       const start = await this.request(
         grant,
-        origin + uploadPath + "?uploadType=resumable&fields=" + fields,
+        origin + uploadPath + "?uploadType=resumable&supportsAllDrives=true&fields=" + fields,
         {
           method: "POST",
           headers: {
@@ -559,7 +661,8 @@ export class DriveClient {
             "X-Upload-Content-Type": mime,
             "X-Upload-Content-Length": String(data.byteLength),
           },
-          body: JSON.stringify({ id: slot.id, name, mimeType: mime, appProperties }),
+          body: JSON.stringify({ id: slot.id, name, mimeType: mime, appProperties,
+            ...(slot.folder ? { parents: [slot.folder.id] } : {}) }),
         },
       );
       const location = start.headers.get("Location");

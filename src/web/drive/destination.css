@@ -1,0 +1,32 @@
+.drive-destination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #cadfda;
+  border-radius: 11px;
+  background: #f4f9f8;
+  color: #1e3936;
+}
+.drive-destination bdi, .drive-destination small, .drive-receipt, .drive-project-name {
+  overflow-wrap: anywhere;
+}
+.drive-account, .drive-choices, .drive-current {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  align-items: center;
+}
+.drive-account { flex-wrap: wrap; gap: 4px 8px; font-size: 13px; }
+.drive-account span { font-weight: 650; }
+.drive-current svg { color: #00695e; flex: none; }
+.drive-current strong { min-width: 0; font-size: 15px; }
+.drive-choices { flex-wrap: wrap; }
+.drive-choices:empty { display: none; }
+.drive-choices button { min-height: 40px; padding-inline: 11px; }
+.drive-destination small { font-size: 13px; line-height: 1.4; color: #425e59; }
+.drive-destination small[role=alert] { color: #8e2424; }
+@media (max-width: 435px) {
+  .drive-choices button { flex: 1 1 auto; min-height: 44px; }
+}
