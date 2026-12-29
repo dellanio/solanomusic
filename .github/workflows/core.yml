@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.24.0'
           package-manager-cache: false
@@ -124,7 +124,7 @@ jobs:
           if git log -1 --format=%s | grep -Fq '[medir-audio]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true' || steps.mode.outputs.light == 'true' || steps.mode.outputs.scale == 'true'
         with:
           node-version: '24.24.0'
@@ -183,7 +183,7 @@ jobs:
           if git log -1 --format=%s | grep -Fq '[medir-servico]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -239,7 +239,7 @@ jobs:
           if git log -1 --format=%s | grep -Fq '[medir-tela]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -285,7 +285,7 @@ jobs:
           if git log -1 --format=%s | grep -Fq '[navegadores]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -323,7 +323,7 @@ jobs:
           if git log -1 --format=%s | grep -Eq '\[(validar-xml|validar-p0)\]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -370,7 +370,7 @@ jobs:
           if git log -1 --format=%s | grep -Eq '\[(validar-imagem|validar-p0)\]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -426,7 +426,7 @@ jobs:
           if git log -1 --format=%s | grep -Eq '\[(medir-remoto|validar-p0)\]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -477,7 +477,7 @@ jobs:
           if git log -1 --format=%s | grep -Eq '\[(conferir-fontes|validar-p0)\]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -542,7 +542,7 @@ jobs:
           if git log -1 --format=%s | grep -Eq '\[(validar-perfis|validar-p0)\]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -592,7 +592,7 @@ jobs:
           if git log -1 --format=%s | grep -Fq '[validar-estacoes]'; then
             echo 'measure=true' >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
