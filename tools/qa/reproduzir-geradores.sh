@@ -6,7 +6,7 @@ image=$(cat "${1:?Informe o arquivo de identificação da imagem da prova}")
 base=$(mktemp -d)
 trap 'rm -rf -- "$base"' EXIT
 mkdir -p "$base/tools/qa" "$base/docs/qa/medicoes/origem-52549126472" "$base/compiler"
-cp tools/qa/{coffee,dfa}.mjs "$base/tools/qa/"
+cp tools/qa/{coffee,dfa,ucd}.mjs tools/qa/ucd.json "$base/tools/qa/"
 cp docs/qa/medicoes/origem-52549126472/fontkit-auditoria.json "$base/docs/qa/medicoes/origem-52549126472/"
 chmod 755 "$base"
 
@@ -31,6 +31,7 @@ reproduce_module() {
     --entrypoint=/usr/local/bin/node "$image" "$@"
 }
 mkdir -p build/qa/origem
+reproduce_module tools/qa/ucd.mjs | tee build/qa/origem/ucd.json
 reproduce_module tools/qa/coffee.mjs /prova > build/qa/origem/coffee.json
 reproduce_module tools/qa/dfa.mjs /prova/dfa/src/StateMachine.js > build/qa/origem/dfa.json
 cmp build/qa/origem/coffee.json docs/qa/medicoes/coffee-1.7.1.json
