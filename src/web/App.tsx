@@ -1476,6 +1476,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
                   ["Ctrl / ⌘ K", "Buscar símbolo"],
                   ["Alt + 1 a 8", "Abrir a aba pela posição"],
                   ["Alt + clique", "Adicionar ou remover favorito"],
+                  ["Alt + Enter", "Alternar favorito do símbolo em foco"],
                   ["Esc", "Selecionar"],
                   ...(visibleKey(keyConfig,"mode-note")?[[visibleKey(keyConfig,"mode-note")!, "Escrever"]]:[]),
                   ...([["duration-4","Semínima"],["mode-rest","Alternar pausa"],["dots-1","Alternar ponto de aumento"]]

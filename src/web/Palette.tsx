@@ -360,6 +360,7 @@ export function Palette({
   const [query, setQuery] = useState("");
   const [positionMenu, setPositionMenu] = useState(false);
   const [favorites, setFavorites] = useState(readFavorites);
+  const [favoriteMessage, setFavoriteMessage] = useState("");
   const [preview, setPreview] = useState<Command>();
   const scroll = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -428,7 +429,11 @@ export function Palette({
       : [...favorites, item.id];
     writePreference(favoritesKey, ids);
     window.dispatchEvent(new CustomEvent(changeFavorites, { detail: ids }));
-    if (tab === "Favoritos") setPreview(undefined);
+    setFavoriteMessage((ids.includes(item.id) ? "Adicionado aos favoritos · " : "Removido dos favoritos · ") + item.label);
+    if (tab === "Favoritos") {
+      setPreview(undefined);
+      if (!searching) tabs.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+    }
   }
 
   function run(item: Command) {
@@ -507,6 +512,13 @@ export function Palette({
         title={key?title+" · "+key:title}
         aria-keyshortcuts={key}
         onDragStart={event => startSymbol(item,event.dataTransfer)}
+        onKeyDown={event => {
+          if (event.key !== "Enter" || !event.altKey || event.ctrlKey || event.metaKey ||
+              event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) toggleFavorite(item);
+        }}
         onClick={(event) => (event.altKey ? toggleFavorite(item) : run(item))}
         onMouseEnter={() => setPreview(item)}
         onFocus={() => setPreview(item)}
@@ -544,6 +556,22 @@ export function Palette({
   );
   const featured =
     preview ?? firstActive ?? (tab === "Favoritos" ? favoritesList[0] : groups.get(tab)?.[0]?.[1][0]);
+
+  const detail = !searching && tab !== "Favoritos" && featured && (
+    <div className="pa-detail">
+      <span>
+        {pos.pending
+          ? pos.snapping === "left"
+            ? "Encaixar à esquerda"
+            : pos.snapping === "right"
+              ? "Encaixar à direita"
+              : "Enter confirma · Esc cancela"
+          : toolLabel(featured, rest)}
+        {!pos.pending && visibleKey(keys,featured.id) && <kbd>{visibleKey(keys,featured.id)}</kbd>}
+      </span>
+      {favoriteButton(featured)}
+    </div>
+  );
 
   return (
     <aside
@@ -751,21 +779,8 @@ export function Palette({
           ))
         )}
       </div>
-      {!searching && tab !== "Favoritos" && featured && (
-        <div className="pa-detail">
-          <span>
-            {pos.pending
-              ? pos.snapping === "left"
-                ? "Encaixar à esquerda"
-                : pos.snapping === "right"
-                  ? "Encaixar à direita"
-                  : "Enter confirma · Esc cancela"
-              : toolLabel(featured, rest)}
-            {!pos.pending && visibleKey(keys,featured.id) && <kbd>{visibleKey(keys,featured.id)}</kbd>}
-          </span>
-          {favoriteButton(featured)}
-        </div>
-      )}
+      {detail}
+      <span className="sr-only" role="status">{favoriteMessage}</span>
     </aside>
   );
 }

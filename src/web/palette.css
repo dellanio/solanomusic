@@ -442,7 +442,6 @@
   .sm-palette .pa-grip { display:none; }
   .sm-palette .pa-position { max-width:calc(100% - 16px); }
   .editor.tray-open.short-tray { --tray-height: clamp(185px, 32dvh, 290px); }
-  .short-tray .sm-palette .pa-detail { display:none; }
   .editor.tray-open.top-tray .sm-palette {
     inset:var(--bar) 0 auto !important;
     border-radius:0 0 16px 16px;
@@ -484,6 +483,43 @@
   .sm-palette .pa-grid {
     gap: 5px;
   }
+}
+/* A mesma estrela muda de lugar sem desmontar o botão que tem o foco. */
+@media screen and (max-width: 920px) and (min-height: 601px),
+       screen and (max-width: 479px) and (min-height: 501px) {
+  .sm-palette:not([hidden]):has(> .pa-detail) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 138px;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .sm-palette:has(> .pa-detail) .pa-header { grid-area: 1 / 2; padding-left: 0; }
+  .sm-palette:has(> .pa-detail) .pa-mobile-title { display: none; }
+  .sm-palette:has(> .pa-detail) :is(.pa-tabs, .pa-content) { grid-column: 1 / -1; }
+  .sm-palette .pa-detail {
+    grid-area: 1 / 1;
+    padding-left: 14px;
+    margin: 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--pa-edge);
+  }
+  .sm-palette .pa-detail > span { min-width: 0; }
+}
+@media screen and (max-width: 540px) and (min-height: 601px) {
+  /* A grade deixa menos altura para escrever. Agrupar o modo de entrada
+     à esquerda das duas linhas de duração preserva os alvos de toque. */
+  .tray-open:has(.paper-area .grade) .sm-palette .pa-content:has([data-group="Entrada"]) {
+    display: grid;
+    grid-template-columns: clamp(60px, 19vw, 82px) minmax(0, 1fr);
+    align-content: start;
+    column-gap: 6px;
+    padding-inline: 6px;
+  }
+  .tray-open:has(.paper-area .grade) .sm-palette [data-group="Entrada"] .pa-grid {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .tray-open:has(.paper-area .grade) .sm-palette [data-group="Duração"] { margin-top: 0; }
+  .tray-open:has(.paper-area .grade) .sm-palette [data-group="Duração"] ~ .pa-group { grid-column: 1 / -1; }
 }
 @media (max-width: 920px) and (max-height: 660px), (min-width: 921px) and (max-height: 540px) {
   .sm-palette .pa-tabs {
