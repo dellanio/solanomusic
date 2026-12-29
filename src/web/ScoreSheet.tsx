@@ -178,6 +178,7 @@ export function ScoreSheet({
                 const shown = staff.measures[0]!.voices[voice] ? voice : 0;
                 return <div className={"part-line"+(grand?" paired":"")} key={staff.id} data-staff={staff.id}>
                   {(multi || grand) && <button type="button" className="part-name"
+                    data-full-name={label === staff.instrument.name || undefined}
                     aria-label={"Selecionar "+title} aria-pressed={active.id===staff.id}
                     onClick={()=>onStaff(staff.id,row.start)} title={title}>
                     {staff.lower ? "M.E." : grand && !multi ? "M.D." : label}

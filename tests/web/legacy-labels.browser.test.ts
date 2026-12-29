@@ -21,5 +21,13 @@ for (const width of [360, 1440]) test("SM-36 · rótulos da grade antiga em " + 
   expect((await labels.allTextContents()).slice(0, 4)).toEqual(["Cl. Si♭", "Sax a.", "Flauta de estudo", "P. 2"]);
   expect(await labels.first().getAttribute("aria-label")).toBe("Selecionar Clarinete em Si♭");
   expect(await labels.nth(1).getAttribute("title")).toBe("Sax alto em Mi♭");
+  const rows = await labels.nth(2).evaluate(button => {
+    const text = button.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, text.textContent!.indexOf("estudo"));
+    range.setEnd(text, text.textContent!.length);
+    return range.getClientRects().length;
+  });
+  expect(rows, "A última palavra do nome personalizado deve caber em uma linha").toBe(1);
   expect(await current(page)).toEqual(p);
 }, true), 30000);
