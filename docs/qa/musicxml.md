@@ -193,3 +193,11 @@ Nos dois formatos, music21 9.7.1 confirmou as alturas, durações e pautas de ex
 | Rampa, tempo até o fim da última nota | 7,433 s | 8,000 s | 7,000 s |
 
 A comparação de music21 usa a conversão para altura real e o mapa temporal, sem síntese. O leitor mantém os marcos de andamento, mas a duração diverge. Os avisos permanecem na escrita e na leitura. Para entregar a execução exata, confira o MIDI ou áudio do SolanoMusic. A aceitação da tarefa cobre a preservação dos eventos na volta e a sinalização das diferenças, sem promessa de reprodução idêntica em todos os leitores.
+
+### Localizar o exercício que precisa de correção
+
+Na folha completa, os números de compasso reiniciam em cada arquivo do ZIP. A exportação identifica o exercício antes do aviso ou erro. Se dois exercícios tiverem a mesma limitação na mesma posição, os dois avisos permanecem visíveis.
+
+A [prova no navegador](../../tests/web/xml-limits.browser.test.ts) coloca MIDI 0 no segundo exercício de baixo sintetizado. O editor identifica o exercício, instrumento, compasso, pauta e voz. A operação não baixa um ZIP incompleto. Ao escolher **Baixar .solano**, a cópia reabre com a nota original e os dois exercícios intactos. A verificação usa MXL em [360 px](telas/limite-xml-360.png) e MusicXML em [1440 px](telas/limite-xml-1440.png).
+
+A suíte de intercâmbio ampliada reúne 253 testes. Os [casos dos 66 perfis](perfis.md) incluem os três limites de oitava. Os [testes por exercício](../../tests/workers/xml/exercises.test.ts) verificam também a preservação do código de erro.

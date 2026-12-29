@@ -10,7 +10,7 @@ import { quarter, quarterRate, tempoUnits } from "../../core/play/tempo";
 import { navigation } from "../import/xml-form";
 import { keyFor } from "../../layout/part";
 import { maxXmlBytes, type XmlFormat } from "../import/limits";
-import { invalid, over } from "../import/xml-nodes";
+import { invalid, over, XmlError } from "../import/xml-nodes";
 import {
   accidentalNames, alteration, articulations, clefs, dynamics, gradualPlayback, heads, major, minor,
   naturalMidi, normalTypes, ornaments, tabPlayback, warnings, type Note, type Warn,
@@ -599,8 +599,19 @@ export function writeXml(input: Project, target: XmlFormat = "musicxml"): Export
 
 export function writeXmlBlocks(projects: Project[], target: XmlFormat = "musicxml"): Array<ExportedXml & { name: string }> {
   const width = Math.max(2, String(projects.length).length);
-  return projects.map((project, i) => ({
-    name: String(i + 1).padStart(width, "0") + "." + target,
-    ...writeXml(project, target),
-  }));
+  return projects.map((project, i) => {
+    // Cada arquivo reinicia a contagem de compassos. Identifique a origem
+    // antes de reunir avisos iguais na entrega da folha.
+    const label = "Exercício " + (i + 1) + " · ";
+    try {
+      const { bytes, warnings } = writeXml(project, target);
+      return {
+        name: String(i + 1).padStart(width, "0") + "." + target,
+        bytes, warnings: warnings.map(message => label + message),
+      };
+    } catch (error) {
+      if (error instanceof XmlError) throw new XmlError(error.status, label + error.message);
+      throw error;
+    }
+  });
 }
