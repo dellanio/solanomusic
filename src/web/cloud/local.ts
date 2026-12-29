@@ -111,6 +111,16 @@ export function damagedLocal(visible: string[]) {
   return invalid;
 }
 
+// A lixeira altera a ficha, sem regravar os bytes da partitura.
+// Favoritos, pasta e etiquetas não desvinculam a edição em outra aba.
+export function localConflict(id: string, event: StorageEvent) {
+  if (event.storageArea && event.storageArea !== localStorage) return false;
+  if (event.key === prefix + id || event.key === null) return true;
+  if (event.key !== key(id)) return false;
+  try { return !!state(id)?.trash; }
+  catch { return true; } // Não sobrescrever uma obra cuja ficha ficou ilegível.
+}
+
 export function editionDate(id: string) {
   const meta = state(id);
   if (meta?.trash && localStorage.getItem(prefix + id) !== null)

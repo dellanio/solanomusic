@@ -1,7 +1,7 @@
 import { checkPositions } from "../core/indications";
 import { LibraryView, type LibraryPage, useStatus } from "./cloud/Library";
 import type { Account } from "./cloud/session";
-import { saveCheckpoint, structureChanged } from "./cloud/checkpoints";
+import { copyTitle, saveCheckpoint, structureChanged } from "./cloud/checkpoints";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -86,7 +86,8 @@ import { stepInput } from "./input/midi";
 import { Polyphony } from "./ensemble/Polyphony";
 import { Exercises } from "./sheet/Exercises";
 import { instrumentFor, staffOf } from "./music";
-import { initial, library, save, prefix } from "./storage";
+import { initial, library, save } from "./storage";
+import { localConflict } from "./cloud/local";
 import {
   allEvents,
   demo,
@@ -415,14 +416,25 @@ export function App({ account, interrupted, loginMessage = "" }: {
       notify("Sem espaço local. Exporte uma cópia .solano.");
     }
   }
+  function savePending() {
+    if (account || !dirtyGuest.current) return;
+    persist(p, true);
+    if (dirtyGuest.current) throw new Error("Não foi possível salvar. Libere espaço ou baixe a edição em memória na biblioteca.");
+    setIssue("");
+  }
   function load(project: Project, attached = false) {
+    // A janela pode estar aberta desde antes do conflito entre abas.
+    if (!account && dirtyGuest.current) {
+      setIssue("Salve a edição pendente antes de trocar de partitura.");
+      return false;
+    }
     setRecent([]);
     if (!attached) {
       try {
         account?.sync.assertSwitchable();
       } catch (e) {
         fail(e);
-        return;
+        return false;
       }
     }
     if (panel === "import" && !attached) {
@@ -455,6 +467,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
     workspace.current?.scrollTo(0, 0);
     setPage(1);
     if (!attached) persist(project);
+    return true;
   }
   function change(fn: (project: Project) => Position | void) {
     const copy = structuredClone(p);
@@ -876,10 +889,11 @@ export function App({ account, interrupted, loginMessage = "" }: {
   useEffect(() => {
     if (account) return;
     function conflict(ev: StorageEvent) {
-      if (ev.key !== prefix + p.score.id) return;
-      setState((prev) => ({
+      if (!localConflict(p.score.id, ev)) return;
+      const id = uid();
+      setState(prev => prev.p.score.id !== p.score.id ? prev : ({
         ...prev,
-        p: { ...prev.p, score: { ...prev.p.score, id: uid(), title: prev.p.score.title + " (cópia)" } },
+        p: { ...prev.p, score: { ...prev.p.score, id, title: copyTitle(prev.p.score.title) } },
       }));
       dirtyGuest.current = true;
       setSaved(false);
@@ -922,7 +936,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
     try {
       if (panel === "create") {
         const models=get("instrument").startsWith("personal:")?readModels(modelKey(account)):[];
-        load(createFromPreset(data,models));
+        if (!load(createFromPreset(data,models))) return;
         showPalette(true);
         setSearch(0);
         requestTab((prev) => ({ tab: "Notas", seq: prev.seq + 1 }));
@@ -1320,6 +1334,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
               project={p}
               localSaved={saved}
               unsavedGuest={dirtyGuest.current}
+              savePending={savePending}
               interrupted={interrupted}
               load={load}
               create={() => open("create")}
@@ -1553,6 +1568,13 @@ export function App({ account, interrupted, loginMessage = "" }: {
               concertKey={preceding.find(m=>m.key)?.key ?? "C"} byDegree={byDegree}/>
           )}
           {issue && <p role="alert">{issue}</p>}
+          {!account && dirtyGuest.current && (panel === "create" || panel === "import") && (
+            <button type="button" className="outline" onClick={() => {
+              try { savePending(); } catch (error) { fail(error); }
+            }}>
+              <Save size={18} /> Salvar edição pendente
+            </button>
+          )}
           {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region", "polyphony", "events", "assignments"].includes(panel) && (
             <div className="modal-actions">
               <button type="button" onClick={() => open(null)}>

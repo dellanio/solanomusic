@@ -83,6 +83,7 @@ export function LibraryView({
   project,
   localSaved,
   unsavedGuest,
+  savePending,
   interrupted,
   load,
   create,
@@ -96,6 +97,7 @@ export function LibraryView({
   project: Project;
   localSaved: boolean;
   unsavedGuest: boolean;
+  savePending: () => void;
   interrupted: boolean;
   load: (p: Project, attached?: boolean) => void;
   create: () => void;
@@ -420,6 +422,20 @@ export function LibraryView({
           )}
           {tab === "Biblioteca" && (
             <>
+              {!account && unsavedGuest && (
+                <section className="lib-section conflict">
+                  <h3>Edição pendente</h3>
+                  <p>{project.score.title}</p>
+                  <Action accent run={() => void work(() => {
+                    savePending();
+                    again();
+                    setNote("Edição salva neste navegador.");
+                  })}>
+                    <Save size={18} />Salvar edição pendente
+                  </Action>
+                  <Action run={rescue}><Download size={18} />Baixar edição em memória</Action>
+                </section>
+              )}
               <div className="pair">
                 <Action accent run={create}>
                   <Plus />
