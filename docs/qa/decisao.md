@@ -22,6 +22,8 @@ A [prova integrada de grade, conta e entregas](grade-integrada.md) confirmou os 
 
 O [teste independente das fontes](tabela-pdf.md) reproduziu os HTMLs de edição e impressão. A [comparação de duas abas](revisao-local.md) confirmou a proteção de edições já observáveis antes de gravar e a preservação do histórico na cópia. Continuam pendentes a revisão das licenças e a homologação com usuários e dispositivos reais. A decisão permanece **não liberar**.
 
+A [conferência dos recibos antigos](recuperacao-e-historico.md#conferência-de-recibos-antigos) reduz o risco de usar uma gravação trocada na recuperação. Ainda falta referência de conteúdo em históricos sem vínculo e em restaurações antigas sem resumo do arquivo. O teste isolado não comprova os prazos de recuperação nem a retenção no serviço contratado.
+
 ## Responsáveis e condições para reabrir a decisão
 
 | Fluxo | Situação e evidência | Responsável e nova prova |
