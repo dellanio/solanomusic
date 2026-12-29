@@ -98,6 +98,7 @@ async function services() {
       events.push((root ? "root " : "find ") + key);
       const list = [...saved.values()].filter(x => x.appProperties.requestId === key);
       if (!root) return Response.json({ files: state.hideGlobal ? [] : list });
+      if (state.root === "atrasada") return Response.json({ files: [] });
       const files = list.filter(x => !x.parents || x.parents[0] === "raiz-da-conta");
       if (state.root === "página" && !url.searchParams.get("pageToken"))
         return Response.json({ files: [], nextPageToken: "mais" });
@@ -332,6 +333,10 @@ for (const kind of ["projeto","exportação"]) {
     file.version = "2";
     state.hideGlobal = hidden;
     await drive.connect();
+    if (hidden) {
+      await expect(send()).rejects.toThrow(/confirmar/);
+      state.hideGlobal = false;
+    }
     await expect(send()).rejects.toBeInstanceOf(DriveChangedError);
     expect(file.parents).toEqual(["nova-pasta"]);
     expect(events).toContain("root perdido");
@@ -339,6 +344,23 @@ for (const kind of ["projeto","exportação"]) {
     file.version = "3";
     state.root = "página";
     await expect(send()).resolves.toMatchObject({id:"item-1",version:"3"});
+    expect(created).toHaveLength(1);
+    expect(uploaded).toHaveLength(1);
+  });
+
+  test("SM-32 · " + kind + " aguarda a indexação após 409 sem oferecer uma cópia extra", async () => {
+    const { drive, state, created, uploaded, events } = await services();
+    const send = () => kind === "projeto" ? drive.save(project, 4, "atraso") : drive.saveArtifact(output("atraso"));
+    state.lose = true;
+    await expect(send()).rejects.toThrow(/expirou/);
+    state.hideGlobal = true;
+    state.root = "atrasada";
+    await drive.connect();
+    await expect(send()).rejects.toThrow(/confirmar/);
+    expect(events).toContain("root atraso");
+    state.hideGlobal = false;
+    state.root = "ok";
+    await expect(send()).resolves.toMatchObject({ id: "item-1", version: "1" });
     expect(created).toHaveLength(1);
     expect(uploaded).toHaveLength(1);
   });
