@@ -33,6 +33,14 @@ class Readers(TestCase):
                 "files": {str(path): sha256(path.read_bytes()).hexdigest()},
             })
 
+    def test_nested_license_without_standard_name(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "demo.dist-info" / "licenses" / "other" / "OFL.txt"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"Aviso")
+            package = SimpleNamespace(version="1", files=[path], locate_file=Path, metadata={})
+            self.assertIn(str(path), inspect_reader(package)["files"])
+
     def test_missing_external(self):
         del self.files[self.external]
         with self.assertRaisesRegex(ValueError, "fonttools"):

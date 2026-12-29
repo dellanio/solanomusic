@@ -30,6 +30,8 @@
 !tools/qa/
 !tools/qa/pdf-fonts.ts
 !tools/qa/requirements-pdf.txt
+!tools/qa/pdf_readers.py
+!tools/qa/pdf-readers.json
 !tools/qa/pdf_table.py
 !tools/qa/pdf-reference.json
 !tools/qa/licenses.ts
