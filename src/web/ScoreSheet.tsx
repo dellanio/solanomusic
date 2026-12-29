@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Project } from "../core/archive";
 import { staffs, type Staff } from "../core/model";
+import { catalog, type Instrument } from "../core/instruments/profile";
 import { endingSpans } from "../core/play/route";
 import { quarter } from "../core/play/tempo";
 import type { Fraction } from "../core/time";
@@ -10,6 +11,16 @@ import { Staff as MusicStaff, type StaffProps } from "./Staff";
 import { rowMetrics } from "./engraveSvg";
 import { instrumentFor } from "./music";
 import "./score-sheet.css";
+
+// As obras do primeiro formato podem conter só nome, ID e transposição.
+// Usar o rótulo do catálogo apenas na tela, sem completar a ficha gravada.
+function staffLabel(instrument: Instrument, printing: boolean) {
+  const { abbr, name, version, id, writtenOffset } = instrument;
+  if (abbr || printing || version !== undefined) return abbr ?? name;
+  const entry = catalog.find(item => item.id === id && item.writtenOffset === writtenOffset &&
+    (item.name === name || item.aliases?.includes(name)));
+  return entry?.abbr ?? name;
+}
 
 type Props = {
   project: Project;
@@ -161,12 +172,13 @@ export function ScoreSheet({
                 <span className="exercise-title">{p.layouts.blocks[row.group]!.title}</span>}
               {row.cues?.map((label,i)=><span key={"cue-"+i} className="player-cue">{label}</span>)}
               {row.staves.map((staff,index) => {
-                const label = staff.instrument.abbr ?? staff.instrument.name;
+                const label = staffLabel(staff.instrument, printing);
                 const grand = staff.lower || row.staves[index+1]?.partId === staff.partId;
                 const title = staff.instrument.name + (grand ? staff.lower ? " · esquerda" : " · direita" : "");
                 const shown = staff.measures[0]!.voices[voice] ? voice : 0;
                 return <div className={"part-line"+(grand?" paired":"")} key={staff.id} data-staff={staff.id}>
                   {(multi || grand) && <button type="button" className="part-name"
+                    data-full-name={label === staff.instrument.name || undefined}
                     aria-label={"Selecionar "+title} aria-pressed={active.id===staff.id}
                     onClick={()=>onStaff(staff.id,row.start)} title={title}>
                     {staff.lower ? "M.E." : grand && !multi ? "M.D." : label}

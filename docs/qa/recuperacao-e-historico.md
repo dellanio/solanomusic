@@ -11,7 +11,25 @@ Este roteiro complementa a [continuidade entre contas e aparelhos](continuidade-
 
 A prova I11 remove um bloco de cada uma das revisões 3 e 2 no Firestore local. Em 360 px, o navegador encontra a revisão 1, valida o diagnóstico e o download e cria outra obra. A abertura da revisão 3 original continua indicando dano. Os testes de API também trocam dois arquivos válidos com o mesmo título e identificador.
 
-O servidor vincula novas revisões aos bytes do arquivo por SHA-256. A leitura de revisões antigas continua verificando o arquivo, o identificador e o título. Sem o resumo da gravação original, essa leitura pode deixar passar a troca entre dois arquivos válidos da mesma obra. Quando o índice de uma revisão é inválido, o histórico ignora esse registro e mantém seus blocos isolados.
+O servidor vincula novas revisões aos bytes do arquivo por SHA-256. Na ausência desse resumo, a API mantém as verificações do arquivo, do identificador e do título e consulta o recibo quando há uma referência utilizável. Quando o índice de uma revisão é inválido, o histórico ignora esse registro e mantém seus blocos isolados.
+
+## Conferência de recibos antigos
+
+[PR #65](https://github.com/dellanio/solanomusic/pull/65) · [Casos de API](../../tests/api/privacy/legacy-receipt.test.ts) · [Recuperação operacional](recuperacao-operacional.md)
+
+| Referência encontrada | Conferência antes de devolver o projeto |
+| --- | --- |
+| Resumo do arquivo | Comparar os bytes do arquivo com o resumo registrado no índice. Não consultar os recibos. |
+| Operação indicada e gravação comum | Consultar o recibo no caminho da obra do titular autenticado. Conferir revisão, data, origem e conteúdo do pedido original. Uma referência explícita com recibo ausente ou divergente indica dano. |
+| Operação indicada e restauração | Conferir a intenção de restaurar a revisão indicada. O recibo não vincula os bytes. A origem pode já ter expirado. |
+| Primeira revisão sem operação indicada | Procurar o recibo pelo número da revisão no caminho do titular. Se existir, conferir a gravação. Sem recibo, permanecem as verificações internas do arquivo e do índice. |
+| Revisões seguintes sem operação indicada | Preservar a leitura anterior. Os primeiros registros de restauração não distinguiam a origem. Falta uma referência de conteúdo independente. |
+
+O [servidor inicial](https://github.com/dellanio/solanomusic/blob/ef9feae786eb845fbc36e2974298d54317cd3791/src/api/scores.ts) registrava o pedido com a revisão da conta que antecedeu a gravação. O [histórico nomeado](https://github.com/dellanio/solanomusic/commit/ba155436ced5c7fb1d8168502838e3cccc04d004) passou a gravar a operação e a origem das restaurações. A [vinculação do arquivo](https://github.com/dellanio/solanomusic/commit/2a169900ecc468bb6fb2bd45792ee1ef6e7c3275) acrescentou o resumo dos bytes. O novo leitor preserva a ordem dos campos do pedido original ao conferir o recibo. A normalização de leitura não precisa produzir a mesma ordem.
+
+Uma troca de arquivo detectada retorna `revision_damaged` na leitura, restauração e nova exportação. O cliente pode buscar uma revisão anterior. Uma indisponibilidade do banco interrompe a consulta sem concluir que o arquivo está danificado. O leitor confere novamente o acesso e os dados do índice antes de entregar a revisão. A consulta não migra nem sobrescreve os originais.
+
+Na prova local anterior à correção, 16 dos 17 controles falharam. A restauração sem identificação da origem continuou abrindo. Os testes [6611db80](https://github.com/dellanio/solanomusic/commit/6611db80a4c56bf39a8545c240f0f64c93a7e37d) passaram na etapa `npm run check` do [Actions](https://github.com/dellanio/solanomusic/actions/runs/52577435103/job/162685234375) após a correção [de870ada](https://github.com/dellanio/solanomusic/commit/de870ada00441c185f5ddb36615fc53e0d330632). O ensaio usa somente dados sintéticos e não valida a infraestrutura de produção.
 
 ## Decisões em caso de conflito
 

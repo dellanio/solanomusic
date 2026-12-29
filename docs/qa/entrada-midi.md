@@ -4,7 +4,7 @@
 
 Escolha a pauta, a voz e a duração antes de abrir **Entrada MIDI**. Em telas pequenas, use **Página → Entrada MIDI**. O teclado virtual começa em Dó4. Use **− Oitava** e **+ Oitava** para chegar de Dó−1 a Sol9. Há doze teclas por oitava e oito na última. Tab percorre as alturas em ordem cromática. Enter ou espaço aciona a tecla em foco.
 
-Para um controlador, use **Conectar MIDI** na janela aberta. O navegador pode solicitar permissão. A janela informa quantas entradas estão conectadas. Se todas forem removidas durante a sessão, a reconexão volta a ser detectada enquanto a janela estiver aberta. Se ainda não havia entrada quando a conexão começou, conecte o aparelho e clique em **Conectar MIDI** de novo. **Desconectar MIDI** ou fechar a janela encerra a escuta. O teclado virtual continua disponível se o navegador recusar a permissão ou não oferecer Web MIDI.
+Para um controlador, use **Conectar MIDI** na janela aberta. O navegador pode solicitar permissão. A janela informa quantas entradas estão conectadas. Se ainda não houver aparelho ou se todos forem removidos, o editor aguardará a [conexão de uma entrada](reconexao-midi.md) enquanto a janela permanecer aberta. Você pode continuar pelo teclado virtual nesse intervalo. **Desconectar MIDI** ou fechar a janela encerra a escuta. O teclado virtual continua disponível se o navegador recusar a permissão ou não oferecer Web MIDI.
 
 ## Regras verificadas
 

@@ -69,6 +69,7 @@ async function source(ctx: Context) {
     }
     await db.doc(document(user, 1)).update({
       archiveSha256: FieldValue.delete(), structureHash: FieldValue.delete(),
+      ...(slot === "B" ? { operationId: FieldValue.delete() } : {}),
     });
     const label = { base: 3, revision: 1, previous: "", label: "Marco " + slot };
     expect((await call(url + "/name", label, user)).status).toBe(200);
@@ -97,6 +98,29 @@ async function source(ctx: Context) {
     }
     const manifest = await describeBackup(id, files, selected);
     await writeFile(manifestFile(folder, slot), JSON.stringify(manifest), privateOptions);
+  }
+
+  // Ainda na origem, sem resumo do arquivo. Em A há vínculo direto com a operação.
+  // Em B, o Firestore só pode localizar o recibo de r1 pelo número no caminho de B.
+  for (const user of ctx.users) {
+    const other = ctx.users.find(candidate => candidate !== user)!;
+    const target = db.doc(document(user, 1) + "/solanoChunks/0");
+    const original = (await target.get()).data()!.bytes;
+    const foreign = (await db.doc(document(other, 1) + "/solanoChunks/0").get()).data()!.bytes;
+    expect(Buffer.from(original).equals(foreign)).toBe(false);
+    await target.update({ bytes: foreign });
+    try {
+      const damaged = await call(url + "/revisions/1", undefined, user);
+      expect(damaged.status).toBe(500);
+      expect(await damaged.json()).toMatchObject({ code: "revision_damaged", revision: 1 });
+      const attempt = await call(url + "/restore", { base: 4, from: 1, operationId: "invalida" }, user);
+      expect(attempt.status).toBe(500);
+      expect((await db.doc(document(user, 5)).get()).exists).toBe(false);
+      expect((await call(url + "/revisions/1", undefined, other)).status).toBe(200);
+    } finally {
+      await target.update({ bytes: original });
+    }
+    expect((await call(url + "/revisions/1", undefined, user)).status).toBe(200);
   }
 
   // O prazo da fila não determina a vida útil da revisão ou do arquivo local.

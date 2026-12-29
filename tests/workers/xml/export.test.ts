@@ -92,5 +92,7 @@ it("sinaliza recurso não portável e separa blocos sem usar títulos como camin
   const outputs = writeXmlBlocks([input, { ...input, score: { ...input.score, title: "../Outra" } }]);
   expect(outputs.map(o => o.name)).toEqual(["01.musicxml", "02.musicxml"]);
   expect(outputs[0]!.warnings.join(" ")).toMatch(/c\. 1.*desconhecido/i);
+  expect(outputs[0]!.warnings.every(w => w.startsWith("Exercício 1 · "))).toBe(true);
+  expect(outputs[1]!.warnings.some(w => w.startsWith("Exercício 2 · ") && w.includes("desconhecido"))).toBe(true);
   expect(readXml(outputs[1]!.bytes).project.score.title).toBe("../Outra");
 });

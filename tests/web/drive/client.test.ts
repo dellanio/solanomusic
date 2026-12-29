@@ -87,7 +87,7 @@ function services() {
       if (options.paging && !q.has("pageToken")) return Response.json({ files: [], nextPageToken: "next" });
       const candidates = [...files.values()].map((x) => x.file).filter((x) => !x.trashed);
       return Response.json({
-        files: options.hideList ? [] : candidates,
+        files: options.hideList && !q.get('q')?.includes("'root' in parents") ? [] : candidates,
         incompleteSearch: options.incomplete,
       });
     }

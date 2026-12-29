@@ -34,6 +34,7 @@ export class DriveChangedError extends Error {
 }
 class Missing extends Error {}
 class AlreadyExists extends Error {}
+type ReceiptSource = "upload" | "search" | "conflict";
 
 const origin = "https://www.googleapis.com";
 const base = origin + "/drive/v3";
@@ -44,6 +45,7 @@ const query = "trashed = false and appProperties has { key='solano' and value='1
 const fileId = z.string().regex(/^[\w-]+$/);
 const requestKey = identifier.max(100);
 const version = z.string().regex(/^\d+$/);
+const currentVersion = z.object({ id: fileId, version, trashed: z.literal(false).optional() });
 const file = z.object({
   id: fileId,
   name: z.string().min(1),
@@ -96,11 +98,38 @@ function toItem(f: z.infer<typeof file>): DriveItem {
   return { id, name, version, revision, requestId, scoreId: identifier.parse(scoreId + scoreEnd) };
 }
 
+// A autorização dura mais do que uma leitura ou transferência. Cancelar uma
+// operação libera a tela e mantém a sessão e os IDs que permitem a retomada.
+type Operation = Grant & { owner?: Grant };
+const lookupTime = 25_000;
+const transferTime = 180_000;
+
+async function bounded<T>(
+  owner: Grant, milliseconds: number, run: (grant: Operation) => Promise<T>, parent = owner.signal,
+): Promise<T> {
+  parent.throwIfAborted();
+  const deadline = new AbortController();
+  const signal = AbortSignal.any([parent, deadline.signal]);
+  const timeout = new Error("A operação no Drive demorou demais. Tente novamente.");
+  const timer = setTimeout(() => deadline.abort(timeout), milliseconds);
+  let stop!: () => void;
+  const interrupted = new Promise<never>((_, reject) => {
+    stop = () => reject(signal.reason === timeout ? timeout : new Error("Operação no Drive cancelada."));
+    signal.addEventListener("abort", stop, { once: true });
+  });
+  try {
+    return await Promise.race([run({ ...owner, owner, signal }), interrupted]);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", stop);
+  }
+}
+
 const expired = () => new Error("A autorização do Drive expirou. Conecte novamente.");
 const incomplete = () => new Error("Não foi possível confirmar a cópia. Tente novamente.");
 const tooBig = () => new Error("O arquivo do Drive ultrapassa o limite de 8 MiB.");
 
-async function readBytes(response: Response, signal: AbortSignal, expectedSize?: number) {
+async function readBytes(response: Response, signal: AbortSignal, expectedSize: number) {
   const reader = response.body?.getReader();
   if (!reader) throw incomplete();
   const chunks: Uint8Array<ArrayBuffer>[] = [];
@@ -110,10 +139,9 @@ async function readBytes(response: Response, signal: AbortSignal, expectedSize?:
     signal.throwIfAborted();
     if (done) break;
     size += value.byteLength;
-    if (size > (expectedSize ?? 8 * 1024 * 1024)) {
+    if (size > expectedSize) {
       await reader.cancel();
-      if (expectedSize !== undefined) throw new DriveChangedError();
-      throw tooBig();
+      throw new DriveChangedError();
     }
     chunks.push(value);
   }
@@ -138,6 +166,7 @@ type Reservation = {
   id?: string; writing?: Promise<DriveItem>;
 };
 
+type FileContent = Pick<z.infer<typeof file>, "id" | "size" | "version" | "sha256Checksum">;
 type ProjectReservation = Reservation & { ordinal: number };
 type ArtifactReservation = Reservation & { name: string; mime: string };
 
@@ -182,7 +211,7 @@ export class DriveClient {
       }, abort);
       if (!id) return null;
       abort.throwIfAborted();
-      const folder = await this.readFolder(grant, id, abort);
+      const folder = await bounded(grant, lookupTime, op => this.readFolder(op, id), abort);
       abort.throwIfAborted();
       if (grant !== this.session()) throw expired();
       this.#known.add(folder);
@@ -193,11 +222,12 @@ export class DriveClient {
     }
   }
 
-  private async readFolder(grant: Grant, id: string, signal: AbortSignal) {
+  private async readFolder(grant: Grant, id: string) {
+    const { signal } = grant;
     const params = new URLSearchParams({
       fields: "id,name,mimeType,trashed,capabilities(canAddChildren)", supportsAllDrives: "true",
     });
-    const response = await this.request(grant, base + "/files/" + id + "?" + params, { signal })
+    const response = await this.request(grant, base + "/files/" + id + "?" + params)
       .catch(error => {
         if (error instanceof Missing) throw new Error("A pasta do Drive foi removida ou está indisponível.");
         throw error;
@@ -217,12 +247,31 @@ export class DriveClient {
   private async verifyFolder(grant: Grant, folder: DriveFolder | null) {
     if (!folder) return;
     if (!this.#known.has(folder)) throw folderChanged();
-    const current = await this.readFolder(grant, folder.id, grant.signal);
+    const current = await this.readFolder(grant, folder.id);
     if (current.name !== folder.name) throw folderChanged();
   }
 
-  private verifyParent(folder: DriveFolder | null, parents?: string[]) {
-    if (folder && (parents?.length !== 1 || parents[0] !== folder.id)) throw new DriveChangedError("folder");
+  private async verifyParent(
+    grant: Grant, folder: DriveFolder | null, item: Pick<z.infer<typeof file>, "id" | "version" | "parents">,
+    requestId: string, kind: "project" | "artifact", source: ReceiptSource,
+  ) {
+    if (folder) {
+      if (item.parents?.length !== 1 || item.parents[0] !== folder.id) throw new DriveChangedError("folder");
+      return;
+    }
+    // O envio sem parents cria na raiz. Na retomada, o ID de pasta recebido
+    // pode ser de outro destino. "root" é um alias de busca, não esse ID.
+    if (source === "upload") return;
+    const matches = kind === "project"
+      ? await this.find(grant, requestId, true)
+      : await this.findArtifact(grant, requestId, true);
+    if (matches.length > 1) throw incomplete();
+    // Após 409, o GET direto pode enxergar o arquivo antes de qualquer lista.
+    // Sem indexação, manter o pedido pendente em vez de sugerir outro envio.
+    if (source === "conflict" && matches.length === 0) throw incomplete();
+    const root = currentVersion.safeParse(matches[0]);
+    if (!root.success || root.data.id !== item.id || root.data.version !== item.version)
+      throw new DriveChangedError("folder");
   }
 
   private nextCopy(scoreId: string, revision: number) {
@@ -248,15 +297,34 @@ export class DriveClient {
     if (!this.#clientId || !this.#email || !this.#googleId)
       throw new Error("Conecte a conta Google pelo SolanoMusic primeiro.");
     this.#session.abort();
-    this.#session = new AbortController();
-    const grant = await authorize(this.#clientId, this.#googleId, this.#session.signal);
-    const response = await this.request(grant, base + "/about?fields=user(emailAddress)");
-    const identity = (await response.json()) as { user?: { emailAddress?: string } };
-    grant.signal.throwIfAborted();
-    if (identity.user?.emailAddress?.trim().toLowerCase() !== this.#email.trim().toLowerCase()) {
-      throw new Error("Selecione a mesma conta Google usada para entrar no SolanoMusic.");
+    const session = this.#session = new AbortController();
+    const { signal } = session;
+    // Só encerrar esta tentativa. Desconectar apagaria a pasta e os pedidos pendentes.
+    const timeout = new Error("A conexão com o Drive demorou demais. Tente novamente.");
+    const expire = () => session.abort(timeout);
+    let timer = setTimeout(expire, 180_000);
+    let stop!: () => void;
+    const interrupted = new Promise<never>((_, reject) => {
+      stop = () => reject(signal.reason === timeout ? timeout : new Error("Autorização do Drive cancelada."));
+      signal.addEventListener("abort", stop, { once: true });
+    });
+    try {
+      const grant = await Promise.race([authorize(this.#clientId, this.#googleId, signal), interrupted]);
+      signal.throwIfAborted();
+      clearTimeout(timer);
+      timer = setTimeout(expire, 25_000);
+      const about = this.request(grant, base + "/about?fields=user(emailAddress)")
+        .then(response => response.json() as Promise<{ user?: { emailAddress?: string } }>);
+      const identity = await Promise.race([about, interrupted]);
+      signal.throwIfAborted();
+      if (identity.user?.emailAddress?.trim().toLowerCase() !== this.#email.trim().toLowerCase()) {
+        throw new Error("Selecione a mesma conta Google usada para entrar no SolanoMusic.");
+      }
+      this.#grant = grant;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
     }
-    this.#grant = grant;
   }
 
   // Interrompe o uso local. O revoke do GIS revogaria todas as permissões do app.
@@ -275,7 +343,7 @@ export class DriveClient {
     return this.#grant;
   }
 
-  private async request(grant: Grant, url: string, init: RequestInit = {}): Promise<Response> {
+  private async request(grant: Operation, url: string, init: RequestInit = {}): Promise<Response> {
     grant.signal.throwIfAborted();
     if (Date.now() >= grant.expires) throw expired();
     if (new URL(url).origin !== origin) throw incomplete();
@@ -286,7 +354,7 @@ export class DriveClient {
       response = await fetch(url, {
         ...init,
         headers,
-        signal: init.signal ?? grant.signal,
+        signal: grant.signal,
         cache: "no-store",
         credentials: "omit",
         redirect: "error",
@@ -298,7 +366,7 @@ export class DriveClient {
     grant.signal.throwIfAborted();
     if (response.ok) return response;
     if (response.status === 401) {
-      if (this.#grant === grant) this.#grant = undefined;
+      if (this.#grant === (grant.owner ?? grant)) this.#grant = undefined;
       throw expired();
     }
     if (response.status === 404) throw new Missing("Arquivo do Drive removido ou indisponível.");
@@ -313,7 +381,7 @@ export class DriveClient {
         }
       }
       if (reasons.has("insufficientPermissions") || reasons.has("ACCESS_TOKEN_SCOPE_INSUFFICIENT")) {
-        if (this.#grant === grant) this.#grant = undefined;
+        if (this.#grant === (grant.owner ?? grant)) this.#grant = undefined;
         throw new Error("A autorização do Drive perdeu a permissão necessária. Conecte novamente.");
       }
       if (reasons.has("storageQuotaExceeded"))
@@ -330,33 +398,46 @@ export class DriveClient {
     throw new Error("O Drive não confirmou a operação. Tente novamente.");
   }
 
+  private async media(grant: Grant, item: FileContent) {
+    const url = base + "/files/" + fileId.parse(item.id);
+    try {
+      const response = await this.request(grant, url + "?alt=media&supportsAllDrives=true");
+      const bytes = await readBytes(response, grant.signal, item.size);
+      if (bytes.byteLength !== item.size) throw new DriveChangedError();
+      if (item.sha256Checksum) {
+        if (item.sha256Checksum.toLowerCase() !== await checksum(bytes)) throw new DriveChangedError();
+      } else {
+        // Sem um resumo do Drive, só o tamanho não garante que os bytes
+        // pertencem à versão escolhida antes de iniciar a leitura.
+        const check = await this.request(grant, url + "?supportsAllDrives=true&fields=id,version,trashed");
+        const latest = currentVersion.safeParse(await check.json().catch(() => null));
+        if (!latest.success || latest.data.id !== item.id || latest.data.version !== item.version)
+          throw new DriveChangedError();
+      }
+      grant.signal.throwIfAborted();
+      return bytes;
+    } catch (error) {
+      if (error instanceof Missing) throw new DriveChangedError();
+      throw error;
+    }
+  }
+
   // appProperties é preenchido pelo cliente. O próprio Drive pode fornecer o
   // resumo dos bytes. Quando faltar, ler no máximo o tamanho da cópia local.
   private async verifyContent(
-    grant: Grant, id: string, size: number, reported: string | undefined, expected: string,
+    grant: Grant, item: FileContent, expected: string,
   ) {
-    let remote = reported?.toLowerCase();
-    if (!remote) {
-      try {
-        const response = await this.request(grant, base + "/files/" + id + "?alt=media");
-        const bytes = await readBytes(response, grant.signal, size);
-        if (bytes.length !== size) throw new DriveChangedError();
-        remote = await checksum(bytes);
-        grant.signal.throwIfAborted();
-      } catch (error) {
-        if (error instanceof Missing) throw new DriveChangedError();
-        throw error;
-      }
-    }
+    const remote = item.sha256Checksum?.toLowerCase() || await checksum(await this.media(grant, item));
+    grant.signal.throwIfAborted();
     if (remote !== expected) throw new DriveChangedError();
   }
 
-  private async find(grant: Grant, requestId?: string) {
+  private async find(grant: Grant, requestId?: string, rootOnly = false) {
     const filter = requestId
       ? query + " and appProperties has { key='requestId' and value='" + requestKey.parse(requestId) + "' }"
       : query;
     const params = new URLSearchParams({
-      q: filter,
+      q: filter + (rootOnly ? " and 'root' in parents" : ""),
       fields: "nextPageToken,incompleteSearch,files(" + fields + ")",
       spaces: "drive", supportsAllDrives: "true", includeItemsFromAllDrives: "true",
       orderBy: "modifiedTime desc",
@@ -391,7 +472,7 @@ export class DriveClient {
   }
 
   async list() {
-    return (await this.find(this.session())).map(toItem);
+    return (await bounded(this.session(), lookupTime, op => this.find(op))).map(toItem);
   }
 
   private async info(grant: Grant, id: string) {
@@ -403,20 +484,17 @@ export class DriveClient {
   }
 
   async open(selected: string | DriveItem): Promise<Project> {
-    const grant = this.session();
+    return bounded(this.session(), transferTime, op => this.openProject(op, selected));
+  }
+
+  private async openProject(grant: Grant, selected: string | DriveItem): Promise<Project> {
     const metadata = await this.info(grant, typeof selected === "string" ? selected : selected.id);
     const current = toItem(metadata);
     if (typeof selected !== "string" && (selected.version !== current.version ||
       selected.scoreId !== current.scoreId || selected.revision !== current.revision ||
       selected.requestId !== current.requestId)) throw new DriveChangedError();
     if (metadata.size > 8 * 1024 * 1024) throw tooBig();
-    const response = await this.request(grant, base + "/files/" + metadata.id + "?alt=media");
-    const data = await readBytes(response, grant.signal);
-    if (data.byteLength !== metadata.size) throw new DriveChangedError();
-    // appProperties descreve o envio inicial e pode ter ficado desatualizado.
-    // A soma calculada pelo Drive diz respeito ao conteúdo baixado agora.
-    if (metadata.sha256Checksum && metadata.sha256Checksum.toLowerCase() !== await checksum(data))
-      throw new DriveChangedError();
+    const data = await this.media(grant, metadata);
     const result = await readProject(data);
     grant.signal.throwIfAborted();
     if (result.status !== "ok") throw new Error(result.message);
@@ -455,7 +533,7 @@ export class DriveClient {
     if (slot.scoreId !== scoreId || slot.revision !== revision || slot.name !== name ||
         slot.mime !== mime || slot.checksum !== digest) throw new DriveChangedError();
     if (slot.writing) return slot.writing;
-    slot.writing = this.uploadArtifact(grant, requestId, slot, data);
+    slot.writing = bounded(grant, transferTime, op => this.uploadArtifact(op, requestId, slot, data));
     try {
       const item = await slot.writing;
       grant.signal.throwIfAborted();
@@ -465,10 +543,11 @@ export class DriveClient {
     }
   }
 
-  private async findArtifact(grant: Grant, requestId: string) {
+  private async findArtifact(grant: Grant, requestId: string, rootOnly = false) {
     const params = new URLSearchParams({
       q: "trashed = false and appProperties has { key='solanoArtifact' and value='1' }" +
-         " and appProperties has { key='requestId' and value='" + requestId + "' }",
+         " and appProperties has { key='requestId' and value='" + requestId + "' }" +
+         (rootOnly ? " and 'root' in parents" : ""),
       fields: "nextPageToken,incompleteSearch,files(" + fields + ")",
       spaces: "drive", supportsAllDrives: "true", includeItemsFromAllDrives: "true",
       pageSize: "2",
@@ -496,28 +575,30 @@ export class DriveClient {
     grant: Grant, requestId: string, slot: ArtifactReservation, data: Uint8Array<ArrayBuffer>,
   ): Promise<DriveItem> {
     const { name, mime, revision, scoreId } = slot;
-    const confirm = async (raw: unknown): Promise<DriveItem> => {
+    const confirm = async (raw: unknown, source: ReceiptSource): Promise<DriveItem> => {
       grant.signal.throwIfAborted();
       const parsed = artifactFile.safeParse(raw);
       if (!parsed.success) throw new DriveChangedError();
-      const { id, version, size, appProperties: props, mimeType, sha256Checksum } = parsed.data;
+      const { id, version, size, appProperties: props, mimeType } = parsed.data;
       if ((slot.id && slot.id !== id) || name !== parsed.data.name || mimeType !== mime ||
           size !== data.length || props.requestId !== requestId || props.revision !== revision ||
           props.scoreId + props.scoreEnd !== scoreId || props.checksum !== slot.checksum) {
         throw new DriveChangedError();
       }
-      this.verifyParent(slot.folder, parsed.data.parents);
-      await this.verifyContent(grant, id, size, sha256Checksum, slot.checksum);
+      await this.verifyParent(grant, slot.folder, parsed.data, requestId, "artifact", source);
+      await this.verifyContent(grant, parsed.data, slot.checksum);
       slot.id = id;
       return { id, name, version, scoreId, revision, requestId };
     };
 
     const matches = await this.findArtifact(grant, requestId);
-    if (matches.length) return confirm(matches[0]);
+    if (matches.length) return confirm(matches[0], "search");
     await this.verifyFolder(grant, slot.folder);
     if (!slot.id) {
       const ids = await this.request(grant, base + "/files/generateIds?count=1&space=drive&type=files");
-      slot.id = z.object({ ids: z.tuple([fileId]) }).parse(await ids.json()).ids[0];
+      const reserved = z.object({ ids: z.tuple([fileId]) }).parse(await ids.json()).ids[0];
+      grant.signal.throwIfAborted();
+      slot.id = reserved;
     }
     const appProperties = {
       solanoArtifact: "1",
@@ -549,12 +630,12 @@ export class DriveClient {
         headers: { "Content-Type": mime },
         body: data,
       });
-      return confirm(await response.json());
+      return confirm(await response.json(), "upload");
     } catch (error) {
       if (!(error instanceof AlreadyExists)) throw error;
       // O PUT anterior pode ter sido aceito antes do 401 e ainda não constar da busca.
       const current = await this.request(grant, base + "/files/" + slot.id + "?supportsAllDrives=true&fields=" + fields);
-      return confirm(await current.json());
+      return confirm(await current.json(), "conflict");
     }
   }
 
@@ -587,7 +668,7 @@ export class DriveClient {
     if (slot.checksum !== digest) throw new DriveChangedError();
     if (slot.writing) return slot.writing;
     this.#reservations.set(requestId, slot);
-    slot.writing = this.upload(grant, data, title, requestId, slot, previous);
+    slot.writing = bounded(grant, transferTime, op => this.upload(op, data, title, requestId, slot, previous));
     try {
       const item = await slot.writing;
       grant.signal.throwIfAborted();
@@ -606,15 +687,15 @@ export class DriveClient {
     previous?: DriveItem,
   ) {
     const { scoreId, revision } = slot;
-    const confirm = async (metadata: z.infer<typeof file>) => {
+    const confirm = async (metadata: z.infer<typeof file>, source: ReceiptSource) => {
       grant.signal.throwIfAborted();
       const item = toItem(metadata);
       if ((slot.id && item.id !== slot.id) || item.scoreId !== scoreId ||
           item.revision !== revision || item.requestId !== requestId ||
           metadata.size !== data.byteLength || metadata.appProperties.checksum !== slot.checksum)
         throw new DriveChangedError();
-      this.verifyParent(slot.folder, metadata.parents);
-      await this.verifyContent(grant, item.id, data.byteLength, metadata.sha256Checksum, slot.checksum);
+      await this.verifyParent(grant, slot.folder, metadata, requestId, "project", source);
+      await this.verifyContent(grant, metadata, slot.checksum);
       slot.id = item.id;
       return item;
     };
@@ -633,14 +714,16 @@ export class DriveClient {
 
     const matches = await this.find(grant, requestId);
     if (matches.length > 1) throw incomplete();
-    if (matches[0]) return confirm(matches[0]);
+    if (matches[0]) return confirm(matches[0], "search");
     await this.verifyFolder(grant, slot.folder);
 
     // Uma busca vazia pode ocorrer antes de o Drive indexar o arquivo. Reutilizar o
     // ID reservado também nessa janela impede uma segunda criação após falha de rede.
     if (!slot.id) {
       const ids = await this.request(grant, base + "/files/generateIds?count=1&space=drive&type=files");
-      slot.id = z.object({ ids: z.tuple([fileId]) }).parse(await ids.json()).ids[0];
+      const reserved = z.object({ ids: z.tuple([fileId]) }).parse(await ids.json()).ids[0];
+      grant.signal.throwIfAborted();
+      slot.id = reserved;
     }
     const name = copyName(title, revision, slot.ordinal);
     // Cada propriedade admite 124 bytes incluindo a chave. IDs do modelo têm até 128 caracteres ASCII.
@@ -679,10 +762,10 @@ export class DriveClient {
       });
       const result = file.safeParse(await uploaded.json());
       if (!result.success) throw new DriveChangedError();
-      return confirm(result.data);
+      return confirm(result.data, "upload");
     } catch (error) {
       if (!(error instanceof AlreadyExists)) throw error;
-      return confirm(await this.info(grant, slot.id));
+      return confirm(await this.info(grant, slot.id), "conflict");
     }
   }
 }
