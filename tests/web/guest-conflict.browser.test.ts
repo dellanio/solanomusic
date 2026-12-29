@@ -7,12 +7,13 @@ import { createScore } from "../../src/web/music";
 import { button, current, dialog, scene } from "./accessible";
 import { openStored, reloadStored } from "./stored-project";
 
-async function tabs(page: Page, title = "Ensaio") {
+async function tabs(page: Page, title = "Ensaio", beforeOther?: () => Promise<void>) {
   await page.setViewportSize({width:1440,height:960});
   const score = createScore("Ensaio","flute",4);
   score.score.title = title;
   await openStored(page,score);
   await button(page,"Salvo neste navegador").waitFor();
+  await beforeOther?.();
   const other = await page.context().newPage();
   other.setDefaultTimeout(6000);
   await other.setViewportSize({width:1440,height:960});
@@ -204,5 +205,31 @@ test("SM-26 uma alteração não notificada durante a consulta à biblioteca imp
     score.score.id)).toBeNull();
   await button(page,"Salvar edição pendente").click();
   expect((await current(page)).score.title).toBe("Ensaio (cópia)");
+  await other.close();
+}),35000);
+
+test.each([true,false])("SM-26 desfazer e refazer na cópia preservam o histórico anterior ao conflito (aviso retido %s)",delayed=>scene(async page=>{
+  const {other,score}=await tabs(page,"Ensaio",()=>rename(page,"Primeira edição"));
+  if (delayed) await page.evaluate(()=>{
+    window.addEventListener("storage",event=>event.stopImmediatePropagation(),true);
+  });
+  await rename(other,"Segunda edição");
+  const external=await current(other);
+  expect(external.score.title).toBe("Segunda edição");
+  if (!delayed) await button(page,"Salvar agora").waitFor();
+  // A primeira ação após a mudança na outra aba já é um desfazer.
+  await page.keyboard.press("Control+z");
+  const undone=await current(page);
+  expect(undone.score.id).not.toBe(score.score.id);
+  expect(undone.score.title).toBe("Ensaio (cópia)");
+  expect(await button(page,"Refazer").isEnabled()).toBe(true);
+  await page.keyboard.press("Control+y");
+  const redone=await current(page);
+  expect(redone.score.id).toBe(undone.score.id);
+  expect(redone.score.title).toBe("Primeira edição (cópia)");
+  await page.keyboard.press("Control+z");
+  expect(await current(page)).toEqual(undone);
+  expect(await page.evaluate(id=>JSON.parse(localStorage.getItem("solano:obra:"+id)!).project,
+    score.score.id)).toEqual(external);
   await other.close();
 }),35000);
