@@ -298,3 +298,31 @@ test("SM-57 · girar o telefone mantém a estrela e o foco no símbolo de escrit
   }
   expect(await current(page)).toEqual(original);
 }, true), 30000);
+
+test("SM-12 · a escrita em paisagem oferece nove figuras sem rolar a partir de 568 px", () => scene(async page => {
+  const p = createScore("Escrita em paisagem", ["flute", "clarinet"], 2);
+  await openStored(page, p);
+  const panel = primary(page);
+  const content = panel.locator(".pa-content");
+  const group = panel.locator('[data-group="Duração"] .pa-tool');
+  for (const [width, height] of [[568,320], [640,360], [720,540], [800,360]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => document.fonts.ready.then(() =>
+      new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    const viewport = await area(content);
+    expect(await content.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await group.count()).toBe(9);
+    for (const control of [...await panel.locator('[data-group="Entrada"] .pa-tool').all(), ...await group.all()]) {
+      const cell = await area(control);
+      expect(Math.min(cell.height, cell.width)).toBeGreaterThanOrEqual(44);
+      expect(cell.y).toBeGreaterThanOrEqual(viewport.y);
+      expect(cell.y + cell.height, "Todas as durações visíveis em " + width).toBeLessThanOrEqual(viewport.y + viewport.height);
+    }
+    expect(await content.evaluate(el => el.scrollTop)).toBe(0);
+  }
+  const last = group.last();
+  await panel.locator('[data-command="mode-rest"]').tap();
+  await last.tap();
+  expect(await last.getAttribute("aria-pressed")).toBe("true");
+  expect(await current(page)).toEqual(p);
+}, true), 30000);
