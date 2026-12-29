@@ -458,15 +458,6 @@
     min-height: 44px;
     padding-left: 18px;
   }
-  /* Na bandeja, o símbolo em uso e a estrela compartilham a barra de ações. */
-  .sm-palette .pa-header .pa-detail {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    border: 0;
-  }
-  .sm-palette .pa-header .pa-detail > span { min-width: 0; }
-  .sm-palette .pa-header .pa-detail + .pa-mobile-title { display: none; }
   .sm-palette .pa-mobile-title {
     display: block;
     font-size: 18px;
@@ -492,6 +483,26 @@
   .sm-palette .pa-grid {
     gap: 5px;
   }
+}
+/* A mesma estrela muda de lugar sem desmontar o botão que tem o foco. */
+@media screen and (max-width: 920px) and (min-height: 601px),
+       screen and (max-width: 479px) and (min-height: 501px) {
+  .sm-palette:not([hidden]):has(> .pa-detail) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 138px;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .sm-palette:has(> .pa-detail) .pa-header { grid-area: 1 / 2; padding-left: 0; }
+  .sm-palette:has(> .pa-detail) .pa-mobile-title { display: none; }
+  .sm-palette:has(> .pa-detail) :is(.pa-tabs, .pa-content) { grid-column: 1 / -1; }
+  .sm-palette .pa-detail {
+    grid-area: 1 / 1;
+    padding-left: 14px;
+    margin: 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--pa-edge);
+  }
+  .sm-palette .pa-detail > span { min-width: 0; }
 }
 @media screen and (max-width: 540px) and (min-height: 601px) {
   /* A grade deixa menos altura para escrever. Agrupar o modo de entrada
