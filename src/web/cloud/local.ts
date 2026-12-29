@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Project } from "../../core/archive";
 import { identifier } from "../../core/model";
 import { cardFor, cardSchema, changePlacement, type LibraryItem, type Placement } from "../../core/library";
 import { entry, restore, type Listing } from "../storage-codec";
@@ -15,6 +16,33 @@ const record = z.object({
 type RecordItem = z.infer<typeof record>;
 type Deleted = Listing & z.infer<typeof marker> & { revision: number };
 const cache = new Map<string, Pick<RecordItem, "updated" | "revision" | "card">>();
+
+export class LocalConflictError extends Error {
+  constructor() {
+    super("A obra mudou em outra aba ou foi movida para a lixeira.");
+  }
+}
+
+// Duas leituras do mesmo ID são independentes. As edições e o desfazer de
+// uma mesma leitura compartilham apenas o último texto confirmado em disco.
+type Base = { id: string; raw: string | null };
+const bases = new WeakMap<Project, Base>();
+
+export function bindLocalEdit(project: Project, previous: Project = project) {
+  const id = project.score.id;
+  const prior = bases.get(previous);
+  const own = bases.get(project);
+  const base = prior?.id === id ? prior : own?.id === id ? own : { id, raw: null };
+  bases.set(project, base);
+  return base;
+}
+
+export function assertLocalRevision(project: Project) {
+  const base = bindLocalEdit(project);
+  if (state(base.id)?.trash || localStorage.getItem(prefix + base.id) !== base.raw)
+    throw new LocalConflictError();
+  return base;
+}
 
 function changed(): never {
   throw new Error("A obra mudou em outra janela. Atualize a biblioteca.");
@@ -82,10 +110,13 @@ export function localTrash() {
   return scan().trash.sort((a, b) => b.deletedAt - a.deletedAt);
 }
 export function loadScore(id: string) {
-  const raw = entry(id, localStorage.getItem(prefix + id));
+  const text = localStorage.getItem(prefix + id);
+  const raw = entry(id, text);
   const meta = state(id);
   if (meta?.trash && meta.updated === raw.updated) throw new Error("Esta partitura está na lixeira.");
-  return restore(raw);
+  const project = restore(raw);
+  bindLocalEdit(project).raw = text;
+  return project;
 }
 export function localDamage(id: string) {
   if (!identifier.safeParse(id).success) return false;
@@ -124,7 +155,7 @@ export function localConflict(id: string, event: StorageEvent) {
 export function editionDate(id: string) {
   const meta = state(id);
   if (meta?.trash && localStorage.getItem(prefix + id) !== null)
-    throw new Error("Restaure a partitura da lixeira antes de salvar.");
+    throw new LocalConflictError();
   return Math.max(Date.now(), (meta?.updated ?? 0) + 1, (cache.get(id)?.updated ?? 0) + 1);
 }
 function describe(item: Listing): LibraryItem {

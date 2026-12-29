@@ -1,5 +1,6 @@
 import { parseProject, type Project } from "../../core/archive";
 import { uid } from "../music";
+import { assertLocalRevision } from "./local";
 const key = (score: string) => "solano:marcos:" + score;
 export const reasons = {
   structure: "Antes de alterar a estrutura",
@@ -41,8 +42,10 @@ export function saveCheckpoint(project: Project, reason?: Reason) {
   const entry = { id: uid(), updated: Date.now(), project: parseProject(project), ...(reason ? { reason } : {}) };
   const { rows, damaged } = inspectCheckpoints(project.score.id);
   if (damaged) throw new Error("Há marcos danificados. Baixe uma cópia para preservar a edição atual.");
+  const next = JSON.stringify([entry, ...rows].slice(0, 10));
+  assertLocalRevision(project);
   try {
-    localStorage.setItem(key(project.score.id), JSON.stringify([entry, ...rows].slice(0, 10)));
+    localStorage.setItem(key(project.score.id), next);
   } catch {
     throw new Error("Não há espaço no navegador. Baixe o projeto editável para guardar esta versão.");
   }
