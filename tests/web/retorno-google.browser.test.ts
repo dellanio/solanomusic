@@ -55,7 +55,7 @@ test("SM-22 · o cancelamento na própria aba reabre a obra e oferece outra jane
   const html = await editor();
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
   try {
-    for (const width of [1440, 360]) {
+    for (const width of [1440, 1024, 768, 360]) {
       const page = await browser.newPage({ viewport: { width, height: width === 360 ? 800 : 900 } });
       page.setDefaultTimeout(6000);
       const errors: string[] = [];
@@ -79,6 +79,13 @@ test("SM-22 · o cancelamento na própria aba reabre a obra e oferece outra jane
       await button("Conta e sincronização").click();
       await button("Entrar com Google").waitFor();
       expect(await button("Entrar nesta aba").isVisible()).toBe(true);
+      if (width === 1440) {
+        await page.evaluate(() => localStorage.setItem("solano:atual", "outra-obra"));
+        await button("Entrar nesta aba").click();
+        await page.getByText(/A obra mudou em outra aba/).waitFor();
+        expect(page.url()).toBe(root);
+        await page.evaluate(id => localStorage.setItem("solano:atual", id), guest.score.id);
+      }
       await button("Entrar nesta aba").click();
       await page.waitForURL(selector);
       await page.getByText("Cancelar").click();

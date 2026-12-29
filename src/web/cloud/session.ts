@@ -32,6 +32,12 @@ function remembered() {
     return false;
   }
 }
+function recordPreference(remember: boolean) {
+  if (remember) localStorage.setItem(trustKey, "sim");
+  else {
+    try { localStorage.removeItem(trustKey); } catch { /* O modo compartilhado não depende de disco. */ }
+  }
+}
 const marker = "solano:retorno-google";
 const suspended = new SuspendedDrafts();
 function pendingRedirect() {
@@ -97,11 +103,9 @@ async function finishRedirect(value: string) {
         result.operationType !== "signIn" || result.user.uid !== auth.currentUser?.uid) {
       throw new Error();
     }
-    if (remember) {
-      await setPersistence(auth, browserLocalPersistence);
-      localStorage.setItem(trustKey, "sim");
-      trusted = true;
-    }
+    if (remember) await setPersistence(auth, browserLocalPersistence);
+    recordPreference(remember);
+    trusted = remember;
     return "";
   } catch {
     if (auth.currentUser) await signOut(auth).catch(() => {});
@@ -116,14 +120,7 @@ export async function login(remember: boolean) {
     trusted = remember;
     await setPersistence(auth, remember ? browserLocalPersistence : inMemoryPersistence);
     await signInWithPopup(auth, google());
-    if (remember) localStorage.setItem(trustKey, "sim");
-    else {
-      try {
-        localStorage.removeItem(trustKey);
-      } catch {
-        /* O modo compartilhado não depende de disco. */
-      }
-    }
+    recordPreference(remember);
   } catch (e) {
     const code = (e as { code?: string }).code;
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request")

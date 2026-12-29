@@ -176,3 +176,33 @@ test("SM-22 · observar de novo não consome duas vezes o retorno nem desloga a 
   expect(back.signOut).not.toHaveBeenCalled();
   stop();
 });
+
+test("SM-22 · a escolha atual de aparelho compartilhado revoga uma preferência anterior", async () => {
+  const local=storage();
+  local.setItem(trust,"sim");
+  const first=await open(storage(),local);
+  await first.session.loginHere(false);
+  const back=await open(first.redirect,local);
+  back.auth.currentUser=user("A");
+  back.finish.mockResolvedValue({user:back.auth.currentUser,providerId:"google.com",operationType:"signIn"});
+  const stop=back.session.observe(back.observed);
+  await vi.waitFor(()=>expect(back.observed).toHaveBeenCalledOnce());
+  expect(back.observed.mock.calls[0]![0]).toMatchObject({id:"A",trusted:false});
+  expect(local.getItem(trust)).toBeNull();
+  stop();
+});
+
+test("SM-22 · um retorno expirado não restaura a identidade mesmo com um resultado",async()=>{
+  const redirect=storage();
+  redirect.setItem(marker,JSON.stringify({remember:true,at:Date.now()-16*60_000}));
+  const back=await open(redirect);
+  back.auth.currentUser=user("A");
+  back.finish.mockResolvedValue({user:back.auth.currentUser,providerId:"google.com",operationType:"signIn"});
+  const stop=back.session.observe(back.observed);
+  await vi.waitFor(()=>expect(back.observed).toHaveBeenCalledOnce());
+  expect(back.observed.mock.calls[0]![0]).toBeNull();
+  expect(back.signOut).toHaveBeenCalledOnce();
+  expect(back.local.getItem(trust)).toBeNull();
+  expect(back.redirect.getItem(marker)).toBeNull();
+  stop();
+});
