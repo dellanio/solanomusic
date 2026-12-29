@@ -174,3 +174,46 @@ test("SM-12 · trocar bandeja acima ou abaixo com uma mão conserva a colcheia p
   expect((await area(panel)).y).toBeGreaterThanOrEqual(middle.y+middle.height);
   await active();
 },true),50000);
+
+test("SM-12 · figuras do dueto cabem na bandeja sem rolar para escolher a primeira nota", () => scene(async page => {
+  const p = createScore("Dueto de leitura", ["flute", "clarinet"], 2);
+  await openStored(page, p);
+  const panel = primary(page);
+  const content = panel.locator(".pa-content");
+  const tools = panel.locator('[data-group="Duração"] .pa-tool');
+  await tools.first().waitFor();
+  await mkdir("build/qa", { recursive: true });
+
+  async function visible(control: Locator) {
+    const box = await area(control);
+    const viewport = await area(content);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect(box.y).toBeGreaterThanOrEqual(viewport.y - 1);
+    expect(box.y + box.height, "A figura inteira deve ficar na faixa visível").toBeLessThanOrEqual(viewport.y + viewport.height + 1);
+    expect(await control.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+  }
+
+  for (const [width, height] of [[360,800], [320,720], [360,680], [390,844], [360,800]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => document.fonts.ready.then(() =>
+      new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    if (width === 360 && height === 800)
+      await page.screenshot({ path: "build/qa/dueto-figuras-360.png", scale: "css" });
+    expect(await content.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await content.evaluate(el => el.scrollTop)).toBe(0);
+    expect(await panel.getByRole("tab").count()).toBe(8);
+    expect(await tools.count()).toBe(9);
+    await visible(panel.locator('[data-command="mode-note"]'));
+    await visible(panel.locator('[data-command="mode-rest"]'));
+    for (const tool of (await tools.all()).slice(0, height >= 800 ? 9 : 5)) await visible(tool);
+  }
+  await panel.locator('[data-command="mode-rest"]').tap();
+  await panel.locator('[data-command="duration-8"]').tap();
+  expect(await panel.locator('[data-command="duration-8"]').getAttribute("aria-pressed")).toBe("true");
+  expect(await panel.locator('[data-command="mode-rest"]').getAttribute("aria-pressed")).toBe("true");
+  await check(page, "figuras-do-dueto");
+  expect(await current(page)).toEqual(p);
+}, true), 45000);
