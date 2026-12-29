@@ -642,10 +642,11 @@ Cada linha preserva a entrega de origem e aponta verificações complementares q
 **EM VALIDAÇÃO** · Dependências 35 41 56
 
 - **Aceite** — Repetir a obra média 30 vezes por configuração. p95 de abertura até 4 s no notebook e 7 s no telefone. Nota visível em até 100 e 150 ms.
-- **Testes** — tests/web/repintura.browser.test.ts e tools/qa/performance.ts, 30 vezes por condição e largura em execuções completas
-- **Resultado** — Com 30 pares por largura no CI integrado, o maior p95 foi de 765,3 ms na abertura, 57,1 ms na inserção e 19,5 ms no salvamento da obra média. Com rede controlada, o maior p95 de confirmação foi 1.654,5 ms. Houve uma série local anterior de 144 ms na inserção a 1440 px.
+- **Testes** — tests/web/repintura.browser.test.ts, tests/web/previa-teclado.browser.test.ts e tools/qa/performance.ts, 30 vezes por condição e largura em execuções completas
+- **Resultado** — Com 30 pares por largura no CI integrado, o maior p95 foi de 765,3 ms na abertura, 57,1 ms na inserção e 19,5 ms no salvamento da obra média. Com rede controlada, o maior p95 de confirmação foi 1.654,5 ms. Após a correção de foco, o ensaio local de recarga teve p95 de inserção de 83 ms em 1440 px e 255,9 ms em 360 px. A segunda condição ultrapassa a meta.
 - **Evidências, commit e PR** — [Registro](resposta-pauta.md) · [CI 52308896977](https://github.com/dellanio/solanomusic/actions/runs/52308896977) · commit [0f264a0e](https://github.com/dellanio/solanomusic/commit/0f264a0e780d0e6fd8f0c4ce142ce12717c5173e) · [PR #35](https://github.com/dellanio/solanomusic/pull/35) · [resposta-pauta](resposta-pauta.md) · [a7e13bba](https://github.com/dellanio/solanomusic/commit/a7e13bba20031f7beadf31ad06ab9f83393860f3) · [PR #35](https://github.com/dellanio/solanomusic/pull/35) · [CI 52311536641](https://github.com/dellanio/solanomusic/actions/runs/52311536641) · [integracao-p0](integracao-p0.md) · [7edac2f7](https://github.com/dellanio/solanomusic/commit/7edac2f776be41fd00e102e577bda4ccd5f38b81) · [PR #41](https://github.com/dellanio/solanomusic/pull/41)
-- **Pendências** — As larguras em Chromium no executor não representam equipamentos físicos. A série local de 360 px com 24 pares foi excluída.
+- **Correção** — [Fechamento da prévia após a remoção](https://github.com/dellanio/solanomusic/commit/7c1d9c94658100d5752ea8053714eeeeccf5dde0) e [medições separadas](resposta-pauta.md).
+- **Pendências** — Os picos locais em 360 px exigem nova medição em telefone real. A série histórica com 24 pares segue excluída.
 - **Próxima ação** — Repetir a matriz de 30 tentativas no notebook e telefone de referência com a versão integrada e rede controlada.
 
 ## 59 · Medir áudio e custo
