@@ -178,3 +178,44 @@ for (const width of [360,1440]) test("SM-38 · autorizar só o golpe indicado e 
   await field("hitAction").selectOption("edit");
   expect(await field("hitVoice").inputValue()).toBe("8");
 },width===360),35000);
+
+test("M09 · pré-escuta usa a curva curta da bateria e relata saída indisponível",()=>scene(async page=>{
+  const p=createScore("Referência da bateria","kit",1);
+  const {before,field,panel}=await open(page,p);
+  await page.evaluate(()=>{
+    const osc=OscillatorNode.prototype;
+    const start=osc.start,stop=osc.stop;
+    const param=AudioParam.prototype;
+    const decay=param.exponentialRampToValueAtTime;
+    const exit=new WeakMap<AudioParam,number>();
+    const times=new WeakMap<OscillatorNode,number>();
+    const records:number[][]=[];
+    param.exponentialRampToValueAtTime=function(value,time) {
+      exit.set(this,value);
+      return decay.call(this,value,time);
+    };
+    osc.start=function(time=0) {
+      times.set(this,time);
+      return start.call(this,time);
+    };
+    osc.stop=function(time=0){
+      const ms=Math.round((time-times.get(this)!)*1000);
+      const end=exit.get(this.frequency);
+      records.push([end===undefined ? -1 : Math.round(69+12*Math.log2(end/440)),ms]);
+      document.body.dataset.hits=JSON.stringify(records);
+      return stop.call(this,time);
+    };
+  });
+  await field("hit").selectOption("closed");
+  await button(page,"Pré-escutar golpe").click();
+  await button(page,"Ouvir Chimbal aberto").click();
+  expect(JSON.parse((await page.locator("body").getAttribute("data-hits"))!)).toEqual([[42,140],[46,140]]);
+  expect(await current(page)).toEqual(before);
+  await page.evaluate(()=>Object.defineProperty(window,"AudioContext",{value:class {
+    constructor() { throw new DOMException("dispositivo de teste","NotAllowedError"); }
+  }}));
+  await button(page,"Pré-escutar golpe").click();
+  expect(await panel.innerText()).toMatch(/Ativar áudio.*saída/i);
+  expect(await panel.innerText()).not.toContain("dispositivo de teste");
+  expect(await current(page)).toEqual(before);
+}),25000);

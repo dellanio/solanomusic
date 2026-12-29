@@ -350,8 +350,17 @@ test("M09 · duas técnicas de chimbal na mesma linha usam os sons do mapa na pr
   await page.evaluate(()=>{
     const osc=OscillatorNode.prototype;
     const start=osc.start;
+    const param=AudioParam.prototype;
+    const decay=param.exponentialRampToValueAtTime;
+    const target=new WeakMap<AudioParam,number>();
+    param.exponentialRampToValueAtTime=function(value,time) {
+      target.set(this,value);
+      return decay.call(this,value,time);
+    };
     osc.start=function(when?:number) {
-      const key=Math.round(69+12*Math.log2(this.frequency.value/440));
+      // No golpe, a chave identifica o fim da curva de frequência.
+      const hz=target.get(this.frequency) ?? this.frequency.value;
+      const key=Math.round(69+12*Math.log2(hz/440));
       document.body.dataset.audition=(document.body.dataset.audition??"")+key+" ";
       return start.call(this,when);
     };
