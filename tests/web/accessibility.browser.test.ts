@@ -73,6 +73,7 @@ test("SM-57 isolar o clarinete e devolver o foco ao fechar a mixagem", () => sce
 test("SM-57 escolher MIDI pelo teclado, mudar a quantização e revisar antes de abrir", () => scene(async page => {
   await enter(page, button(page, "Minhas partituras"));
   const library = dialog(page, "Minhas partituras");
+  await focus(library.getByRole("button", { name: "Biblioteca", exact: true }), "Entrada na biblioteca");
   // A interceptação do seletor é assíncrona no Chromium. Registrá-la antes
   // de percorrer os controles garante que Enter seja o único acionamento.
   const pending = page.waitForEvent("filechooser", { timeout: 15000 });
