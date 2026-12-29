@@ -391,12 +391,16 @@ export function App({ account, interrupted, loginMessage = "" }: {
     setPanel(which);
   }
   function detachGuest(project: Project) {
-    const copy = {
-      ...project,
-      score: { ...project.score, id: uid(), title: copyTitle(project.score.title) },
-    };
-    past.current = [];
-    future.current = [];
+    const id = uid();
+    const fork = (source: Project) => ({
+      ...source, score: { ...source.score, id, title: copyTitle(source.score.title) },
+    });
+    // O primeiro comando depois do conflito pode ser o próprio desfazer.
+    // Remapear também o refazer, sem copiar as partes nem perder o cursor.
+    const remap = (snapshot: Snapshot) => ({ ...snapshot, p: fork(snapshot.p) });
+    const copy = fork(project);
+    past.current = past.current.map(remap);
+    future.current = future.current.map(remap);
     setState(prev => prev.p.score.id === project.score.id ? { ...prev, p: copy } : prev);
     dirtyGuest.current = true;
     setSaved(false);
