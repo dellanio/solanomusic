@@ -640,11 +640,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 35 41 56
 
 - **Aceite** — Repetir a obra média 30 vezes por configuração. p95 de abertura até 4 s no notebook e 7 s no telefone. Nota visível em até 100 e 150 ms.
-- **Testes** — tools/qa/performance, scale, tests/web/scale.browser e testes da conta, tools/qa/remote
-- **Resultado** — Na obra média no CI, maiores p95 de 803 ms ao abrir, 63,2 ms por nota e 27,9 ms para gravar. Com 60 mil eventos e miniatura ativa, p95 de 173,6 ms para gravar e 544 ms ao reabrir. Na conta emulada, 120 confirmações íntegras, maior p95 de 1.742,1 ms a 10 Mbit/s e 80 ms.
-- **Evidências, commit e PR** — [Registro](conta.md) · [CI 52254141870](https://github.com/dellanio/solanomusic/actions/runs/52254141870) · commit [8a46392a](https://github.com/dellanio/solanomusic/commit/8a46392a8f9e95e7f0c0bc2cdb326f977d27eb09) · [PR #7](https://github.com/dellanio/solanomusic/pull/7)
-- **Pendências** — O executor não representa os equipamentos e provedores do piloto.
-- **Próxima ação** — Repetir 30 vezes por configuração na revisão final, no notebook e no telefone especificados.
+- **Testes** — tests/web/repintura.browser.test.ts e tools/qa/performance.ts, 30 vezes por condição e largura em execuções completas
+- **Resultado** — No dueto, passar ao tempo seguinte na flauta e voltar deixou de alterar quatro vezes o clarinete. Zero alterações alheias nas duas larguras. Na obra média no CI, máximos entre p95 de 874,5 ms para abrir, 65,2 ms para inserir e 26,2 ms para gravar. Um ensaio local anterior teve p95 de 144 ms na recarga a 1440 px.
+- **Evidências, commit e PR** — [Registro](resposta-pauta.md) · [CI 52308896977](https://github.com/dellanio/solanomusic/actions/runs/52308896977) · commit [0f264a0e](https://github.com/dellanio/solanomusic/commit/0f264a0e780d0e6fd8f0c4ce142ce12717c5173e) · [PR #35](https://github.com/dellanio/solanomusic/pull/35)
+- **Pendências** — As larguras em Chromium no executor não representam equipamentos físicos. A série local de 360 px com 24 pares foi excluída.
+- **Próxima ação** — Repetir a matriz de 30 tentativas no notebook e telefone de referência com a versão integrada e rede controlada.
 
 ## 59 · Medir áudio e custo
 
