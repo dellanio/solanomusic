@@ -226,7 +226,7 @@ test("SM-14 · retomar a digitação em resultados ou estrelas não escreve um a
   const input = panel.getByRole("searchbox");
   await input.fill("ad");
   await input.press("ArrowDown");
-  await page.keyboard.press("Shift+a");
+  await page.keyboard.press("Shift+A");
   await settle(page);
   expect.soft(await current(page)).toEqual(project);
   expect.soft(await input.inputValue()).toBe("adA");
@@ -238,5 +238,11 @@ test("SM-14 · retomar a digitação em resultados ou estrelas não escreve um a
   expect(await page.getByRole("dialog").count()).toBe(0);
   await focus(input, "Completar a busca a partir da estrela");
   expect(await input.inputValue()).toBe("adAg");
+  await page.keyboard.type("io");
+  expect(await input.inputValue()).toBe("adAgio");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  expect(await panel.locator(".pa-result .pa-star").getAttribute("aria-pressed")).toBe("true");
   expect(await current(page)).toEqual(project);
 }), 20000);

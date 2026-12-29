@@ -477,7 +477,16 @@ export function Palette({
     else onClose();
   }
   function navigateResults(event: KeyboardEvent<HTMLDivElement>) {
-    if (!searching || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    if (!searching || event.nativeEvent.isComposing) return;
+    // Completar o termo sem disparar os atalhos musicais. Espaço ativa o botão.
+    if (!event.altKey && !event.ctrlKey && !event.metaKey && event.key.length === 1 && event.key !== " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      const letter = event.key;
+      setQuery(previous => previous + letter);
+      return;
+    }
+    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
     const button = event.target as HTMLButtonElement;
