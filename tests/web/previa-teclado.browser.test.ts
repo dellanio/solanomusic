@@ -1,3 +1,4 @@
+import { mkdir } from "node:fs/promises";
 import { expect, test } from "vitest";
 import { createScore } from "../../src/web/music";
 import { current, scene, tab } from "./accessible";
@@ -32,6 +33,8 @@ for (const width of [1440, 360]) {
     const after = await current(page);
     expect(after.score.revision).toBe(initial.score.revision + 1);
     expect(after.score.parts[0]!.measures[0]!.voices[0]!.events[0]!.kind).toBe("note");
+    await mkdir("build/qa", { recursive: true });
+    await page.screenshot({ path: "build/qa/previa-confirmada-" + width + ".png", animations: "disabled" });
     await page.keyboard.press("Control+z");
     expect(await current(page)).toEqual(initial);
     await page.keyboard.press("Control+Shift+z");
