@@ -67,7 +67,8 @@ import { placeIndication } from "../layout/positions";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
 import { checkRange } from "../core/instruments/profile";
 import { canCrossStaff, setCrossStaff } from "../core/instruments/cross-staff";
-import { pagePlan, proofPlan, keyFor, applyOverride, layoutFor } from "../layout/part";
+import { keyFor, applyOverride, layoutFor } from "../layout/part";
+import { pageViews } from "./pageViews";
 import { ScoreSheet } from "./ScoreSheet";
 import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
@@ -325,10 +326,9 @@ export function App({ account, interrupted, loginMessage = "" }: {
   const point = locate(p, pos.voiceId, pos.start);
   const voice = point.m.voices.indexOf(point.v);
   const columns = mobile ? width < 540 ? 2 : 3 : second && width < 1130 ? 2 : 4;
-  const printPages = useMemo(()=>proofPlan(display,partId),[display,partId]);
-  const pages = useMemo(()=>printing || (columns===4 && !layoutFor(display,partId).multiRest && !layoutFor(display,partId).studyParts)
-    ? printPages : pagePlan(display,columns,partId,columns<4),
-    [display,columns,printing,partId,printPages]);
+  const views = useMemo(() => pageViews(display, partId), [display, partId]);
+  const pages = useMemo(() => printing ? views.proof() : views.editor(columns), [views, columns, printing]);
+  const printPages = panel === "settings" ? views.proof() : null;
   const measureIndex=ms.indexOf(point.m);
   const blocks=useMemo(()=>exercises(p),[p]);
   const exerciseIndex=blocks.findIndex(g=>g.first<=measureIndex && measureIndex<g.end);
@@ -1421,7 +1421,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
                 open(null);
               } catch(err) { fail(err); }
             }}/>}
-          {panel === "settings" && (
+          {printPages && (
             <div className="page-settings">
               <p>
                 Folha {layoutFor(p,partId).paper??"A4"} · {printPages.length} {printPages.length === 1 ? "página" : "páginas"}
