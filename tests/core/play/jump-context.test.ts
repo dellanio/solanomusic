@@ -147,3 +147,37 @@ test("M10 · a referência zero permanece zero no diagnóstico de Coda ausente",
   signs(m[0]!, "toCoda");
   expect(()=>prepareStudy(p,{})).toThrow(/Compasso 0 \(posição 1\).*Coda/i);
 });
+
+test.each([
+  { place:"antes do Segno", index:0, segno:1 },
+  { place:"na primeira casa omitida pelo retorno", index:2, segno:0 },
+  { place:"depois do salto para a Coda", index:5, segno:0 },
+  { place:"no fim de repetição com segunda casa", index:2, segno:null },
+])("M10 · o Fine $place precisa interromper a execução ou indicar o conflito", ({ index, segno }) => {
+  const { p, m } = twoEndings();
+  if (segno !== null) {
+    signs(m[segno]!, "segno");
+    signs(m[4]!, "ds");
+  }
+  if (index === 5) {
+    signs(m[3]!, "volta2", "toCoda");
+    signs(m[6]!, "coda");
+  }
+  signs(m[index]!, ...(index === 2 ? ["volta1"] : []), "fine");
+  const reason = new RegExp("Compasso " + (index + 1) + ".*Fine");
+  expect(() => expandRoute(p.score)).toThrow(reason);
+  expect(() => prepareStudy(p, {})).toThrow(reason);
+  expect(() => midiBytes(p)).toThrow(reason);
+  expect(audioPlan(p, { linear:true }).notes.map(n => n.midi)).toEqual([60,61,62,63,64,65,66]);
+});
+
+test("M10 · o Fine após a Coda é alcançável e interrompe o último trecho", () => {
+  const { p, m } = twoEndings();
+  signs(m[0]!, "segno");
+  signs(m[3]!, "volta2", "toCoda");
+  signs(m[4]!, "ds");
+  signs(m[5]!, "coda", "fine");
+  const expected = [0,1,2,0,1,3,4,0,1,3,5];
+  expect(expandRoute(p.score)).toEqual(expected);
+  expect(audioPlan(p, {}).notes.map(n => n.midi)).toEqual(expected.map(i => i + 60));
+});
