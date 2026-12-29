@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { probeHit } from "../audio/probe";
 import { Volume2 } from "lucide-react";
 import type { Project } from "../../core/archive";
 import { hitById, previewHit, setHit } from "../../core/instruments/kit";
@@ -11,7 +12,7 @@ import { compare } from "../../core/time";
 import { put, type Input, type Position } from "../edit";
 import { instrumentFor, locate, staffOf } from "../music";
 
-type Props = { p: Project; pos: Position; partId: string; onSound: (midi: number) => void };
+type Props = { p: Project; pos: Position; partId: string; volume:number; pause:()=>void };
 type Action = KitEdit["action"] | "insert";
 type Fields = {
   hitName: string; hitLine: string; hitHead: string; hitInput: string;
@@ -122,7 +123,7 @@ function description(hit: KitHit) {
     " · haste " + stem + " · entrada " + (hit.input ?? hit.midi) + " · som " + hit.midi;
 }
 
-function Legend({ inst, onSound }: { inst: Instrument; onSound: Props["onSound"] }) {
+function Legend({ inst, onSound }: { inst: Instrument; onSound: (midi:number)=>void }) {
   if (!inst.kit) return null;
   return <section data-kit-legend="" aria-label="Legenda do mapa salvo" style={{ minWidth:0 }}>
     <h3 style={{ margin:"0 0 6px", fontSize:18 }}>Legenda do mapa salvo</h3>
@@ -147,7 +148,24 @@ const fieldStyle = { minWidth:0, maxWidth:"100%", paddingInline:8 };
 const checkStyle = { width:22, height:22, minHeight:22, flexShrink:0, padding:0, margin:0 };
 const checkLabel = { display:"flex", alignItems:"center", gap:10, lineHeight:1.4 };
 
-export function Percussion({ p, pos, partId, onSound }: Props) {
+export function Percussion({ p, pos, partId, volume, pause }: Props) {
+  const [echo,setEcho]=useState("");
+  const cancel=useRef<(()=>void)|undefined>(undefined);
+  useEffect(()=>()=>cancel.current?.(),[]);
+  function onSound(midi:number) {
+    cancel.current?.();
+    setEcho("");
+    try {
+      if (volume>0) pause();
+      cancel.current=probeHit(midi,volume,message=>{
+        cancel.current=undefined;
+        setEcho(message);
+      }).cancel;
+    } catch (error) {
+      setEcho(error instanceof Error && !(error instanceof DOMException) ?
+        error.message : "Ative o áudio e confira a saída.");
+    }
+  }
   const inst = instrumentFor(p, partId);
   const saved = inst.kit ?? [];
   const [action, setAction] = useState<Action>(saved.length ? "insert" : "add");
@@ -159,6 +177,7 @@ export function Percussion({ p, pos, partId, onSound }: Props) {
   const id = action === "add" ? newId : selected;
 
   function choose(next: Action, key = selected) {
+    setEcho("");
     setAction(next);
     setSelected(key);
     setDraft(next === "add" ? newFields(inst) : fields(hitById(inst,key)));
@@ -246,6 +265,7 @@ export function Percussion({ p, pos, partId, onSound }: Props) {
         onChange={e=>setConfirmed(e.target.checked)}/>
       Retirar esta técnica do mapa desta parte
     </label>}
+    {echo && <p role="status">{echo}</p>}
     <Legend inst={inst} onSound={onSound}/>
   </>;
 }

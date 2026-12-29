@@ -1,7 +1,7 @@
 import type { Project } from "../../core/archive";
 import { soundProfile, type Mix } from "../../core/play/mix";
 import { staffMeasures } from "../../core/play/route";
-import { openOutput, synth } from "../playback";
+import { openOutput, synth, type AudioNote } from "../playback";
 
 type Part = Project["score"]["parts"][number];
 
@@ -32,7 +32,24 @@ export function probeChannel(
   const label = light ? "Guia do modo leve" : profile.name;
   const feedback = label + (pitch === undefined ? " · nota de referência" : " · primeira nota da faixa");
   isolate();
-  const activate = "Ativar áudio. Confira a saída e toque em Testar para tentar novamente.";
+  return probe({
+    id: "teste", partId: part.id, instrument: id, start: 0, end: 0.65,
+    midi, percussion: profile.percussion, program: profile.program,
+    velocity: 77, gain: 0.3 * (strip.volume === 0 ? 0.35 : strip.volume ?? 1), pan: strip.pan ?? 0,
+  },master,light,feedback,"Testar",finish);
+}
+
+/** O mapa recebe a chave de saída da técnica, mesmo ao pré-escutar uma edição. */
+export function probeHit(midi:number, volume:number, finish:(message:string)=>void) {
+  if (volume<=0) throw new Error("Aumente o volume geral para ouvir o golpe.");
+  return probe({
+    id:"golpe", partId:"bateria", instrument:"kit", start:0, end:0.65,
+    midi, percussion:true, program:0, velocity:77, gain:0.3, pan:0,
+  },volume,false,"Golpe MIDI "+midi,"Pré-escutar golpe",finish);
+}
+
+function probe(note:AudioNote,master:number,light:boolean,feedback:string,action:string,finish:(message:string)=>void) {
+  const activate = "Ativar áudio. Confira a saída e toque em "+action+" para tentar novamente.";
   const ctx = openOutput(activate);
   let started = ctx.state === "running";
   let closed = false;
@@ -57,11 +74,7 @@ export function probeChannel(
   }
   try {
     const at = ctx.currentTime + 0.025;
-    source = synth(ctx, {
-      id: "teste", partId: part.id, instrument: id, start: 0, end: 0.65,
-      midi, percussion: profile.percussion, program: profile.program,
-      velocity: 77, gain: 0.3 * (strip.volume === 0 ? 0.35 : strip.volume ?? 1), pan: strip.pan ?? 0,
-    }, at, master, light);
+    source = synth(ctx,note,at,master,light);
     source.onended = () => {
       if (closed) return;
       cancel();
