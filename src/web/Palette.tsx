@@ -458,7 +458,15 @@ export function Palette({
     event.preventDefault();
     event.stopPropagation();
   }
-  function onEscape(event: KeyboardEvent) {
+  function panelKey(event: KeyboardEvent) {
+    // Ao voltar ao campo, a primeira tecla não apaga a consulta nem a nota.
+    if (searching && !(event.target instanceof HTMLInputElement) &&
+        (event.key === "Delete" || event.key === "Backspace")) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.current?.focus();
+      return;
+    }
     if (event.key !== "Escape") return;
     event.stopPropagation();
     if (pos.pending) pos.cancel();
@@ -469,11 +477,18 @@ export function Palette({
     else onClose();
   }
   function navigateResults(event: KeyboardEvent<HTMLDivElement>) {
-    if (!searching || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (!searching || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
-    const list = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(".pa-tool")];
-    const current = list.indexOf(event.target as HTMLButtonElement);
+    const button = event.target as HTMLButtonElement;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      const column = event.key === "ArrowLeft" ? ".pa-tool" : ".pa-star";
+      button.closest(".pa-result")?.querySelector<HTMLButtonElement>(column)?.focus();
+      return;
+    }
+    const column = button.matches(".pa-star") ? ".pa-star" : ".pa-tool";
+    const list = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(column)];
+    const current = list.indexOf(button);
     if (event.key === "ArrowUp" && current <= 0) input.current?.focus();
     else list[current + (event.key === "ArrowUp" ? -1 : 1)]?.focus();
   }
@@ -585,7 +600,7 @@ export function Palette({
       data-moving={!!pos.pending}
       data-snap={pos.snapping}
       style={pos.style}
-      onKeyDown={onEscape}
+      onKeyDown={panelKey}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setPositionMenu(false);
       }}
