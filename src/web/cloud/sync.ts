@@ -67,11 +67,23 @@ export class Sync {
     await this.saving;
     if (this.disposed) throw new ApiFailure(401);
     const key = this.copyId;
+    const serial = this.serial;
     const removed = await this.store.forgetConfirmed(id);
-    if (key === this.copyId && (id === undefined || this.active === id) &&
-        !this.state.pending && !this.state.sending && this.state.localTime &&
-        !(await this.store.get(key)) && key === this.copyId && !this.state.pending)
-      this.patch({ localTime: 0 });
+    // A limpeza não é uma reabertura. Se outra aba passou a editar a mesma
+    // cópia, manter o rascunho dela e separar a próxima gravação desta aba.
+    const unchanged = () => !this.disposed && key === this.copyId && serial === this.serial &&
+      (id === undefined || this.active === id) && !this.state.pending && !this.state.sending;
+    if (unchanged() && this.state.localTime) {
+      try {
+        if (await this.store.current(key)) return removed;
+      } catch (error) {
+        if (!(error instanceof DraftConflictError)) throw error;
+      }
+      if (unchanged()) {
+        this.copyId = uid();
+        this.patch({ localTime: 0 });
+      }
+    }
     return removed;
   }
   async attach(r: Remote) {
