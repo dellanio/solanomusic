@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { editorSource, prepare, selectEditorFile, verifyKit } from "./remontagem.mjs";
@@ -56,3 +56,35 @@ test("SM-61 · uma lista de resumos criada pelo próprio destinatário não ates
     rmSync(temp, { recursive: true, force: true });
   }
 });
+const source = process.env.SM61_FONTES;
+test.runIf(source)("SM-61 · repetir a montagem e rejeitar inclusão, troca, link e perda de arquivo", () => {
+  const root = mkdtempSync(join(tmpdir(), "sm61-copia-"));
+  const output = join(root, "kit");
+  try {
+    const report = prepare(source, output);
+    expect(report.codecFiles).toBe(40);
+    expect(verifyKit(output)).toEqual(report);
+    expect(prepare(source, join(root, "segunda"))).toEqual(report);
+    expect(() => prepare(source, output)).toThrow();
+    expect(verifyKit(output)).toEqual(report);
+    const extra = join(output, "extra.txt");
+    writeFileSync(extra, "acréscimo");
+    expect(() => verifyKit(output)).toThrow(/inesperado/);
+    rmSync(extra);
+    const path = join(output, "editor", "LICENSE");
+    const bytes = readFileSync(path);
+    writeFileSync(path, Buffer.alloc(bytes.length));
+    expect(() => verifyKit(output)).toThrow(/divergente/);
+    rmSync(path);
+    symlinkSync(join(root, "segunda", "editor", "LICENSE"), path);
+    expect(() => verifyKit(output)).toThrow();
+    rmSync(path);
+    expect(() => verifyKit(output)).toThrow(/ausentes/);
+    writeFileSync(path, bytes);
+    expect(verifyKit(output)).toEqual(report);
+    writeFileSync(join(output, "codec", "LICENSE"), "não confere");
+    expect(() => verifyKit(output)).toThrow(/commit/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 20000);
