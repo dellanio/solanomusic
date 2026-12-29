@@ -27,4 +27,4 @@ A regressão `npm test -- tests/web/drive` passou com 65 testes em sete arquivos
 
 ## Homologação pendente
 
-Em ambiente autorizado, repetir I01 e deixar a janela de consentimento sem resposta. Conferir o aviso, fechar o painel, editar e baixar a obra. Conectar novamente, confirmar apenas o escopo `drive.file` e verificar o destino de uma cópia pendente. Estes testes locais não usaram contas reais, navegador ou emuladores.
+Em ambiente autorizado, repetir I01 e deixar a janela de consentimento sem resposta. Conferir o aviso, fechar o painel, editar e baixar a obra. Conectar novamente, confirmar apenas o escopo `drive.file` e verificar o destino de uma cópia pendente. A prova isolada acima usa apenas Node. A [verificação complementar](drive-retomada.md) inclui o navegador com Auth e Firestore emulados. A validação com contas reais continua pendente.
