@@ -28,3 +28,30 @@ Na recarga local de 1440 px, três notas excederam 100 ms, com máximo de 311,8 
 Com Node 24 e `CHROME_PATH` apontando para o navegador, execute `npm run build`, depois `npx vitest run tests/web/repintura.browser.test.ts`. Para a medição siga [o protocolo da obra média](../../tools/qa/performance.ts) em cada largura. Guarde o JSON de cada rodada antes de iniciar uma nova execução na mesma largura. Não misture séries interrompidas nem combine percentis de aparelhos distintos.
 
 Ainda é preciso medir no notebook e no celular definidos na especificação e confirmar a primeira nota sem ajuda com participantes. Um navegador de computador em 360 px permite testar a largura, sem reproduzir as condições térmicas, a CPU e a memória do celular.
+
+## SM-58 · Fechamento da prévia de altura em 29 de dezembro de 2026
+
+A [integração do PR #41](https://github.com/dellanio/solanomusic/pull/41) passou na matriz de laboratório do GitHub. A repetição local encontrou uma cauda de atrasos na recarga da obra média. O teste de [entrada pelo teclado](../../tests/web/previa-teclado.browser.test.ts) reproduziu o fechamento do diálogo antes da remoção do nó, em 360 e 1440 px. Fechar a janela nesse momento pode levar o navegador a restaurar o foco no sistema que vai ser atualizado. A [correção](https://github.com/dellanio/solanomusic/commit/7c1d9c94658100d5752ea8053714eeeeccf5dde0) agenda a finalização após a remoção e respeita o foco já escolhido pelo editor. Demais diálogos mantêm a sequência anterior.
+
+### Medições e diagnóstico
+
+Chromium 158.0.8127.0 no executor local, sem rede, com a obra média de 10 mil eventos. Cada linha cobre 30 amostras e informa p50 e p95 em ms. Abertura termina com o glifo visível e as fontes prontas. A medição da nota exige que o mesmo identificador esteja visível em dois quadros. A confirmação local usa o retorno da escrita do projeto. O tempo de salvamento integra o tempo total, sem soma das colunas.
+
+| Revisão e largura | Condição | Abertura p50 / p95 | Nota p50 / p95 | Salvar p50 / p95 |
+| --- | --- | ---: | ---: | ---: |
+| PR #41 em 1440 px | Inicial | 878,5 / 1169,0 | 59,6 / 71,9 | 13,6 / 21,6 |
+| PR #41 em 1440 px | Recarga | 748,1 / 1226,1 | 70,0 / **159,0** | 15,4 / 26,5 |
+| PR #41 em 360 px | Inicial | 557,8 / 768,0 | 46,7 / 57,2 | 13,3 / 18,9 |
+| PR #41 em 360 px | Recarga | 534,1 / 730,6 | 52,4 / 82,5 | 13,8 / 20,3 |
+| Correção em 1440 px | Inicial | 800,2 / 1215,0 | 59,4 / 76,7 | 13,4 / 19,6 |
+| Correção em 1440 px | Recarga | 836,9 / 1166,7 | 69,2 / 83,0 | 14,8 / 30,0 |
+| Correção em 360 px | Inicial | 573,6 / 793,9 | 48,3 / 94,1 | 13,8 / 20,2 |
+| Correção em 360 px | Recarga | 550,8 / 792,4 | 54,3 / **255,9** | 14,4 / 25,6 |
+
+Três das 30 recargas iniciais em 1440 px tiveram resposta acima de 100 ms. Em uma rodada adicional com observação de quadros longos, a inserção teve p50 de 71,2 e p95 de 147,0 ms na recarga. Nas duas amostras mais lentas a gravação ocorreu em 20,7 e 15,4 ms e o segundo quadro em 423,7 e 147,0 ms. Uma coleta de CPU apontou também atividade na coleta de memória, no armazenamento e no fechamento do diálogo. Os tempos instrumentados têm sobrecarga e permanecem separados.
+
+Em uma cópia de laboratório, adiar a finalização deu p95 de 93,5 ms na recarga. Num segundo ensaio, o executor alternou qual das duas versões rodava primeiro, com 30 pares por versão. O p95 da inserção em 1440 px passou de 150,4 para 79,6 ms no primeiro acesso e de 142,5 para 81,6 ms na recarga. A variante experimental se aplicava a todos os diálogos. A versão integrada limita a mudança à prévia de altura. O volume de amostras e a variabilidade da máquina impedem garantir esse ganho em outro equipamento.
+
+**Aceite em validação.** A compilação da correção ficou abaixo das metas de abertura e gravação nas quatro condições. Em 1440 px, o p95 após recarregar passou a 83 ms. A série de recarga em 360 px excedeu a meta de 150 ms. As tentativas 5 e 16 demoraram 285,7 e 255,9 ms. Seus salvamentos terminaram em 32,8 e 17,3 ms. A simples comparação de séries em momentos diferentes não permite atribuir a mudança ao código. Manter aberto o teste em equipamento de referência.
+
+O teste de regressão verifica a ordem de fechamento sem limite arbitrário por interação. Também confere o foco, uma única revisão, cancelamento e os mesmos dados após desfazer e refazer. As capturas sintéticas em [360 px](telas/previa-confirmada-360.png) e [1440 px](telas/previa-confirmada-1440.png) também ficam no artefato `solanomusic-provas`. Repetir a medição pelo roteiro acima em notebook e telefone de referência, com pelo menos 30 tentativas em cada condição.

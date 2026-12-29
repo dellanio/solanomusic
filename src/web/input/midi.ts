@@ -56,27 +56,38 @@ export async function connectMidi(
   try { access = await request(); }
   catch { throw new Error("Acesso MIDI recusado ou indisponível. Use o teclado virtual ou digite as notas."); }
   const active = new Set<MIDIInput>();
-  const note = (event: MIDIMessageEvent) => { if (event.data) onNote(event.data); };
-  function disconnect() {
-    for (const input of active) input.removeEventListener("midimessage",note);
-    active.clear();
+  function note(this: MIDIInput, event: MIDIMessageEvent) {
+    // Uma última mensagem pode chegar antes do aviso de desconexão.
+    if (this.state === "connected" && event.data) onNote(event.data);
   }
   function refresh() {
     const previous = active.size;
-    disconnect();
+    const connected = new Set<MIDIInput>();
     access.inputs.forEach(device => {
-      if (device.state === "connected") {
+      if (device.state === "connected") connected.add(device);
+    });
+    // Um cabo recolocado pode fornecer outro objeto com o mesmo identificador.
+    for (const device of active) {
+      if (!connected.has(device)) {
+        device.removeEventListener("midimessage",note);
+        active.delete(device);
+      }
+    }
+    for (const device of connected) {
+      if (!active.has(device)) {
         active.add(device);
         device.addEventListener("midimessage",note);
       }
-    });
+    }
     if (active.size !== previous) onInputs?.(active.size);
   }
   refresh();
-  if (!active.size) throw new Error("Nenhuma entrada MIDI conectada. Conecte o aparelho ou use o teclado virtual.");
+  // A autorização também vale para a primeira entrada conectada depois.
+  if (!active.size) onInputs?.(0);
   access.addEventListener("statechange",refresh);
   return () => {
     access.removeEventListener("statechange",refresh);
-    disconnect();
+    for (const device of active) device.removeEventListener("midimessage",note);
+    active.clear();
   };
 }

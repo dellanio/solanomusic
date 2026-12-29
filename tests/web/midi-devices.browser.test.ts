@@ -142,3 +142,50 @@ test("SM-39 · soltar Dó4 não duplica a nota e a recusa de permissão mantém 
   await pitch.waitFor({state:"hidden"});
   expect(await current(page)).toEqual(second);
 }), 30000);
+
+for (const width of [360,1440]) {
+  test("SM-39 · conectar o primeiro aparelho sem repetir a permissão em " + width + " px", () => scene(async page => {
+    await page.setViewportSize({width,height:width===360?800:940});
+    const { p, panel } = await setup(page);
+    await page.evaluate(() => {
+      const port = Object.assign(new EventTarget(), { state: "connected" });
+      const access = Object.assign(new EventTarget(), { inputs: new Map() });
+      let requests = 0;
+      Object.defineProperty(navigator,"requestMIDIAccess",{value: async () => {
+        if (++requests > 1) throw new Error("Permissão já concedida nesta janela");
+        return access;
+      }});
+      window.addEventListener("chegou-midi",()=>{
+        access.inputs.set("teclado",port);
+        access.dispatchEvent(new Event("statechange"));
+      });
+      window.addEventListener("ataque-midi",()=>{
+        for (const bytes of [[0x90,60,90],[0x80,60,0],[0x90,60,90],[0x90,60,0]])
+          port.dispatchEvent(Object.assign(new Event("midimessage"),{data:Uint8Array.from(bytes)}));
+      });
+    });
+    const emit = (name: string) => page.evaluate(n => window.dispatchEvent(new Event(n)), name);
+    await button(page,"Conectar MIDI").click();
+    const status = panel.locator('[role="status"]');
+    await status.filter({hasText:/nenhuma entrada/i}).waitFor();
+    expect(await button(page,"Desconectar MIDI").isVisible()).toBe(true);
+    await check(page,"midi-aguardando-"+width);
+    await mkdir("build/qa",{recursive:true});
+    await page.screenshot({path:"build/qa/midi-aguardando-"+width+".png",scale:"css"});
+    expect(await current(page)).toEqual(p);
+    await button(page,"Ré4").click();
+    await emit("chegou-midi");
+    await emit("chegou-midi");
+    await status.filter({hasText:/^Entrada MIDI conectada/}).waitFor();
+    await emit("ataque-midi");
+    const after = await current(page);
+    expect(after.score.revision).toBe(3);
+    expect(after.score.parts[0]!.measures[0]!.voices[0]!.events.slice(0,3)).toMatchObject([
+      {kind:"note",midi:62,start:[0,1]}, {kind:"note",midi:60,start:[1,4]}, {kind:"note",midi:60,start:[1,2]},
+    ]);
+    await button(page,"Desconectar MIDI").click();
+    await emit("chegou-midi");
+    await emit("ataque-midi");
+    expect(await current(page)).toEqual(after);
+  },width===360),35000);
+}

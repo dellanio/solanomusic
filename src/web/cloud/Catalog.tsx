@@ -2,8 +2,7 @@ import { useState } from "react";
 import { Ellipsis, Star } from "lucide-react";
 import { matchItem, type LibraryItem, type Card } from "../../core/library";
 import { createScore } from "../music";
-import { selectedLocal } from "../storage";
-import { localDamage } from "./local";
+import { localDamage, openLocal } from "./local";
 import { MoveToTrash } from "./Trash";
 import { CardActions, organizeItem, type Actions } from "./CardActions";
 
@@ -46,6 +45,7 @@ export function Catalog(props: Props) {
   const [expanded, setExpanded] = useState("");
   const folders = [...new Set(items.map(item => item.card.folder).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const resume = (!account && items.find(item => item.id === activeId)) || items[0];
   const visible = items.filter(item => matchItem(item, { text, folder, favorites }));
   function reset() {
     setText("");
@@ -57,7 +57,7 @@ export function Catalog(props: Props) {
     if (account) await openRemote(item.id);
     else {
       if (unsavedGuest) throw new Error("Baixe sua edição pendente antes de trocar de obra.");
-      try { load(selectedLocal(item)); }
+      try { load(openLocal(item), true); }
       catch (error) {
         if (!localDamage(item.id)) throw error;
         props.reportDamage(item.id);
@@ -108,7 +108,7 @@ export function Catalog(props: Props) {
         const show = expanded === id;
         const source = account ? "Conta" : "Neste navegador";
         const starred = card.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos";
-        const last = items[0] === item;
+        const last = resume === item;
         const credits = [card.composer, card.arranger].filter(Boolean).join(" · ");
         return (
           <article className="catalog-card" key={id + ":" + item.revision} aria-labelledby={"piece-" + id}>

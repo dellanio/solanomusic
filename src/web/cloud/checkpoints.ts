@@ -1,5 +1,6 @@
 import { parseProject, type Project } from "../../core/archive";
 import { uid } from "../music";
+import { assertLocalRevision } from "./local";
 const key = (score: string) => "solano:marcos:" + score;
 export const reasons = {
   structure: "Antes de alterar a estrutura",
@@ -41,8 +42,10 @@ export function saveCheckpoint(project: Project, reason?: Reason) {
   const entry = { id: uid(), updated: Date.now(), project: parseProject(project), ...(reason ? { reason } : {}) };
   const { rows, damaged } = inspectCheckpoints(project.score.id);
   if (damaged) throw new Error("Há marcos danificados. Baixe uma cópia para preservar a edição atual.");
+  const next = JSON.stringify([entry, ...rows].slice(0, 10));
+  assertLocalRevision(project);
   try {
-    localStorage.setItem(key(project.score.id), JSON.stringify([entry, ...rows].slice(0, 10)));
+    localStorage.setItem(key(project.score.id), next);
   } catch {
     throw new Error("Não há espaço no navegador. Baixe o projeto editável para guardar esta versão.");
   }
@@ -69,10 +72,17 @@ export function structureChanged(before: Project, after: Project) {
   });
 }
 
+export function copyTitle(title: string) {
+  const suffix = " (cópia)";
+  // O arquivo mede o título em unidades UTF-16. Não separar o par de um símbolo.
+  const stem = title.slice(0, 1024 - suffix.length).replace(/[\uD800-\uDBFF]$/, "");
+  return (stem || "Partitura") + suffix;
+}
+
 export function copyOf(p: Project) {
   const copy = structuredClone(p);
   copy.score.id = uid();
-  copy.score.title = (p.score.title.slice(0, 1000) || "Partitura") + " (cópia)";
+  copy.score.title = copyTitle(p.score.title);
   copy.score.revision = 0;
   return copy;
 }

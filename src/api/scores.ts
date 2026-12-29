@@ -71,6 +71,36 @@ export function revisionStructureHash(project: Project) {
 }
 type Revision = z.infer<typeof version>;
 
+function operationDigest(base: number, value: unknown, external = false) {
+  return createHash("sha256")
+    .update(JSON.stringify(external ? [base, "drive", value] : [base, value]))
+    .digest("hex");
+}
+
+// As primeiras restaurações não indicavam a origem no índice nem no recibo.
+// Sem vínculo explícito, só r1 é inequivocamente uma gravação de conteúdo.
+async function legacyVerifier(db: Documents, path: string, meta: Revision) {
+  const { revision, updated, restoredFrom } = meta;
+  const operations = path + "/operations";
+  const id = meta.operationId ?? (revision === 1 ? await db.findOperation?.(operations, revision) : undefined);
+  if (id === undefined) return;
+  const damaged = () => new DamagedRevision(revision);
+  if (!identifier.safeParse(id).success) throw damaged();
+  const parsed = operation.safeParse(await db.read(operations + "/o_" + id));
+  if (!parsed.success || parsed.data.revision !== revision || parsed.data.updated !== updated ||
+      parsed.data.restoredFrom !== restoredFrom) throw damaged();
+  const { digest } = parsed.data;
+  const base = revision - 1;
+  if (restoredFrom !== undefined) {
+    // O recibo comprova a intenção de restaurar, sem vincular os bytes.
+    // A origem pode já ter saído da janela de retenção.
+    if (restoredFrom > base || operationDigest(base, restoredFrom) !== digest) throw damaged();
+    return;
+  }
+  return (source: unknown) => operationDigest(base, source) === digest ||
+    (base > 0 && operationDigest(base, source, true) === digest);
+}
+
 // Obras e entregas usam o mesmo particionamento. Conferir também os limites
 // de cada bloco, pois um bloco vazio não altera o resumo da concatenação.
 export function assembleBlocks(parts: readonly unknown[]) {
@@ -300,7 +330,8 @@ export class Scores {
     );
     const archive = assembleBlocks(parts) ?? corrupt();
     if (meta.archiveSha256 && createHash("sha256").update(archive).digest("hex") !== meta.archiveSha256) corrupt();
-    const result = await readProject(archive).catch(corrupt);
+    const verify = meta.archiveSha256 ? undefined : await legacyVerifier(this.db, path, meta);
+    const result = await readProject(archive, verify).catch(corrupt);
     if (result.status !== "ok" || result.project.score.id !== id || result.project.score.title !== meta.title)
       return corrupt();
     const current = await visible(this.db, uid, id);
@@ -308,6 +339,8 @@ export class Scores {
     if (!latest && revision !== current.revision) missing();
     const final = version.safeParse(latest);
     if (!final.success || final.data.revision !== revision || final.data.chunks !== meta.chunks ||
+        final.data.updated !== meta.updated || final.data.title !== meta.title ||
+        final.data.operationId !== meta.operationId || final.data.restoredFrom !== meta.restoredFrom ||
         final.data.archiveSha256 !== meta.archiveSha256)
       return corrupt();
     if (!retained(final.data, current.revision, this.now())) missing();
@@ -335,9 +368,7 @@ export class Scores {
     if (project.score.id !== id) badRequest();
     // O arquivo ZIP pode ter horário diferente a cada tentativa. A identidade
     // do pedido usa o JSON já validado e a intenção de salvar ou restaurar.
-    const digest = createHash("sha256")
-      .update(JSON.stringify(external ? [base, "drive", project] : [base, "from" in request ? request.from : project]))
-      .digest("hex");
+    const digest = operationDigest(base, "from" in request ? request.from : project, external);
     const payload = await writeProject(project).catch((error) => {
       if (error instanceof Error && /ultrapassa (8|16) MiB/.test(error.message))
         throw new ApiError(413, error.message);

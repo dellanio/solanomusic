@@ -1,0 +1,1027 @@
+{
+  "source": {
+    "ppq": 960,
+    "tempos": [
+      [
+        0,
+        500000
+      ],
+      [
+        3840,
+        666667
+      ],
+      [
+        7680,
+        500000
+      ],
+      [
+        11520,
+        666667
+      ],
+      [
+        15360,
+        1000000
+      ]
+    ],
+    "meters": [
+      [
+        0,
+        4,
+        4
+      ],
+      [
+        15360,
+        3,
+        4
+      ]
+    ],
+    "names": [
+      "Clarinete em Si♭",
+      "Sax alto em Mi♭",
+      "Flauta",
+      "Piano",
+      "Voz",
+      "Bateria"
+    ],
+    "notes": [
+      [
+        0,
+        7680,
+        60,
+        "Clarinete em Si♭",
+        1
+      ],
+      [
+        7680,
+        15360,
+        60,
+        "Clarinete em Si♭",
+        1
+      ],
+      [
+        15360,
+        18240,
+        60,
+        "Clarinete em Si♭",
+        1
+      ],
+      [
+        18240,
+        19680,
+        60,
+        "Clarinete em Si♭",
+        1
+      ],
+      [
+        0,
+        3840,
+        60,
+        "Sax alto em Mi♭",
+        2
+      ],
+      [
+        3840,
+        7680,
+        60,
+        "Sax alto em Mi♭",
+        2
+      ],
+      [
+        7680,
+        11520,
+        60,
+        "Sax alto em Mi♭",
+        2
+      ],
+      [
+        11520,
+        15360,
+        60,
+        "Sax alto em Mi♭",
+        2
+      ],
+      [
+        16320,
+        18240,
+        60,
+        "Sax alto em Mi♭",
+        2
+      ],
+      [
+        18240,
+        21120,
+        60,
+        "Sax alto em Mi♭",
+        2
+      ],
+      [
+        0,
+        3840,
+        72,
+        "Flauta",
+        3
+      ],
+      [
+        3840,
+        7680,
+        72,
+        "Flauta",
+        3
+      ],
+      [
+        7680,
+        11520,
+        72,
+        "Flauta",
+        3
+      ],
+      [
+        11520,
+        15360,
+        72,
+        "Flauta",
+        3
+      ],
+      [
+        15360,
+        18240,
+        72,
+        "Flauta",
+        3
+      ],
+      [
+        18240,
+        21120,
+        72,
+        "Flauta",
+        3
+      ],
+      [
+        0,
+        3840,
+        48,
+        "Piano",
+        4
+      ],
+      [
+        3840,
+        7680,
+        48,
+        "Piano",
+        4
+      ],
+      [
+        7680,
+        11520,
+        48,
+        "Piano",
+        4
+      ],
+      [
+        11520,
+        15360,
+        48,
+        "Piano",
+        4
+      ],
+      [
+        15360,
+        18240,
+        48,
+        "Piano",
+        4
+      ],
+      [
+        15360,
+        18240,
+        60,
+        "Piano",
+        5
+      ],
+      [
+        18240,
+        21120,
+        48,
+        "Piano",
+        4
+      ],
+      [
+        0,
+        3840,
+        60,
+        "Voz",
+        6
+      ],
+      [
+        3840,
+        7680,
+        60,
+        "Voz",
+        6
+      ],
+      [
+        7680,
+        11520,
+        60,
+        "Voz",
+        6
+      ],
+      [
+        11520,
+        15360,
+        60,
+        "Voz",
+        6
+      ],
+      [
+        15360,
+        18240,
+        60,
+        "Voz",
+        6
+      ],
+      [
+        18240,
+        21120,
+        60,
+        "Voz",
+        6
+      ],
+      [
+        0,
+        3840,
+        38,
+        "Bateria",
+        10
+      ],
+      [
+        3840,
+        7680,
+        38,
+        "Bateria",
+        10
+      ],
+      [
+        7680,
+        11520,
+        38,
+        "Bateria",
+        10
+      ],
+      [
+        11520,
+        15360,
+        38,
+        "Bateria",
+        10
+      ],
+      [
+        15360,
+        18240,
+        38,
+        "Bateria",
+        10
+      ],
+      [
+        18240,
+        21120,
+        38,
+        "Bateria",
+        10
+      ]
+    ],
+    "sha256": "415a128dea13febcde073b971a89ab6536eff34ad68cdfc5c5dae1c88a17497d"
+  },
+  "stations": {
+    "lmms": {
+      "version": "1.2.2+dfsg1-6build7",
+      "observed": {
+        "tracks": [
+          {
+            "name": "Clarinete em Si♭",
+            "notes": 4,
+            "bank": "0",
+            "patch": "72"
+          },
+          {
+            "name": "Sax alto em Mi♭",
+            "notes": 6,
+            "bank": "0",
+            "patch": "65"
+          },
+          {
+            "name": "Flauta",
+            "notes": 6,
+            "bank": "0",
+            "patch": "73"
+          },
+          {
+            "name": "Piano",
+            "notes": 6,
+            "bank": "0",
+            "patch": "0"
+          },
+          {
+            "name": "Piano",
+            "notes": 1,
+            "bank": "0",
+            "patch": "0"
+          },
+          {
+            "name": "Voz",
+            "notes": 6,
+            "bank": "0",
+            "patch": "52"
+          },
+          {
+            "name": "Bateria",
+            "notes": 6,
+            "bank": "128",
+            "patch": "0"
+          }
+        ],
+        "names": [
+          "Clarinete em Si♭",
+          "Sax alto em Mi♭",
+          "Flauta",
+          "Piano",
+          "Piano",
+          "Voz",
+          "Bateria"
+        ],
+        "notes": [
+          [
+            0,
+            7680,
+            60,
+            "Clarinete em Si♭",
+            null
+          ],
+          [
+            7680,
+            15360,
+            60,
+            "Clarinete em Si♭",
+            null
+          ],
+          [
+            15360,
+            18240,
+            60,
+            "Clarinete em Si♭",
+            null
+          ],
+          [
+            18240,
+            19680,
+            60,
+            "Clarinete em Si♭",
+            null
+          ],
+          [
+            0,
+            3840,
+            60,
+            "Sax alto em Mi♭",
+            null
+          ],
+          [
+            3840,
+            7680,
+            60,
+            "Sax alto em Mi♭",
+            null
+          ],
+          [
+            7680,
+            11520,
+            60,
+            "Sax alto em Mi♭",
+            null
+          ],
+          [
+            11520,
+            15360,
+            60,
+            "Sax alto em Mi♭",
+            null
+          ],
+          [
+            16320,
+            18240,
+            60,
+            "Sax alto em Mi♭",
+            null
+          ],
+          [
+            18240,
+            21120,
+            60,
+            "Sax alto em Mi♭",
+            null
+          ],
+          [
+            0,
+            3840,
+            72,
+            "Flauta",
+            null
+          ],
+          [
+            3840,
+            7680,
+            72,
+            "Flauta",
+            null
+          ],
+          [
+            7680,
+            11520,
+            72,
+            "Flauta",
+            null
+          ],
+          [
+            11520,
+            15360,
+            72,
+            "Flauta",
+            null
+          ],
+          [
+            15360,
+            18240,
+            72,
+            "Flauta",
+            null
+          ],
+          [
+            18240,
+            21120,
+            72,
+            "Flauta",
+            null
+          ],
+          [
+            0,
+            3840,
+            48,
+            "Piano",
+            null
+          ],
+          [
+            3840,
+            7680,
+            48,
+            "Piano",
+            null
+          ],
+          [
+            7680,
+            11520,
+            48,
+            "Piano",
+            null
+          ],
+          [
+            11520,
+            15360,
+            48,
+            "Piano",
+            null
+          ],
+          [
+            15360,
+            18240,
+            48,
+            "Piano",
+            null
+          ],
+          [
+            18240,
+            21120,
+            48,
+            "Piano",
+            null
+          ],
+          [
+            15360,
+            18240,
+            60,
+            "Piano",
+            null
+          ],
+          [
+            0,
+            3840,
+            60,
+            "Voz",
+            null
+          ],
+          [
+            3840,
+            7680,
+            60,
+            "Voz",
+            null
+          ],
+          [
+            7680,
+            11520,
+            60,
+            "Voz",
+            null
+          ],
+          [
+            11520,
+            15360,
+            60,
+            "Voz",
+            null
+          ],
+          [
+            15360,
+            18240,
+            60,
+            "Voz",
+            null
+          ],
+          [
+            18240,
+            21120,
+            60,
+            "Voz",
+            null
+          ],
+          [
+            0,
+            3840,
+            38,
+            "Bateria",
+            null
+          ],
+          [
+            3840,
+            7680,
+            38,
+            "Bateria",
+            null
+          ],
+          [
+            7680,
+            11520,
+            38,
+            "Bateria",
+            null
+          ],
+          [
+            11520,
+            15360,
+            38,
+            "Bateria",
+            null
+          ],
+          [
+            15360,
+            18240,
+            38,
+            "Bateria",
+            null
+          ],
+          [
+            18240,
+            21120,
+            38,
+            "Bateria",
+            null
+          ]
+        ],
+        "tempos": [
+          [
+            0,
+            500000
+          ],
+          [
+            3840,
+            666667
+          ],
+          [
+            7680,
+            500000
+          ],
+          [
+            11520,
+            666667
+          ],
+          [
+            15360,
+            1000000
+          ]
+        ],
+        "meters": [
+          [
+            0,
+            4,
+            4
+          ],
+          [
+            15360,
+            3,
+            4
+          ]
+        ],
+        "sha256": "8b93f450ef8fab0a36483c6066e8d22690ddb177b3f59c9ef0b21c6958362388",
+        "savedAs": "controle.mmp"
+      },
+      "comparison": {
+        "equal": [
+          "attacks",
+          "releases",
+          "tempos",
+          "meters"
+        ],
+        "changed": [
+          "names"
+        ],
+        "unknown": [
+          "channels"
+        ],
+        "differences": {
+          "names": {
+            "missing": [],
+            "extra": [
+              "Piano"
+            ]
+          }
+        },
+        "sameNotesByName": true,
+        "sameTrackOrder": false
+      }
+    },
+    "rosegarden": {
+      "version": "1:22.12.1-2build3",
+      "observed": {
+        "tracks": [
+          {
+            "name": "Clarinete em Si♭",
+            "notes": 4,
+            "channel": 1,
+            "percussion": "false"
+          },
+          {
+            "name": "Sax alto em Mi♭",
+            "notes": 6,
+            "channel": 2,
+            "percussion": "false"
+          },
+          {
+            "name": "Flauta",
+            "notes": 6,
+            "channel": 3,
+            "percussion": "false"
+          },
+          {
+            "name": "Piano",
+            "notes": 6,
+            "channel": 4,
+            "percussion": "false"
+          },
+          {
+            "name": "Piano",
+            "notes": 1,
+            "channel": 5,
+            "percussion": "false"
+          },
+          {
+            "name": "Voz",
+            "notes": 6,
+            "channel": 6,
+            "percussion": "false"
+          },
+          {
+            "name": "Bateria",
+            "notes": 6,
+            "channel": 10,
+            "percussion": "true"
+          }
+        ],
+        "names": [
+          "Clarinete em Si♭",
+          "Sax alto em Mi♭",
+          "Flauta",
+          "Piano",
+          "Piano",
+          "Voz",
+          "Bateria"
+        ],
+        "notes": [
+          [
+            0,
+            7680,
+            60,
+            "Clarinete em Si♭",
+            1
+          ],
+          [
+            7680,
+            15360,
+            60,
+            "Clarinete em Si♭",
+            1
+          ],
+          [
+            15360,
+            18240,
+            60,
+            "Clarinete em Si♭",
+            1
+          ],
+          [
+            18240,
+            19680,
+            60,
+            "Clarinete em Si♭",
+            1
+          ],
+          [
+            0,
+            3840,
+            60,
+            "Sax alto em Mi♭",
+            2
+          ],
+          [
+            3840,
+            7680,
+            60,
+            "Sax alto em Mi♭",
+            2
+          ],
+          [
+            7680,
+            11520,
+            60,
+            "Sax alto em Mi♭",
+            2
+          ],
+          [
+            11520,
+            15360,
+            60,
+            "Sax alto em Mi♭",
+            2
+          ],
+          [
+            16320,
+            18240,
+            60,
+            "Sax alto em Mi♭",
+            2
+          ],
+          [
+            18240,
+            21120,
+            60,
+            "Sax alto em Mi♭",
+            2
+          ],
+          [
+            0,
+            3840,
+            72,
+            "Flauta",
+            3
+          ],
+          [
+            3840,
+            7680,
+            72,
+            "Flauta",
+            3
+          ],
+          [
+            7680,
+            11520,
+            72,
+            "Flauta",
+            3
+          ],
+          [
+            11520,
+            15360,
+            72,
+            "Flauta",
+            3
+          ],
+          [
+            15360,
+            18240,
+            72,
+            "Flauta",
+            3
+          ],
+          [
+            18240,
+            21120,
+            72,
+            "Flauta",
+            3
+          ],
+          [
+            0,
+            3840,
+            48,
+            "Piano",
+            4
+          ],
+          [
+            3840,
+            7680,
+            48,
+            "Piano",
+            4
+          ],
+          [
+            7680,
+            11520,
+            48,
+            "Piano",
+            4
+          ],
+          [
+            11520,
+            15360,
+            48,
+            "Piano",
+            4
+          ],
+          [
+            15360,
+            18240,
+            48,
+            "Piano",
+            4
+          ],
+          [
+            18240,
+            21120,
+            48,
+            "Piano",
+            4
+          ],
+          [
+            15360,
+            18240,
+            60,
+            "Piano",
+            5
+          ],
+          [
+            0,
+            3840,
+            60,
+            "Voz",
+            6
+          ],
+          [
+            3840,
+            7680,
+            60,
+            "Voz",
+            6
+          ],
+          [
+            7680,
+            11520,
+            60,
+            "Voz",
+            6
+          ],
+          [
+            11520,
+            15360,
+            60,
+            "Voz",
+            6
+          ],
+          [
+            15360,
+            18240,
+            60,
+            "Voz",
+            6
+          ],
+          [
+            18240,
+            21120,
+            60,
+            "Voz",
+            6
+          ],
+          [
+            0,
+            3840,
+            38,
+            "Bateria",
+            10
+          ],
+          [
+            3840,
+            7680,
+            38,
+            "Bateria",
+            10
+          ],
+          [
+            7680,
+            11520,
+            38,
+            "Bateria",
+            10
+          ],
+          [
+            11520,
+            15360,
+            38,
+            "Bateria",
+            10
+          ],
+          [
+            15360,
+            18240,
+            38,
+            "Bateria",
+            10
+          ],
+          [
+            18240,
+            21120,
+            38,
+            "Bateria",
+            10
+          ]
+        ],
+        "tempos": [
+          [
+            0,
+            500000
+          ],
+          [
+            3840,
+            666667
+          ],
+          [
+            7680,
+            500000
+          ],
+          [
+            11520,
+            666667
+          ],
+          [
+            15360,
+            1000000
+          ]
+        ],
+        "meters": [
+          [
+            0,
+            4,
+            4
+          ],
+          [
+            15360,
+            3,
+            4
+          ]
+        ],
+        "sha256": "7154a64b005d6a6562322a37f95b663f5b33f3a78ce930f0e2e9e34c1d287518",
+        "savedAs": "controle.rg"
+      },
+      "comparison": {
+        "equal": [
+          "attacks",
+          "releases",
+          "tempos",
+          "meters",
+          "channels"
+        ],
+        "changed": [
+          "names"
+        ],
+        "unknown": [],
+        "differences": {
+          "names": {
+            "missing": [],
+            "extra": [
+              "Piano"
+            ]
+          }
+        },
+        "sameNotesByName": true,
+        "sameTrackOrder": false
+      }
+    }
+  },
+  "errors": {}
+}

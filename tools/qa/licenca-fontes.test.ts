@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import * as api from "./licenca-fontes.mjs";
 
@@ -54,6 +56,20 @@ test("a comparação detecta um único byte sem executar o módulo candidato", (
   expect(changed.differences).toContain("bytes-divergentes");
   expect(api.inspect("lamejs", new Uint8Array()).ok).toBe(false);
   expect(api.inspect("lamejs", Buffer.from("throw new Error('não executar')")).ok).toBe(false);
+});
+
+test("SM-61 · reservar só o JS conferido para a troca e nunca sobrescrever uma saída", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sm61-modulo-"));
+  const path = join(dir, "recomposto.js");
+  try {
+    expect(() => api.saveEncoder(encoder.subarray(1), path)).toThrow(/divergente/);
+    expect(existsSync(path)).toBe(false);
+    api.saveEncoder(encoder, path);
+    expect(readFileSync(path).equals(encoder)).toBe(true);
+    expect(() => api.saveEncoder(encoder, path)).toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("mesmos bytes de fontkit não apagam a divergência entre a versão publicada e a de origem", () => {
