@@ -2,7 +2,7 @@
 
 [Plano aprovado](../solanomusic-plano.md) · [Especificação](../solanomusic-especificacao.pdf) · [Regressões](../solanomusic-plano.md#anexo--regressões-obrigatórias)
 
-BLOQUEADA 4 · CONCLUÍDA 43 · EM VALIDAÇÃO 16
+BLOQUEADA 4 · CONCLUÍDA 44 · EM VALIDAÇÃO 15
 
 **29 de dezembro de 2026 · Prévia 0.6.0-alpha.1** · [Integração no PR #41](https://github.com/dellanio/solanomusic/pull/41) · [22 regressões e medições](integracao-p0.md) · [Decisão do piloto](decisao.md)
 
@@ -400,9 +400,9 @@ Cada linha preserva a entrega de origem e aponta verificações complementares q
 **EM VALIDAÇÃO** · Dependências 05 08
 
 - **Aceite** — Cadastrar instrumento ausente e repetir sem amostra aprovada. Reabrir nome, clave, linhas, transposição e extensão. Indicar o substituto sonoro. Repetir por perfil P0.
-- **Testes** — 66 perfis na prova técnica, conjunto de referência, troca, ordem e isolamento dos perfis em navegador e armazenamentos de teste
-- **Resultado** — Os 66 perfis P0 passaram em edição, reabertura, tela, PDFs e MIDI. Há 0/66 pareceres de músicos. Os 128 candidatos de expansão continuam fora do lançamento.
-- **Evidências, commit e PR** — [Registro](troca-instrumentos.md) · [CI 52288128503](https://github.com/dellanio/solanomusic/actions/runs/52288128503) · commit [9a6f8168](https://github.com/dellanio/solanomusic/commit/9a6f8168a5744f0ceef3a5e3e828bc2e309a4344) · [PR #14](https://github.com/dellanio/solanomusic/pull/14) · [integracao-p0](integracao-p0.md) · [7edac2f7](https://github.com/dellanio/solanomusic/commit/7edac2f776be41fd00e102e577bda4ccd5f38b81) · [PR #41](https://github.com/dellanio/solanomusic/pull/41)
+- **Testes** — 66 perfis na edição, arquivo, prova, PDF e MIDI. Nova conferência das 66 fichas em MusicXML e MXL por pauta e voz.
+- **Resultado** — 66/66 casos técnicos de intercâmbio passaram. Nos três sintetizadores, a prova verifica a recusa de Dó−1 sem mudar o projeto e repete com Dó0 em uma cópia. Há 0/66 pareceres de músicos. Os 128 candidatos adicionais seguem fora do P0.
+- **Evidências, commit e PR** — [Registro](troca-instrumentos.md) · [CI 52288128503](https://github.com/dellanio/solanomusic/actions/runs/52288128503) · commit [9a6f8168](https://github.com/dellanio/solanomusic/commit/9a6f8168a5744f0ceef3a5e3e828bc2e309a4344) · [PR #14](https://github.com/dellanio/solanomusic/pull/14) · [integracao-p0](integracao-p0.md) · [7edac2f7](https://github.com/dellanio/solanomusic/commit/7edac2f776be41fd00e102e577bda4ccd5f38b81) · [PR #41](https://github.com/dellanio/solanomusic/pull/41) · [Ensaio complementar](perfis.md) · [c84cd547](https://github.com/dellanio/solanomusic/commit/c84cd54720fce9f4c64f28fa4e8e0f594aadbb1e) · [PR desta rodada](https://github.com/dellanio/solanomusic/pulls?q=is%3Apr+head%3Afeat%2Fmeta-intercambio)
 - **Pendências** — 0/66 pareceres musicais humanos. Faltam aparelhos físicos, acessibilidade assistiva e parecer de músicos e professores.
 - **Próxima ação** — Aplicar a ficha musical por instrumento e homologar a recuperação das contas no dispositivo da escola.
 
@@ -433,9 +433,9 @@ Cada linha preserva a entrega de origem e aponta verificações complementares q
 **EM VALIDAÇÃO** · Dependências 10 36
 
 - **Aceite** — Entrar com nota 60, soltar a tecla e negar acesso na segunda execução. Uma nota com duração escolhida. Sem permissão, teclado virtual e digitação continuam disponíveis.
-- **Testes** — tests/web/midi-input, midi-devices, midi-devices.browser e midi-keys.browser
-- **Resultado** — A entrada por etapas manteve a figura e ignorou a soltura. A recusa preservou teclado virtual e digitação. Falta conferir a permissão e o controlador MIDI físico.
-- **Evidências, commit e PR** — [Registro](entrada-midi.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [f865230a](https://github.com/dellanio/solanomusic/commit/f865230ae625593d417ddabf37e1de4723521c85) · [PR #8](https://github.com/dellanio/solanomusic/pull/8)
+- **Testes** — 16 casos nas quatro suítes de entrada. Portas simuladas, 128 alturas, autorização antes de conectar, troca de porta e teclado virtual em 360 e 1440 px.
+- **Resultado** — O editor aguarda a primeira entrada autorizada e troca a porta sem duplicar notas. Ignora a soltura e mensagens após desconexão. A recusa preserva teclado virtual e digitação.
+- **Evidências, commit e PR** — [Registro](entrada-midi.md) · [CI 52274312084](https://github.com/dellanio/solanomusic/actions/runs/52274312084) · commit [f865230a](https://github.com/dellanio/solanomusic/commit/f865230ae625593d417ddabf37e1de4723521c85) · [PR #8](https://github.com/dellanio/solanomusic/pull/8) · [Ensaio complementar](reconexao-midi.md) · [2d7d333a](https://github.com/dellanio/solanomusic/commit/2d7d333a808bd831f5f47332c35e24dce80881ba) · [PR desta rodada](https://github.com/dellanio/solanomusic/pulls?q=is%3Apr+head%3Afeat%2Fmeta-intercambio)
 - **Pendências** — Mensagens e portas simuladas. Nenhum cabo físico ou atraso de hardware medido.
 - **Próxima ação** — Repetir permissão e reconexão com controladores reais.
 
@@ -540,14 +540,14 @@ Cada linha preserva a entrega de origem e aponta verificações complementares q
 
 ## 49 · Gerar MusicXML
 
-**EM VALIDAÇÃO** · Dependências 37 38 46
+**CONCLUÍDA** · Dependências 37 38 46
 
 - **Aceite** — Reimportar arquivo com duas vozes, TAB e percussão. Comparar eventos e âncoras. Sinalizar recursos não portáveis. Folha gera um arquivo por bloco.
-- **Testes** — 40 casos adicionais de leitura e retorno. 11 controles em XML e MXL com XSD, MEI e Verovio, nove reexportações no esquema.
-- **Resultado** — A volta por MusicXML e MXL confere âncoras e blocos. Verovio 6.5.0 apresentou divergências de altura em TAB com capotraste e de duração em rampa de andamento. Manter os avisos e repetir em leitores de destino.
-- **Evidências, commit e PR** — [Registro](musicxml-integridade.md) · [CI 52299885045](https://github.com/dellanio/solanomusic/actions/runs/52299885045) · commit [0d582c2b](https://github.com/dellanio/solanomusic/commit/0d582c2bbb72f5777b11f3e4e24483775afd4bda) · [PR #27](https://github.com/dellanio/solanomusic/pull/27) · [integracao-p0](integracao-p0.md) · [7edac2f7](https://github.com/dellanio/solanomusic/commit/7edac2f776be41fd00e102e577bda4ccd5f38b81) · [PR #41](https://github.com/dellanio/solanomusic/pull/41)
-- **Pendências** — Verovio 6.5.0 toca 48/52/55 em uma TAB cuja execução de referência é 62/66/69. Uma curva de 7,433 s dura 8,000 s no leitor. Os dois avisos são explícitos.
-- **Próxima ação** — Conferir a volta em outros editores com o acervo autorizado. Manter os avisos de TAB e andamentos.
+- **Testes** — 251 testes de intercâmbio, inclusive duas vozes com TAB e percussão. 12 controles em XML e MXL com XSD, MEI e Verovio. Segunda leitura do piano, do violão e do andamento com music21.
+- **Resultado** — Eventos, âncoras e arquivos por exercício conferidos. Oito vozes por pauta, quatro cruzamentos de mão e 16 ligaduras preservados. A escrita e a leitura sinalizam diferenças não portáveis. Aceite técnico atendido.
+- **Evidências, commit e PR** — [Registro](musicxml-integridade.md) · [CI 52299885045](https://github.com/dellanio/solanomusic/actions/runs/52299885045) · commit [0d582c2b](https://github.com/dellanio/solanomusic/commit/0d582c2bbb72f5777b11f3e4e24483775afd4bda) · [PR #27](https://github.com/dellanio/solanomusic/pull/27) · [integracao-p0](integracao-p0.md) · [7edac2f7](https://github.com/dellanio/solanomusic/commit/7edac2f776be41fd00e102e577bda4ccd5f38b81) · [PR #41](https://github.com/dellanio/solanomusic/pull/41) · [Ensaio complementar](musicxml.md) · [69f4382a](https://github.com/dellanio/solanomusic/commit/69f4382a7373304c578882fe51b725dc8cd13187) · [PR desta rodada](https://github.com/dellanio/solanomusic/pulls?q=is%3Apr+head%3Afeat%2Fmeta-intercambio)
+- **Pendências** — Verovio 6.5.0 toca 48/52/55 na TAB onde music21 9.7.1 e a referência dão 62/66/69. A curva de 7,433 s dura 8,000 s e 7,000 s nos dois leitores, respectivamente.
+- **Próxima ação** — Manter os avisos e repetir a comparação nas versões dos editores usadas pelo piloto, com material autorizado.
 
 ## 50 · Vincular parte e grade
 
@@ -620,9 +620,9 @@ Cada linha preserva a entrega de origem e aponta verificações complementares q
 **EM VALIDAÇÃO** · Dependências 31 49 52 53 55
 
 - **Aceite** — Escolher PDF, MIDI ou MP3 e expirar o acesso ao Drive. Oferecer download da mesma revisão. Reautorizar sem renderizar de novo. Nome inclui escopo e revisão. I04.
-- **Testes** — I04 e mudança de pasta na conferência de arquivos pelo serviço de controle
-- **Resultado** — Download e reautorização reutilizaram os bytes MIDI da mesma revisão no Drive de controle. Falta repetir em conta autorizada com PDF, MIDI e MP3 sem gerar novo arquivo. A troca de destino invalidou a conferência anterior, inclusive ao voltar para Meu Drive.
-- **Evidências, commit e PR** — [Registro](continuidade-de-conta.md) · [CI 52291611980](https://github.com/dellanio/solanomusic/actions/runs/52291611980) · commit [439b1b0f](https://github.com/dellanio/solanomusic/commit/439b1b0f13f606256fc36daed3611ae067f90b10) · [PR #17](https://github.com/dellanio/solanomusic/pull/17) · [destino-drive](destino-drive.md) · [91d89bf2](https://github.com/dellanio/solanomusic/commit/91d89bf263feeafd62145b5e39295add0f3e18c2) · [PR #36](https://github.com/dellanio/solanomusic/pull/36) · [CI 52503844051](https://github.com/dellanio/solanomusic/actions/runs/52503844051) · [integracao-p0](integracao-p0.md) · [9b9f401e](https://github.com/dellanio/solanomusic/commit/9b9f401e0116e87c5e9df6c2d09b6bb80909cf01) · [PR #41](https://github.com/dellanio/solanomusic/pull/41)
+- **Testes** — I04 com MIDI, PDF e MP3 nos emuladores com os processadores do serviço. 18/18 testes de integração na verificação local da entrega.
+- **Resultado** — Para cada formato, download e retomada mantiveram nome, destino e bytes da revisão 1 após a revisão 2. Uma tarefa, uma renderização, uma leitura do arquivo e um envio no Drive de controle.
+- **Evidências, commit e PR** — [Registro](continuidade-de-conta.md) · [CI 52291611980](https://github.com/dellanio/solanomusic/actions/runs/52291611980) · commit [439b1b0f](https://github.com/dellanio/solanomusic/commit/439b1b0f13f606256fc36daed3611ae067f90b10) · [PR #17](https://github.com/dellanio/solanomusic/pull/17) · [destino-drive](destino-drive.md) · [91d89bf2](https://github.com/dellanio/solanomusic/commit/91d89bf263feeafd62145b5e39295add0f3e18c2) · [PR #36](https://github.com/dellanio/solanomusic/pull/36) · [CI 52503844051](https://github.com/dellanio/solanomusic/actions/runs/52503844051) · [integracao-p0](integracao-p0.md) · [9b9f401e](https://github.com/dellanio/solanomusic/commit/9b9f401e0116e87c5e9df6c2d09b6bb80909cf01) · [PR #41](https://github.com/dellanio/solanomusic/pull/41) · [Ensaio complementar](entregas-i04.md) · [9e863f03](https://github.com/dellanio/solanomusic/commit/9e863f034d53c663151bba01824e1c97aa4619c6) · [PR desta rodada](https://github.com/dellanio/solanomusic/pulls?q=is%3Apr+head%3Afeat%2Fmeta-intercambio)
 - **Pendências** — Faltam contas Google do piloto, domínios e Drive autorizados e dispositivos reais.
 - **Próxima ação** — Repetir I04 no ambiente de homologação, com dados de teste e consentimento.
 
@@ -631,9 +631,9 @@ Cada linha preserva a entrega de origem e aponta verificações complementares q
 **EM VALIDAÇÃO** · Dependências 12 13 14 15 39 47 48 56
 
 - **Aceite** — Usar leitor de tela, teclado e um único toque sem arrastar. Concluir os cinco fluxos com foco visível, rótulos em português e zoom de 200%. Registrar exceções.
-- **Testes** — Teclado e toque em orientações distintas, 25 estados axe, folha, adaptação e MIDI a 200%. Foco musical, mãos do piano e pulso no Chromium.
-- **Resultado** — A automação cobre teclado, toque e zoom equivalente a 200%. Faltam os cinco fluxos com leitores de tela, contraste manual e dispositivos físicos.
-- **Evidências, commit e PR** — [Registro](foco-musical.md) · [CI 52310974946](https://github.com/dellanio/solanomusic/actions/runs/52310974946) · commit [82220378](https://github.com/dellanio/solanomusic/commit/82220378114b92efd6c1af9ef69d6bdfedcdb689) · [PR #29](https://github.com/dellanio/solanomusic/pull/29) · [foco-musical](foco-musical.md) · [d413a56e](https://github.com/dellanio/solanomusic/commit/d413a56e1fa4d7fab072d22160f0589135bce046) · [PR #41](https://github.com/dellanio/solanomusic/pull/41)
+- **Testes** — Teclado, toque, 25 estados axe e zoom equivalente a 200%. Mais seis casos de correção da prova em 360, 720, 768, 1024 e 1440 px.
+- **Resultado** — O alerta leva ao título correto da obra ou do exercício, inclusive com dois alertas no mesmo compasso. Enter e Esc devolvem o foco ao retorno à prova, mantendo parte e exercício. 32/32 casos no grupo de navegador da correção.
+- **Evidências, commit e PR** — [Registro](foco-musical.md) · [CI 52310974946](https://github.com/dellanio/solanomusic/actions/runs/52310974946) · commit [82220378](https://github.com/dellanio/solanomusic/commit/82220378114b92efd6c1af9ef69d6bdfedcdb689) · [PR #29](https://github.com/dellanio/solanomusic/pull/29) · [foco-musical](foco-musical.md) · [d413a56e](https://github.com/dellanio/solanomusic/commit/d413a56e1fa4d7fab072d22160f0589135bce046) · [PR #41](https://github.com/dellanio/solanomusic/pull/41) · [Ensaio complementar](foco-impressao.md) · [c8c1f599](https://github.com/dellanio/solanomusic/commit/c8c1f59984d47e786761cebe1136d44596125477) · [PR desta rodada](https://github.com/dellanio/solanomusic/pulls?q=is%3Apr+head%3Afeat%2Fmeta-intercambio)
 - **Pendências** — Tecnologia assistiva real, dispositivos e conferência manual de contraste e de foco após retorno.
 - **Próxima ação** — Verificar o percurso completo com NVDA, VoiceOver e TalkBack, inclusive foco após corrigir um alerta de impressão.
 
