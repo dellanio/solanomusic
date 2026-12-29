@@ -51,6 +51,23 @@ for (const [width,height,scope] of [
       await page.keyboard.press(save ? "Enter" : "Escape");
       await field.waitFor({state:"hidden"});
       await focus(back,"Fechar o título deve devolver o teclado à prova");
+      if (save && width===1024) {
+        await mkdir("build/qa",{recursive:true});
+        await page.screenshot({path:"build/qa/volta-prova-1024.png",scale:"css"});
+      }
+      expect((await back.innerText()).trim()).toBe("Voltar à prova");
+      const label = await back.evaluate(el => {
+        const range = document.createRange();
+        const lines = new Set<number>();
+        for (const node of el.childNodes) {
+          if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue;
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) lines.add(Math.round(rect.top));
+        }
+        const box = el.getBoundingClientRect();
+        return {lines:lines.size, fits:el.scrollWidth <= el.clientWidth && box.left >= 0 && box.right <= innerWidth};
+      });
+      expect(label, "O retorno à prova deve caber em uma linha").toEqual({lines:1, fits:true});
       if(!save) expect(await current(page)).toEqual(original);
       await page.keyboard.press("Enter");
       await panel.waitFor();
