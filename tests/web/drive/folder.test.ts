@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { writeProject } from "../../../src/core/archive";
+import { unzipSync } from "fflate";
+import { readProject, writeProject } from "../../../src/core/archive";
 import { DriveChangedError, DriveClient, type DriveArtifact } from "../../../src/web/drive";
 import { createScore } from "../../../src/web/music";
 
@@ -24,6 +25,7 @@ afterEach(() => vi.unstubAllGlobals());
 async function services() {
   const events: string[] = [];
   const created: Metadata[] = [];
+  const uploaded: Uint8Array[] = [];
   const saved = new Map<string, Metadata>();
   const state = {
     action: "picked", id: "ensaio", type: mime, writable: true, trashed: false, response: 200,
@@ -83,6 +85,7 @@ async function services() {
     }
     if (request.method === "PUT") {
       const bytes = new Uint8Array(await request.arrayBuffer());
+      uploaded.push(bytes);
       const meta = { ...pending, version: "1", sha256Checksum: pending.appProperties.checksum, size: bytes.length,
         ...(state.move ? { parents: ["mudou"] } : {}) };
       saved.set(meta.id, meta);
@@ -103,7 +106,7 @@ async function services() {
   });
   const drive = new Client("cliente", "uid-1", email, config);
   await drive.connect();
-  return { drive, state, choose, events, created, saved };
+  return { drive, state, choose, events, created, saved, uploaded };
 }
 
 test("SM-29 · Picker usa drive.file e só exibe o nome confirmado pela API", async () => {
@@ -284,4 +287,26 @@ test("SM-31 · uma cópia movida exige outro pedido explícito sem repetir o env
   expect(saved.get(first.id)?.parents).toEqual(["mudou"]);
   expect(saved.get(second.id)?.parents).toEqual(["ensaio"]);
   expect(created).toHaveLength(2);
+});
+
+test("SM-30 · o manifesto da r18 mantém partes e perfis sem autorização ou endereço de envio", async () => {
+  const { drive, uploaded } = await services();
+  const p = createScore("Ensaio", ["flute", "clarinet", "piano", "kit"], 2);
+  p.score.revision = 18;
+  await drive.pickFolder();
+  const item = await drive.save(p, 18, "copia-da-aula");
+  expect(item).toMatchObject({ scoreId: p.score.id, revision: 18 });
+  expect(item.name).toContain("r18.solano");
+  expect(uploaded).toHaveLength(1);
+  const bytes = uploaded[0]!;
+  const entries = unzipSync(bytes);
+  expect(Object.keys(entries).sort()).toEqual(["instruments.json", "layouts.json", "manifest.json", "score.json"]);
+  const manifest = JSON.parse(new TextDecoder().decode(entries["manifest.json"]));
+  expect(Object.keys(manifest.files).sort()).toEqual(["instruments.json", "layouts.json", "score.json"]);
+  for (const value of Object.values(entries)) {
+    expect(new TextDecoder().decode(value)).not.toMatch(
+      /acesso-1|cliente-de-controle|copia-da-aula|Pasta ensaio|conta@example|chave-sintetica|https?:|upload_id/i,
+    );
+  }
+  expect(await readProject(bytes)).toEqual({ status: "ok", project: p });
 });
