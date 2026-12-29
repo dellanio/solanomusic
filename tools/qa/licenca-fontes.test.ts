@@ -90,3 +90,28 @@ test("a compilação exige CI isolado e imagem local fixa, sem rede, token ou di
   expect(args.join(" ")).not.toMatch(/TOKEN|SECRET|\.env|--privileged|docker\.sock|--env-file/);
   expect(args.join(" ")).not.toContain(process.cwd());
 });
+
+test("SM-61 os arquivos pré-gerados de Unicode não podem entrar como fontes", () => {
+  expect(api.inputs("unicode").sort()).toEqual([
+    "babel.config.js", "package.json", "src/generate.js", "src/index.js", "yarn.lock",
+  ]);
+  for (const file of ["src/data.json", "src/trie.json", "es/index.js", "test/test.js", "../package.json"])
+    expect(() => api.verifyFile("unicode", file, Buffer.of(1))).toThrow(/seleção/);
+  expect(() => api.verifyFile("unicode", "src/index.js", Buffer.of(1))).toThrow(/diferente/);
+  expect(api.buildArgs("unicode", "/tmp/solano", "sha256:" + "1".repeat(64), true))
+    .toEqual(expect.arrayContaining(["--network=none", "--read-only", "--user=1000:1000"]));
+});
+
+test("SM-61 Unicode exige três objetos e confere o conteúdo de cada um", () => {
+  const report = api.inspect("unicode");
+  expect(report.ok).toBe(false);
+  expect(report.files.map(row => row.file)).toEqual(["es/data.json", "es/index.js", "es/trie.json"]);
+  const files = report.files.map(row => [row.file, Buffer.from("x").toString("base64")]);
+  const pack = (values: string[][]) => Buffer.from(JSON.stringify(Object.fromEntries(values)));
+  for (const list of [files.slice(1), [...files, ["es/extra.js", "eA=="]], [[files[0][0], "!"], ...files.slice(1)]])
+    expect(() => api.inspect("unicode", pack(list))).toThrow(/Unicode/);
+  const changed = api.inspect("unicode", pack(files));
+  expect(changed.ok).toBe(false);
+  expect(changed.differences).toHaveLength(3);
+  expect(changed.files.every(row => !row.equal)).toBe(true);
+});
