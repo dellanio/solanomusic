@@ -607,6 +607,46 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect(posts).toBe(1);
   }, 75000);
 
+  test("I03 a limpeza preserva dois rascunhos offline após retomar a mesma cópia", async () => {
+    const owner = randomUUID();
+    const device = await newDevice();
+    const first = await device.open();
+    await login(first, owner);
+    const id = await create(first, "Estudo da turma");
+    await device.setOffline(true);
+    await rename(first, "Revisão compartilhada");
+    await first.locator(".cloud-trigger.attention").waitFor();
+
+    // A segunda aba lista o rascunho antes da confirmação, mas só o abre depois.
+    const second = await device.open();
+    const resume = dialog(second).getByRole("button", { name: /Revisão compartilhada.*Retomar/ });
+    await resume.waitFor();
+    await device.setOffline(false);
+    await revision(first, 2);
+    await resume.click();
+    await revision(second, 2);
+
+    await device.setOffline(true);
+    await rename(second, "Estudo da segunda aba");
+    await second.locator(".cloud-trigger.attention").waitFor();
+    await button(first, "Conta e sincronização").click();
+    await action(first, "Limpar cópias confirmadas").click();
+    await action(first, "Confirmar limpeza neste aparelho").click();
+    await dialog(first).getByText(/Limpeza concluída/).waitFor();
+    await action(first, "Fechar").click();
+    await rename(first, "Estudo da primeira aba");
+    await first.locator(".cloud-trigger.attention").waitFor();
+    await second.close();
+    await first.close();
+
+    const reopened = await device.open();
+    const pending = (title: RegExp) => dialog(reopened).getByRole("button", { name: title });
+    await pending(/Estudo da primeira aba.*Retomar/).waitFor();
+    await pending(/Estudo da segunda aba.*Retomar/).waitFor();
+    const { account } = await local.check(owner);
+    expect(await account.history(id)).toMatchObject([{ revision: 2 }, { revision: 1 }]);
+  }, 75000);
+
   test("I03 duas abas com a mesma base conservam a obra confirmada e a cópia em conflito", async () => {
     const owner = randomUUID();
     const device = await newDevice();
