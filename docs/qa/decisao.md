@@ -4,9 +4,13 @@
 
 ## Base da avaliação
 
-O [relatório do PR #41](integracao-p0.md) detalha as 22 regressões, resultados por plataforma e falhas conhecidas. O [registro de tarefas](progresso.md) separa 43 aceites técnicos, 16 tarefas em validação e 4 bloqueadas. SM-63 registra esta decisão. Atingir uma meta de laboratório não encerra as provas de campo.
+O [relatório do PR #41](integracao-p0.md) detalha as 22 regressões, resultados por plataforma e falhas conhecidas. O [registro de tarefas](progresso.md) separa 44 aceites técnicos, 15 tarefas em validação e 4 bloqueadas. SM-63 registra esta decisão. Atingir uma meta de laboratório não encerra as provas de campo.
 
 O [ensaio ampliado](https://github.com/dellanio/solanomusic/actions/runs/52504123679) reproduziu uma queda do servidor sem credencial, corrigida e [retestada na imagem](https://github.com/dellanio/solanomusic/actions/runs/52504646877/job/162435039680). A [auditoria do motor de fontes](https://github.com/dellanio/solanomusic/actions/runs/52504123679/job/162433263176) mantém o resultado negativo da origem completa da dependência de compilação. A revisão de direitos é obrigatória antes da distribuição.
+
+## Revisão de 29/12/2026
+
+A [conferência de intercâmbio](musicxml.md) atende ao aceite técnico de SM-49, incluindo sinalização das diferenças de reprodução, com verificações adicionais nos [66 perfis](perfis.md). A [reconexão MIDI](reconexao-midi.md), a [retomada das três saídas](entregas-i04.md) e o [foco na prova](foco-impressao.md) continuam em validação. Os controles locais cobrem portas MIDI simuladas, um Drive de teste e interação automatizada. Mantém-se a decisão de não abrir o piloto.
 
 ## Responsáveis e condições para reabrir a decisão
 

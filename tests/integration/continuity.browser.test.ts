@@ -409,30 +409,50 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await dialog(page).getByText(/Antes de restaurar do Drive/).waitFor();
   }, 75000);
 
-  test("I04 a tentativa de enviar o MIDI conserva os bytes da revisão e uma única tarefa", async () => {
+  test.each([
+    { format: "MIDI", extension: "mid", mime: "audio/midi" },
+    { format: "PDF", extension: "pdf", mime: "application/pdf" },
+    { format: "MP3", extension: "mp3", mime: "audio/mpeg" },
+  ])("I04 a tentativa de enviar $format conserva os bytes da revisão e uma única tarefa", async ({ format, extension, mime }) => {
     const page = await (await newDevice()).open();
     await login(page, randomUUID());
     await importCopy(page, await writeProject(study()));
     await revision(page, 1);
     let jobs = 0;
+    const firstRender = local.renders.length;
+    const downloadTypes: string[] = [];
+    page.on("response", r => {
+      if (r.url().startsWith(local.api + "/jobs/") && r.url().endsWith("/download"))
+        downloadTypes.push(r.headers()["content-type"] ?? "");
+    });
     page.on("request", r => {
       if (r.url() === local.api + "/exports" && r.method() === "POST") jobs++;
     });
     await button(page, "Exportar").click();
     await action(page, "Google Drive").click();
-    await action(page, "Salvar MIDI no Drive").click();
+    const save = action(page, "Salvar " + format + " no Drive");
+    if (format === "MP3") {
+      expect(await save.isDisabled()).toBe(true);
+      await dialog(page).getByRole("checkbox", { name: /Aceitar timbres/ }).check();
+    }
+    const queued = page.waitForResponse(r => r.url() === local.api + "/exports" && r.request().method() === "POST");
+    await save.click();
+    expect((await queued).status()).toBe(202);
     await button(page, "Exportar").click();
     const panel = dialog(page);
     const retry = action(page, "Conectar e enviar ao Drive");
-    await panel.getByText(/Pronto para enviar · r1/).waitFor();
+    await panel.getByText(/Pronto para enviar · r1/).waitFor({ timeout: 45000 });
     await retry.click();
     await panel.getByText(/Autorização do Drive cancelada/).waitFor();
     await retry.click();
     await panel.getByText(/autorização do Drive expirou/i).waitFor();
     const [file] = await Promise.all([page.waitForEvent("download"), action(page, "Baixar a mesma revisão").click()]);
-    expect(file.suggestedFilename()).toMatch(/grade.*r1\.mid$/);
+    expect(file.suggestedFilename()).toMatch(/^Cordas ligadas.*grade.*r1[.]/);
+    expect(file.suggestedFilename().endsWith("r1." + extension)).toBe(true);
     const bytes = await readFile(await file.path());
-    expect(bytes.toString("ascii", 0, 4)).toBe("MThd");
+    if (format === "MIDI") expect(bytes.toString("ascii", 0, 4)).toBe("MThd");
+    if (format === "PDF") expect(bytes.toString("ascii", 0, 5)).toBe("%PDF-");
+    if (format === "MP3") expect(bytes.readUInt16BE(0) & 0xffe0).toBe(0xffe0);
 
     await action(page, "Fechar").click();
     await rename(page, "Estudo posterior à exportação");
@@ -442,18 +462,25 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await action(page, "Escolher pasta").click({ timeout: 3500 });
     await button(page, "Controle estudo").click();
     await panel.getByText("Pasta de estudo", { exact: true }).waitFor();
+    const [again] = await Promise.all([page.waitForEvent("download"), action(page, "Baixar a mesma revisão").click()]);
+    expect(again.suggestedFilename()).toBe(file.suggestedFilename());
+    expect((await readFile(await again.path())).equals(bytes)).toBe(true);
     await retry.click();
     await panel.getByText("Salvo no Drive · r1", { exact: true }).waitFor();
     await panel.getByText(/Destino desta entrega.*Meu Drive/).waitFor();
     expect(await page.evaluate(() => window.driveTest.parents["local-1"])).toEqual([]);
     const audit = await page.evaluate(() => window.driveTest);
     expect(audit.gestures).toEqual([true, true, true]);
+    expect(audit.scopes).toEqual(Array(3).fill("https://www.googleapis.com/auth/drive.file"));
     expect(Object.keys(audit.saved)).toEqual(["local-1"]);
-    expect(audit.saved["local-1"]!).toEqual(Array.from(bytes));
+    expect(audit.names["local-1"]).toBe(file.suggestedFilename());
+    expect(Buffer.from(audit.saved["local-1"]!).equals(bytes)).toBe(true);
     expect(audit.actions.filter(a => a.startsWith("envio "))).toHaveLength(1);
     expect(audit.actions.at(-1)).toBe(audit.actions[0]);
     expect(jobs).toBe(1);
-  }, 75000);
+    expect(downloadTypes).toEqual([mime]);
+    expect(local.renders.slice(firstRender)).toEqual([format.toLowerCase()]);
+  }, 90000);
 
   test("I02 reabre a última edição no aparelho ainda sem rede e envia uma vez ao reconectar", async () => {
     const owner = randomUUID();
