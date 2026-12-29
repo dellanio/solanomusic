@@ -147,6 +147,29 @@ test.each(["normal", "compact", "minimal"] as const)(
   },
 );
 
+test.each(["abrir","renomear","excluir","organizar"] as const)(
+  "SM-26 recusa %s por uma ficha antiga mesmo com título, data e revisão iguais", action => {
+    const score = createScore("Leitura","flute",2);
+    storage.save(score);
+    const [item] = storage.localCatalog();
+    const key = storage.prefix + score.score.id;
+    const newer = JSON.parse(rows.get(key)!);
+    newer.project.layouts.composer = "Outra edição";
+    const raw = JSON.stringify(newer);
+    rows.set(key,raw);
+    const actions = {
+      abrir: () => storage.selectedLocal(item!),
+      renomear: () => storage.renameLocal(item!,"Outro nome"),
+      excluir: () => storage.trashLocal(item!),
+      organizar: () => storage.organizeLocal(item!,{folder:"Aula",favorite:false,tags:[]}),
+    };
+    expect(actions[action]).toThrow(/Atualize a biblioteca/);
+    expect(rows.get(key) === raw).toBe(true);
+    expect(storage.localTrash()).toEqual([]);
+    expect(storage.localCatalog()[0]?.card.composer).toBe("Outra edição");
+  },
+);
+
 test("SM-26 não recria na mesma chave uma partitura já removida em outra aba", () => {
   const score = createScore("Original", "flute", 2);
   const key = storage.prefix + score.score.id;

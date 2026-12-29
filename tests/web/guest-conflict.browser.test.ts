@@ -39,6 +39,26 @@ async function preventSwitch(page:Page) {
   await button(page,"Cancelar").click();
 }
 
+test("SM-24 consultar uma obra em outra aba não altera a data de edição nem gera uma cópia",()=>scene(async page=>{
+  const {other,score}=await tabs(page);
+  const original=()=>page.evaluate(id=>localStorage.getItem("solano:obra:"+id),score.score.id);
+  const before=await original();
+  await button(other,"Nova partitura").click();
+  await button(other,"Criar partitura").click();
+  await dialog(other,"Nova partitura").waitFor({state:"hidden"});
+  expect((await current(other)).score.id).not.toBe(score.score.id);
+  await button(other,"Minhas partituras").click();
+  await other.locator(".score-link").filter({hasText:"Ensaio"}).click();
+  await dialog(other,"Minhas partituras").waitFor({state:"hidden"});
+  expect((await original())===before,"Ler a partitura não deve regravá-la").toBe(true);
+  await reloadStored(other,score.score.id);
+  expect(await button(page,"Salvo neste navegador").isVisible()).toBe(true);
+  await rename(page,"Edição única");
+  expect((await current(page)).score.id).toBe(score.score.id);
+  await button(other,"Salvar agora").waitFor();
+  await other.close();
+}),35000);
+
 test("SM-26 uma cópia pendente não pode sumir ao criar outra obra",()=>scene(async page=>{
   const {other,score} = await tabs(page);
   await rename(other,"Versão B");
