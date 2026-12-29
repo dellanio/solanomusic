@@ -146,3 +146,33 @@ test("SM-22 · não abandonar uma fila em memória mesmo após a passagem de out
   expect((await page.observed.mock.calls.at(-1)![0].sync.store.list())[0].project.score.id).toBe(guest.score.id);
   stop();
 });
+
+test("SM-22 · falha ao guardar a sessão pessoal não autoriza o aparelho", async()=>{
+  const first=await open();
+  await first.session.loginHere(true);
+  const back=await open(first.redirect, first.local);
+  back.auth.currentUser=user("A");
+  back.finish.mockResolvedValue({user:back.auth.currentUser,providerId:"google.com",operationType:"signIn"});
+  back.persist.mockRejectedValue(new Error("sem espaço"));
+  const stop=back.session.observe(back.observed);
+  await vi.waitFor(()=>expect(back.observed).toHaveBeenCalledOnce());
+  expect(back.observed.mock.calls[0]![0]).toBeNull();
+  expect(back.signOut).toHaveBeenCalledOnce();
+  expect(back.local.getItem(trust)).toBeNull();
+  stop();
+});
+
+test("SM-22 · observar de novo não consome duas vezes o retorno nem desloga a conta",async()=>{
+  const first=await open();
+  await first.session.loginHere(false);
+  const back=await open(first.redirect,first.local);
+  back.auth.currentUser=user("A");
+  back.finish.mockResolvedValueOnce({user:back.auth.currentUser,providerId:"google.com",operationType:"signIn"});
+  back.session.observe(back.observed)();
+  const stop=back.session.observe(back.observed);
+  await vi.waitFor(()=>expect(back.observed).toHaveBeenCalledOnce());
+  expect(back.observed.mock.calls[0]![0]).toMatchObject({id:"A",trusted:false});
+  expect(back.finish).toHaveBeenCalledOnce();
+  expect(back.signOut).not.toHaveBeenCalled();
+  stop();
+});

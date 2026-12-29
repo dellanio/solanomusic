@@ -4,6 +4,7 @@ import {
   browserLocalPersistence,
   browserPopupRedirectResolver,
   connectAuthEmulator,
+  getRedirectResult,
   GoogleAuthProvider,
   initializeAuth,
   inMemoryPersistence,
@@ -11,6 +12,7 @@ import {
   reauthenticateWithPopup,
   setPersistence,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from "firebase/auth";
@@ -30,25 +32,90 @@ function remembered() {
     return false;
   }
 }
+const marker = "solano:retorno-google";
+const suspended = new SuspendedDrafts();
+function pendingRedirect() {
+  try { return sessionStorage.getItem(marker); } catch { return null; }
+}
+function clearRedirect() {
+  try { sessionStorage.removeItem(marker); } catch { /* Armazenamento bloqueado. */ }
+}
+const returning = config && pendingRedirect();
+let completedRedirect: Promise<string> | undefined;
+let trusted = !returning && remembered();
 const auth = config
   ? initializeAuth(initializeApp(config.firebase), {
-      persistence: remembered() ? browserLocalPersistence : inMemoryPersistence,
+      persistence: trusted ? browserLocalPersistence : inMemoryPersistence,
       popupRedirectResolver: browserPopupRedirectResolver,
     })
   : null;
 if (auth && config?.emulator)
   connectAuthEmulator(auth, "http://" + config.emulator, { disableWarnings: true });
 export const configured = Boolean(auth);
-let trusted = remembered();
 let exiting = false;
+let leaving = false;
+export function leavingForGoogle() { return leaving; }
+function compatible() {
+  return config && !config.emulator && location.protocol === "https:" &&
+    config.firebase.authDomain === location.host && window.top === window &&
+    !location.search && !location.hash;
+}
+export function canRedirect() {
+  return !!auth && !auth.currentUser && !suspended.pending && !leaving && !!compatible();
+}
+function google() {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  return provider;
+}
+export async function loginHere(remember: boolean) {
+  const retry = new Error("Não foi possível entrar nesta aba. Use a outra janela.");
+  if (!auth || !canRedirect()) throw retry;
+  try {
+    // A aba guarda apenas a preferência e a hora. A obra fica na biblioteca local.
+    const value = JSON.stringify({ remember, at: Date.now() });
+    sessionStorage.setItem(marker, value);
+    if (pendingRedirect() !== value) throw retry;
+    leaving = true;
+    await signInWithRedirect(auth, google());
+  } catch {
+    leaving = false;
+    clearRedirect();
+    throw retry;
+  }
+}
+async function finishRedirect(value: string) {
+  if (!auth) return "";
+  try {
+    // O Firebase pode anunciar o usuário antes de entregar o resultado.
+    // Só observar a sessão e permitir persistência depois desta conferência.
+    const result = await getRedirectResult(auth);
+    const { remember, at } = JSON.parse(value);
+    const age = Date.now() - at;
+    if (!compatible() || typeof remember !== "boolean" || !Number.isSafeInteger(at) ||
+        age < 0 || age > 15 * 60_000 || result?.providerId !== "google.com" ||
+        result.operationType !== "signIn" || result.user.uid !== auth.currentUser?.uid) {
+      throw new Error();
+    }
+    if (remember) {
+      await setPersistence(auth, browserLocalPersistence);
+      localStorage.setItem(trustKey, "sim");
+      trusted = true;
+    }
+    return "";
+  } catch {
+    if (auth.currentUser) await signOut(auth).catch(() => {});
+    return "Entrada não concluída. Você pode tentar de novo em outra janela.";
+  } finally {
+    clearRedirect();
+  }
+}
 export async function login(remember: boolean) {
   if (!auth) throw new Error("O login ainda não está configurado neste endereço.");
   try {
     trusted = remember;
     await setPersistence(auth, remember ? browserLocalPersistence : inMemoryPersistence);
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
-    await signInWithPopup(auth, provider);
+    await signInWithPopup(auth, google());
     if (remember) localStorage.setItem(trustKey, "sim");
     else {
       try {
@@ -230,24 +297,34 @@ export class Account {
     }
   }
 }
-export function observe(callback: (session: Account | null, interrupted: boolean) => void) {
+export function observe(callback: (session: Account | null, interrupted: boolean, message?: string) => void) {
   if (!auth) {
     callback(null, false);
     return () => {};
   }
   let session: Account | null = null;
-  const suspended = new SuspendedDrafts();
-  const stop = onAuthStateChanged(auth, (user) => {
-    const interrupted = !!session && !exiting &&
-      (session.sync.snapshot().pending || session.sync.store.hasPendingMemory());
-    if (session) {
-      if (interrupted) suspended.hold(session.sync.store, exiting);
-      session.dispose();
-    }
-    session = user ? new Account(user, trusted, suspended.take(user.uid)) : null;
-    callback(session, !user && interrupted);
-  });
+  let stopped = false;
+  let stop = () => {};
+  const listen = (message = "") => {
+    if (!auth || stopped) return;
+    const rejected = message ? auth.currentUser : null;
+    stop = onAuthStateChanged(auth, (next) => {
+      const user = next === rejected ? null : next;
+      const interrupted = !!session && !exiting &&
+        (session.sync.snapshot().pending || session.sync.store.hasPendingMemory());
+      if (session) {
+        if (interrupted) suspended.hold(session.sync.store, exiting);
+        session.dispose();
+      }
+      session = user ? new Account(user, trusted, suspended.take(user.uid)) : null;
+      callback(session, !user && interrupted, message);
+      message = "";
+    });
+  };
+  if (returning) void (completedRedirect ??= finishRedirect(returning)).then(listen);
+  else listen();
   return () => {
+    stopped = true;
     session?.dispose();
     stop();
   };

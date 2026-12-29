@@ -4,6 +4,7 @@ import type { DraftStore } from "../drafts";
 // em memória. Não há token, senha, nome ou projeto gravado no navegador aqui.
 export class SuspendedDrafts {
   private stores = new Map<string, DraftStore>();
+  get pending() { return this.stores.size > 0; }
   hold(store: DraftStore, explicitExit: boolean) {
     if (!explicitExit && !store.trusted) this.stores.set(store.uid, store);
   }
