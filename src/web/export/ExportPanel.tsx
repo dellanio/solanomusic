@@ -132,6 +132,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
   const midiGroups=Boolean(midi.notice) && acceptedMidi===midi;
   const toDrive=destination==="drive";
   const [choosing,setChoosing]=useState(false);
+  const [folder,setFolder]=useState(account?.drive?.folder);
   const busy=choosing || Boolean(delivery.status?.busy);
   function blocked(format:Format,all:boolean) {
     if(choosing) return "Aguarde a confirmação da pasta no Drive.";
@@ -207,7 +208,8 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
       </div>
     </div>
     {toDrive && (account?.drive ? <DriveDestination key={account.id} drive={account.drive}
-      email={account.email} disabled={busy} onChoosing={setChoosing} /> :
+      email={account.email} disabled={busy} onChoosing={setChoosing}
+      onChange={()=>setFolder(account.drive?.folder)} /> :
       <button type="button" className="outline" onClick={drive}>Configurar Google Drive</button>)}
     {confirmed && account && exercise<0 && <label className="flag">
       <input type="checkbox" checked={remote} onChange={e=>setRemote(e.target.checked)}/>
@@ -237,7 +239,8 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
     </label>
     <ConferirArquivo formats={labels} many={p.score.parts.length>1} grouped={Boolean(midi.notice)} toDrive={toDrive}
       fingerprint={JSON.stringify([p.score.id,revision,p.score.revision,p.layouts.view,exercise,part,scope,
-        destination,allow,mp3Clicks,linear,clip,start,end,midiGroups,currentMix])}
+        destination,toDrive?[account?.id,folder?.id,folder?.name]:null,
+        allow,mp3Clicks,linear,clip,start,end,midiGroups,currentMix])}
       blocked={blocked} freeze={freeze} deliver={deliver}/>
     <section aria-label="Impressão">
       <div className="output-heading"><h3>Impressão</h3>
