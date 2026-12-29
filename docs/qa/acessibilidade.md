@@ -2,6 +2,10 @@
 
 **Decisão parcial em 28 de dezembro de 2026.** Os cinco caminhos da página 22 da [especificação](../solanomusic-especificacao.pdf#page=22) têm controles automatizados em Chromium. Repetir em homologação com músicos que usem leitores de tela. A equipe de qualidade e acessibilidade responde pela repetição e pelo registro de cada exceção. A conformidade WCAG 2.2 AA e a abertura do piloto continuam pendentes.
 
+## Busca e favoritos
+
+A [verificação da busca](busca-legivel.md) repete o percurso com uma nota selecionada, avalia a leitura dos 171 resultados e confere o foco na bandeja curta. Os avisos de contraste que exigem análise manual permanecem no relatório do axe.
+
 ## Foco da figura selecionada com mouse e teclado
 
 **29 de dezembro de 2026 · [PR #67](https://github.com/dellanio/solanomusic/pull/67)** · [Reprodução](https://github.com/dellanio/solanomusic/commit/da4425d75e23f1418f46035db985c7f57cd1c34e) · [Correção](https://github.com/dellanio/solanomusic/commit/8ddc488088ea80ff85bb36228b704bf3cd0bf201)
