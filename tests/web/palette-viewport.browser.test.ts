@@ -233,3 +233,38 @@ test("SM-12 · figuras do dueto cabem na bandeja sem rolar para escolher a prime
   await check(page, "figuras-do-dueto");
   expect(await current(page)).toEqual(p);
 }, true), 45000);
+
+test("SM-57 · a estrela de favoritos preserva o foco na troca de largura", () => scene(async page => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const panel = primary(page);
+  const star = panel.locator(".pa-detail .pa-star");
+  await panel.locator('[data-command="duration-8"]').focus();
+  await star.focus();
+  await page.keyboard.press("Enter");
+  expect(await star.getAttribute("aria-label")).toContain("Remover dos favoritos · Colcheia");
+  for (const width of [768, 1024, 360, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await star.evaluate(el => el === document.activeElement), "Foco da estrela em " + width).toBe(true);
+    expect(await star.getAttribute("aria-pressed")).toBe("true");
+  }
+}, true), 30000);
+
+test("SM-57 · Alt + Enter guarda a figura focada sem aplicar e devolve o foco ao remover", () => scene(async page => {
+  const p = createScore("Atalhos de escrita", ["flute", "clarinet"], 2);
+  await openStored(page, p);
+  const panel = primary(page);
+  const eighth = panel.locator('[data-command="duration-8"]');
+  const favorites = panel.getByRole("tab", { name: "Favoritos" });
+  await eighth.focus();
+  await page.keyboard.press("Alt+Enter");
+  expect(await panel.locator(".pa-detail .pa-star").getAttribute("aria-pressed")).toBe("true");
+  expect(await eighth.getAttribute("aria-pressed")).toBe("false");
+  expect(await eighth.evaluate(el => el === document.activeElement)).toBe(true);
+  await page.keyboard.press("Alt+8");
+  await eighth.focus();
+  await page.keyboard.press("Alt+Enter");
+  expect(await favorites.evaluate(el => el === document.activeElement)).toBe(true);
+  expect(await panel.locator(".pa-empty").count()).toBe(1);
+  expect(await current(page)).toEqual(p);
+}, true), 30000);
