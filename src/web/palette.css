@@ -417,7 +417,8 @@
     color: #00574f;
   }
 }
-.sm-palette .pa-tool[aria-pressed="true"] {
+/* A seleção mantém o fundo escuro sob o ponteiro, inclusive com o foco branco. */
+.sm-palette button.pa-tool[aria-pressed="true"] {
   background: var(--pa-accent);
   color: white;
   border-color: var(--pa-accent);
