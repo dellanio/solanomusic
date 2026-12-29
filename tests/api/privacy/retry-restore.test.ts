@@ -65,3 +65,24 @@ test("SM-27 · não confirma o destino que saiu da janela de retenção", async 
   expect(rows.has(root + "/operations/o_recuperar")).toBe(true);
   expect((await call(restore, command)).status).toBe(404);
 });
+
+test("SM-27 · nova tentativa termina e a origem expira durante a primeira leitura", async () => {
+  const { call, save, clock, scores, rows } = await setup();
+  await save(0);
+  clock.now += 29 * day;
+  await save(1);
+  const load = scores.load.bind(scores);
+  scores.load = async (...args) => {
+    scores.load = load;
+    const second = await scores.save(owner, "pauta", command, true);
+    expect(second.revision).toBe(3);
+    clock.now += day;
+    await scores.history(owner, "pauta");
+    return load(...args);
+  };
+  const first = await call(restore, command);
+  expect(rows.has(root + "/revisions/1")).toBe(false);
+  expect(first.status).toBe(200);
+  expect(first.data).toEqual({ revision: 3, restoredFrom: 1, updated: clock.now - day });
+  expect((await call(path + "/revisions")).data.revisions).toMatchObject([{ revision: 3 }, { revision: 2 }]);
+});
