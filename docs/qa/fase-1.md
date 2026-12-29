@@ -18,7 +18,7 @@ Com Node.js 24.24.0 e npm, na raiz do projeto, executar `npm ci --ignore-scripts
 
 Para acompanhar uma edição de ponta a ponta, executar `npx vitest run tests/core/cycle.test.ts`. A primeira prova combina M01, M03 e a alternância de M08 sem depender de desenho. A segunda modifica o documento durante a gravação e verifica se o arquivo conservou a revisão escolhida.
 
-Com Google Chrome instalado, executar `npm run test:layout` e `npm run test:reference`. Este último baixa o pacote de navegador da [versão 3.0.0 do OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay/releases/tag/3.0.0) e verifica o SHA-256 antes de carregá-lo na página vazia do teste. O pacote não é embarcado no aplicativo.
+Com Google Chrome instalado, executar `npm run test:layout` e `npm run test:reference`. Este último baixa o pacote de navegador da [versão 3.0.0 do OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay/releases/tag/3.0.0) e verifica o SHA-256 antes de carregá-lo na página vazia do teste. O pacote não é embarcado no aplicativo. A primeira execução guarda os bytes conferidos em `build/reference/`. Nas seguintes, o teste confere o mesmo SHA-256 antes de usar a cópia local, inclusive sem rede. Após uma falha de conexão, tempo esgotado ou erro HTTP 5xx, o teste faz até duas novas tentativas. Em caso de divergência de integridade, interrompe a comparação. Remova apenas a cópia divergente e confira a origem antes de repetir.
 
 ## Desenho musical
 

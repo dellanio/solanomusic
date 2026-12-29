@@ -1,3 +1,4 @@
+import { verifiedBundle } from "./reference-bundle";
 import { chromium } from "playwright-core";
 import { expect, test } from "vitest";
 import ensemble from "../fixtures/ensemble.json";
@@ -7,13 +8,9 @@ const url = "https://github.com/opensheetmusicdisplay/opensheetmusicdisplay/rele
 const digest = "3243eec54a0798c0d848ed2344082ec1c74a4bdb076bbbb9a195aeb1c6404ebd";
 
 // Dependência apenas da comparação, nunca carregada no produto.
-async function referenceBundle() {
-  const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
-  if (!response.ok) throw new Error("OSMD indisponível: " + response.status);
-  const data = await response.arrayBuffer();
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-  expect(Array.from(hash, x => x.toString(16).padStart(2, "0")).join("")).toBe(digest);
-  return new TextDecoder().decode(data);
+function referenceBundle() {
+  return verifiedBundle("build/reference/osmd-" + digest + ".js", digest,
+    () => fetch(url, { signal: AbortSignal.timeout(15000) }));
 }
 
 type Sample = { heads: Head[]; hits: Head[]; ms: number; bytes: number };
