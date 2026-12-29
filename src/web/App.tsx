@@ -16,6 +16,7 @@ import {
   Library,
   Minus,
   Music2,
+  Pause,
   Plus,
   Redo2,
   Save,
@@ -36,7 +37,7 @@ import { parseProject, type Project } from "../core/archive";
 import { compare, sum, type Fraction } from "../core/time";
 import { previewSpan, writeSpan } from "../core/overbar";
 import { SpanFields, type SpanChoice } from "./structure/Span";
-import { displayPitch } from "../core/pitch";
+import { describePosition, playbackPosition } from "./input/musicalPosition";
 import { pasteRegion, writePosition } from "./revision";
 import { Transpose, transposeForm } from "./ensemble/Transpose";
 import { ChordFields, applyChord } from "./lyrics/ChordFields";
@@ -90,7 +91,6 @@ import {
   allEvents,
   demo,
   locate,
-  ratio,
   uid,
   validate,
 } from "./music";
@@ -266,7 +266,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [entryMode,setEntryMode]=useState<EntryMode>("write");
   const [firstTouch,setFirstTouch]=useState<Position|null>(null);
   const extension=useRef<{anchor:Position;tip:Position}|null>(null);
+  const readingAt=useRef<Position|null>(pos);
   function mode(value:EntryMode) {
+    readingAt.current=null;
     extension.current=null;
     setFirstTouch(null);
     setEntryMode(value);
@@ -290,6 +292,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const [source,setSource] = useState<File | null>(null);
   const openFile = useRef<HTMLInputElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
+  const focusCursor = useRef(false);
   const [page, setPage] = useState(1);
   const clipboard = useRef<{ ids: string[] } | null>(null);
   const desk=useWorkspace(width,account);
@@ -325,12 +328,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
   const count = measureIndex + 1;
   const pulse = useMemo(()=>pulseAt(p,count-1),[p,count]);
   const printedNumber = measureNumber(ms,count-1);
-  const focused=point.e;
-  const noteLabel=focused.kind==="note" ?
-    (inst.percussion ? (inst.kit?.find(hit=>hit.id===focused.hit)?.name ?? "Golpe") :
-      inst.writtenOffset ? "Altura escrita "+displayPitch(focused.midi,inst,"written")+
-        ". Som real "+displayPitch(focused.midi,inst,"concert") : displayPitch(focused.midi,inst,"concert")) : "Pausa";
-  const beat = +(1 + ratio(pos.start) * point.m.meter[1]).toFixed(2);
+  const editing = describePosition(point,inst,printedNumber,pos.start);
   const active = [
     "mode-" + (input.rest ? "rest" : "note"),
     "duration-" + input.unit,
@@ -352,11 +350,20 @@ export function App({ account, interrupted }: { account: Account | null; interru
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setToast(""), 3100);
   }
-  const player = usePlayer(p, volume, rehearsal, count - 1, notify, staff.id);
+  const player = usePlayer(p, volume, rehearsal, count - 1, notify, staff.id, partId);
   const { stop, togglePlay, sounding } = player;
+  // Evitar a fala contínua de cada ataque durante a execução. Ao pausar,
+  // informar o evento ouvido e manter separado o destino da edição.
+  const paused=useMemo(()=>player.paused && player.reading ? playbackPosition(p,player.reading) : undefined,
+    [p,player.paused,player.reading]);
+  const shown=paused??editing;
+  const announcement=player.paused ?
+    "Reprodução pausada. "+(paused?paused.spoken+" ":"")+"Edição. "+editing.spoken : editing.spoken;
   const delivery=useDelivery(account,notify);
   function open(which: Panel | null) {
     if(panel==="export" && !which) setRevisit(null);
+    // O sistema que abriu o diálogo pode ser substituído ao girar a tela.
+    if (which && document.activeElement?.matches(".staff")) focusCursor.current=true;
     setIssue("");
     if (which !== "import") setSource(null);
     if (which!=="span") setSpan(null);
@@ -421,7 +428,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
     setRehearsal(defaultRehearsal);
     setInput(defaults);
     mode("write");
-    setState({ p: project, pos: cursorAt(project) });
+    const first=cursorAt(project);
+    readingAt.current=first;
+    setState({p:project,pos:first});
     open(null);
     setZoom(100);
     workspace.current?.scrollTo(0, 0);
@@ -559,7 +568,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
         ?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
     });
   }
-  function jump(staffId:string,index:number,voice:number,start:Fraction) {
+  function jump(staffId:string,index:number,voice:number,start:Fraction,focus=false) {
     const active=staffs(p.score).find(s=>s.id===staffId);
     const bar=active?.measures[index];
     if(!bar) throw new Error("Compasso indisponível.");
@@ -570,6 +579,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
       const current=staffs(d.score).find(s=>s.id===staffId)!.measures[index]!;
       return {voiceId:current.voices[voice]!.id,start,ids:[]};
     });
+    if (focus) {
+      focusCursor.current=true;
+      return;
+    }
     requestAnimationFrame(()=>{
       const target=workspace.current?.querySelector<SVGGElement>(`[data-measure-id="${CSS.escape(bar.id)}"]`);
       target?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
@@ -616,8 +629,16 @@ export function App({ account, interrupted }: { account: Account | null; interru
       if (cmd) choose(cmd, pos.ids.includes(eventId) && pos.ids.length > 1 ? pos : dest, midi);
       return;
     }
-    if (keyboard && !extend && entryMode==="select" && pos.ids.includes(eventId)) {
-      if (voiceId!==pos.voiceId || eventId!==point.e.id) select(dest);
+    // Tab muda a pauta em foco sem alterar a seleção. Ler uma pausa com
+    // Tab ou as setas não arma a escrita. N permite gravar no ponto atual.
+    if (keyboard && !extend && player.paused) {
+      open("events");
+      return;
+    }
+    const otherEvent=voiceId!==pos.voiceId || eventId!==point.e.id;
+    if (keyboard && !extend && entryMode!=="range" &&
+        (otherEvent || readingAt.current===pos || (entryMode==="select" && pos.ids.includes(eventId)))) {
+      if (otherEvent) select(dest);
       open("events");
       return;
     }
@@ -654,13 +675,29 @@ export function App({ account, interrupted }: { account: Account | null; interru
       const dest=selectedPosition(p,next.id);
       if (extend) extendTo(dest);
       else select(dest);
-      requestAnimationFrame(()=>{
-        workspace.current?.querySelector(".staff-selection line")?.scrollIntoView({
-          block:"nearest", inline:"nearest", behavior:"instant",
-        });
-      });
+      focusCursor.current=true;
     }
   }
+  // A pauta de destino pode estar em outro sistema ou numa página que
+  // só foi montada ao receber a seleção. Esperar o desenho e a saída do
+  // diálogo antes de devolver o teclado ao ponto de leitura.
+  useLayoutEffect(()=>{
+    if (!focusCursor.current || panel || printing) return;
+    readingAt.current=pos;
+    let disposed=false;
+    const origin=document.activeElement;
+    const restore=()=>{
+      if (disposed) return;
+      focusCursor.current=false;
+      if (document.activeElement!==origin && document.activeElement!==document.body) return;
+      const line=workspace.current?.querySelector(".staff-selection line");
+      line?.closest<HTMLElement>(".staff")?.focus({preventScroll:true});
+      line?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+    };
+    if (document.fonts.status==="loaded") restore();
+    else void document.fonts.ready.then(restore);
+    return ()=>{disposed=true;};
+  },[pos,panel,printing,palette,second,width]);
   useEffect(() => {
     const beginPrint = () => flushSync(() => setPrinting(true));
     const endPrint = () => setPrinting(false);
@@ -668,6 +705,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
     window.addEventListener("afterprint", endPrint);
     const size = () => {
       const active=document.activeElement;
+      if (innerWidth!==width && active?.matches(".staff") && active.querySelector(".staff-selection line"))
+        focusCursor.current=true;
       const other=active?.closest<HTMLElement>('[data-palette="secondary"]');
       if (innerWidth<=920 && other && !other.hidden) {
         const tab=other.dataset.tab ?? "Notas";
@@ -683,7 +722,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
       window.removeEventListener("beforeprint", beginPrint);
       window.removeEventListener("afterprint", endPrint);
     };
-  }, []);
+  }, [width]);
   useLayoutEffect(() => {
     const space=workspace.current;
     if(printing || !space) return;
@@ -729,7 +768,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           e.preventDefault();
           showPalette(true);
           setSearch(0);
-          requestTab((prev) => ({ tab: categories[index]!, seq: prev.seq + 1 }));
+          requestTab((prev) => ({ tab: categories[index]!, seq: prev.seq + 1, focus:true }));
         }
         return;
       }
@@ -875,7 +914,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
       }
       if(panel==="position"){
         const spot=readPosition(ms,data);
-        jump(staff.id,spot.index,spot.voice,spot.start);
+        if (player.paused) stop();
+        jump(staff.id,spot.index,spot.voice,spot.start,true);
         open(null);
         return;
       }
@@ -978,7 +1018,6 @@ export function App({ account, interrupted }: { account: Account | null; interru
     open("addPitch");
   }
   const twoHands=canCrossStaff(p,staff.id);
-  const voiceLabel = "Voz " + (voice + 1) + (point.v.name ? " · "+point.v.name : "");
   const simpleText = panel === "text" || panel === "rename" || panel === "rehearsal";
   const sheetButtons = [
     { label: "Instrumentos", icon: <Guitar />, run: () => open("instruments") },
@@ -1162,6 +1201,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           onClearRecent={() => setRecent([])}
           onCommand={(cmd) => choose(cmd)}
           onClose={() => {
+            focusCursor.current=true;
             setSearch(0);
             showPalette(false);
           }}
@@ -1178,7 +1218,10 @@ export function App({ account, interrupted }: { account: Account | null; interru
           recent={recent}
           onClearRecent={() => setRecent([])}
           onCommand={(cmd) => choose(cmd)}
-          onClose={() => setSecond(false)}
+          onClose={() => {
+            setSecond(false);
+            workspace.current?.parentElement?.querySelector<HTMLButtonElement>(".more-palette")?.focus();
+          }}
           searchRequest={0}
         />
       )}
@@ -1197,15 +1240,16 @@ export function App({ account, interrupted }: { account: Account | null; interru
         <Tool name="Organizar página" cls="page-badge" click={() => open("settings")}>
           {continuous ? "Leitura contínua" : "Página "+Math.min(page,pages.length)+" de "+pages.length}
         </Tool>
-        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-          {inst.name}. {noteLabel}. Compasso {printedNumber}, tempo {beat.toLocaleString("pt-BR")}, {voiceLabel}.
+        <span id="score-position" className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {announcement}
         </span>
-        <button type="button" className="position" aria-label="Ir para compasso e tempo" title="Ir para compasso e tempo · Ctrl+G"
+        <button type="button" className="position" aria-label="Ir para compasso e tempo" aria-describedby="score-position"
+          title={(player.paused||point.v.name?announcement+" ":"")+"Ir para compasso e tempo · Ctrl+G"}
           aria-keyshortcuts="Control+g Meta+g" onClick={()=>open("position")}>
-          <span>Compasso {printedNumber}</span>
-          <span>Tempo {beat.toLocaleString("pt-BR")}</span>
-          <span>{voiceLabel}</span>
-          {pos.ids.length > 1 && <span>{pos.ids.length} itens</span>}
+          <span>{player.paused && <Pause size={12} fill="currentColor" aria-hidden="true"/>}Compasso {shown.number}</span>
+          <span>Tempo {shown.beat}</span>
+          <span className="position-voice">{shown.voice}</span>
+          {!paused && pos.ids.length > 1 && <span>{pos.ids.length} itens</span>}
         </button>
         <div className="zoom">
           <Tool name="Diminuir zoom" click={() => setZoom((z) => Math.max(60, z - 10))}>
@@ -1266,7 +1310,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           {span && (panel==="span" || panel==="midi") &&
             <SpanFields proposal={span} confirm={applySpan}
               cancel={()=>{if(panel==="midi"){setSpan(null);setIssue("");}else open(null);}}/>}
-          {panel === "midi" && <MidiKeyboard input={input} position={inst.name+" · Compasso "+count+" · Tempo "+beat.toLocaleString("pt-BR")+" · "+voiceLabel}
+          {panel === "midi" && <MidiKeyboard input={input} position={inst.name+" · Compasso "+printedNumber+" · Tempo "+editing.beat+" · "+editing.voice}
             onMessage={msg=>{
               if (span || msg.length!==3 || (msg[0]!>>4)!==9 || !msg[2] || msg[2]!>127 || msg[1]!>127) return;
               try {
@@ -1287,7 +1331,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
           {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids} onIsolate={player.pause}
             onJump={index=>{open(null);jump(staff.id,index,voice,[0,1]);}}/>}
           {panel==="tuplet" && <TupletFields bar={printedNumber} voice={voice+1}/>}
-          {panel==="events" && <EventInspector p={p} pos={pos} go={(target,edit)=>{
+          {panel==="events" && <EventInspector p={p} pos={pos}
+            paused={paused && {...paused,editing:inst.name+". "+editing.place}} go={(target,edit)=>{
+            if (player.paused) stop();
             mode("select");
             if (edit==="pitch") {
               const instrument=instrumentFor(p,staffOf(p,target.voiceId).id);
@@ -1295,13 +1341,9 @@ export function App({ account, interrupted }: { account: Account | null; interru
               setByDegree(true);
               setPitch(Math.min(127,Math.max(0,previewAnchor(p,target,shift))));
             }
+            focusCursor.current=true;
             select(target);
             open(edit??null);
-            if (!edit) requestAnimationFrame(()=>{
-              const line=workspace.current?.querySelector(".staff-selection line");
-              line?.closest<HTMLElement>(".staff")?.focus({preventScroll:true});
-              line?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
-            });
           }}/>}
           {panel==="position" && <PositionFields bars={ms} index={count-1} voice={voice} at={pos.start} instrument={inst.name}/>}
           {panel==="polyphony" && <Polyphony p={p} staffId={staff.id} index={count-1} voice={voice}

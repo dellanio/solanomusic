@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, SkipForward, Square } from "lucide-react";
 import type { Project } from "../../core/archive";
-import { staffs } from "../../core/model";
+import { partFor, staffs } from "../../core/model";
 import type { Fraction } from "../../core/time";
 import type { Rehearsal } from "../ensemble/Mixer";
 import { play, type Player } from "../playback";
 
 type Cursor = { voiceId: string; start: Fraction };
 type Mark = { id: string; index: number; measureId: string; cursor: Cursor };
+type Attack = Mark & { partId: string };
 
 // A página pode estar reservada no papel, mas ainda sem a pauta desenhada.
 // Rolamos só a partitura, sem deslocar o foco do comando acionado pelo músico.
@@ -43,11 +44,14 @@ function follow(mark: Mark) {
 
 export function usePlayer(
   p: Project, volume: number, settings: Rehearsal, current: number,
-  notify: (text: string) => void, staffId: string,
+  notify: (text: string) => void, staffId: string, partId?: string,
 ) {
   const session = useRef<Player | null>(null);
   const [mode, setMode] = useState<"stopped" | "playing" | "paused">("stopped");
-  const [mark, setMark] = useState<Mark | null>(null);
+  const [head, setMark] = useState<{ projection: Mark; attack: Attack | undefined } | null>(null);
+  // Na grade, seguir o evento real. Numa parte isolada, projetar o tempo se o
+  // ataque vier de outra parte, sem selecionar uma nota ou pausa alheia.
+  const mark = head?.attack && (!partId || head.attack.partId === partId) ? head.attack : head?.projection;
   useEffect(() => () => { session.current?.(); }, [p.score, settings, volume, staffId]);
   useEffect(() => {
     if (settings.follow && mark) return follow(mark);
@@ -82,17 +86,29 @@ export function usePlayer(
       if (!volume) throw new Error("Aumente o volume geral na Mixagem para ouvir.");
       const lines = staffs(p.score);
       const active = lines.find(staff => staff.id === staffId) ?? lines[0]!;
-      const locations = new Map<string, { index: number; start: Fraction }>();
-      for (const line of lines) line.measures.forEach((bar, index) => {
-        for (const voice of bar.voices) {
-          for (const event of voice.events) locations.set(event.id, { index, start: event.start });
-        }
-      });
-      function markAt(index: number, start: Fraction, id = "") {
+      const locations = new Map<string, Attack>();
+      for (const line of lines) {
+        const owner = partFor(p.score,line.id).id;
+        line.measures.forEach((bar,index) => {
+          for (const voice of bar.voices) {
+            for (const event of voice.events) {
+              if (event.kind === "note") locations.set(event.id,{
+                id:event.id, index, measureId:bar.id, partId:owner,
+                cursor:{voiceId:voice.id,start:event.start},
+              });
+            }
+          }
+        });
+      }
+      function markAt(index: number, attack?: Attack) {
         const bar = active.measures[index]!;
-        const voice = bar.voices.find(v => v.events.some(e => e.id === id)) ?? bar.voices[0]!;
-        const same = voice.events.find(e => e.start[0] === start[0] && e.start[1] === start[1]);
-        setMark({ id: same?.id ?? id, index, measureId: bar.id, cursor: { voiceId: voice.id, start } });
+        const voice = bar.voices[0]!;
+        const start = attack?.cursor.start ?? [0,1] as const;
+        const projection = {
+          id: attack?.id ?? voice.events[0]!.id, index,
+          measureId: bar.id, cursor: {voiceId:voice.id,start},
+        };
+        setMark({projection,attack});
       }
       session.current = play(p, volume, id => {
         if (id === null) {
@@ -102,13 +118,13 @@ export function usePlayer(
           return;
         }
         const point = locations.get(id);
-        if (point) markAt(point.index, point.start, id);
+        if (point) markAt(point.index, point);
       }, range?.from ?? current, {
         speed: settings.speed, loop: settings.loop, metronome: settings.metronome || pulseOnly,
         countIn: settings.countIn, guide: settings.guide, mix: settings.mix,
         light: settings.light, linear: settings.linear,
         ...(range ? { endMeasure: range.to } : {}),
-        onMeasure: index => markAt(index, [0,1]), onIssue: notify,
+        onMeasure: index => markAt(index), onIssue: notify,
         onInterrupted: message => {
           setMode("paused");
           notify(message);
@@ -128,7 +144,8 @@ export function usePlayer(
 
   return {
     active: mode !== "stopped", paused: mode === "paused", sounding: mark?.id ?? "",
-    cursor: mark?.cursor, stop, pause, togglePlay:()=>startPlayback(), next, rewind,
+    cursor: mark?.cursor, reading: head?.attack?.cursor ?? mark?.cursor,
+    stop, pause, togglePlay:()=>startPlayback(), next, rewind,
     playRange(from:number,to:number){
       stop();
       const empty=!staffs(p.score).some(staff=>staff.measures.slice(from,to+1)

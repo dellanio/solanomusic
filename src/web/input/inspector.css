@@ -16,6 +16,12 @@ dialog:has(.event-reader) form { grid-template-columns:minmax(0,1fr); }
 .reader-edit { display:flex; flex-wrap:wrap; gap:4px; }
 .reader-edit button { background:#e7f4f1; color:#00564d; flex:auto; }
 .reader-nav button { gap:3px; }
+.reader-nav button[aria-disabled="true"] {
+  cursor:default;
+  color:#536564;
+  background:#eef3f2;
+  border-style:dashed;
+}
 .reader-nav .primary { grid-column:1/-1; }
 @media(max-width:520px) {
   dialog:has(.event-reader) form { padding:14px; gap:12px; }

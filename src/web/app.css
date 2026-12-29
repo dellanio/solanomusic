@@ -397,6 +397,16 @@ kbd {
   content: "·";
   margin-right: 10px;
 }
+.position span:nth-child(-n+2) { flex:none; max-width:min(100%,40vw); }
+.position span:first-child svg { margin-inline-end:4px; }
+/* O nome completo continua na descrição da posição e no leitor de eventos. */
+.position .position-voice {
+  min-width:5em;
+  max-width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
 .notice {
   position: fixed;
   z-index: 25;

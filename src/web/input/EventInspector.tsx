@@ -5,16 +5,17 @@ import { analyzeChord } from "../../core/harmony";
 import { measureNumber } from "../../core/measures";
 import { partFor, staffs, type MusicEvent, type Staff } from "../../core/model";
 import { displayPitch } from "../../core/pitch";
-import { compare, fraction } from "../../core/time";
+import { compare } from "../../core/time";
 import { byId } from "../catalog";
 import { duration, type Position } from "../edit";
 import { instrumentFor, locate, staffOf } from "../music";
+import { beatLabel, type Cursor } from "./musicalPosition";
 import "./inspector.css";
 
 type Spot = { line: Staff; index: number; voice: number; event: number };
 type Edit = "chord" | "lyric" | "text" | "pitch";
 
-function here(p: Project, pos: Position): Spot {
+function here(p: Project, pos: Cursor): Spot {
   const line = staffOf(p,pos.voiceId);
   const {m,v,e} = locate(p,pos.voiceId,pos.start);
   return {line,index:line.measures.indexOf(m),voice:m.voices.indexOf(v),event:v.events.indexOf(e)};
@@ -80,16 +81,18 @@ function details(p: Project, line: Staff, e: MusicEvent) {
 }
 
 /** Só altera a posição do editor quando o músico confirma para onde ir. */
-export function EventInspector({p,pos,go}:{
+export function EventInspector({p,pos,paused,go}:{
+  paused: {cursor:Cursor; spoken:string; editing:string} | undefined;
   p: Project; pos:Position; go:(dest:Position,edit?:Edit)=>void;
 }) {
-  const [spot,setSpot]=useState(()=>here(p,pos));
+  const [spot,setSpot]=useState(()=>here(p,paused?.cursor??pos));
   const {line,index,voice,event}=spot;
   const bar=line.measures[index]!;
   const v=bar.voices[voice]!;
   const e=v.events[event]!;
-  const [n,d]=fraction(e.start[0]*bar.meter[1],e.start[1]);
-  const beat=(1+Math.floor(n/d))+(n%d?" + "+(n%d)+"/"+d:"");
+  const beat=beatLabel(e.start,bar.meter);
+  const inside=pos.voiceId===v.id && compare(e.start,pos.start)!==0 && locate(p,pos.voiceId,pos.start).e.id===e.id;
+  const atPause=paused?.cursor.voiceId===v.id && compare(paused.cursor.start,e.start)===0;
   const before=neighbor(spot,-1),after=neighbor(spot,1);
   const lines=staffs(p.score);
   const target={voiceId:v.id,start:e.start,ids:[e.id]};
@@ -118,7 +121,11 @@ export function EventInspector({p,pos,go}:{
     </div>
     <section aria-label="Evento em foco" aria-live="polite" aria-atomic="true">
       <h3>{staffLabel(p,line)}</h3>
-      <p>Compasso {number}{number!==index+1?" (posição "+(index+1)+")":""} · Tempo {beat} · Voz {voice+1}</p>
+      <p>Compasso {number}{number!==index+1?" (posição "+(index+1)+")":""} · Tempo {beat} · Voz {voice+1}{v.name?" · "+v.name:""}</p>
+      {paused ? <>
+        <p>Reprodução pausada.{atPause?"":" "+paused.spoken}</p>
+        <p>Edição mantida. {paused.editing}</p>
+      </> : inside && <p>Cursor de edição no tempo {beatLabel(pos.start,bar.meter)}. O evento começa no tempo {beat}.</p>}
       <dl>{details(p,line,e).map(([term,value])=>
         <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
     </section>
@@ -133,9 +140,10 @@ export function EventInspector({p,pos,go}:{
       <button type="button" onClick={()=>go(target,"text")}>Texto</button>
     </div>
     <div className="reader-nav">
-      <button type="button" className="outline" aria-label="Evento anterior" disabled={!before}
+      {/* Ao chegar ao extremo, desabilitar sem expulsar o foco do botão. */}
+      <button type="button" className="outline" aria-label="Evento anterior" aria-disabled={!before} tabIndex={before?0:-1}
         onClick={()=>before&&setSpot(before)}><ChevronLeft size={18}/>Anterior</button>
-      <button type="button" className="outline" aria-label="Próximo evento" disabled={!after}
+      <button type="button" className="outline" aria-label="Próximo evento" aria-disabled={!after} tabIndex={after?0:-1}
         onClick={()=>after&&setSpot(after)}>Próximo<ChevronRight size={18}/></button>
       <button type="button" className="primary" onClick={()=>go(target)}>Ir para este evento</button>
     </div>

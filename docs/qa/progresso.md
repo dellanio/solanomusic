@@ -101,11 +101,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 07 08
 
 - **Aceite** — Clicar no tempo 3 a 100% e 200%, antes e depois de repaginar. As quatro tentativas retornam o mesmo compasso, voz e instante 1/2.
-- **Testes** — tests/web/range.browser, editor.browser, reading.browser e tests/layout/probe e M03 no Chromium com conferência do arquivo
-- **Resultado** — Seleção de cabeça na segunda voz, instante musical após redistribuição, intervalo por Shift, Ctrl ou dois toques em 360 px. A leitura em texto retorna ao evento escolhido. M03 passou na bateria de 11 percursos e 6 provas de arquivo.
-- **Evidências, commit e PR** — [Registro](musicais.md) · [CI 52288968172](https://github.com/dellanio/solanomusic/actions/runs/52288968172) · commit [5b4870d3](https://github.com/dellanio/solanomusic/commit/5b4870d332f055d9b9e2aa3215d3e71313a87cd2) · [PR #19](https://github.com/dellanio/solanomusic/pull/19)
-- **Pendências** — Toque emulado e teclado virtual do sistema de testes.
-- **Próxima ação** — Repetir pontaria e navegação em aparelhos físicos.
+- **Testes** — tests/web/foco-musical, foco-piano e pulso-leitura no Chromium
+- **Resultado** — Navegação por tempo fracionário, sistemas, páginas, Tab e pauta cruzada sem gravar notas com Enter em modo de leitura. A entrada explícita e o desfazer recuperam a pausa.
+- **Evidências, commit e PR** — [Registro](foco-musical.md) · [CI 52310974946](https://github.com/dellanio/solanomusic/actions/runs/52310974946) · commit [82220378](https://github.com/dellanio/solanomusic/commit/82220378114b92efd6c1af9ef69d6bdfedcdb689) · [PR #29](https://github.com/dellanio/solanomusic/pull/29)
+- **Pendências** — Ensaios por automação e inspeção, sem participantes ou leitor de tela físico.
+- **Próxima ação** — Conferir a locução e a navegação com músicos usando teclado e toque.
 
 ## 10 · Pré-visualizar oitava
 
@@ -629,11 +629,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 12 13 14 15 39 47 48 56
 
 - **Aceite** — Usar leitor de tela, teclado e um único toque sem arrastar. Concluir os cinco fluxos com foco visível, rótulos em português e zoom de 200%. Registrar exceções.
-- **Testes** — Teclado e toque em orientações distintas, 25 estados axe, folha, adaptação e MIDI a 200%.
-- **Resultado** — Em 512 × 384 a área de pauta cresceu de 1 para 105 px. Em 480 × 320 de 0 para 66 px. Sem violações automatizadas nos 25 estados. Os 104 testes da interface passaram.
-- **Evidências, commit e PR** — [Registro](acessibilidade.md) · [CI 52299169995](https://github.com/dellanio/solanomusic/actions/runs/52299169995) · commit [707990d7](https://github.com/dellanio/solanomusic/commit/707990d7e22c1956af4409acfe89708ba7532bc4) · [PR #25](https://github.com/dellanio/solanomusic/pull/25)
-- **Pendências** — 15 estados requerem conferência manual de contraste. A navegação entre sistemas e as extremidades do inspetor precisam de correção. Faltam leitores de tela e aparelhos físicos.
-- **Próxima ação** — Repetir o foco em mudanças de sistema e a bateria com NVDA, VoiceOver e TalkBack.
+- **Testes** — Teclado e toque em orientações distintas, 25 estados axe, folha, adaptação e MIDI a 200%. Foco musical, mãos do piano e pulso no Chromium.
+- **Resultado** — Enter lê a voz de origem na pauta cruzada. O foco acompanha setas, rotação, abas da paleta e extremos do inspetor. Pausa, frações de tempo e nomes extensos continuam identificáveis. Passaram 126 testes no navegador.
+- **Evidências, commit e PR** — [Registro](foco-musical.md) · [CI 52310974946](https://github.com/dellanio/solanomusic/actions/runs/52310974946) · commit [82220378](https://github.com/dellanio/solanomusic/commit/82220378114b92efd6c1af9ef69d6bdfedcdb689) · [PR #29](https://github.com/dellanio/solanomusic/pull/29)
+- **Pendências** — Faltam leitores de tela, aparelhos físicos e a conferência manual do contraste. Fluxos de troca de parte e importação têm pendências de foco.
+- **Próxima ação** — Verificar o percurso completo com NVDA, VoiceOver e TalkBack, inclusive foco após corrigir um alerta de impressão.
 
 ## 58 · Medir resposta
 
