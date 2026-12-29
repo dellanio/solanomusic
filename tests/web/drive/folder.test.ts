@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { writeProject } from "../../../src/core/archive";
-import { DriveClient, type DriveArtifact } from "../../../src/web/drive";
+import { DriveChangedError, DriveClient, type DriveArtifact } from "../../../src/web/drive";
 import { createScore } from "../../../src/web/music";
 
 const mime = "application/vnd.google-apps.folder";
@@ -264,7 +264,24 @@ test("SM-32 · um recibo que aponta para outra pasta não confirma nem projeto n
   const { drive, state, created } = await services();
   await drive.pickFolder();
   state.move = true;
-  await expect(drive.save(project, 4, "movido")).rejects.toThrow(/pasta/);
+  const copy = drive.save(project, 4, "movido");
+  await expect(copy).rejects.toBeInstanceOf(DriveChangedError);
+  await expect(copy).rejects.toThrow(/pasta/);
   await expect(drive.saveArtifact(output("movida"))).rejects.toThrow(/pasta/);
+  expect(created).toHaveLength(2);
+});
+
+test("SM-31 · uma cópia movida exige outro pedido explícito sem repetir o envio original", async () => {
+  const { drive, created, saved } = await services();
+  await drive.pickFolder();
+  const first = await drive.save(project, 4, "original");
+  saved.get(first.id)!.parents = ["mudou"];
+  await expect(drive.save(project, 4, "original", first)).rejects.toBeInstanceOf(DriveChangedError);
+  expect(created).toHaveLength(1);
+  const second = await drive.save(project, 4, "outra");
+  expect(second.id).not.toBe(first.id);
+  expect(second.name).toContain("cópia 2");
+  expect(saved.get(first.id)?.parents).toEqual(["mudou"]);
+  expect(saved.get(second.id)?.parents).toEqual(["ensaio"]);
   expect(created).toHaveLength(2);
 });
