@@ -94,7 +94,7 @@
   .grade:not(.proof) .part-name {padding-inline:1px;}
 }
 @media screen and (max-width:540px) and (min-height:660px) {
-  .editor.tray-open:has(.paper-area .grade) { --tray-height:min(33dvh,330px); }
+  .editor.tray-open:has(.paper-area .grade) { --tray-height:clamp(238px,30dvh,330px); }
   .tray-open .grade:not(.proof) .part-line + .part-line {margin-top:0;}
   .tray-open:has(.paper-area .grade) .sm-palette .pa-tabs {padding-block:0;}
 }

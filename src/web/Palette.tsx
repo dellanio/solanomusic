@@ -545,6 +545,22 @@ export function Palette({
   const featured =
     preview ?? firstActive ?? (tab === "Favoritos" ? favoritesList[0] : groups.get(tab)?.[0]?.[1][0]);
 
+  const detail = !searching && tab !== "Favoritos" && featured && (
+    <div className="pa-detail">
+      <span>
+        {pos.pending
+          ? pos.snapping === "left"
+            ? "Encaixar à esquerda"
+            : pos.snapping === "right"
+              ? "Encaixar à direita"
+              : "Enter confirma · Esc cancela"
+          : toolLabel(featured, rest)}
+        {!pos.pending && visibleKey(keys,featured.id) && <kbd>{visibleKey(keys,featured.id)}</kbd>}
+      </span>
+      {favoriteButton(featured)}
+    </div>
+  );
+
   return (
     <aside
       ref={pos.panel}
@@ -577,6 +593,7 @@ export function Palette({
           <GripVertical size={18} />
           <span>{secondary ? "Símbolos" : "Escrita"}</span>
         </button>
+        {desk.mobile && detail}
         <span className="pa-mobile-title">{secondary ? "Símbolos" : "Escrita"}</span>
         <button
           type="button"
@@ -751,21 +768,7 @@ export function Palette({
           ))
         )}
       </div>
-      {!searching && tab !== "Favoritos" && featured && (
-        <div className="pa-detail">
-          <span>
-            {pos.pending
-              ? pos.snapping === "left"
-                ? "Encaixar à esquerda"
-                : pos.snapping === "right"
-                  ? "Encaixar à direita"
-                  : "Enter confirma · Esc cancela"
-              : toolLabel(featured, rest)}
-            {!pos.pending && visibleKey(keys,featured.id) && <kbd>{visibleKey(keys,featured.id)}</kbd>}
-          </span>
-          {favoriteButton(featured)}
-        </div>
-      )}
+      {!desk.mobile && detail}
     </aside>
   );
 }
