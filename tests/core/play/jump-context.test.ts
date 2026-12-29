@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { midiBytes } from "../../../src/core/play/midi";
 import { audioPlan } from "../../../src/core/play/plan";
-import { expandRoute, RouteIssue } from "../../../src/core/play/route";
+import { expandRoute, performanceBars, RouteIssue } from "../../../src/core/play/route";
 import { prepareStudy, studyBars } from "../../../src/core/play/study";
 import { example, messages, signs } from "./sample";
 
@@ -121,4 +121,29 @@ test("M10 · recortar uma casa não incorpora avisos, tempo ou programa de outro
   expect(range.notes).toMatchObject([{ midi:64, start:0, end:2, velocity:47, program:24 }]);
   expect(range.countIn).toBe(2);
   expect(range.bars.map(b=>b.index)).toEqual([4]);
+});
+
+test("M10 · numeração reiniciada não troca o índice de navegação do aviso",()=>{
+  const { p, measures:m } = example(7);
+  p.layouts.breaks=[m[3]!.id];
+  m[3]!.startNumber=1;
+  signs(m[3]!, "segno");
+  signs(m[4]!, "volta1", "toCoda");
+  m[4]!.bar="repeatEnd";
+  signs(m[5]!, "volta2", "ds");
+  signs(m[6]!, "coda");
+  for (const run of [()=>expandRoute(p.score), ()=>performanceBars(p.score,96,0,false),
+    ()=>studyBars(p,{startMeasure:3}), ()=>midiBytes(p)]) {
+    let issue:unknown;
+    try { run(); } catch (error) { issue=error; }
+    expect(issue).toMatchObject({ index:4, message:expect.stringMatching(/Compasso 2 \(posição 5\).*Coda/i) });
+  }
+  expect(studyBars(p,{startMeasure:3,linear:true}).map(b=>b.index)).toEqual([3,4,5,6]);
+});
+
+test("M10 · a referência zero permanece zero no diagnóstico de Coda ausente",()=>{
+  const { p, measures:m } = example(2);
+  m[0]!.startNumber=0;
+  signs(m[0]!, "toCoda");
+  expect(()=>prepareStudy(p,{})).toThrow(/Compasso 0 \(posição 1\).*Coda/i);
 });
