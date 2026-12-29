@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { configured, observe, type Account } from "./cloud/session";
+import { configured, leavingForGoogle, observe, type Account } from "./cloud/session";
 import "./app.css";
 import "./cloud/cloud.css";
 
 function Root() {
   const [account, setAccount] = useState<Account | null | undefined>(configured ? undefined : null);
+  const [loginMessage, setLoginMessage] = useState("");
   const [interrupted, setInterrupted] = useState(false);
   useEffect(
     () =>
-      observe((next, expired) => {
+      observe((next, expired, message = "") => {
+        setLoginMessage(message);
         setAccount(next);
         setInterrupted(expired);
       }),
@@ -22,7 +24,7 @@ function Root() {
     };
     window.addEventListener("pagehide", hide);
     const check = (e: PageTransitionEvent) => {
-      if (e.persisted && account) location.reload();
+      if (e.persisted && (account || leavingForGoogle())) location.reload();
     };
     window.addEventListener("pageshow", check);
     return () => {
@@ -33,7 +35,8 @@ function Root() {
   if (account === undefined)
     return <p style={{ textAlign: "center", marginTop: "40vh" }}>Abrindo a biblioteca…</p>;
   return (
-    <App key={account ? "account:" + account.id : "guest"} account={account} interrupted={interrupted} />
+    <App key={account ? "account:" + account.id : "guest"} account={account}
+         interrupted={interrupted} loginMessage={loginMessage} />
   );
 }
 createRoot(document.getElementById("root")!).render(<Root />);

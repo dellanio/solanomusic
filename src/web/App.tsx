@@ -237,10 +237,12 @@ const message = (error: unknown) =>
     ? error.message
     : "Confira o formato e os valores informados.";
 
-export function App({ account, interrupted }: { account: Account | null; interrupted: boolean }) {
+export function App({ account, interrupted, loginMessage = "" }: {
+  account: Account | null; interrupted: boolean; loginMessage?: string;
+}) {
   const sync = useStatus(account);
   const locked = useRef(false);
-  const [libraryPage, setLibraryPage] = useState<LibraryPage>(interrupted ? "Conta" : "Biblioteca");
+  const [libraryPage, setLibraryPage] = useState<LibraryPage>(interrupted || loginMessage ? "Conta" : "Biblioteca");
   function shelf(page: LibraryPage = "Biblioteca") {
     setLibraryPage(page);
     open("library");
@@ -257,7 +259,8 @@ export function App({ account, interrupted }: { account: Account | null; interru
     { ...p, layouts:{...p.layouts,view:readView} }, [p,readView]);
   const past = useRef<Snapshot[]>([]),
     future = useRef<Snapshot[]>([]);
-  const [panel, setPanel] = useState<Panel | null>(account || interrupted ? "library" : null);
+  const [panel, setPanel] = useState<Panel | null>(account || interrupted || loginMessage ? "library" : null);
+  const [returnNotice, setReturnNotice] = useState(loginMessage);
   const [issue, setIssue] = useState("");
   const [toast, setToast] = useState("");
   const timer = useRef(0);
@@ -361,6 +364,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     "Reprodução pausada. "+(paused?paused.spoken+" ":"")+"Edição. "+editing.spoken : editing.spoken;
   const delivery=useDelivery(account,notify);
   function open(which: Panel | null) {
+    setReturnNotice("");
     if(panel==="export" && !which) setRevisit(null);
     // O sistema que abriu o diálogo pode ser substituído ao girar a tela.
     if (which && document.activeElement?.matches(".staff")) focusCursor.current=true;
@@ -1288,6 +1292,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           {panel === "library" && (
             <LibraryView
               start={libraryPage}
+              initialError={returnNotice}
               account={account}
               project={p}
               localSaved={saved}

@@ -28,10 +28,10 @@ import { NameRevision } from "./NameRevision";
 import type { Draft } from "../drafts";
 import { DriveDestination } from "../drive/Destination";
 import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
-import { configured, login, logout, type Account } from "./session";
+import { canRedirect, configured, login, loginHere, logout, type Account } from "./session";
 import { ApiFailure, credits, DamagedRevision, patchSummary, type Remote, type Revision } from "./client";
 import { checkpoints, inspectCheckpoints, saveCheckpoint, restoreCheckpoint, copyOf, reasons } from "./checkpoints";
-import { damagedLocal, localDamage } from "./local";
+import { activeKey, damagedLocal, loadScore, localDamage } from "./local";
 import { lesson, LessonSessionError } from "./lesson";
 
 const tabs = [
@@ -78,6 +78,7 @@ function Item({ text, label, run }: { text: string; label: string; run: () => vo
 }
 export function LibraryView({
   start,
+  initialError = "",
   account,
   project,
   localSaved,
@@ -90,6 +91,7 @@ export function LibraryView({
   onLock,
 }: {
   start: LibraryPage;
+  initialError?: string;
   account: Account | null;
   project: Project;
   localSaved: boolean;
@@ -102,7 +104,7 @@ export function LibraryView({
   onLock: (locked: boolean) => void;
 }) {
   const [tab, setTab] = useState(start);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -142,6 +144,12 @@ export function LibraryView({
   const sync = useStatus(account);
   const id = project.score.id;
   const drive = account?.drive;
+  async function redirect() {
+    if (localSaved && (localStorage.getItem(activeKey) !== id ||
+        loadScore(id).score.revision !== project.score.revision))
+      throw new Error("A obra mudou em outra aba. Confira a cópia local ou entre em outra janela.");
+    await loginHere(remember);
+  }
   const previous = account?.lastDrive(id);
   const confirmed = !!sync?.base && !sync.pending && !sync.sending;
   const plan = confirmed && tab === "Drive" ? account?.drivePlan(project, sync.base, changed) : undefined;
@@ -705,6 +713,12 @@ export function LibraryView({
                         <UserRound size={18} />
                         Entrar com Google
                       </Action>
+                      {!interrupted && !unsavedGuest && canRedirect() && (
+                        <>
+                          <small>Se a janela do Google não abrir, continue nesta aba.</small>
+                          <Action run={() => void work(redirect)}>Entrar nesta aba</Action>
+                        </>
+                      )}
                       <small>O Drive só pedirá permissão se você escolher conectá-lo.</small>
                     </>
                   ) : (
