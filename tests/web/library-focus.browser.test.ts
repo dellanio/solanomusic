@@ -147,3 +147,52 @@ test("SM-57 alternar o favorito preserva a posição mesmo se a partitura sair d
   await remove.waitFor({ state: "hidden" });
   await focus(favorites, "Retorno ao filtro Favoritos");
 }), 35000);
+
+test("SM-57 renomear outra obra mantém o foco na ficha que mudou de revisão", () => scene(async page => {
+  await page.keyboard.press("Control+s");
+  const library = button(page, "Minhas partituras");
+  await enter(page, library);
+  const panel = dialog(page, "Minhas partituras");
+  await enter(page, button(page, "Ações da partitura"));
+  await enter(page, button(page, "Duplicar"));
+  await panel.waitFor({ state: "hidden" });
+  await page.keyboard.press("Control+s");
+  await library.click();
+  const original = panel.getByRole("article", { name: "Estudos de ritmo", exact: true });
+  await original.getByRole("button", { name: "Ações da partitura" }).click();
+  await enter(page, button(page, "Renomear"));
+  await panel.getByLabel("Nome da partitura").fill("Outro título");
+  await enter(page, button(page, "Guardar título"));
+  const updated = panel.getByRole("article", { name: "Outro título", exact: true });
+  await focus(updated.getByRole("button", { name: "Ações da partitura" }), "A ficha renomeada continua visível");
+}), 35000);
+
+test("SM-57 uma falha de cota mostra o erro e mantém a organização para nova tentativa", () => scene(async page => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.keyboard.press("Control+s");
+  await enter(page, button(page, "Minhas partituras"));
+  await enter(page, button(page, "Ações da partitura"));
+  await enter(page, button(page, "Mover e etiquetar"));
+  const panel = dialog(page, "Minhas partituras");
+  const folder = panel.getByLabel("Pasta", { exact: true });
+  await folder.fill("Oficina");
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, data) {
+      if (key.startsWith("solano:ficha:")) {
+        Storage.prototype.setItem = write;
+        throw new DOMException("Limite de teste", "QuotaExceededError");
+      }
+      write.call(this, key, data);
+    };
+  });
+  const save = button(page, "Guardar organização");
+  await enter(page, save);
+  const alert = panel.getByRole("alert");
+  await alert.waitFor();
+  await focus(alert, "Ler a falha antes de tentar novamente");
+  expect.soft(await alert.innerText()).toMatch(/espaço/i);
+  expect(await folder.inputValue()).toBe("Oficina");
+  await enter(page, save);
+  await panel.getByText("Organização guardada.").waitFor();
+}), 35000);
