@@ -58,7 +58,7 @@ Para migrar do Encore ou do Finale, preserve o original e gere uma cópia MusicX
 
 Com a cópia principal atualizada, use a configuração do repositório em [orca.yaml](orca.yaml). Nas configurações do repositório no Orca, habilite a execução do setup e selecione **orca.yaml only** como origem dos comandos. Deixe em branco o campo de script local. Autorize o comando se o Orca solicitar. O agente aguarda a conclusão da preparação da nova worktree.
 
-O [script de configuração](tools/orca_setup.py) prepara a documentação Python em `.venv` e instala o núcleo de acordo com `package-lock.json`. Use Python 3.12 com `venv` e `pip`, Node.js 24.24.0 e npm. O `npm ci` substitui as dependências da pasta `node_modules` da worktree. Para rodar manualmente na raiz de uma worktree existente, use o comando disponível no computador.
+O [script de configuração](tools/orca_setup.py) prepara a documentação e os leitores de PDF e MIDI em `.venv` e instala o núcleo de acordo com `package-lock.json`. Use Python 3.12 com `venv` e `pip`, Node.js 24.24.0 e npm. O `npm ci` substitui as dependências da pasta `node_modules` da worktree. Para rodar manualmente na raiz de uma worktree existente, use o comando disponível no computador.
 
 | Sistema | Comando |
 | --- | --- |

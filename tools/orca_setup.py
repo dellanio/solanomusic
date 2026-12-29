@@ -1,4 +1,4 @@
-"""Prepara a documentação e o núcleo musical em uma nova worktree."""
+"""Prepara a documentação, as verificações e o núcleo musical em uma nova worktree."""
 
 import os
 from pathlib import Path
@@ -33,14 +33,15 @@ def main():
     if not python.is_file():
         venv.create(ENV, with_pip=True)
 
-    print("SolanoMusic · Instalando dependências da documentação em .venv", flush=True)
+    print("SolanoMusic · Instalando dependências da documentação e das provas em .venv", flush=True)
     subprocess.run(
         [str(python), "-m", "pip", "--disable-pip-version-check", "--require-virtualenv",
-         "install", "-r", str(DOCS / "requirements.txt")],
+         "install", "-r", str(DOCS / "requirements.txt"),
+         "-r", str(ROOT / "tools" / "qa" / "requirements.txt")],
         cwd=ROOT, check=True,
     )
     subprocess.run(
-        [str(python), "-c", "import fitz, reportlab"],
+        [str(python), "-c", "import fitz, mido, reportlab"],
         cwd=ROOT, check=True,
     )
     print("SolanoMusic · Instalando as dependências travadas do núcleo musical", flush=True)
