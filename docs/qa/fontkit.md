@@ -58,6 +58,12 @@ O coletor produz em ordem estável os caminhos de 99 arquivos com código e 13 a
 
 As sete edições sem aviso próprio na raiz continuam identificadas no relatório. A divergência de procedência de `@pdf-lib/fontkit` ainda exige revisão. Mantenha a biblioteca restrita à compilação e repita as provas da imagem e dos dois HTMLs antes da distribuição.
 
+### Resultado da nova coleta
+
+A [nova compilação isolada](https://github.com/dellanio/solanomusic/actions/runs/52549126472/job/162586530655) da [revisão 9a5eda8e](https://github.com/dellanio/solanomusic/commit/9a5eda8eaddd7b111fefe028ed0d19eec544b727) recompôs os quatro módulos JavaScript byte a byte. A lista de componentes, os objetos Git e os avisos observados coincidem com a referência. No [relatório desta execução](medicoes/origem-52549126472/fontkit-auditoria.json), `unlisted` e `dataWithoutEntry` estão vazios. O arquivo reproduz o JSON da etapa de auditoria com indentação para leitura.
+
+**A auditoria terminou com código 2.** Permanecem 12 divergências registradas. A revisão declara 1.1.0 e o pacote 1.1.1, oito cópias de tabelas e a declaração de tipos diferem, e faltam o identificador da revisão publicada e o arquivo de licença do próprio pacote. O controle continua reprovando essa origem. A suíte comum e a prova do codificador usam etapas separadas.
+
 ### Revisão dos avisos na coleta original
 
 Os [avisos do editor](../../tools/qa/licenses/fontkit.txt) mencionavam os 29 nomes. Em 25 dos 32 pares, incluindo o gerador de dados, foi possível conferir um arquivo de licença na revisão indicada. O texto integral de 24 deles aparece nos avisos após remover espaços das extremidades do arquivo público. Um texto compartilhado pode aparecer sem identificar o componente a que também se aplica. A correspondência textual não resolve a atribuição.
