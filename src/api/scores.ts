@@ -390,14 +390,24 @@ export class Scores {
     const op = path + "/operations/o_" + operationId;
     let project: Project;
     if ("from" in request) {
-      const confirmed = await this.db.atomic(async tx => {
+      const lookup = () => this.db.atomic(async tx => {
         const current = await visible(tx, uid, id);
         const previous = await tx.read(op);
         if (previous) return confirmedWrite(tx, path, current.revision, this.now(), request,
           operationDigest(base, request.from), previous);
       });
+      const confirmed = await lookup();
       if (confirmed) return confirmed;
-      project = (await this.load(uid, id, request.from)).project;
+      try {
+        project = (await this.load(uid, id, request.from)).project;
+      } catch (error) {
+        // Outra tentativa pode ter terminado antes da remoção da origem.
+        if (error instanceof DamagedRevision || (error instanceof ApiError && error.status === 404)) {
+          const concurrent = await lookup();
+          if (concurrent) return concurrent;
+        }
+        throw error;
+      }
     } else {
       try {
         project = parseProject(request.project);
