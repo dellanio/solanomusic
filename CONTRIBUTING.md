@@ -1,5 +1,7 @@
 # Contribuir com o SolanoMusic
 
+Confira o [progresso](docs/qa/progresso.md) e as [regressões obrigatórias](docs/qa/integracao-p0.md). Registre o alcance real dos ensaios e mantenha dados de teste sintéticos nas capturas.
+
 Escolha uma tarefa do [plano](docs/solanomusic-plano.md) e indique o comportamento esperado. Use uma branch separada, fixe as dependências em `package-lock.json` e mantenha o TypeScript estrito.
 
 1. Reproduza o problema com uma amostra própria ou autorizada e um teste que falhe pela razão prevista.

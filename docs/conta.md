@@ -2,6 +2,8 @@
 
 Abra **Minhas partituras** pela marca do editor ou por **Biblioteca**. A aba mostra as obras desta conta ou, sem login, as deste perfil do navegador. No celular, role o painel para ver as ações abaixo da lista. [Confira os casos de reprodução com dados de demonstração](qa/conta.md).
 
+Se a outra janela não abrir, escolha **Entrar nesta aba** em uma instalação com [retorno do Google configurado](qa/retorno-google.md). Ao cancelar, a obra local continua disponível. Em aparelho compartilhado, deixe a opção de manter sessão e rascunhos desmarcada.
+
 ## Encontrar e organizar uma obra
 
 - Em **Buscar partituras**, combine palavras do título, autoria, arranjo, instrumentos, pasta ou etiquetas. Escrever `sao joao` encontra a etiqueta “São João”. A busca aceita palavras em qualquer ordem e ignora maiúsculas e acentos.
@@ -44,9 +46,9 @@ A Conta Google, os arquivos no Drive, os downloads e os dados locais em outros a
 
 ## Salvar no Google Drive
 
-**Exportar → Google Drive** e a aba **Drive** abrem a mesma tela. A permissão é separada do login. Para salvar, confirme a revisão na conta e selecione **Conectar Google Drive** com o mesmo e-mail. Recusar mantém a biblioteca disponível. A opção **Salvar cópia no Drive** envia um arquivo `.solano` para **Meu Drive**. Um novo envio da mesma revisão durante a sessão reaproveita o pedido. Se a cópia conhecida mudou fora do editor, a interface oferece outra cópia e preserva a anterior.
+**Exportar → Google Drive** e a aba **Drive** abrem a mesma tela. A permissão é separada do login. Para salvar, confirme a revisão na conta e selecione **Conectar Google Drive** com o mesmo e-mail. Recusar mantém a biblioteca disponível. A opção **Salvar cópia no Drive** envia um arquivo `.solano` para **Meu Drive** ou para a pasta escolhida. Confira as permissões da pasta e o nome antes de confirmar. Para PDF, MIDI, MusicXML ou MP3, escolha a saída em **Exportar** e confira a revisão do recibo. Um novo envio da mesma revisão durante a sessão reaproveita o pedido. Se a cópia conhecida mudou fora do editor, a interface oferece outra cópia e preserva a anterior.
 
-A aba **Conta** distingue o que existe no aparelho, a revisão aceita pela conta e a última cópia confirmada no Drive nesta sessão. Abrir um arquivo do Drive cria uma obra independente. Desconectar interrompe o acesso local. A revogação completa é feita nas permissões da Conta Google. O seletor de pasta e a abertura de arquivos externos via Google Picker ficam para uma etapa posterior.
+A aba **Conta** distingue o que existe no aparelho, a revisão aceita pela conta e a última cópia confirmada no Drive nesta sessão. Abrir um arquivo do Drive cria uma obra independente. Desconectar interrompe o acesso local. A revogação completa é feita nas permissões da Conta Google. O [Google Picker](qa/destino-drive.md) seleciona pastas. Uma tentativa de recuperação conserva a pasta do pedido original. A busca de outros arquivos externos pelo Picker continua pendente.
 
 ## Ambiente de desenvolvimento
 
@@ -84,8 +86,8 @@ Abra [o editor local](http://127.0.0.1:5173). O pacote offline exige o HTML de p
 1. Use um projeto Firebase dedicado. Registre um aplicativo Web, habilite o provedor Google e inclua o domínio do editor nos domínios autorizados do Authentication. Crie o banco Firestore padrão e valide a região e o orçamento. As regras incluídas bloqueiam o acesso direto de clientes ao banco inteiro. **Não substitua as regras de um projeto compartilhado.** O Admin SDK usa as permissões da identidade do servidor.
 2. Revise `firestore.rules` e `firestore.indexes.json` no ambiente de homologação. A isenção de índice se aplica ao campo binário `solanoChunks.bytes`. A API armazena revisões completas em blocos de até 768 KiB. Defina política de retenção, cotas, exclusão de conta, alertas e limites de custo antes de abrir inscrições.
 3. O serviço HTTP usa o [Dockerfile](../Dockerfile) e o comando `npm run api`. Configure `GOOGLE_CLOUD_PROJECT` e `ALLOWED_ORIGINS` com origens HTTPS exatas, separadas por vírgula, sem caminho ou barra final. No Cloud Run, use a identidade do serviço com acesso mínimo para ler usuários do Firebase Auth e operar os documentos no Firestore. Atribua as permissões no ambiente. O processo usa credenciais padrão, sem arquivo de chave integrado à imagem. A porta vem de `PORT`. A borda HTTPS deve encaminhar o bearer do Firebase e permitir a pré-verificação CORS. Confira `GET /healthz` e a rejeição de `GET /scores` sem token.
-4. No build web, preencha apenas os quatro identificadores públicos do Firebase e `VITE_API_URL` do [modelo](../.env.example). Cada variável `VITE_*` é visível no HTML. Nunca inclua chaves privadas, segredos OAuth, tokens ou credenciais administrativas. Remova todas as variáveis de emuladores antes de compilar. O editor em arquivo local desativa a autenticação.
-5. Para o Drive, ative a API Google Drive no projeto, configure a tela de consentimento com o escopo `drive.file`, cadastre os usuários de teste e autorize a origem JavaScript do editor no cliente OAuth Web. Informe só o ID em `VITE_GOOGLE_DRIVE_CLIENT_ID`. Recompile e teste em HTTPS. O cliente solicita o consentimento após ação da pessoa e verifica a identidade retornada pelo Drive.
+4. No build web, preencha os quatro identificadores públicos do Firebase e `VITE_API_URL` do [modelo](../.env.example). Cada variável `VITE_*` é visível no HTML. Nunca inclua chaves privadas, segredos OAuth, tokens ou credenciais administrativas. Remova todas as variáveis de emuladores antes de compilar. O editor em arquivo local desativa a autenticação.
+5. Para o Drive, ative a API Google Drive no projeto, configure a tela de consentimento com o escopo `drive.file`, cadastre os usuários de teste e autorize a origem JavaScript do editor no cliente OAuth Web. Informe o ID em `VITE_GOOGLE_DRIVE_CLIENT_ID`. Para selecionar pastas, ative também Google Picker e defina `VITE_GOOGLE_PICKER_API_KEY` com restrições de origem e API e `VITE_GOOGLE_PICKER_APP_ID` com o número do projeto. Recompile e teste em HTTPS. O cliente solicita o consentimento após ação da pessoa e verifica a identidade retornada pelo Drive.
 6. Antes de liberar, execute a [verificação de homologação](qa/fase-3.md) com duas contas de teste, em dois dispositivos. Esta entrega não cria infraestrutura paga.
 
 ## Contrato da biblioteca

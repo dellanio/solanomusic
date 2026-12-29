@@ -4,4 +4,4 @@ Para uma vulnerabilidade, use o canal privado de [Security Advisories](https://g
 
 Inclua a revisão do código, o ambiente, o comportamento observado e uma reprodução mínima com dados fictícios. Omita credenciais e partituras privadas. Se uma credencial tiver sido exposta, revogue-a antes de corrigir o histórico.
 
-O formato experimental de projeto é testado com amostras controladas. A abertura pública de arquivos de terceiros requer a etapa de isolamento descrita no plano.
+A [conferência de importação](docs/qa/integridade-importacao.md) preserva os bytes originais e oferece abertura em cópia. Use arquivos de teste autorizados. O uso público continua sujeito às verificações de isolamento, retenção e recuperação descritas na [decisão do piloto](docs/qa/decisao.md).

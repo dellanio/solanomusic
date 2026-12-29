@@ -25,7 +25,7 @@ O [catálogo de planejamento](../../tools/documentacao/catalogo.json) reúne 194
 | Acordes | `setExtraTab(instrument, note, index, tab)` edita a posição da altura adicional com índice a partir de zero. `null` desvincula sem mudar o som. `validateTab(instrument, note)` confere alturas, tamanho de `extraTabs` e uso exclusivo de cada corda no acorde. |
 | Ordens | `pairs` acompanha `strings`. Cada valor representa a segunda corda em relação à primeira. Aceita uníssono (0), oitava (12 ou −12) ou corda simples (`null`). `coursePitches(instrument, tab)` devolve as alturas físicas. A TAB e a pauta compartilham um evento sonoro. |
 | [Percussão](../../src/core/instruments/kit.ts) | `resolveHit(instrument, line, head)` procura a técnica por posição e cabeça. `hitById(instrument, id)` recupera a técnica salva. A linha 1 é a inferior. `setHit(instrument, note, id)` atualiza a nota existente. `previewHit(instrument, id, play)` entrega uma única chave MIDI ao tocador, sem receber a obra. |
-| Teclas | `hitByInput(instrument, input)` procura a tecla de entrada. Quando a técnica não tem remapeamento, usa o número de saída. A técnica propõe uma voz de 1 a 4 e uma haste. O comando de inserção escolhe a voz antes de criar a nota. `setHit` aplica a haste quando definida. |
+| Teclas | `hitByInput(instrument, input)` procura a tecla de entrada. Quando a técnica não tem remapeamento, usa o número de saída. A técnica propõe uma voz de 1 a 8 e uma haste. O comando de inserção escolhe a voz antes de criar a nota. `setHit` aplica a haste quando definida. |
 
 ## Provas automatizadas
 

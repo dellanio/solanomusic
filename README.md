@@ -1,8 +1,10 @@
 # SolanoMusic
 
-Projeto de um editor de partituras online em português brasileiro para professores, músicos e arranjadores. O primeiro fluxo de uso reúne quatro exercícios em uma folha A4. Para o ensaio, o músico poderá adaptar partes, conferir a transposição e preparar arquivos para impressão e estudo.
+Editor de partituras em português brasileiro para escrever, preparar aulas e ensaiar com um conjunto. A obra abre localmente no navegador. A biblioteca online usa uma API autenticada e o acesso ao Google Drive é opcional.
 
-## Editor web · 0.3.0
+## Editor web · 0.6.0-alpha.1
+
+**Prévia para validação.** A [decisão de lançamento](docs/qa/decisao.md) separa os testes técnicos das provas que dependem de professores, músicos, dispositivos e contas reais. A integração do código na branch principal mantém o piloto fechado.
 
 ![Editor com escrita à esquerda, sinais à direita e folha A4 ao centro](docs/qa/editor-desktop.png)
 
@@ -12,6 +14,8 @@ Com Node.js 24.24.0 e npm, execute `npm ci --ignore-scripts` e `npm run dev`. Pa
 
 Clique em **SolanoMusic → Histórico** para guardar uma versão e restaurá-la como cópia. A opção **Preparar aula offline** na biblioteca da versão web compilada baixa o editor e a partitura em um ZIP. O ícone de nuvem abre a situação da conta e do Drive.
 
+- [Como rever a grade, exportar arquivos e retomar uma edição](docs/qa/integracao-p0.md)
+- [Estado de cada uma das 63 tarefas](docs/qa/progresso.md)
 - [Biblioteca, histórico, cópia offline e configuração do Firebase](docs/conta.md)
 - [Testes da fase 3 e pendências de homologação](docs/qa/fase-3.md)
 - [Guia das duas paletas, das oito abas e dos atalhos](docs/editor.md)
@@ -33,9 +37,17 @@ Clique em **SolanoMusic → Histórico** para guardar uma versão e restaurá-la
 
 ## Estado do projeto
 
-A versão 2.0 se refere à documentação. O editor 0.3.0 já permite escrever uma parte com até quatro vozes, ouvir uma prévia sintetizada, gerar MIDI e imprimir ou salvar em PDF pelo navegador. O login Google e o histórico da conta foram testados com os emuladores do Firebase. O cliente Drive foi testado com respostas simuladas. A ativação em um projeto real está pendente. Preparação de conjuntos e MP3 permanecem no plano.
+A edição 2.0 identifica a documentação aprovada. O programa tem versão própria.
 
-A migração inicial prevê MusicXML. O suporte direto a arquivos do Encore e do Finale depende de testes de fidelidade por formato e versão.
+| Para fazer | Recurso disponível | Limite a verificar |
+| --- | --- | --- |
+| Adaptar uma aula | Até oito vozes por pauta, duas paletas, 171 comandos, exercícios independentes, letras, cifras e atalhos | A primeira nota em 90 segundos precisa de medição com pessoas. |
+| Preparar um ensaio | Grade, partes vinculadas, piano, TAB, afinações, mapa de percussão e instrumentos pessoais | 66 perfis com controles técnicos. Os 128 da expansão continuam fora da seleção inicial. |
+| Ouvir o arranjo | Percurso musical, trecho A–B, mistura completa ou atual, metrônomo e reprodução leve | Os timbres são aproximações. Falta avaliação instrumental. |
+| Entregar a obra | PDF, MIDI tipo 1, MP3 estéreo, MusicXML, MXL e projeto editável `.solano` | Confira os alertas e a revisão antes de enviar. |
+| Recuperar material | Histórico da conta, rascunhos, cópia no Drive e pacote para aula offline | Autenticação e armazenamento testados em ambiente controlado. Homologação com Google pendente. |
+
+Para migrar do Encore ou do Finale, preserve o original e gere uma cópia MusicXML ou MIDI em um aplicativo compatível. A leitura direta de [Encore](docs/research/enc.md) e [Finale](docs/research/musx.md) está desativada. Leia as [diferenças conhecidas de intercâmbio](docs/qa/musicxml-integridade.md).
 
 ## Continuidade do projeto
 

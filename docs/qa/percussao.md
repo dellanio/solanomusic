@@ -5,7 +5,7 @@ A [especificação](../../tools/documentacao/conteudo.txt) pede que as técnicas
 ## Como conferir
 
 1. Crie uma bateria e abra **Mapa de percussão**. Confira a legenda. Na bateria acústica, o chimbal fechado ocupa a linha 5 com cabeça em cruz e saída 42. O aberto ocupa a mesma linha com cruz em círculo e saída 46. A linha 1 é a inferior.
-2. Escolha uma técnica. **Pré-escutar golpe** aciona o som da seleção atual. Os botões da legenda tocam as técnicas salvas. Confira que a revisão da obra continua igual. A referência é um tom sintetizado a partir da chave de saída. O ataque e o timbre de uma peça real ainda precisam de avaliação musical.
+2. Escolha uma técnica. **Pré-escutar golpe** aciona o som da seleção atual. Os botões da legenda tocam as técnicas salvas. Confira que a revisão da obra continua igual. A referência usa o mesmo ataque sintetizado de até 140 ms da reprodução. A frequência termina na chave de saída. O ataque e o timbre de uma peça real ainda precisam de avaliação musical.
 3. Para escrever uma nota, escolha **Escrever golpe** e confirme. A voz do mapa é usada quando definida. A escolha **Voz ativa** usa a voz da seleção. A entrada pelo teclado MIDI também considera a tecla de entrada cadastrada. Sem remapeamento, a tecla segue o número de saída.
 4. Para personalizar, escolha **Editar técnica**. No chimbal aberto, experimente cabeça quadrada, entrada 59, saída 55, voz 3 e haste para baixo. Teste também a entrada 42, reservada ao chimbal fechado. O conflito precisa ser resolvido antes de salvar.
 5. Se já houver golpes ligados à técnica, confirme a alteração de linha, cabeça ou som. Os golpes existentes conservam a voz e a haste da escrita original. As novas entradas usam a voz e a haste definidas no mapa. Uma alteração posterior dos campos invalida o consentimento anterior.
@@ -16,10 +16,16 @@ A [especificação](../../tools/documentacao/conteudo.txt) pede que as técnicas
 
 O [núcleo](../../src/core/instruments/percussion.ts) oferece `previewKit` e `saveKit`. Ambos recebem o projeto, a parte e uma alteração. A prévia valida uma cópia do perfil. A gravação recebe uma confirmação adicional quando a edição afeta golpes vinculados. A [interface](../../src/web/ensemble/Percussion.tsx) usa apenas a parte ativa e mantém o comando anterior de escrever golpes. A revisão pertence ao editor.
 
-- Cada técnica tem identificador próprio, nome, linha, cabeça, chave MIDI de saída e, opcionalmente, tecla de entrada, voz de 1 a 4 e haste. O mapa aceita até 128 técnicas. O instrumento define o número de linhas.
+- Cada técnica tem identificador próprio, nome, linha, cabeça, chave MIDI de saída e, opcionalmente, tecla de entrada, voz de 1 a 8 e haste. O mapa aceita até 128 técnicas. O instrumento define o número de linhas.
 - Uma tecla de entrada resolve uma técnica. Na mesma linha, duas técnicas precisam diferir tanto na cabeça quanto na saída MIDI. A saída pode aparecer em linhas diferentes quando as entradas são distintas.
 - Alterar a chave de som atualiza a nota vinculada e os limites do mapa. O núcleo rejeita uma mudança que quebre uma ligadura de prolongamento. Retirar uma técnica em uso ou a última técnica também exige resolver o conflito antes de prosseguir.
 - A edição gera uma variante pessoal na obra. As demais partes conservam o perfil anterior. A ligação com a técnica, o identificador da nota, o instante, a duração e o texto permanecem na mesma voz. A legenda fica no painel de edição. Notas sem identificação de técnica mantêm os dados antigos.
+
+## Edição segura em outras vozes
+
+A técnica pode apontar para outra voz. Uma pausa na voz 1 pode coincidir com um bumbo na voz 2. O painel mostra o compasso impresso, a voz, o golpe existente e a técnica escolhida. Só a confirmação daquele par permite substituir o ataque e manter a duração. Selecionar outra técnica retira a autorização. No meio de uma nota sustentada, volte ao início do golpe ou escolha uma pausa.
+
+Os [controles de escrita](../../tests/web/golpes.test.ts) reproduzem a sobreposição silenciosa e cobrem a reabertura e a entrada por etapas nas vozes 5 e 8. O limite anterior do mapa era quatro. A nova validação acompanha a polifonia da pauta, com 9 rejeitado. Em [Chromium](../../tests/web/percussion.browser.test.ts) o cenário do compasso 42 inclui cancelamento, troca, confirmação e desfazer. As capturas são `golpe-ocupado-360.png` e `golpe-ocupado-1440.png`. A pré-escuta confere a curva dos dois golpes no Web Audio e apresenta uma mensagem quando a saída está indisponível.
 
 ## Limites da conferência
 

@@ -1,6 +1,8 @@
 # SolanoMusic · Registro técnico
 
-**27 de dezembro de 2026** · Editor web 0.2.0
+**29 de dezembro de 2026 · 0.6.0-alpha.1** · [Integração e regressões](qa/integracao-p0.md) · [Pendências do piloto](qa/decisao.md)
+
+## Histórico de 27 de dezembro de 2026 · Editor web 0.2.0
 
 A referência pública do projeto é a branch [main de dellanio/solanomusic](https://github.com/dellanio/solanomusic). O [primeiro registro da edição 2.0](https://github.com/dellanio/solanomusic/commit/fcd47a911baf643c3639db2de690db7552a3208e) contém o relatório, o protótipo e o plano. A licença preexistente foi preservada.
 
@@ -54,6 +56,8 @@ A tarefa 01 tem [roteiro de entrevistas](research/segmentos.md) e aguarda os 12 
 
 A [fase 3](qa/fase-3.md) reúne o histórico local, o pacote de aula, o cliente de login Google via Firebase Authentication, a API de revisões e o cliente Google Drive. O modo local funciona sem variáveis. A [configuração da conta](conta.md) é opcional e a migração exige a ação de importar uma cópia. Os testes de conta e banco usaram emuladores. O Drive teve respostas simuladas.
 
-O próximo ciclo pede homologação em projeto dedicado, validação com professores e prova de conjuntos. Continuam em aberto o ensaio em dois aparelhos com o Drive real, a política de retenção e os testes operacionais do serviço.
+## Integração das fases 4 a 6
+
+A grade, as partes, a tablatura e a reprodução compartilham a obra. Cada entrega fixa uma revisão. A conferência de importação oferece o original e o diagnóstico antes de abrir a cópia. O ensaio de conjuntos e as verificações operacionais estão no [registro por tarefa](qa/progresso.md). A integração de código mantém o piloto bloqueado até cumprir os critérios de validação.
 
 Consulte as [instruções de geração e conferência](../tools/documentacao/README.md) para editar o material de origem ou preparar o plano para execução.
