@@ -9,7 +9,7 @@ import { readXml } from "../../src/workers/import/xml";
 import { writeXml } from "../../src/workers/export/xml";
 import { example } from "../../tests/core/play/sample";
 import { controls } from "../../tests/workers/xml/controls";
-import { diagram, fiveInFour } from "../../tests/workers/xml/advanced-controls";
+import { diagram, fiveInFour, fullPiano } from "../../tests/workers/xml/advanced-controls";
 
 /** Notas de controle, uma por compasso. A chave MIDI identifica a coluna. */
 function sequence(count: number) {
@@ -58,7 +58,7 @@ function andamento() {
 const directory = "build/qa/xml";
 mkdirSync(directory, { recursive: true });
 const checks = [];
-for (const [name, create] of Object.entries({ ...controls, diagrama: diagram, quintina: fiveInFour, forma, andamento, cruzamento })) {
+for (const [name, create] of Object.entries({ ...controls, polifonia: fullPiano, diagrama: diagram, quintina: fiveInFour, forma, andamento, cruzamento })) {
   const project = create();
   if (name === "conjunto") {
     for (const part of project.score.parts.slice(0, 2)) {

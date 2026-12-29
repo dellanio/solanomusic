@@ -165,3 +165,31 @@ Na [leitura inicial](https://github.com/dellanio/solanomusic/actions/runs/522692
 O campo `SM_XML ESTROFES` lista as sílabas extraídas do MEI. Confira a posição de cada sílaba na palavra, o número da estrofe e o idioma. No controle com quintina, a elisão liga duas sílabas em português do Brasil e o segundo verso começa em francês. Nos dois controles vocais, o leitor indica o melisma de “Luz”.
 
 A leitura considera o [idioma padrão da letra](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/lyric-language/) e prioriza o idioma indicado diretamente no texto. Cada voz do compasso admite um idioma por estrofe. Se houver dois na mesma estrofe, confira o aviso e a primeira indicação preservada. Estrofes com identificação textual recebem posição numérica fixa na voz, mesmo quando só uma delas aparece na nota. Rótulos, letras ocultas e quebras de linha ou parágrafo exigem revisão. O aviso de melisma identifica a estrofe cuja [extensão](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/extend/) ficou incompleta, inclusive entre compassos.
+
+## Oito vozes por pauta e leitura independente
+
+Em 29/12/2026, três casos reproduziram a recusa da quinta voz. O leitor agora aceita oito identificadores distintos por pauta, mesmo que os números sejam descontínuos. A nona voz gera diagnóstico. No piano, as vozes antigas continuam em 1–4 e 5–8. As novas ficam em 9–12 e 13–16, respectivamente. A mão de origem de uma nota cruzada é conferida contra o marcador e a pauta de exibição.
+
+A numeração das ligaduras de expressão é independente da voz. Uma ligadura encerrada libera seu número para reúso. Uma 17ª ligação aberta simultaneamente na mesma parte interrompe a escrita com diagnóstico, evitando o número inválido no esquema 4.0.
+
+Os [casos de exportação](../../tests/workers/xml/export.test.ts) cobrem duas vozes, texto, letras, cifra, TAB, percussão, âncoras e arquivos por exercício. Os [novos controles](../../tests/workers/xml/eight-voices.test.ts) incluem duas mãos com oito vozes cada. Passaram os 185 testes do diretório e os 12 controles em XML e MXL na auditoria com esquema. Verovio 6.5.0 registrou 32 ataques, 16 ligaduras e 4 sílabas no piano.
+
+### Segundo leitor opcional
+
+Execute a partir da raiz. O ambiente isolado é exclusivo para a conferência e não integra a aplicação.
+
+```sh
+node --import tsx tools/qa/xml.ts
+python3 -m venv build/leitor
+build/leitor/bin/pip install music21==9.7.1
+build/leitor/bin/python tools/qa/xml_segundo_leitor.py
+```
+
+Nos dois formatos, music21 9.7.1 confirmou as alturas, durações e pautas de exibição dos 32 ataques, incluindo quatro cruzamentos, e os extremos das 16 ligaduras. A mão de origem editável é verificada separadamente na reimportação pelo SolanoMusic.
+
+| Controle | SolanoMusic | Verovio 6.5.0 | music21 9.7.1 |
+| --- | --- | --- | --- |
+| Violão com capotraste, MIDI real | 62/66/69 | 48/52/55 | 62/66/69 |
+| Rampa, tempo até o fim da última nota | 7,433 s | 8,000 s | 7,000 s |
+
+A comparação de music21 usa a conversão para altura real e o mapa temporal, sem síntese. O leitor mantém os marcos de andamento, mas a duração diverge. Os avisos permanecem na escrita e na leitura. Para entregar a execução exata, confira o MIDI ou áudio do SolanoMusic. A aceitação da tarefa cobre a preservação dos eventos na volta e a sinalização das diferenças, sem promessa de reprodução idêntica em todos os leitores.

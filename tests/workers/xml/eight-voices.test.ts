@@ -1,27 +1,9 @@
 import { strFromU8 } from "fflate";
 import { expect, test } from "vitest";
-import { ensureVoice } from "../../../src/core/voices";
+import { fullPiano } from "./advanced-controls";
 import { writeXml } from "../../../src/workers/export/xml";
 import { readXml } from "../../../src/workers/import/xml";
-import { example } from "../../core/play/sample";
 import { attributes, measure, score, rest } from "./samples";
-
-function fullPiano() {
-  const { p, part } = example(2);
-  for (const [s, line] of [part, ...part.staves!].entries()) {
-    ensureVoice(p, line.id, 8);
-    for (const [i, bar] of line.measures.entries()) {
-      for (const [v, voice] of bar.voices.entries()) {
-        voice.events = [{
-          id: "n-" + [s, i, v].join("-"), kind: "note", start: [0, 1], duration: [1, 1],
-          midi: 60 - s * 24 + v + i, marks: i === 0 ? ["slur"] : [],
-          ...(v === 7 ? { crossStaff: true, lyrics: [s ? "Grave" : "Agudo"] } : {}),
-        }];
-      }
-    }
-  }
-  return p;
-}
 
 test.each(["musicxml","mxl"] as const)("SM-49 · oito vozes por mão em %s sem trocar origens ou ligaduras", format => {
   const p = fullPiano();
