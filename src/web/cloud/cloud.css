@@ -290,7 +290,33 @@ dialog:has(.library-panel) form {
   min-width: 0;
   width: 100%;
 }
-.catalog-filter input { grid-column: 1 / -1; }
+.catalog-search {
+  position: relative;
+  grid-column: 1 / -1;
+  color: #41615e;
+}
+.catalog-search svg {
+  position: absolute;
+  top: 14px;
+  left: 12px;
+  pointer-events: none;
+}
+.catalog-search input {
+  margin-top: 0;
+  padding-inline-start: 38px;
+  color: #123536;
+}
+.catalog-search small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+}
+.catalog-filter :is(input, select) { border-color: #62817c; }
+.catalog-filter input::placeholder { color: #41615e; opacity: 1; }
+.catalog-filter :is(input, select):focus-visible {
+  outline: 3px solid #005fcc;
+  outline-offset: -3px;
+}
 .catalog-filter select { text-overflow: ellipsis; }
 .catalog-card {
   display: grid;

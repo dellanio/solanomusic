@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Ellipsis, Star } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { Ellipsis, Search, Star } from "lucide-react";
 import { matchItem, type LibraryItem, type Card } from "../../core/library";
 import { createScore } from "../music";
 import { localDamage, openLocal } from "./local";
@@ -39,6 +39,8 @@ function Thumbnail({ card }: { card: Card }) {
 
 export function Catalog(props: Props) {
   const { items, account, openRemote, work, activeId, load, unsavedGuest } = props;
+  const search = useRef<HTMLInputElement>(null);
+  const searchHint = useId();
   const [text, setText] = useState("");
   const [folder, setFolder] = useState<string | null>(null);
   const [favorites, setFavorites] = useState(false);
@@ -52,6 +54,7 @@ export function Catalog(props: Props) {
     setFolder(null);
     setFavorites(false);
     setExpanded("");
+    search.current?.focus();
   }
   async function open(item: LibraryItem) {
     if (account) await openRemote(item.id);
@@ -72,9 +75,14 @@ export function Catalog(props: Props) {
   return (
     <>
       <div className="catalog-filter">
-        <input aria-label="Buscar partituras" type="search" value={text} maxLength={200}
-          onChange={e => setText(e.target.value)} placeholder="Título, autor, instrumento ou etiqueta"
-          onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} />
+        <div className="catalog-search">
+          <Search size={18} aria-hidden="true" />
+          <input ref={search} aria-label="Buscar partituras" aria-describedby={searchHint}
+            type="search" value={text} maxLength={200} placeholder="Buscar partituras"
+            onChange={e => setText(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} />
+          <small id={searchHint}>Título, autor, instrumento ou etiqueta</small>
+        </div>
         <select aria-label="Filtrar por pasta" value={folder === null ? "*" : "=" + folder}
           onChange={e => setFolder(e.target.value === "*" ? null : e.target.value.slice(1))}>
           <option value="*">Todas as pastas</option>
