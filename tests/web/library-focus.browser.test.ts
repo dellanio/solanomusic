@@ -75,3 +75,75 @@ for (const width of [320, 360, 768, 1024, 1440]) {
     expect(await search.inputValue()).toBe("flauta");
   }), 35000);
 }
+
+test("SM-57 renomear e cancelar mantém o teclado na partitura escolhida", () => scene(async page => {
+  await page.keyboard.press("Control+s");
+  await enter(page, button(page, "Minhas partituras"));
+  const actions = button(page, "Ações da partitura");
+  await enter(page, actions);
+  await enter(page, button(page, "Renomear"));
+  const title = page.getByRole("textbox", { name: "Nome da partitura" });
+  await focus(title, "Editar o nome");
+  await enter(page, button(page, "Cancelar alteração"));
+  await focus(actions, "Voltar à mesma ficha");
+}), 35000);
+
+test("SM-57 corrigir a pasta e as etiquetas sem perder a digitação e voltar ao resultado", () => scene(async page => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.keyboard.press("Control+s");
+  await enter(page, button(page, "Minhas partituras"));
+  const panel = dialog(page, "Minhas partituras");
+  const actions = button(page, "Ações da partitura");
+  await enter(page, actions);
+  await enter(page, button(page, "Mover e etiquetar"));
+  const folder = panel.getByLabel("Pasta", { exact: true });
+  const tags = panel.getByLabel("Etiquetas separadas por vírgula");
+  const save = button(page, "Guardar organização");
+  await focus(folder, "Editar a pasta");
+  await folder.fill("Oficina/Classe");
+  await tags.fill("Aula, aula");
+  await enter(page, save);
+  await focus(folder, "Voltar à pasta inválida");
+  expect.soft(await folder.getAttribute("aria-invalid")).toBe("true");
+  const alert = panel.getByRole("alert");
+  await alert.waitFor();
+  expect.soft(await alert.innerText()).toMatch(/pasta/i);
+  expect.soft(await alert.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const parent = element.closest(".lib-body")!.getBoundingClientRect();
+    return rect.top >= parent.top && rect.bottom <= parent.bottom;
+  })).toBe(true);
+  expect(await tags.inputValue()).toBe("Aula, aula");
+  await folder.fill("Oficina");
+  await enter(page, save);
+  await focus(tags, "Voltar às etiquetas repetidas");
+  expect.soft(await tags.getAttribute("aria-invalid")).toBe("true");
+  expect.soft(await alert.innerText()).toMatch(/etiquetas/i);
+  await tags.fill("Aula, canto");
+  await enter(page, save);
+  await panel.getByText("Organização guardada.").waitFor();
+  await focus(actions, "A organização mantém o foco na ficha");
+  await panel.getByRole("article").getByText("Aula · canto").waitFor();
+  const select = panel.getByLabel("Filtrar por pasta");
+  await select.selectOption({ label: "Oficina" });
+  await enter(page, actions);
+  await enter(page, button(page, "Mover e etiquetar"));
+  await folder.fill("");
+  await enter(page, save);
+  await actions.waitFor({ state: "hidden" });
+  await focus(panel.getByRole("searchbox"), "A ficha saiu da pasta filtrada");
+}), 35000);
+
+test("SM-57 alternar o favorito preserva a posição mesmo se a partitura sair da lista", () => scene(async page => {
+  await page.keyboard.press("Control+s");
+  await enter(page, button(page, "Minhas partituras"));
+  const favorites = button(page, "Favoritos");
+  const remove = button(page, "Remover dos favoritos");
+  await enter(page, button(page, "Adicionar aos favoritos"));
+  await remove.waitFor();
+  await focus(remove, "A estrela permanece em foco");
+  await favorites.click();
+  await enter(page, remove);
+  await remove.waitFor({ state: "hidden" });
+  await focus(favorites, "Retorno ao filtro Favoritos");
+}), 35000);
