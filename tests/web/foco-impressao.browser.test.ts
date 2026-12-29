@@ -55,6 +55,7 @@ for (const [width,height,scope] of [
         await mkdir("build/qa",{recursive:true});
         await page.screenshot({path:"build/qa/volta-prova-1024.png",scale:"css"});
       }
+      expect((await back.innerText()).trim()).toBe("Voltar à prova");
       const label = await back.evaluate(el => {
         const range = document.createRange();
         const lines = new Set<number>();
