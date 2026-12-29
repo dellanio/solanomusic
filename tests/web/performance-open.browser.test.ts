@@ -8,7 +8,7 @@ test("SM-58 a recarga mede só a revisão salva mesmo sem o marcador da sessão"
   await page.setViewportSize({width:1440,height:960});
   const project=createScore("Prova local","flute",4);
   project.score.id="qa-media";
-  await openFixture(page,page.url(),JSON.stringify({project,updated:0}));
+  await openFixture(page, JSON.stringify({project,updated:0}));
   expect.soft(await page.evaluate(() => location.origin)).toBe("https://desempenho.example.test");
   expect(await page.evaluate("typeof window.fixtureMs")).toBe("number");
   await button(page,"Renomear partitura").click();
@@ -26,7 +26,7 @@ test("SM-58 a recarga mede só a revisão salva mesmo sem o marcador da sessão"
 test("SM-58 a ausência de uma gravação não é mascarada pela preparação",()=>scene(async page=>{
   const project = createScore("Prova de ausência", "flute", 2);
   project.score.id = "qa-media";
-  await openFixture(page, page.url(), JSON.stringify({project, updated:0}));
+  await openFixture(page, JSON.stringify({project, updated:0}));
   expect(await current(page)).toEqual(project);
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
   expect(await page.evaluate(() => location.origin)).toBe("https://desempenho.example.test");
