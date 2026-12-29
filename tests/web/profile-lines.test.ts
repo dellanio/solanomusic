@@ -12,6 +12,28 @@ function request(lines: number) {
   return fields;
 }
 
+test("SM-36 · a abreviação automática conserva o sexto símbolo inteiro no arquivo",()=>{
+  const p=createScore("Orquestra","flute",1);
+  const fields=request(5);
+  fields.set("custom","Grupo𝄞 de metais");
+  const part=updatePlayers(p,p.score.parts[0]!.id,fields);
+  const saved=parseProject(p).instruments.find(item=>item.id===part.instrumentId);
+  expect(saved?.abbr).toBe("Grupo𝄞");
+});
+
+test("SM-36 · a sugestão da busca respeita o limite do cadastro sem cortar o nome",()=>{
+  const p=createScore("Orquestra","flute",1);
+  const fields=request(1);
+  const before=structuredClone(p);
+  fields.set("custom","X".repeat(81));
+  expect(()=>updatePlayers(p,p.score.parts[0]!.id,fields)).toThrow(/80/);
+  expect(p).toEqual(before);
+  fields.set("custom","X".repeat(80));
+  fields.set("abbr","Perc.");
+  updatePlayers(p,p.score.parts[0]!.id,fields);
+  expect(p.instruments.at(-1)).toMatchObject({name:"X".repeat(80),abbr:"Perc."});
+});
+
 test("SM-36 · o cadastro novo pede de uma a cinco linhas sem restringir perfis já salvos",()=>{
   const p=createScore("Cadastro","flute",1);
   const first=p.score.parts[0]!;
