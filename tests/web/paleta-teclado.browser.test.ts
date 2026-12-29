@@ -157,3 +157,21 @@ test("SM-11 · a troca entre paleta e bandeja não devolve Delete à partitura",
   await settle(page);
   expect(await current(page)).toEqual(project);
 }), 20000);
+
+test("SM-11 · a bandeja recebe o foco de posição da segunda paleta", () => scene(async page => {
+  const {project, panel} = await selected(page);
+  await button(page, "Abrir segunda paleta").click();
+  const second = page.locator('[data-palette="secondary"]');
+  const pin = second.getByRole("button", {name:"Posição da paleta"});
+  await pin.click();
+  await page.keyboard.press("Tab");
+  await page.setViewportSize({width:768, height:960});
+  await second.waitFor({ state:"hidden" });
+  await settle(page);
+  await focus(panel.getByRole("button", {name:"Posição da paleta"}), "Alfinete da bandeja");
+  await page.keyboard.press("Delete");
+  await page.setViewportSize({width:1440, height:960});
+  await second.waitFor({ state:"visible" });
+  expect(await pin.getAttribute("aria-expanded")).toBe("false");
+  expect(await current(page)).toEqual(project);
+}), 20000);

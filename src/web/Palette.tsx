@@ -36,6 +36,13 @@ import { startSymbol } from "./input/symbolDrag";
 import type { Placement, Point, Workspace } from "./input/workspace";
 import "./palette.css";
 
+export type PaletteRequest = {
+  tab: string;
+  seq: number;
+  focus?: "tab" | "position";
+  term?: string;
+};
+
 type PaletteProps = {
   desk: Workspace;
   active: string[];
@@ -45,7 +52,7 @@ type PaletteProps = {
   onCommand: (item: Command) => void;
   onClose: () => void;
   searchRequest: number;
-  tabRequest?: { tab: string; seq: number; focus?: boolean; term?: string };
+  tabRequest?: PaletteRequest;
   secondary?: boolean;
 };
 
@@ -370,6 +377,15 @@ export function Palette({
   const pinButton = useRef<HTMLButtonElement>(null);
   const rest = active.includes("mode-rest");
 
+  useLayoutEffect(() => {
+    // Ao mudar de largura, as opções são substituídas e o pegador desaparece.
+    // A passagem da segunda paleta para a primeira fica a cargo do editor.
+    if (positionMenu) {
+      setPositionMenu(false);
+      if (!secondary) pinButton.current?.focus();
+    }
+  }, [desk.mobile]);
+
   function changeTab(next: Category) {
     setSearching(false);
     setPositionMenu(false);
@@ -407,7 +423,8 @@ export function Palette({
       input.current?.focus();
     } else {
       changeTab(next);
-      if(tabRequest?.focus) {
+      if (tabRequest?.focus === "position") pinButton.current?.focus();
+      else if (tabRequest?.focus === "tab") {
         const focusTab=()=>{
           const button=tabs.current?.querySelectorAll("button")[categories.indexOf(next)];
           button?.focus({preventScroll:true});
@@ -668,7 +685,12 @@ export function Palette({
           onPointerUp={(event) => pos.move(event, true)}
           onPointerCancel={pos.cancel}
           onKeyDown={pos.moveKey}
-          onBlur={pos.cancel}
+          onBlur={event => {
+            pos.cancel();
+            if (!secondary && !event.relatedTarget && window.matchMedia(phone).matches) {
+              pinButton.current?.focus();
+            }
+          }}
         >
           <GripVertical size={18} />
           <span>{secondary ? "Símbolos" : "Escrita"}</span>
