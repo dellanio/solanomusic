@@ -113,6 +113,7 @@ export function LibraryView({
   const [preparing, setPreparing] = useState("");
   const [expiredLesson, setExpiredLesson] = useState(false);
   const preparation = useRef<AbortController | null>(null);
+  const focusSaved = useRef(false);
   const prepareButton = useRef<HTMLButtonElement>(null);
   const [cancelled, setCancelled] = useState(false);
   useEffect(() => {
@@ -346,7 +347,12 @@ export function LibraryView({
       </nav>
       <div className="lib-body" aria-busy={!preparing && (fetching || busy)}>
         {note && (
-          <div className="success-message" role="status">
+          <div className="success-message" role="status" tabIndex={-1} ref={node => {
+            if (node && focusSaved.current) {
+              focusSaved.current = false;
+              node.focus();
+            }
+          }}>
             <Check size={18} />
             {note}
           </div>
@@ -428,6 +434,7 @@ export function LibraryView({
                   <p>{project.score.title}</p>
                   <Action accent run={() => void work(() => {
                     savePending();
+                    focusSaved.current = true;
                     again();
                     setNote("Edição salva neste navegador.");
                   })}>
@@ -582,6 +589,7 @@ export function LibraryView({
                         label={it.project.score.title + " · edição " + it.project.score.revision +
                           (it.reason ? " · " + reasons[it.reason] : "")}
                         run={() => void work(() => {
+                          if (unsavedGuest) throw new Error("Salve a edição pendente na biblioteca antes de restaurar.");
                           const copy = restoreCheckpoint(id, it.id);
                           if (!corruptMarks) saveCheckpoint(project, "restore");
                           load(copy);

@@ -467,6 +467,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
     workspace.current?.scrollTo(0, 0);
     setPage(1);
     if (!attached) persist(project);
+    else if (!account) setSaved(library().some(item => item.id === project.score.id));
     return true;
   }
   function change(fn: (project: Project) => Position | void) {
@@ -1571,8 +1572,12 @@ export function App({ account, interrupted, loginMessage = "" }: {
           )}
           {issue && <p role="alert">{issue}</p>}
           {!account && dirtyGuest.current && (panel === "create" || panel === "import") && (
-            <button type="button" className="outline" onClick={() => {
-              try { savePending(); } catch (error) { fail(error); }
+            <button type="button" className="outline" onClick={event => {
+              try {
+                savePending();
+                if (panel === "create") event.currentTarget.form?.querySelector<HTMLInputElement>("input[name=title]")?.focus();
+                else event.currentTarget.form?.querySelector<HTMLButtonElement>(".modal-heading button")?.focus();
+              } catch (error) { fail(error); }
             }}>
               <Save size={18} /> Salvar edição pendente
             </button>
