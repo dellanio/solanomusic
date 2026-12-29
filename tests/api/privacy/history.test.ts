@@ -58,3 +58,24 @@ test("versões de uma obra na lixeira ficam bloqueadas, inclusive para nomeaçã
   expect((await call(path + "/recover", { base: 1, operationId: "voltar", trashId: deleted.data.trashId })).status).toBe(200);
   expect((await call(path + "/revisions")).data.revisions).toMatchObject([{ name: "Primeira leitura" }]);
 });
+
+test.each([{ digest: undefined }, { updated: 0 }, { restoredFrom: 1 }, { revision: 1 }])(
+  "SM-60 · um recibo ambíguo da revisão vencida não bloqueia as demais (%j)", async change => {
+    const { save, call, rows, clock } = await setup();
+    for (const base of [0, 1, 2]) await save(base);
+    expect((await call(path + "/name", name(1, "Ensaio"))).status).toBe(200);
+    clock.now += 31 * day;
+    const root = userPath(owner) + "/scores/s_pauta";
+    const key = root + "/operations/o_r2";
+    const receipt = { ...rows.get(key) as object, ...change };
+    rows.set(key, receipt);
+    const history = await call(path + "/revisions");
+    expect(history.status).toBe(200);
+    expect(history.data.revisions).toMatchObject([{ revision: 3 }, { revision: 1, name: "Ensaio" }]);
+    expect(rows.get(key)).toEqual(receipt);
+    expect(rows.has(root + "/revisions/2")).toBe(false);
+    expect(rows.has(root + "/revisions/2/solanoChunks/0")).toBe(false);
+    expect((await call(path + "/revisions/1")).status).toBe(200);
+    expect((await call(path)).status).toBe(200);
+  },
+);
