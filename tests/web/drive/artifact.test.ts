@@ -78,7 +78,7 @@ function service() {
       const required = [...query.matchAll(/key='([^']+)' and value='([^']+)'/g)];
       const list = [...files.values()].map(item => item.entry)
         .filter(entry => required.every(match => entry.appProperties[match[1]!] === match[2]));
-      return Response.json({ files: state.hidden ? [] : list, incompleteSearch: state.incomplete });
+      return Response.json({ files: state.hidden && !query.includes("'root' in parents") ? [] : list, incompleteSearch: state.incomplete });
     }
     const item = files.get(pathname.split("/").at(-1)!);
     if (!item) return new Response(null, { status: 404 });

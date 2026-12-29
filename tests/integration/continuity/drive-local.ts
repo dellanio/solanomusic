@@ -116,8 +116,10 @@ export function localDrive() {
     if (url.pathname === "/drive/v3/files") {
       const q = url.searchParams.get("q") ?? "";
       const id = /key='requestId' and value='([^']+)'/.exec(q)?.[1];
-      if (id) audit.actions.push("consulta " + id);
-      const matches = [...files.values()].filter(file => !id || file.appProperties.requestId === id);
+      const root = q.includes("'root' in parents");
+      if (id) audit.actions.push((root ? "raiz " : "consulta ") + id);
+      const matches = [...files.values()].filter(file =>
+        (!id || file.appProperties.requestId === id) && (!root || !file.parents?.length));
       return Response.json({ files: audit.omitChecksum
         ? matches.map(item => ({ ...item, version: "2", sha256Checksum: undefined })) : matches });
     }

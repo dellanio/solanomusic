@@ -263,7 +263,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect(requestId).toBeTruthy();
     expect(audit.actions).toEqual([
       "consulta " + requestId, "reserva", "início " + requestId,
-      "envio " + requestId, "consulta " + requestId,
+      "envio " + requestId, "consulta " + requestId, "raiz " + requestId,
     ]);
     expect(await readProject(new Uint8Array(audit.saved["local-1"]!))).toEqual({ status: "ok", project: saved });
     expect(await account.list()).toMatchObject([{ id, revision: 1 }]);
@@ -476,7 +476,8 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect(audit.names["local-1"]).toBe(file.suggestedFilename());
     expect(Buffer.from(audit.saved["local-1"]!).equals(bytes)).toBe(true);
     expect(audit.actions.filter(a => a.startsWith("envio "))).toHaveLength(1);
-    expect(audit.actions.at(-1)).toBe(audit.actions[0]);
+    expect(audit.actions.at(-2)).toBe(audit.actions[0]);
+    expect(audit.actions.at(-1)).toBe(audit.actions[0]!.replace("consulta ", "raiz "));
     expect(jobs).toBe(1);
     expect(downloadTypes).toEqual([mime]);
     expect(local.renders.slice(firstRender)).toEqual([format.toLowerCase()]);

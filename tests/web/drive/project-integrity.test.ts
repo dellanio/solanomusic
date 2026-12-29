@@ -62,8 +62,10 @@ async function interrupted() {
       control.metadata = { ...pending, version: "1", size: String(control.upload.length) };
       return new Response(null, { status: 401 });
     }
-    if (pathname.endsWith("/files"))
-      return Response.json({ files: control.hidden ? [] : [control.metadata, control.alternate].filter(Boolean) });
+    if (pathname.endsWith("/files")) {
+      const root = searchParams.get("q")?.includes("'root' in parents");
+      return Response.json({ files: control.hidden && !root ? [] : [control.metadata, control.alternate].filter(Boolean) });
+    }
     if (searchParams.get("alt") === "media") {
       control.reads++;
       if (control.shared && searchParams.get("supportsAllDrives") !== "true")
