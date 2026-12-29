@@ -6,6 +6,8 @@ A [revisão medida](https://github.com/dellanio/solanomusic/commit/585f8f12fc643
 
 **Atualização do editor.** O [experimento de impressão](#experimento-de-impressão-sem-o-analisador-em-produção) separou o analisador da aplicação distribuída e da imagem final. A divergência histórica do pacote permanece registrada. A prova técnica não libera por si só a publicação geral.
 
+A [prova com FontTools](tabela-pdf.md) reproduziu os dois HTMLs sem executar o analisador histórico. O caminho alternativo continua opcional.
+
 ## O que a compilação comprova
 
 O [registro npm](medicoes/origem-52264839131/publicacao.json) data a publicação da 1.1.0 em 14 de novembro de 2020 e da 1.1.1 em 28 de novembro. A consulta à 1.1.1 não devolveu `gitHead`. O SHA-512 coincide com o [lock do projeto](../../package-lock.json) e já aparece no lock do pdf-lib na [versão 1.14.0](https://github.com/Hopding/pdf-lib/blob/c9577682b6176ead2bf5167418702db987e15b45/yarn.lock#L625-L628) e na [1.17.1](https://github.com/Hopding/pdf-lib/blob/4beebbef7a261ed0be089bb1d63a5b6e28cc488a/yarn.lock#L625-L628). Isso identifica os bytes referenciados pelos projetos. Falta o vínculo do publicador com o commit de lançamento.

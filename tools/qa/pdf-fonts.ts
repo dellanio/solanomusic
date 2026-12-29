@@ -1,7 +1,7 @@
 // Módulo do Vite executado somente pelo Node. O worker recebe dados
 // numéricos e contornos, sem o analisador nem o arquivo completo de Bravura.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -63,11 +63,10 @@ function music(font: Font) {
   return { unitsPerEm: font.unitsPerEm, rows };
 }
 
-function pack() {
-  const load = createRequire(import.meta.url);
-  const entry = load.resolve("@pdf-lib/fontkit");
-  if (sha(readFileSync(entry)) !== tool) throw new Error("Reveja a origem do analisador de fontes.");
-  const { create } = load(entry) as { create(bytes: Uint8Array): Font };
+// A prova independente só admite o resultado exato da revisão de referência.
+// Não interpretar JSON ou carregar um analisador alternativo no editor.
+const tableHash = "35df2dfdfd2936c108ed4b3e9fbb1d435ff5dfbab23ac29a023d5f2306f10a41";
+export function pack(independent = process.env.SM61_TABELA_PDF) {
   const base64 = readFileSync(symbols, "utf8").match(/base64,([A-Za-z0-9+/=]+)/)?.[1];
   if (!base64) throw new Error("Bravura indisponível.");
   const files = {
@@ -77,6 +76,17 @@ function pack() {
   for (const name of Object.keys(expected) as (keyof typeof expected)[]) {
     if (sha(files[name]) !== expected[name]) throw new Error("Fonte fora da revisão autorizada: " + name);
   }
+  if (independent !== undefined) {
+    const source = statSync(independent);
+    if (!source.isFile() || source.size !== 2483425) throw new Error("Tamanho da tabela de PDF inválido.");
+    const raw = readFileSync(independent);
+    if (sha(raw) !== tableHash) throw new Error("A tabela de PDF diverge da referência.");
+    return deflateSync(raw, { level: 9 }).toString("base64");
+  }
+  const load = createRequire(import.meta.url);
+  const entry = load.resolve("@pdf-lib/fontkit");
+  if (sha(readFileSync(entry)) !== tool) throw new Error("Reveja a origem do analisador de fontes.");
+  const { create } = load(entry) as { create(bytes: Uint8Array): Font };
   const table = {
     hashes: expected, music: music(create(Uint8Array.from(files.music))),
     body: text(create(Uint8Array.from(files.body))), title: text(create(Uint8Array.from(files.title))),
@@ -94,6 +104,7 @@ export function pdfFonts(): Plugin {
     load(id) {
       if (id !== "\0" + virtual) return;
       for (const file of [symbols, ...Object.values(ttf)]) this.addWatchFile(resolve(file));
+      if (process.env.SM61_TABELA_PDF) this.addWatchFile(resolve(process.env.SM61_TABELA_PDF));
       return "export default " + JSON.stringify(pack()) + ";";
     },
   };
