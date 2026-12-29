@@ -17,6 +17,13 @@ test.each([360,1440])("SM-36 · buscar e cadastrar um instrumento ausente sem tr
   await query.press("Backspace");
   expect(await name.inputValue()).toBe("Flautim de bamb");
   await query.press("u");
+  await name.fill("");
+  await query.pressSequentially(" novo");
+  expect(await name.inputValue()).toBe("");
+  await query.fill("piano");
+  expect(await name.count()).toBe(0);
+  await query.fill("Flautim de bambu");
+  expect(await name.inputValue()).toBe("Flautim de bambu");
   await name.fill("Flautim da oficina");
   await query.pressSequentially(" artesanal");
   expect(await name.inputValue()).toBe("Flautim da oficina");
@@ -34,6 +41,9 @@ test.each([360,1440])("SM-36 · buscar e cadastrar um instrumento ausente sem tr
   expect(after.instruments[1]).toMatchObject({name:"Flautim da oficina",clef:"alto",lines:4,
     low:48,high:83,writtenOffset:2,sound:"none"});
   expect(after.instruments[0]).toEqual(project.instruments[0]);
+  await button(page,"Instrumentos").first().click();
+  await form.locator("input[name=instrumentQuery]").fill("Flautim da oficina");
+  await form.getByText(/Somente notação, sem áudio/).waitFor();
 },true),35000);
 
 test("SM-36 · salvar o instrumento ativo, pesquisar a variante, reutilizar e excluir só a cópia pessoal",()=>scene(async page=>{

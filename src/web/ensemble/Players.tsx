@@ -99,7 +99,7 @@ function PlayerEditor({p,id,onOpen,onMove,onSelect,owner}: Props) {
     {chosen ? <p className="helper">{chosen.family && chosen.family+" · "}{soundFallback(chosen)}
       {chosen.low !== undefined && chosen.high !== undefined && <> · Extensão {displayPitch(chosen.low,chosen,"concert")} a {displayPitch(chosen.high,chosen,"concert")}</>}</p> :
       <div className="form-grid" ref={fields} onChange={readCustom}>
-        <label className="wide">Nome<input name="custom" maxLength={80} required defaultValue={query}/></label>
+        <CustomName query={query}/>
         <label>Abreviação<input name="abbr" maxLength={20}/></label>
         <label>Família<input name="family" maxLength={60}/></label>
         <label>Clave<select name="clef">
@@ -132,6 +132,16 @@ function PlayerEditor({p,id,onOpen,onMove,onSelect,owner}: Props) {
       </select>
     </label>
   </>;
+}
+
+function CustomName({query}:{query:string}) {
+  // Acompanhar a busca até a primeira edição, inclusive se o nome for apagado.
+  // Sair do cadastro descarta esse estado junto com os demais campos.
+  const [name,setName]=useState<string>();
+  return <label className="wide">Nome
+    <input name="custom" maxLength={80} required value={name??query}
+      onChange={e=>setName(e.target.value)}/>
+  </label>;
 }
 
 function custom(data: FormData) {
