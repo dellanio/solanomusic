@@ -304,6 +304,7 @@ jobs:
       - name: Selecionar ensaio completo
         id: mode
         run: |
+          echo "SM57_REVISAO=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           if git log -1 --format=%s | grep -Fq '[navegadores]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
@@ -328,7 +329,8 @@ jobs:
         run: |
           status=0
           for motor in firefox webkit; do
-            SOLANO_ACESSO="$motor" npx vitest run --reporter=verbose tests/web/accessibility.browser.test.ts || status=1
+            SOLANO_ACESSO="$motor" npx vitest run --reporter=verbose --no-file-parallelism \
+              tests/web/accessibility.browser.test.ts tests/web/library-focus.browser.test.ts || status=1
           done
           exit "$status"
       - name: Conferir conflitos do visitante no Chromium

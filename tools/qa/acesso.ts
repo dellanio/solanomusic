@@ -36,7 +36,7 @@ export async function audit(page: Page, scene: string) {
   if (!browser) throw new Error("Motor do navegador não identificado na verificação de acesso.");
   const browserName = browser.browserType().name();
   const evidence = {
-    scene, revision: process.env.GITHUB_SHA, run: process.env.GITHUB_RUN_ID,
+    scene, revision: process.env.SM57_REVISAO ?? process.env.GITHUB_SHA, run: process.env.GITHUB_RUN_ID,
     browserName, browser: browser.version(), ...report,
   };
   await mkdir("build/qa", { recursive: true });
@@ -45,6 +45,6 @@ export async function audit(page: Page, scene: string) {
   console.info("SM_ACESSO", scene, "regras aprovadas", report.passed.length,
     "violações", JSON.stringify(report.violations.map(v => v.id)),
     "revisão manual", JSON.stringify(report.incomplete.map(v => v.id)));
-  if (prefix) console.info("SM_MOTOR", browserName, browser.version(), scene, report.width, report.height, report.scale);
+  if (prefix) console.info("SM_MOTOR", browserName, browser.version(), scene, report.width, report.height, report.scale, evidence.revision);
   return evidence;
 }

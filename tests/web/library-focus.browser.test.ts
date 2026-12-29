@@ -13,7 +13,9 @@ for (const width of [360, 1440]) {
     await focus(section, "Entrada pelo início da biblioteca");
     expect(await section.getAttribute("aria-pressed")).toBe("true");
     await mkdir("build/qa", { recursive: true });
-    await page.screenshot({ path: "build/qa/biblioteca-foco-" + width + ".png", scale: "css" });
+    const engine = page.context().browser()!.browserType().name();
+    const prefix = engine === "chromium" ? "" : engine + "-";
+    await page.screenshot({ path: "build/qa/" + prefix + "biblioteca-foco-" + width + ".png", scale: "css" });
     await tab(page, panel.getByRole("button", { name: /Importar MusicXML/ }));
     await tab(page, panel.getByRole("searchbox", { name: "Buscar partituras" }));
     await page.keyboard.press("Escape");

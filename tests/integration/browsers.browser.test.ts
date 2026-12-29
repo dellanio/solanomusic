@@ -165,7 +165,7 @@ for (const engine of [firefox, webkit]) {
       expect(external).toBe(0);
       expect(errors).toEqual([]);
       const result = {
-        engine: engine.name(), version: browser.version(), revision: process.env.GITHUB_SHA,
+        engine: engine.name(), version: browser.version(), revision: process.env.SM57_REVISAO ?? process.env.GITHUB_SHA,
         audio, midiBytes: midi.buffer.length, nativeBytes: project.buffer.length, external,
       };
       console.info("SM_NAVEGADOR", JSON.stringify(result));
