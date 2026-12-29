@@ -213,3 +213,30 @@ for (const [width, height] of [[360,800], [1440,960]] as const) {
     expect(await input.inputValue()).toBe("adagi");
   }), 15000);
 }
+
+test("SM-14 · retomar a digitação em resultados ou estrelas não escreve um acorde", () => scene(async page => {
+  const project = createScore("Ensaio de digitação", "flute", 2);
+  const voice = project.score.parts[0]!.measures[0]!.voices[0]!;
+  const note = writeAt(voice, [0,1], [1,4], 65);
+  await openStored(page, project);
+  await button(page, "Selecionar").click();
+  await page.locator('[data-event-id="' + note + '"]').first().click();
+  await page.keyboard.press("Control+k");
+  const panel = page.locator('[data-palette="primary"]');
+  const input = panel.getByRole("searchbox");
+  await input.fill("ad");
+  await input.press("ArrowDown");
+  await page.keyboard.press("Shift+a");
+  await settle(page);
+  expect.soft(await current(page)).toEqual(project);
+  expect.soft(await input.inputValue()).toBe("adA");
+  await focus(input, "Completar a busca a partir do comando");
+  await input.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("g");
+  await settle(page);
+  expect(await page.getByRole("dialog").count()).toBe(0);
+  await focus(input, "Completar a busca a partir da estrela");
+  expect(await input.inputValue()).toBe("adAg");
+  expect(await current(page)).toEqual(project);
+}), 20000);
