@@ -662,11 +662,11 @@ Antes de retomar, conferir a ponta do PR mais recente, o resultado do Actions e 
 **EM VALIDAÇÃO** · Dependências 26 27 28 32 33 34 35
 
 - **Aceite** — Aplicar I01 a I05 e I11 com rede instável e contas distintas. Os seis casos passam sem perda, exposição ou duplicação. Restaurar um backup em ambiente isolado.
-- **Testes** — I01 a I05 e I11 em tests/integration/continuity.browser e testes associados com Auth/Firestore locais e Drive em memória
-- **Resultado** — Oito percursos de conta no Chromium, 11 testes nos emuladores e 14 verificações de integridade e sincronização no conjunto principal. A restauração isolada anterior está em recuperacao.md.
-- **Evidências, commit e PR** — [Registro](continuidade-de-conta.md) · [CI 52291611980](https://github.com/dellanio/solanomusic/actions/runs/52291611980) · commit [439b1b0f](https://github.com/dellanio/solanomusic/commit/439b1b0f13f606256fc36daed3611ae067f90b10) · [PR #17](https://github.com/dellanio/solanomusic/pull/17)
-- **Pendências** — Faltam contas Google do piloto, domínios e Drive autorizados e dispositivos reais. Backup e restauração de produção dependem de autorização.
-- **Próxima ação** — Repetir I01 a I05 e I11 no ambiente de homologação, com dados de teste e consentimento.
+- **Testes** — npm run test:emulators e tools/qa/recuperacao.mjs com dois pares de emuladores, tests/api/jobs/replica.test.ts e I01 a I05, I11
+- **Resultado** — A origem e o destino conferiram duas contas com os mesmos números. r1, r3 e r4 vieram juntas, r2 permaneceu ausente e recuperar r3 criou r5 uma vez. Trocar os lotes íntegros ou interromper a gravação não publicou a seleção. As entregas corrompidas foram descartadas sem reativar cópias vencidas ou canceladas.
+- **Evidências, commit e PR** — [Registro](recuperacao-operacional.md) · [CI 52308911733](https://github.com/dellanio/solanomusic/actions/runs/52308911733) · commit [3f2014e8](https://github.com/dellanio/solanomusic/commit/3f2014e845a4cbd0c72b72bbf1c3d94716e02b77) · [PR #34](https://github.com/dellanio/solanomusic/pull/34)
+- **Pendências** — São contas sintéticas. Não há comprovação de retenção, perda máxima de dados ou prazo de restauração da infraestrutura. OAuth, Drive de homologação e aparelhos reais pendentes.
+- **Próxima ação** — Repetir a recuperação com cópias autorizadas em homologação, fixar a referência por titular antes de transferir e medir perda de dados e prazo real.
 
 ## 61 · Verificar direitos
 

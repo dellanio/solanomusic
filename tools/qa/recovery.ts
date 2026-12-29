@@ -13,7 +13,9 @@ const manifest = z.object({
 }).strict();
 
 const selected = z.object({
-  revision: positive, name: z.string().trim().min(1).max(80).optional(), restoredFrom: positive.optional(),
+  revision: positive, name: z.string().regex(/^[^\u0000-\u001f\u007f]*$/).trim().min(1).max(80).optional(),
+  restoredFrom: positive.optional(), updated: z.number().int().nonnegative().safe().optional(),
+  checkpoint: z.enum(["structure", "restore", "drive", "import"]).optional(),
 }).strict();
 const saved = revision.extend(selected.shape);
 const sparse = z.object({
@@ -72,7 +74,12 @@ export async function describeBackup(scoreId: string, files: readonly Uint8Array
 export async function restoreBackup(
   value: unknown, files: readonly (Uint8Array | undefined)[],
   save: (project: Project, revision: number, origin?: Selection) => Promise<void>,
+  reference?: string,
 ): Promise<Project[]> {
+  // Nos lotes simultâneos o controlador conserva uma referência independente
+  // por destino. Conferir inclusive a ordem, os nomes e os marcos da seleção.
+  if (reference !== undefined && createHash("sha256").update(JSON.stringify(value) ?? "").digest("hex") !== reference)
+    throw new Error("O manifesto não corresponde à referência do lote.");
   const data = z.union([manifest, sparse]).parse(value);
   if (files.length !== data.revisions.length || (data.version === 1 && data.head !== files.length))
     throw new Error("O conjunto de revisões está incompleto.");
@@ -81,7 +88,7 @@ export async function restoreBackup(
     const bytes = files[index];
     if ((data.version === 1 && entry.revision !== index + 1) ||
         !bytes || bytes.length !== entry.size || digest(bytes) !== entry.sha256) {
-      throw new Error("Falha de integridade na revisão " + (index + 1) + ".");
+      throw new Error("Falha de integridade na revisão " + entry.revision + ".");
     }
     projects.push(await readCopy(data.scoreId, bytes));
   }
