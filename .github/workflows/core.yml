@@ -112,7 +112,7 @@ jobs:
                   for i in range(0,len(data),3000):
                       print("SM_IMAGE",path.stem,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: solanomusic-provas
@@ -180,7 +180,7 @@ jobs:
           ffprobe -version | head -n 1
           npm ci --ignore-scripts --no-fund --no-audit --engine-strict
           npx tsx tools/qa/audio.ts
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && (steps.mode.outputs.measure == 'true' || steps.mode.outputs.light == 'true' || steps.mode.outputs.scale == 'true')
         with:
           name: ensaio-audio
@@ -234,7 +234,7 @@ jobs:
               for i in range(0, len(data), 3000):
                   print("SM_COLETA", path.name, i, data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-audio-servico
@@ -285,7 +285,7 @@ jobs:
               for start in range(0,len(data),3000):
                   print("SM_COLETA",path.name,start,data[start:start+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: resposta-${{ matrix.width }}
@@ -326,7 +326,7 @@ jobs:
       - name: Conferir conflitos do visitante no Chromium
         if: steps.mode.outputs.measure == 'true'
         run: npx vitest run --no-file-parallelism --reporter=verbose tests/web/guest-conflict.browser.test.ts tests/web/guest-recovery.browser.test.ts
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: outros-navegadores
@@ -373,7 +373,7 @@ jobs:
               for i in range(0,len(data),3000):
                   print("SM_COLETA",path.name,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-interchange
@@ -429,7 +429,7 @@ jobs:
               for i in range(0,len(data),3000):
                   print("SM_COLETA",path.name,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-container
@@ -474,7 +474,7 @@ jobs:
               for i in range(0,len(data),3000):
                   print("SM_COLETA",path.name,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-remote
@@ -585,7 +585,7 @@ jobs:
               for i in range(0,len(data),3000):
                   print("SM_COLETA",path.name,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-origem-${{ matrix.lib }}
@@ -633,7 +633,7 @@ jobs:
               for i in range(0,len(data),3000):
                   print("SM_COLETA",path.name,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-perfis-p0
@@ -682,7 +682,7 @@ jobs:
                   for pos in range(0, len(value), 3000):
                       print(f"SM_COLETA {path.name} {pos} {value[pos:pos+3000]}")
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: estacoes-de-audio
