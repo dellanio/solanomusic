@@ -4,6 +4,8 @@
 
 **Decisão** — Prosseguir com ensaios internos e manter suspensa a distribuição pública. O módulo ES do codificador MP3 foi reproduzido com a versão esperada. A reconstrução do fontkit gera bytes idênticos com uma versão declarada diferente. Continuam pendentes a confirmação da origem e dos avisos do fontkit, a preparação do material de remontagem do codec para os destinatários e a revisão dos avisos transitivos da imagem a entregar. Não houve publicação ou implantação nesta auditoria.
 
+**Atualização de 29/12/2026.** A [prova de remontagem e troca do módulo ES](remontagem.md) passou com a prévia 0.6.0-alpha.1. A oferta do material aos destinatários de uma edição e a revisão dos avisos seguem pendentes. As medições de origem abaixo preservam o histórico da revisão anterior.
+
 ## Ponto de partida
 
 O [editor anterior](https://github.com/dellanio/solanomusic/blob/601385852c192d7f1d712eeae8d1aac766c8d6be/vite.config.ts) inseria uma lista fixa de avisos no HTML, sem o texto MIT do projeto, os pacotes de PDF, o leitor XML ou o codificador MP3. O texto do Firebase vinha do pacote de administração do servidor. A página interna de impressão não incorporava a relação de termos.
