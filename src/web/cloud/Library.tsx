@@ -83,6 +83,7 @@ export function LibraryView({
   project,
   localSaved,
   unsavedGuest,
+  savePending,
   interrupted,
   load,
   create,
@@ -96,6 +97,7 @@ export function LibraryView({
   project: Project;
   localSaved: boolean;
   unsavedGuest: boolean;
+  savePending: () => void;
   interrupted: boolean;
   load: (p: Project, attached?: boolean) => void;
   create: () => void;
@@ -111,6 +113,7 @@ export function LibraryView({
   const [preparing, setPreparing] = useState("");
   const [expiredLesson, setExpiredLesson] = useState(false);
   const preparation = useRef<AbortController | null>(null);
+  const focusSaved = useRef(false);
   const prepareButton = useRef<HTMLButtonElement>(null);
   const [cancelled, setCancelled] = useState(false);
   useEffect(() => {
@@ -344,7 +347,12 @@ export function LibraryView({
       </nav>
       <div className="lib-body" aria-busy={!preparing && (fetching || busy)}>
         {note && (
-          <div className="success-message" role="status">
+          <div className="success-message" role="status" tabIndex={-1} ref={node => {
+            if (node && focusSaved.current) {
+              focusSaved.current = false;
+              node.focus();
+            }
+          }}>
             <Check size={18} />
             {note}
           </div>
@@ -420,6 +428,21 @@ export function LibraryView({
           )}
           {tab === "Biblioteca" && (
             <>
+              {!account && unsavedGuest && (
+                <section className="lib-section conflict">
+                  <h3>Edição pendente</h3>
+                  <p>{project.score.title}</p>
+                  <Action accent run={() => void work(() => {
+                    savePending();
+                    focusSaved.current = true;
+                    again();
+                    setNote("Edição salva neste navegador.");
+                  })}>
+                    <Save size={18} />Salvar edição pendente
+                  </Action>
+                  <Action run={rescue}><Download size={18} />Baixar edição em memória</Action>
+                </section>
+              )}
               <div className="pair">
                 <Action accent run={create}>
                   <Plus />
@@ -566,6 +589,7 @@ export function LibraryView({
                         label={it.project.score.title + " · edição " + it.project.score.revision +
                           (it.reason ? " · " + reasons[it.reason] : "")}
                         run={() => void work(() => {
+                          if (unsavedGuest) throw new Error("Salve a edição pendente na biblioteca antes de restaurar.");
                           const copy = restoreCheckpoint(id, it.id);
                           if (!corruptMarks) saveCheckpoint(project, "restore");
                           load(copy);

@@ -69,10 +69,17 @@ export function structureChanged(before: Project, after: Project) {
   });
 }
 
+export function copyTitle(title: string) {
+  const suffix = " (cópia)";
+  // O arquivo mede o título em unidades UTF-16. Não separar o par de um símbolo.
+  const stem = title.slice(0, 1024 - suffix.length).replace(/[\uD800-\uDBFF]$/, "");
+  return (stem || "Partitura") + suffix;
+}
+
 export function copyOf(p: Project) {
   const copy = structuredClone(p);
   copy.score.id = uid();
-  copy.score.title = (p.score.title.slice(0, 1000) || "Partitura") + " (cópia)";
+  copy.score.title = copyTitle(p.score.title);
   copy.score.revision = 0;
   return copy;
 }
