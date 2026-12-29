@@ -173,6 +173,7 @@ function ordered(bars: Bar[], limit: number): number[] {
   const secondPass = new Set<number>();
   let returned = false;
   let transferred = false;
+  let stoppedAtFine = false;
   let i = 0;
   while (i < bars.length) {
     const end = endings.get(i);
@@ -193,6 +194,7 @@ function ordered(bars: Bar[], limit: number): number[] {
       returned = true;
       i = back;
     } else if ((returned || jump === undefined) && signs.has("fine")) {
+      stoppedAtFine = true;
       break;
     } else if ((returned || jump === undefined) && signs.has("toCoda")) {
       transferred = true;
@@ -212,6 +214,10 @@ function ordered(bars: Bar[], limit: number): number[] {
     invalid(transfer, inFirstEnding(transfer)
       ? "o salto para a Coda fica na primeira casa, omitida na volta. Mova o sinal para o trecho de retorno."
       : "a execução termina antes do salto para a Coda. Confira a posição do Fine e do salto.");
+  }
+  if (!stoppedAtFine) {
+    const fine = bars.findIndex(bar => bar.signs.has("fine"));
+    if (fine >= 0) invalid(fine, "o Fine não encerra este percurso. Mova o sinal para um compasso tocado na passagem final.");
   }
   return result;
 }
