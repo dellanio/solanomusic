@@ -43,16 +43,20 @@ export function Catalog(props: Props) {
   const search = useRef<HTMLInputElement>(null);
   const searchHint = useId();
   const favoriteFilter = useRef<HTMLButtonElement>(null);
-  const [returnTo, setReturnTo] = useState<{ id: string; favorite: boolean } | null>(null);
+  const [returnTo, setReturnTo] = useState<"search" | { id: string; favorite: boolean } | null>(null);
   const actionId = (id: string, favorite: boolean) => searchHint + (favorite ? "-star-" : "-actions-") + id;
   // Durante a gravação o fieldset fica desabilitado. Restaurar a posição
   // só após a atualização da lista, inclusive quando o filtro retirar a obra.
   useLayoutEffect(() => {
     if (!returnTo || search.current?.matches(":disabled")) return;
-    const { id, favorite } = returnTo;
-    const button = document.getElementById(actionId(id, favorite));
-    const fallback = favorite ? favoriteFilter.current : search.current;
-    (button ?? fallback)?.focus();
+    let target: HTMLElement | null = search.current;
+    if (returnTo !== "search") {
+      const { id, favorite } = returnTo;
+      const fallback = favorite ? favoriteFilter.current : search.current;
+      target = document.getElementById(actionId(id, favorite)) ?? fallback;
+    }
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     setReturnTo(null);
   }, [returnTo, props.busy]);
 
@@ -73,7 +77,7 @@ export function Catalog(props: Props) {
     setFolder(null);
     setFavorites(false);
     setExpanded("");
-    search.current?.focus();
+    setReturnTo("search");
   }
   async function open(item: LibraryItem) {
     if (account) await openRemote(item.id);
