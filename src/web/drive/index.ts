@@ -265,15 +265,34 @@ export class DriveClient {
     if (!this.#clientId || !this.#email || !this.#googleId)
       throw new Error("Conecte a conta Google pelo SolanoMusic primeiro.");
     this.#session.abort();
-    this.#session = new AbortController();
-    const grant = await authorize(this.#clientId, this.#googleId, this.#session.signal);
-    const response = await this.request(grant, base + "/about?fields=user(emailAddress)");
-    const identity = (await response.json()) as { user?: { emailAddress?: string } };
-    grant.signal.throwIfAborted();
-    if (identity.user?.emailAddress?.trim().toLowerCase() !== this.#email.trim().toLowerCase()) {
-      throw new Error("Selecione a mesma conta Google usada para entrar no SolanoMusic.");
+    const session = this.#session = new AbortController();
+    const { signal } = session;
+    // Só encerrar esta tentativa. Desconectar apagaria a pasta e os pedidos pendentes.
+    const timeout = new Error("A conexão com o Drive demorou demais. Tente novamente.");
+    const expire = () => session.abort(timeout);
+    let timer = setTimeout(expire, 180_000);
+    let stop!: () => void;
+    const interrupted = new Promise<never>((_, reject) => {
+      stop = () => reject(signal.reason === timeout ? timeout : new Error("Autorização do Drive cancelada."));
+      signal.addEventListener("abort", stop, { once: true });
+    });
+    try {
+      const grant = await Promise.race([authorize(this.#clientId, this.#googleId, signal), interrupted]);
+      signal.throwIfAborted();
+      clearTimeout(timer);
+      timer = setTimeout(expire, 25_000);
+      const about = this.request(grant, base + "/about?fields=user(emailAddress)")
+        .then(response => response.json() as Promise<{ user?: { emailAddress?: string } }>);
+      const identity = await Promise.race([about, interrupted]);
+      signal.throwIfAborted();
+      if (identity.user?.emailAddress?.trim().toLowerCase() !== this.#email.trim().toLowerCase()) {
+        throw new Error("Selecione a mesma conta Google usada para entrar no SolanoMusic.");
+      }
+      this.#grant = grant;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
     }
-    this.#grant = grant;
   }
 
   // Interrompe o uso local. O revoke do GIS revogaria todas as permissões do app.
