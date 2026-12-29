@@ -561,12 +561,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
     select({voiceId:item.voiceId,start:item.start,ids:[]});
     open(item.title && !view.block?"rename":null);
     setRevisit(view);
-    if(item.title && !view.block) return;
-    requestAnimationFrame(()=>{
-      document.querySelector<HTMLElement>(".statusbar .position")?.focus({preventScroll:true});
-      workspace.current?.querySelector<SVGGElement>('[data-measure-id="'+CSS.escape(target.id)+'"]')
-        ?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
-    });
+    if (!item.title || view.block) focusCursor.current=true;
   }
   function jump(staffId:string,index:number,voice:number,start:Fraction,focus=false) {
     const active=staffs(p.score).find(s=>s.id===staffId);
