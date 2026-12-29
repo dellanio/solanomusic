@@ -121,6 +121,11 @@ export function inspectEdition({ source, registry, outputs, inventory }) {
   const additionalFiles = files.filter(file => !expectedFiles.has(file));
   const analysis = coverage(inventory);
   const differences = [...esm.differences];
+  // O coletor ordena os módulos e pacotes. A comparação nos dois sentidos
+  // também detecta omissões, duplicações e trocas dos objetos do código.
+  const reference = json(join(project, "docs/qa/medicoes/origem-52264839131/fontkit-auditoria.json"));
+  if (reference.revision !== revision || !isDeepStrictEqual(inventory, reference.inventory))
+    differences.push("inventario-divergente");
   for (const entry of bundles)
     if (!entry.equal) differences.push("bytes-divergentes:" + entry.name);
   for (const entry of tables)
