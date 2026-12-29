@@ -49,3 +49,34 @@ for(const width of [360,1440]) test("SM-58 · navegar só repinta a pauta de ori
   expect(await low.locator(mark).count()).toBe(0);
   expect((await current(page)).score).toEqual(p.score);
 },width===360),30000);
+
+test("SM-58 · medir cabeças só depois de desenhar todos os compassos da linha", () => scene(async page => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const p = createScore("Quatro compassos", "flute", 4);
+  for (const bar of p.score.parts[0]!.measures)
+    writeAt(bar.voices[0]!, [0, 1], [1, 1], 66);
+  await page.addInitScript(() => {
+    const read = SVGGraphicsElement.prototype.getBBox;
+    const byRow = new WeakMap<SVGSVGElement, number[]>();
+    Object.assign(window, { byRow });
+    SVGGraphicsElement.prototype.getBBox = function (...args) {
+      const svg = this.ownerSVGElement;
+      if (svg && this.matches(".vf-notehead > text")) {
+        let records = byRow.get(svg);
+        if (!records) byRow.set(svg, records = []);
+        records.push(svg.querySelectorAll(".vf-notehead").length);
+      }
+      return read.apply(this, args);
+    };
+  });
+  await openStored(page, p);
+  const svg = page.locator(".staff svg").first();
+  await svg.locator("[data-event-id]").first().waitFor();
+  const result = await svg.evaluate(el => {
+    const { byRow } = window as Window & { byRow?: WeakMap<Element, number[]> };
+    return { count: el.querySelectorAll("[data-event-id]").length, reads: byRow?.get(el) };
+  });
+  expect(result.count).toBe(4);
+  expect(result.reads).toEqual([4, 4, 4, 4]);
+  expect(await current(page)).toEqual(p);
+}), 30000);
