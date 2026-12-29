@@ -41,7 +41,7 @@ O README corresponde ao objeto Git público. No manifesto, trocar apenas a vers�
 
 ## Componentes que entram no módulo ES
 
-O observador de Rollup registrou 114 módulos em `src/`, 9 virtuais e 99 arquivos de pacotes com código retido. São 29 nomes e 31 pares de nome e versão, pois aparecem duas versões de `base64-js` e de `tiny-inflate`. A única importação externa da saída ES foi `pako`. Esse inventário mede a composição da biblioteca antes de o editor otimizar o HTML. A saída UMD inclui dependências próprias e exige sua própria revisão de avisos.
+O observador de Rollup registrou 114 módulos em `src/`, 9 virtuais e 99 arquivos de pacotes com código retido. São 29 nomes e 31 pares de nome e versão, pois aparecem duas versões de `base64-js` e de `tiny-inflate`. A única importação externa da saída ES foi `pako`. Esse inventário mede a composição da biblioteca antes de o editor otimizar o HTML. A saída UMD tem [inventário e avisos próprios](#inventário-da-saída-umd).
 
 A [conferência independente](medicoes/origem-52264839131/objetos.json) usa 32 revisões públicas. Para reproduzi-la, abra cada repositório na revisão indicada e compare o ID de objeto Git de cada caminho em `matched` com `blobs` do par nome e versão no relatório ampliado. Houve correspondência direta para 77 dos 99 arquivos e para os 13 arquivos de dados lidos pelos geradores. Os 22 caminhos em `unconfirmed` foram examinados na [prova complementar](#prova-complementar-dos-22-arquivos-gerados) abaixo. O registro original foi mantido.
 
@@ -126,6 +126,16 @@ Em 29 de dezembro de 2026, a revisão cruzou as sete entradas sem aviso na raiz 
 Os [testes de avisos](../../tools/qa/fontkit.test.ts) fixam os endereços e os dois textos comuns por SHA-256. Na comparação, o bloco do Brotli conserva a abertura do comentário e termina na última linha dos termos. O de Joyent dispensa o prefixo de comentário de cada linha. Ambos usam LF e terminam sem quebra de linha. A prova offline compara os textos locais com os resumos calculados na revisão de origem. Para repetir a inspeção, compare as linhas indicadas na ficha com os objetos da revisão e execute `npx vitest run tools/qa/fontkit.test.ts`.
 
 O conjunto de sete entradas continua visível em `withoutNotice`. A [prova complementar](#prova-complementar-dos-22-arquivos-gerados) examina esses 19 módulos e mais três arquivos de Unicode. Permanecem abertas as diferenças de publicação do fontkit, os termos dos dados Unicode e a suficiência das atribuições. O arquivo de avisos acompanha o kit de remontagem. A aplicação e a imagem de impressão continuam sem o JavaScript desse analisador.
+
+## Inventário da saída UMD
+
+A preparação de fontes sem a tabela do FontTools lê `dist/fontkit.umd.js`. A [configuração de origem](https://github.com/Hopding/fontkit/blob/72b8e42bd6a398d496a63a6d483eabeed43861fb/rollup.config.js) deixa `pako` externo em ES e incorpora o compressor em UMD. O [observador](../../tools/qa/fontkit-container.mjs) captura cada lista antes da minificação, sem executar os arquivos gerados.
+
+Na [execução isolada do PR #74](https://github.com/dellanio/solanomusic/actions/runs/52604006132/job/162776946653), os [bytes e o inventário UMD](medicoes/umd-52604006132.json) foram comparados com a [referência histórica](medicoes/origem-52264839131/fontkit-auditoria.json). A saída tinha o mesmo SHA-256 da UMD medida anteriormente. O Rollup registrou 114 módulos próprios, 9 virtuais e 115 arquivos de dependências, sem importações externas. A lista de 99 arquivos comuns coincidiu com a referência ES por pacote, versão, caminho e objeto Git. Os demais 16 pertencem a [pako 1.0.11](https://github.com/nodeca/pako/tree/a718e4f6e5ce87b0964d8f84541d92a23263365b).
+
+O [mapa de objetos](../../tools/qa/pako.json) fixa esses 16 arquivos e a licença na mesma revisão pública. O [teste local](../../tools/qa/fontkit-umd.test.ts) compara a cópia instalada e procura nos [avisos do kit](../../tools/qa/licenses/fontkit.txt) o texto MIT e o cabeçalho Zlib de cada um dos onze arquivos de `lib/zlib`. A verificação também rejeita trocas de conteúdo, perdas de módulos e duplicação de pako.
+
+Após a primeira coleta, o [comparador](../../tools/qa/fontkit-umd.mjs) passou a exigir também os bytes e o inventário ES da **mesma compilação**. Para repetir essa prova no Actions, use `[inventariar-umd]` no título do commit. A saída atual inclui `esSha256`, ausente na primeira coleta. O ensaio `[validar-p0]` inclui a prova e mantém a auditoria integral da edição, que ainda exige revisão das divergências. As comparações técnicas não autorizam a distribuição do kit.
 
 ## Opções de empacotamento
 
