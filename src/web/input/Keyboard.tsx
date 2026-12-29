@@ -32,7 +32,7 @@ export function Keyboard({input,onMessage,position}: Props) {
         count => {
           if (!active.current) return;
           setStatus(count === 0
-            ? "Nenhuma entrada MIDI conectada. Reconecte o aparelho ou use o teclado virtual."
+            ? "Nenhuma entrada MIDI conectada. Aguardando um aparelho. O teclado virtual continua disponível."
             : count === 1
               ? "Entrada MIDI conectada. A janela aberta recebe as notas."
               : count + " entradas MIDI conectadas. A janela aberta recebe as notas.");

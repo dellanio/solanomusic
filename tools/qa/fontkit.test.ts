@@ -101,9 +101,84 @@ test("o inventário separa código incorporado de dados e aponta componentes sem
   const report = inspectEdition(sample);
   expect(report.inventory.external).toEqual(["pako"]);
   expect(report.inventory.data).toContainEqual(expect.objectContaining({ name: "codepoints" }));
-  expect(report.unlisted).toEqual(["controle-sem-ficha"]);
+  // A ficha real de dfa é 1.2.0. O controle usa 1.0.0 e também deve ficar pendente.
+  expect(report.unlisted).toEqual(["controle-sem-ficha", "dfa"]);
+  expect(report.dataWithoutEntry).toEqual(["codepoints"]);
   expect(report.withoutNotice).toEqual(["controle-sem-ficha","dfa"]);
   expect(report.differences).toContain("componente-sem-ficha");
   sample.inventory.packages = [];
   expect(() => inspectEdition(sample)).toThrow(/inventário/i);
+});
+
+const snapshot = JSON.parse(readFileSync("docs/qa/medicoes/origem-52264839131/fontkit-auditoria.json", "utf8"));
+
+test("SM-61 a coleta histórica encontra cada versão e o gerador nos avisos atuais", () => {
+  const sample = control();
+  sample.inventory = structuredClone(snapshot.inventory);
+  const report = inspectEdition(sample);
+  expect(report.dataWithoutEntry).toEqual([]);
+  expect(report.unlisted).toEqual([]);
+  expect(report.withoutNotice).toEqual(snapshot.withoutNotice);
+  expect(report.ok).toBe(false);
+  expect(report.differences).toContain("sem-gitHead");
+  expect(report.differences).toContain("versao-divergente");
+});
+
+test("SM-61 o aviso de outra edição ou de outros termos não cobre o componente", () => {
+  const sample = control();
+  sample.inventory = structuredClone(snapshot.inventory);
+  const versions = sample.inventory.packages.filter(p => p.name === "base64-js");
+  expect(versions).toHaveLength(2);
+  versions[0]!.version = "1.3.10";
+  sample.inventory.packages.find(p => p.name === "buffer")!.license = "ISC";
+  sample.inventory.data[0]!.version = "1.2.0";
+  const report = inspectEdition(sample);
+  expect(report.unlisted).toEqual(["base64-js", "buffer"]);
+  expect(report.dataWithoutEntry).toEqual(["codepoints"]);
+  expect(report.differences).toEqual(expect.arrayContaining(["dados-sem-ficha", "componente-sem-ficha"]));
+  sample.inventory.data[0]!.version = "";
+  expect(() => inspectEdition(sample)).toThrow(/inventário/i);
+});
+
+test("SM-61 os avisos de base64-js e codepoints conservam o texto de cada objeto Git", () => {
+  const notes = readFileSync("tools/qa/licenses/fontkit.txt", "utf8");
+  const rows = [
+    ["codepoints", "1.3.0", "foliojs/codepoints", "9004b7fa6d806891aec4e0c1a06ce3c912e86fd2", "34d142021809672bcbbd880ec9c8957d9c474dd2", 1077],
+    ["base64-js", "1.3.0", "beatgammit/base64-js", "e331da161ff0af7f7745b738b2217ebb35c62c49", "96d3f68a09620657bcbdbfd3fe47cc0b4b834924", 1066],
+    ["base64-js", "1.3.1", "beatgammit/base64-js", "3c7872b37c994e1d8ee91314b5975b0730692ff6", "6d52b8acfbe771e96a1b862c620f00efd7d48d1e", 1081],
+  ] as const;
+  for (const [name, version, owner, ref, expected, size] of rows) {
+    const start = name + " · " + version + " · MIT · " + owner + "\nhttps://github.com/" + owner + "/blob/" + ref + "/LICENSE\n";
+    const parts = notes.split("\n" + start);
+    expect(parts.length, name + "@" + version).toBe(2);
+    const bytes = Buffer.from(parts[1]!).subarray(0, size);
+    const blob = createHash("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex");
+    expect(blob).toBe(expected);
+  }
+});
+
+test("SM-61 nenhum item pode sumir ou se repetir no inventário reproduzido", () => {
+  const sample = control();
+  sample.inventory = structuredClone(snapshot.inventory);
+  expect(inspectEdition(sample).differences).not.toContain("inventario-divergente");
+  const rows = sample.inventory.packages;
+  const duplicate = structuredClone(rows[0]!);
+  const removed = rows.pop()!;
+  expect(inspectEdition(sample).differences).toContain("inventario-divergente");
+  rows.push(duplicate);
+  expect(inspectEdition(sample).differences).toContain("inventario-divergente");
+  rows[rows.length - 1] = removed;
+  sample.inventory.data[0]!.modules.pop();
+  expect(inspectEdition(sample).differences).toContain("inventario-divergente");
+});
+
+test("SM-61 uma troca do objeto de um módulo precisa de uma nova revisão", () => {
+  const sample = control();
+  const copy = structuredClone(snapshot.inventory);
+  const item = copy.packages[0];
+  item.blobs[item.modules[0]] = "0".repeat(40);
+  sample.inventory = copy;
+  const report = inspectEdition(sample);
+  expect(report.unlisted).toEqual([]);
+  expect(report.differences).toContain("inventario-divergente");
 });

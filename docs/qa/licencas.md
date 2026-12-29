@@ -4,6 +4,8 @@
 
 **Decisão** — Prosseguir com ensaios internos e manter suspensa a distribuição pública. O módulo ES do codificador MP3 foi reproduzido com a versão esperada. A reconstrução do fontkit gera bytes idênticos com uma versão declarada diferente. Continuam pendentes a confirmação da origem e dos avisos do fontkit, a preparação do material de remontagem do codec para os destinatários e a revisão dos avisos transitivos da imagem a entregar. Não houve publicação ou implantação nesta auditoria.
 
+**Atualização de 29/12/2026.** A [prova de remontagem e troca do módulo ES](remontagem.md) passou com a prévia 0.6.0-alpha.1. A oferta do material aos destinatários de uma edição e a revisão dos avisos seguem pendentes. As medições de origem abaixo preservam o histórico da revisão anterior.
+
 ## Ponto de partida
 
 O [editor anterior](https://github.com/dellanio/solanomusic/blob/601385852c192d7f1d712eeae8d1aac766c8d6be/vite.config.ts) inseria uma lista fixa de avisos no HTML, sem o texto MIT do projeto, os pacotes de PDF, o leitor XML ou o codificador MP3. O texto do Firebase vinha do pacote de administração do servidor. A página interna de impressão não incorporava a relação de termos.
@@ -24,7 +26,8 @@ O [inventário conferido](../../tools/qa/licenses/packages.json) registra nome, 
 | Fontes do editor | @fontsource-variable/inter e @fontsource/lora 6.0.1 | [OFL 1.1](https://openfontlicense.org/open-font-license-official-text/), avisos de cada pacote |
 | XML e MXL | saxes 6.0.0, xmlchars 2.2.0 | [ISC e créditos adicionais do saxes](https://github.com/lddubeau/saxes/blob/v6.0.0/LICENSE) e [MIT do xmlchars](https://github.com/lddubeau/xmlchars/blob/v2.2.0/LICENSE) |
 | PDF | pdf-lib 1.17.1, @pdf-lib/standard-fonts 1.0.0 e @pdf-lib/upng 1.0.1 | [MIT do pdf-lib](https://github.com/Hopding/pdf-lib/blob/v1.17.1/LICENSE.md), [MIT das fontes padrão](https://github.com/Hopding/standard-fonts/blob/master/LICENSE.md) e [MIT do UPNG](https://github.com/Hopding/upng/blob/master/LICENSE) |
-| Incorporação de fontes ao PDF | @pdf-lib/fontkit 1.1.1 | MIT declarada no manifesto instalado. Ver a pendência de componentes já empacotados abaixo. |
+| Preparação das métricas no Orca e na imagem privada | FontTools 4.61.1 e Brotli 1.2.0 | Ferramentas de compilação. A [conferência das declarações e dos arquivos de licença](https://github.com/dellanio/solanomusic/actions/runs/52581792255/job/162700305528) registra resumos em `leitores-fontes.json`. Conferir também `LICENSE.external` do FontTools. |
+| Compilação de desenvolvimento somente com Node e sem a tabela | @pdf-lib/fontkit 1.1.1 | MIT declarada no manifesto instalado. Ver a pendência de componentes já empacotados abaixo. |
 | Compressão para PDF | pako 1.0.11 | [MIT e Zlib em lib/zlib](https://github.com/nodeca/pako/blob/1.0.11/README.md#license) |
 | Código auxiliar TypeScript | tslib 2.8.1 e 1.14.1 interna ao pdf-lib | [0BSD](https://github.com/microsoft/tslib/blob/main/LICENSE.txt), com o aviso autoral de cada cópia |
 | Conta | firebase 13.5.1, @firebase/app 0.16.8, @firebase/auth 1.13.13, @firebase/component 0.7.6, @firebase/logger 0.5.2 e @firebase/util 1.15.4 | [Apache 2.0 e aviso BSD do SDK JavaScript](https://github.com/firebase/firebase-js-sdk/blob/5cde592b76ca7cdfd5b423dded1390e5fab7eb24/LICENSE) |

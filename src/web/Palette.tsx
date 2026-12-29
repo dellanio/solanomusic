@@ -360,6 +360,7 @@ export function Palette({
   const [query, setQuery] = useState("");
   const [positionMenu, setPositionMenu] = useState(false);
   const [favorites, setFavorites] = useState(readFavorites);
+  const [favoriteMessage, setFavoriteMessage] = useState("");
   const [preview, setPreview] = useState<Command>();
   const scroll = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -428,7 +429,11 @@ export function Palette({
       : [...favorites, item.id];
     writePreference(favoritesKey, ids);
     window.dispatchEvent(new CustomEvent(changeFavorites, { detail: ids }));
-    if (tab === "Favoritos") setPreview(undefined);
+    setFavoriteMessage((ids.includes(item.id) ? "Adicionado aos favoritos · " : "Removido dos favoritos · ") + item.label);
+    if (tab === "Favoritos") {
+      setPreview(undefined);
+      if (!searching) tabs.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+    }
   }
 
   function run(item: Command) {
@@ -453,7 +458,15 @@ export function Palette({
     event.preventDefault();
     event.stopPropagation();
   }
-  function onEscape(event: KeyboardEvent) {
+  function panelKey(event: KeyboardEvent) {
+    // Ao voltar ao campo, a primeira tecla não apaga a consulta nem a nota.
+    if (searching && !(event.target instanceof HTMLInputElement) &&
+        (event.key === "Delete" || event.key === "Backspace")) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.current?.focus();
+      return;
+    }
     if (event.key !== "Escape") return;
     event.stopPropagation();
     if (pos.pending) pos.cancel();
@@ -464,11 +477,27 @@ export function Palette({
     else onClose();
   }
   function navigateResults(event: KeyboardEvent<HTMLDivElement>) {
-    if (!searching || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (!searching || event.nativeEvent.isComposing) return;
+    // Completar o termo sem disparar os atalhos musicais. Espaço ativa o botão.
+    if (!event.altKey && !event.ctrlKey && !event.metaKey && event.key.length === 1 && event.key !== " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      const letter = event.key;
+      setQuery(previous => previous + letter);
+      return;
+    }
+    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
-    const list = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(".pa-tool")];
-    const current = list.indexOf(event.target as HTMLButtonElement);
+    const button = event.target as HTMLButtonElement;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      const column = event.key === "ArrowLeft" ? ".pa-tool" : ".pa-star";
+      button.closest(".pa-result")?.querySelector<HTMLButtonElement>(column)?.focus();
+      return;
+    }
+    const column = button.matches(".pa-star") ? ".pa-star" : ".pa-tool";
+    const list = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(column)];
+    const current = list.indexOf(button);
     if (event.key === "ArrowUp" && current <= 0) input.current?.focus();
     else list[current + (event.key === "ArrowUp" ? -1 : 1)]?.focus();
   }
@@ -494,6 +523,8 @@ export function Palette({
     const title = toolLabel(item, rest);
     const key=visibleKey(keys,item.id);
     const pressed = active.includes(item.id);
+    const showIcon = !detailed || (!["action", "text", "mode"].includes(item.kind) &&
+      toolGlyph(item, rest).toLowerCase() !== title.toLowerCase());
     return (
       <button
         key={item.id}
@@ -507,13 +538,18 @@ export function Palette({
         title={key?title+" · "+key:title}
         aria-keyshortcuts={key}
         onDragStart={event => startSymbol(item,event.dataTransfer)}
+        onKeyDown={event => {
+          if (event.key !== "Enter" || !event.altKey || event.ctrlKey || event.metaKey ||
+              event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) toggleFavorite(item);
+        }}
         onClick={(event) => (event.altKey ? toggleFavorite(item) : run(item))}
         onMouseEnter={() => setPreview(item)}
         onFocus={() => setPreview(item)}
       >
-        {(!detailed || !["action", "text", "mode"].includes(item.kind)) && (
-          <ToolIcon tool={item} rest={rest} />
-        )}
+        {showIcon && <ToolIcon tool={item} rest={rest} />}
         {item.kind === "clef" && ["alto", "tenor"].includes(item.value) && (
           <small aria-hidden="true">{item.value === "alto" ? 3 : 4}</small>
         )}
@@ -545,6 +581,22 @@ export function Palette({
   const featured =
     preview ?? firstActive ?? (tab === "Favoritos" ? favoritesList[0] : groups.get(tab)?.[0]?.[1][0]);
 
+  const detail = !searching && tab !== "Favoritos" && featured && (
+    <div className="pa-detail">
+      <span>
+        {pos.pending
+          ? pos.snapping === "left"
+            ? "Encaixar à esquerda"
+            : pos.snapping === "right"
+              ? "Encaixar à direita"
+              : "Enter confirma · Esc cancela"
+          : toolLabel(featured, rest)}
+        {!pos.pending && visibleKey(keys,featured.id) && <kbd>{visibleKey(keys,featured.id)}</kbd>}
+      </span>
+      {favoriteButton(featured)}
+    </div>
+  );
+
   return (
     <aside
       ref={pos.panel}
@@ -557,7 +609,7 @@ export function Palette({
       data-moving={!!pos.pending}
       data-snap={pos.snapping}
       style={pos.style}
-      onKeyDown={onEscape}
+      onKeyDown={panelKey}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setPositionMenu(false);
       }}
@@ -672,6 +724,7 @@ export function Palette({
             placeholder="Nome ou símbolo"
             aria-label="Pesquisar símbolo"
             value={query}
+            onFocus={() => setPositionMenu(false)}
             onChange={(event) => setQuery(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && rows[0]) {
@@ -751,21 +804,8 @@ export function Palette({
           ))
         )}
       </div>
-      {!searching && tab !== "Favoritos" && featured && (
-        <div className="pa-detail">
-          <span>
-            {pos.pending
-              ? pos.snapping === "left"
-                ? "Encaixar à esquerda"
-                : pos.snapping === "right"
-                  ? "Encaixar à direita"
-                  : "Enter confirma · Esc cancela"
-              : toolLabel(featured, rest)}
-            {!pos.pending && visibleKey(keys,featured.id) && <kbd>{visibleKey(keys,featured.id)}</kbd>}
-          </span>
-          {favoriteButton(featured)}
-        </div>
-      )}
+      {detail}
+      <span className="sr-only" role="status">{favoriteMessage}</span>
     </aside>
   );
 }

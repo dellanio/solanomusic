@@ -1,0 +1,811 @@
+{
+  "library": "fontkit",
+  "package": "@pdf-lib/fontkit",
+  "version": "1.1.1",
+  "sourceVersion": "1.1.0",
+  "revision": "72b8e42bd6a398d496a63a6d483eabeed43861fb",
+  "module": "dist/fontkit.es.js",
+  "inputs": 118,
+  "expectedSha256": "62ad9c769e6a7a9028b0c711504908f0a231955b39619aaabd56dd4eabe800be",
+  "size": 1249783,
+  "candidateSha256": "62ad9c769e6a7a9028b0c711504908f0a231955b39619aaabd56dd4eabe800be",
+  "candidateSize": 1249783,
+  "equal": true,
+  "differences": [
+    "versao-divergente",
+    "tabela-divergente:es/opentype/shapers/trie.json",
+    "tabela-divergente:lib/opentype/shapers/trie.json",
+    "tabela-divergente:es/opentype/shapers/trieIndic.json",
+    "tabela-divergente:lib/opentype/shapers/trieIndic.json",
+    "tabela-divergente:es/opentype/shapers/trieUse.json",
+    "tabela-divergente:lib/opentype/shapers/trieUse.json",
+    "tabela-divergente:es/opentype/shapers/use.json",
+    "tabela-divergente:lib/opentype/shapers/use.json",
+    "documento-divergente:fontkit.d.ts",
+    "sem-gitHead",
+    "sem-licenca-propria"
+  ],
+  "ok": false,
+  "bundles": [
+    {
+      "name": "dist/fontkit.es.js",
+      "equal": true,
+      "installed": 1249783,
+      "rebuilt": 1249783,
+      "sha256": "62ad9c769e6a7a9028b0c711504908f0a231955b39619aaabd56dd4eabe800be",
+      "rebuiltSha256": "62ad9c769e6a7a9028b0c711504908f0a231955b39619aaabd56dd4eabe800be"
+    },
+    {
+      "name": "dist/fontkit.es.min.js",
+      "equal": true,
+      "installed": 714357,
+      "rebuilt": 714357,
+      "sha256": "911b7b69f220baff71bf123a15b16a8153ed46e68eeedfc224226d4c4ec967e7",
+      "rebuiltSha256": "911b7b69f220baff71bf123a15b16a8153ed46e68eeedfc224226d4c4ec967e7"
+    },
+    {
+      "name": "dist/fontkit.umd.js",
+      "equal": true,
+      "installed": 1506282,
+      "rebuilt": 1506282,
+      "sha256": "d60739f02b41b636ee0cc2fb79ba589958144f9240e585dbc19e6a3b08d82825",
+      "rebuiltSha256": "d60739f02b41b636ee0cc2fb79ba589958144f9240e585dbc19e6a3b08d82825"
+    },
+    {
+      "name": "dist/fontkit.umd.min.js",
+      "equal": true,
+      "installed": 758440,
+      "rebuilt": 758440,
+      "sha256": "d8df561b9fba98e24f2e5130e40948809281bbbc55a20c412359f1a0a5eb35a6",
+      "rebuiltSha256": "d8df561b9fba98e24f2e5130e40948809281bbbc55a20c412359f1a0a5eb35a6"
+    }
+  ],
+  "tables": [
+    {
+      "name": "es/opentype/shapers/indic.json",
+      "equal": true,
+      "installed": 6958,
+      "rebuilt": 6958,
+      "sha256": "9a1b3d55416936de9ca2d344b9cd74c7f495fa4ba2416c9bb03a9eaa342027e2",
+      "rebuiltSha256": "9a1b3d55416936de9ca2d344b9cd74c7f495fa4ba2416c9bb03a9eaa342027e2"
+    },
+    {
+      "name": "lib/opentype/shapers/indic.json",
+      "equal": true,
+      "installed": 6958,
+      "rebuilt": 6958,
+      "sha256": "9a1b3d55416936de9ca2d344b9cd74c7f495fa4ba2416c9bb03a9eaa342027e2",
+      "rebuiltSha256": "9a1b3d55416936de9ca2d344b9cd74c7f495fa4ba2416c9bb03a9eaa342027e2"
+    },
+    {
+      "name": "es/opentype/shapers/trie.json",
+      "equal": false,
+      "installed": 582,
+      "rebuilt": 718,
+      "sha256": "d4983b39984550e5178bf928dcfaab2812d608e5a1041004204c60e1e83fbd83",
+      "rebuiltSha256": "f436c9a66d9270be4d4bc8ff837a505aa8b89eaf16378f8443261112b004c5be"
+    },
+    {
+      "name": "lib/opentype/shapers/trie.json",
+      "equal": false,
+      "installed": 582,
+      "rebuilt": 718,
+      "sha256": "d4983b39984550e5178bf928dcfaab2812d608e5a1041004204c60e1e83fbd83",
+      "rebuiltSha256": "f436c9a66d9270be4d4bc8ff837a505aa8b89eaf16378f8443261112b004c5be"
+    },
+    {
+      "name": "es/opentype/shapers/trieIndic.json",
+      "equal": false,
+      "installed": 4714,
+      "rebuilt": 5298,
+      "sha256": "b061772e8a12c4d1128b56bf62b6a843dd41b5dac07e607569dfc85dadb54c54",
+      "rebuiltSha256": "3fd02a7b731675487c9311465181e1149b7743299b033df0d168c6bdc40a51eb"
+    },
+    {
+      "name": "lib/opentype/shapers/trieIndic.json",
+      "equal": false,
+      "installed": 4714,
+      "rebuilt": 5298,
+      "sha256": "b061772e8a12c4d1128b56bf62b6a843dd41b5dac07e607569dfc85dadb54c54",
+      "rebuiltSha256": "3fd02a7b731675487c9311465181e1149b7743299b033df0d168c6bdc40a51eb"
+    },
+    {
+      "name": "es/opentype/shapers/trieUse.json",
+      "equal": false,
+      "installed": 4246,
+      "rebuilt": 4826,
+      "sha256": "5a7d6e4e510d9befb84a2d3cf9848d959dfb0c122e5aa539dcd1b63eee4b812d",
+      "rebuiltSha256": "7344b227343962097481da0661e798a6ea4f358ae4970bf981abd7e0b4b567f7"
+    },
+    {
+      "name": "lib/opentype/shapers/trieUse.json",
+      "equal": false,
+      "installed": 4246,
+      "rebuilt": 4826,
+      "sha256": "5a7d6e4e510d9befb84a2d3cf9848d959dfb0c122e5aa539dcd1b63eee4b812d",
+      "rebuiltSha256": "7344b227343962097481da0661e798a6ea4f358ae4970bf981abd7e0b4b567f7"
+    },
+    {
+      "name": "es/opentype/shapers/use.json",
+      "equal": false,
+      "installed": 1382,
+      "rebuilt": 1398,
+      "sha256": "583cbf38aebabacf8e098eff2b541f10287df42f7e78b63443660aa486674afb",
+      "rebuiltSha256": "ec09f72cb4d7f23eb187b35fa7f0f73f1271ac0e2af9b52f61e46f241e0573c8"
+    },
+    {
+      "name": "lib/opentype/shapers/use.json",
+      "equal": false,
+      "installed": 1382,
+      "rebuilt": 1398,
+      "sha256": "583cbf38aebabacf8e098eff2b541f10287df42f7e78b63443660aa486674afb",
+      "rebuiltSha256": "ec09f72cb4d7f23eb187b35fa7f0f73f1271ac0e2af9b52f61e46f241e0573c8"
+    }
+  ],
+  "fields": [
+    "version"
+  ],
+  "probes": {
+    "manifest": {
+      "file": "package.json",
+      "expected": "a93e43c6cf2d6914f47584f90bf0b061e7d72c17",
+      "actual": "ab090d98307fef318a9a3f688728a467d8193448",
+      "equal": false,
+      "singleEdit": true,
+      "offset": 34,
+      "insertedBytes": 0
+    },
+    "types": {
+      "file": "fontkit.d.ts",
+      "expected": "06bdcb1de513d07a3ba5710f28a3ae10b3a9c389",
+      "actual": "685b8aecfe44393fa298f3b6edef45348d3d4160",
+      "equal": false,
+      "singleEdit": true,
+      "offset": 12522,
+      "insertedBytes": 12
+    }
+  },
+  "documents": [
+    {
+      "name": "README.md",
+      "expected": "bc613ebe002ef66c0353d2be0019f64d0c2f0657",
+      "gitBlob": "bc613ebe002ef66c0353d2be0019f64d0c2f0657",
+      "equal": true,
+      "sha256": "7315fcc54511f5ffc906969c39333f93cd47f5217ab014fe45acff14bd5ec4c0"
+    },
+    {
+      "name": "fontkit.d.ts",
+      "expected": "06bdcb1de513d07a3ba5710f28a3ae10b3a9c389",
+      "gitBlob": "685b8aecfe44393fa298f3b6edef45348d3d4160",
+      "equal": false,
+      "sha256": "bd0e61404ddd62334c58f0ab54412c702e665fe6dcaec458874b71c47e067bdf"
+    }
+  ],
+  "license": [],
+  "additionalFiles": [],
+  "registry": {
+    "version": "1.1.1",
+    "integrity": "sha512-KjMd7grNapIWS/Dm0gvfHEilSyAmeLvrEGVcqLGi0VYebuqqzTbgF29efCx7tvx+IEbG3zQciRSWl3GkUSvjZg==",
+    "gitHead": null,
+    "published": "2020-11-28T16:24:28.244Z"
+  },
+  "inventory": {
+    "external": [
+      "pako"
+    ],
+    "virtual": 9,
+    "source": 114,
+    "data": [
+      {
+        "name": "codepoints",
+        "version": "1.3.0",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "data/ArabicShaping.txt",
+          "data/Blocks.txt",
+          "data/CaseFolding.txt",
+          "data/CompositionExclusions.txt",
+          "data/DerivedNormalizationProps.txt",
+          "data/EastAsianWidth.txt",
+          "data/IndicPositionalCategory.txt",
+          "data/IndicSyllabicCategory.txt",
+          "data/PropertyValueAliases.txt",
+          "data/Scripts.txt",
+          "data/SpecialCasing.txt",
+          "data/UnicodeData.txt",
+          "data/extracted/DerivedNumericValues.txt"
+        ],
+        "blobs": {
+          "data/ArabicShaping.txt": "c73694279788e1fcb29bfdf923da239283ddf46f",
+          "data/Blocks.txt": "7216614be65b8de609b6ed8ed26ba755d87dc3c4",
+          "data/CaseFolding.txt": "47949f0f9952060c889bae9ff253f43fda837886",
+          "data/CompositionExclusions.txt": "925e5c18b87d595a7583c78916dc01c79fd07f68",
+          "data/DerivedNormalizationProps.txt": "75e7a65f269a5e2049e0edd52b3d6aae32f4aaad",
+          "data/EastAsianWidth.txt": "424735913b7c41c2de95dda6b8dba39a67bee830",
+          "data/IndicPositionalCategory.txt": "d4224a80d3578f413a8032144de1fd6e25dec6fe",
+          "data/IndicSyllabicCategory.txt": "723a6694b99759688f0b7d8ed379245ec12fd67b",
+          "data/PropertyValueAliases.txt": "1a76ea0a79ca422889a7169ce9f6e8f109ea644b",
+          "data/Scripts.txt": "6872ce0bd528dcbcbe60308c2e75d1ecd9cdf0a4",
+          "data/SpecialCasing.txt": "7db2e31ab0bd2245424fc585fcc864e1b12014e5",
+          "data/UnicodeData.txt": "d88a60135f4c66bf9c443cb9657382a44a5971d1",
+          "data/extracted/DerivedNumericValues.txt": "51954ddbd53008be4d858ca9b9356a0b7ad1a9d1"
+        },
+        "unicode": "12.0.0"
+      }
+    ],
+    "packages": [
+      {
+        "name": "@pdf-lib/brotli",
+        "version": "0.0.0",
+        "license": "MIT",
+        "notices": [],
+        "modules": [
+          "dec/bit_reader.js",
+          "dec/context.js",
+          "dec/decode.js",
+          "dec/dictionary-data-compressed.js",
+          "dec/dictionary.bin.js",
+          "dec/dictionary.js",
+          "dec/huffman.js",
+          "dec/prefix.js",
+          "dec/streams.js",
+          "dec/transform.js",
+          "decompress.js"
+        ],
+        "blobs": {
+          "dec/bit_reader.js": "533cfec17f2d193ffe57aed2e92581e565e2919a",
+          "dec/context.js": "ba98779adb16d68a981b5db4655e4ed9d8d91049",
+          "dec/decode.js": "0dc816014a7201cb5f66378924d57d10fa170322",
+          "dec/dictionary-data-compressed.js": "3213b856f4fddf200ec62128959fbb9664b2a33b",
+          "dec/dictionary.bin.js": "2382a76da20ed1d3d76b0bdd61d732bdf5aa2e2e",
+          "dec/dictionary.js": "9ddd203a7b6f63e3d2a104714772c9cfad6ec053",
+          "dec/huffman.js": "a0d8e0606827d6f470a9b99bbf0e7bb9e79895eb",
+          "dec/prefix.js": "386c2cfe6f6251a17d002d63b3fb030dfbea201c",
+          "dec/streams.js": "bfc9516c5804750c025d5e19f1e0d9a91c29db65",
+          "dec/transform.js": "965e0670ed9325cf2e9bf58fb2567d9b3ee1d115",
+          "decompress.js": "bf84278bc454ea18611158532149b54e503598d0"
+        }
+      },
+      {
+        "name": "@pdf-lib/restructure",
+        "version": "0.0.1",
+        "license": "MIT",
+        "notices": [],
+        "modules": [
+          "index.js",
+          "src/Array.js",
+          "src/Bitfield.js",
+          "src/Boolean.js",
+          "src/Buffer.js",
+          "src/DecodeStream.js",
+          "src/EncodeStream.js",
+          "src/Enum.js",
+          "src/LazyArray.js",
+          "src/Number.js",
+          "src/Optional.js",
+          "src/Pointer.js",
+          "src/Reserved.js",
+          "src/String.js",
+          "src/Struct.js",
+          "src/VersionedStruct.js",
+          "src/utils.js"
+        ],
+        "blobs": {
+          "index.js": "b77e07487cf6b49bccffbf140d242cc00a8476ba",
+          "src/Array.js": "5f3500be9f1f4f438a24b0df16448b61c4946f42",
+          "src/Bitfield.js": "31364f3ed575e35e643aa37d779e3aeed355d241",
+          "src/Boolean.js": "5458ad9fd273dcbd05ece6f2c9e72dbdad43a7c1",
+          "src/Buffer.js": "7c5205d63f3b5f37614f89a8102af5d946bd390f",
+          "src/DecodeStream.js": "7c12fe7ec0c5288e19c8ee7ddf08f61fd23bb10e",
+          "src/EncodeStream.js": "bfba8f6aa465675dd286b66aa645a0f7ef3792e4",
+          "src/Enum.js": "2de08d6e51e4a1ab94ce5fddeadfe9eed0805a6a",
+          "src/LazyArray.js": "5d5bfd84e3b54d0e2e4951808cc68c78a9e5633e",
+          "src/Number.js": "216a90866b749f8c29e7ddc1556b62ff0ab7724c",
+          "src/Optional.js": "58f4d41d278b9d89c63d4fd3cdc7e2bd7dba91b4",
+          "src/Pointer.js": "4914dbaebbab0bf66d99e28ff4c37ed9745d21a6",
+          "src/Reserved.js": "c71eb3b4715b2f72c894cf8a2ef181d1d075428e",
+          "src/String.js": "b8b2570dcdcc7fccdac5077076c2fdebf0ea7baf",
+          "src/Struct.js": "83aeffd38b31c3c28785d33af08a6a0f4727da91",
+          "src/VersionedStruct.js": "ba0c581bea67397c96c490f32cc2352562cbbfc3",
+          "src/utils.js": "1f14e03e6a122ecfd7defd619ba08513cedc8eac"
+        }
+      },
+      {
+        "name": "@pdf-lib/unicode-properties",
+        "version": "0.0.1",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "es/data.json",
+          "es/index.js",
+          "es/trie.json"
+        ],
+        "blobs": {
+          "es/data.json": "ca633a4aacb9db06e2057e91f0c73246812faf38",
+          "es/index.js": "b6c0b059333d4fadc566d10b904ba24806cec362",
+          "es/trie.json": "9c06365b8a9eee2e5583b909b2c25dbf22c127e2"
+        }
+      },
+      {
+        "name": "base64-arraybuffer",
+        "version": "0.1.5",
+        "license": "MIT",
+        "notices": [
+          "LICENSE-MIT"
+        ],
+        "modules": [
+          "lib/base64-arraybuffer.js"
+        ],
+        "blobs": {
+          "lib/base64-arraybuffer.js": "e6b630637bc55cd598cbf6443099481dbeead626"
+        }
+      },
+      {
+        "name": "base64-js",
+        "version": "1.3.0",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "44c67664c1d0c04190fb3b5879f9afcf73ed2ac6"
+        }
+      },
+      {
+        "name": "base64-js",
+        "version": "1.3.1",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "f087f5bd3d369f015b7a3f88d80ecc0c5e122624"
+        }
+      },
+      {
+        "name": "buffer",
+        "version": "5.6.0",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "e87bfaaa76ec628aebfeadf7cca0935cefa74257"
+        }
+      },
+      {
+        "name": "clone",
+        "version": "1.0.4",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "clone.js"
+        ],
+        "blobs": {
+          "clone.js": "ba200c2f99288d8f92e62425f008ba3a17dfc227"
+        }
+      },
+      {
+        "name": "deep-equal",
+        "version": "1.1.1",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "61307f3197acb8d556bcd04049466a4b5780e99c"
+        }
+      },
+      {
+        "name": "define-properties",
+        "version": "1.1.3",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "cb3ae1c7cb3986881ecaa843078329a8dd973ac7"
+        }
+      },
+      {
+        "name": "dfa",
+        "version": "1.2.0",
+        "license": "MIT",
+        "notices": [],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "05181eedde3790df70edd5443408c45bc90fecf4"
+        }
+      },
+      {
+        "name": "es-abstract",
+        "version": "1.17.5",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "GetIntrinsic.js",
+          "helpers/callBind.js"
+        ],
+        "blobs": {
+          "GetIntrinsic.js": "6e0af004a63d53e9076e0971e173f2b3295f17be",
+          "helpers/callBind.js": "dd206abe28fe274bbfbb2fb7550461b6c983935a"
+        }
+      },
+      {
+        "name": "function-bind",
+        "version": "1.1.1",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "implementation.js",
+          "index.js"
+        ],
+        "blobs": {
+          "implementation.js": "cc4daec1b080a1510320407a854f73235cdabaaa",
+          "index.js": "3bb6b9609889f8131b2d6732ff1606e01e1365b2"
+        }
+      },
+      {
+        "name": "has-symbols",
+        "version": "1.0.1",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js",
+          "shams.js"
+        ],
+        "blobs": {
+          "index.js": "f72159e0ac7dcd95bb854776435ddc7112d8906a",
+          "shams.js": "9f80f79e1201af6f55c40f40824e73f335b3d4ea"
+        }
+      },
+      {
+        "name": "has",
+        "version": "1.0.3",
+        "license": "MIT",
+        "notices": [
+          "LICENSE-MIT"
+        ],
+        "modules": [
+          "src/index.js"
+        ],
+        "blobs": {
+          "src/index.js": "dd92dd9094edb035159cfbf38af395418381abe7"
+        }
+      },
+      {
+        "name": "iconv-lite",
+        "version": "0.4.24",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "encodings/dbcs-codec.js",
+          "encodings/dbcs-data.js",
+          "encodings/index.js",
+          "encodings/internal.js",
+          "encodings/sbcs-codec.js",
+          "encodings/sbcs-data-generated.js",
+          "encodings/sbcs-data.js",
+          "encodings/tables/big5-added.json",
+          "encodings/tables/cp936.json",
+          "encodings/tables/cp949.json",
+          "encodings/tables/cp950.json",
+          "encodings/tables/eucjp.json",
+          "encodings/tables/gb18030-ranges.json",
+          "encodings/tables/gbk-added.json",
+          "encodings/tables/shiftjis.json",
+          "encodings/utf16.js",
+          "encodings/utf7.js",
+          "lib/bom-handling.js",
+          "lib/extend-node.js",
+          "lib/index.js",
+          "lib/streams.js"
+        ],
+        "blobs": {
+          "encodings/dbcs-codec.js": "1fe3e160112aa9b896df4b30a0184d76a69dfaef",
+          "encodings/dbcs-data.js": "4b61914341f9165a4b54543d49e93af6b0d559cf",
+          "encodings/index.js": "e30400317c18fb2fd374e01d52c8f815976db6a5",
+          "encodings/internal.js": "05ce38b276eee23753837bea9df92a96e5d02c1a",
+          "encodings/sbcs-codec.js": "abac5ffaac97da29fa5c5d8aedf5b47763fc7c58",
+          "encodings/sbcs-data-generated.js": "9b4823607b6071c67dd7b553767bfee98a49de1c",
+          "encodings/sbcs-data.js": "fdb81a39ac985322057f18f455f9f1160e7ac17f",
+          "encodings/tables/big5-added.json": "3c3d3c2f7b14c6a570e58184f68ef0894a5f812d",
+          "encodings/tables/cp936.json": "49ddb9a1d68fd76a82904ef694de6b2770c04575",
+          "encodings/tables/cp949.json": "2022a007ff7ac97ce51167903d116eec42bffd9a",
+          "encodings/tables/cp950.json": "d8bc87178dd38fca1829b9e2109c6f71e9721bdf",
+          "encodings/tables/eucjp.json": "4fa61ca116009efc18ecbd1531538f31234ad103",
+          "encodings/tables/gb18030-ranges.json": "85c6934757761e98580abf0c26c351b6fdfd6ad5",
+          "encodings/tables/gbk-added.json": "8abfa9f7b987ad6effc35544dbc488d9c67e0c5e",
+          "encodings/tables/shiftjis.json": "5a3a43cf8cf6d20324a49b75aff87d1bf902d108",
+          "encodings/utf16.js": "54765aeee2f11ec423c0b719cd424bed876d6402",
+          "encodings/utf7.js": "b7631c23a801b0275c1f12a9d1a8fe00d8f51f0c",
+          "lib/bom-handling.js": "1050872385c7f96b4f54d50ebc873b1031e2528c",
+          "lib/extend-node.js": "87f5394a4b3966eca00c9a01a2ef0b2f2f27f5c6",
+          "lib/index.js": "5391919ca2c6314bdd7c246e4d00ae1cec42c98d",
+          "lib/streams.js": "4409552958edca1b2eb6b30742759ddf1bb5f3c8"
+        }
+      },
+      {
+        "name": "ieee754",
+        "version": "1.1.13",
+        "license": "BSD-3-Clause",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "e87e6ff585e7876a1a8eb1581bce0b84791eaec0"
+        }
+      },
+      {
+        "name": "is-arguments",
+        "version": "1.0.4",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "84cc200f7df5403fbd09d3deda1a511eb8f8ff80"
+        }
+      },
+      {
+        "name": "is-date-object",
+        "version": "1.0.2",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "285ec4c2e77eb8eb6f33a5b1e04400ed894d18ec"
+        }
+      },
+      {
+        "name": "is-regex",
+        "version": "1.0.5",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "93a5b4ef25d661726514a4ca102ecc91de02debd"
+        }
+      },
+      {
+        "name": "object-is",
+        "version": "1.1.2",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "implementation.js",
+          "index.js",
+          "polyfill.js",
+          "shim.js"
+        ],
+        "blobs": {
+          "implementation.js": "7b3a5652ef6aa43de8082229d05fc7ccfb571ced",
+          "index.js": "6cd38c2da99f6f66404f2c8ed1295c0f125adb63",
+          "polyfill.js": "96cd58a48e46ed1e0ee7a1cb1ac3834ff808e846",
+          "shim.js": "e6650d3850232c97eaddf8ba31a88f68dd6300b6"
+        }
+      },
+      {
+        "name": "object-keys",
+        "version": "1.1.1",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "implementation.js",
+          "index.js",
+          "isArguments.js"
+        ],
+        "blobs": {
+          "implementation.js": "5b329861954977f86c06e1efaf4d30a3f9629a0d",
+          "index.js": "a43807d2f695c7b101bf95a24620227ab00947de",
+          "isArguments.js": "f2a2a9014d925e99b46c9f776525b02442fb6005"
+        }
+      },
+      {
+        "name": "process-es6",
+        "version": "0.11.6",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "browser.js"
+        ],
+        "blobs": {
+          "browser.js": "4edf6781adbcf9f15cd3c60d1053ddcae90ef5d6"
+        }
+      },
+      {
+        "name": "regexp.prototype.flags",
+        "version": "1.3.0",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "implementation.js",
+          "index.js",
+          "polyfill.js",
+          "shim.js"
+        ],
+        "blobs": {
+          "implementation.js": "e327dd80a334dc8a7cade00cab6c72267ef07ebd",
+          "index.js": "e3755364e494d4d053580938c757a3dc23636212",
+          "polyfill.js": "903479bdb0dce01979838a2ead6782231e358210",
+          "shim.js": "3ec77c14ff3bf8214153e4f45399417e0d807e37"
+        }
+      },
+      {
+        "name": "rollup-plugin-node-builtins",
+        "version": "2.1.2",
+        "license": "ISC",
+        "notices": [],
+        "modules": [
+          "src/es6/events.js",
+          "src/es6/inherits.js",
+          "src/es6/readable-stream/buffer-list.js",
+          "src/es6/readable-stream/duplex.js",
+          "src/es6/readable-stream/passthrough.js",
+          "src/es6/readable-stream/readable.js",
+          "src/es6/readable-stream/transform.js",
+          "src/es6/readable-stream/writable.js",
+          "src/es6/stream.js",
+          "src/es6/util.js"
+        ],
+        "blobs": {
+          "src/es6/events.js": "38276ba5b2b357a97105ad3f29812689a5614707",
+          "src/es6/inherits.js": "078a7e68e194e67b8d99c2b40d46ec1bdf8eb4ae",
+          "src/es6/readable-stream/buffer-list.js": "822747fb620c5df8e551ec2563b7dbefb71cde52",
+          "src/es6/readable-stream/duplex.js": "ecc01a742834b3d669d54b1314d0fdf5f0b6805e",
+          "src/es6/readable-stream/passthrough.js": "3436228c6f8fa8108b1c67e59a44843237727ef0",
+          "src/es6/readable-stream/readable.js": "71b3be55be1298187e4224941819837df4281429",
+          "src/es6/readable-stream/transform.js": "05c11a157ba8271d41e759c07bbafa78650c1bae",
+          "src/es6/readable-stream/writable.js": "f345a6b84240229f349276c2aab58b53c6a1723f",
+          "src/es6/stream.js": "8cf99749b4bf27c12b70b13fb71e53fa061707fc",
+          "src/es6/util.js": "2194380e7b0e18d14d1ddbd120d97d79e69378d6"
+        }
+      },
+      {
+        "name": "rollup-plugin-node-globals",
+        "version": "1.4.0",
+        "license": "MIT",
+        "notices": [],
+        "modules": [
+          "src/global.js"
+        ],
+        "blobs": {
+          "src/global.js": "a1acfa8d09354fec13fdcb8e83d2a00f01f801c8"
+        }
+      },
+      {
+        "name": "safer-buffer",
+        "version": "2.1.2",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "safer.js"
+        ],
+        "blobs": {
+          "safer.js": "37c7e1aa6cbd4effd94ee28bd7b0655756b80cea"
+        }
+      },
+      {
+        "name": "string_decoder",
+        "version": "0.10.31",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "b00e54fb7909827a02b6fa96ef55bd4dd85a3fe7"
+        }
+      },
+      {
+        "name": "tiny-inflate",
+        "version": "1.0.2",
+        "license": "MIT",
+        "notices": [],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "44d1151b21f9a2a70dbc261dc7df6f2d14bc06d5"
+        }
+      },
+      {
+        "name": "tiny-inflate",
+        "version": "1.0.3",
+        "license": "MIT",
+        "notices": [
+          "LICENSE"
+        ],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "44d1151b21f9a2a70dbc261dc7df6f2d14bc06d5"
+        }
+      },
+      {
+        "name": "unicode-trie",
+        "version": "0.3.1",
+        "license": "MIT",
+        "notices": [],
+        "modules": [
+          "index.js"
+        ],
+        "blobs": {
+          "index.js": "fd70aca7b4ea8b1aab5feb9266dcb892e508e60f"
+        }
+      }
+    ]
+  },
+  "unlisted": [],
+  "withoutNotice": [
+    "@pdf-lib/brotli",
+    "@pdf-lib/restructure",
+    "dfa",
+    "rollup-plugin-node-builtins",
+    "rollup-plugin-node-globals",
+    "tiny-inflate",
+    "unicode-trie"
+  ],
+  "dataWithoutEntry": [],
+  "isolated": true,
+  "image": "sha256:f5e13a94ade3b6f018bef1e3bfe460b0f60313cdcc44b0476f521bc9ea7aa8e5"
+}

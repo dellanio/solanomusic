@@ -28,6 +28,10 @@
 !tools/documentacao/fontes/**/OFL.txt
 !LICENSE
 !tools/qa/
+!tools/qa/pdf-fonts.ts
+!tools/qa/requirements-pdf.txt
+!tools/qa/pdf_table.py
+!tools/qa/pdf-reference.json
 !tools/qa/licenses.ts
 !tools/qa/licenses/
 !tools/qa/licenses/*.txt

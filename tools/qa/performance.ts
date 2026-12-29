@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type CDPSession, type Page } from "playwright-core";
 import { medium } from "./medium";
+import { openFixture } from "./performance-open";
 import { observer } from "./performance-observer";
 import { summarize, type Trial } from "./performance-stats";
 
@@ -12,16 +13,6 @@ const html = resolve("dist/index.html");
 const url = pathToFileURL(html).href;
 const artifact = createHash("sha256").update(readFileSync(html)).digest("hex");
 const entry = JSON.stringify({ project: medium(true), updated: 0 });
-const storageKey = "solano:obra:qa-media";
-const seed = `(() => {
-  if (location.protocol !== "file:" || sessionStorage.getItem("qa-media-inicializada")) return;
-  const start = performance.now();
-  localStorage.setItem("${storageKey}", ${JSON.stringify(entry)});
-  localStorage.setItem("solano:atual", "qa-media");
-  sessionStorage.setItem("qa-media-inicializada", "1");
-  window.fixtureMs = performance.now() - start;
-})();`;
-
 // Um contexto isolado por par. A primeira abertura recebe dados sintéticos
 // antes do script do editor. A reabertura depende unicamente do salvamento real.
 type Reading = Trial & {
@@ -49,8 +40,7 @@ async function measure(page: Page, cdp: CDPSession, width: number, run: number, 
   if (previous) {
     await page.reload({ waitUntil: "load" });
   } else {
-    await page.addInitScript({ content: seed });
-    await page.goto(url, { waitUntil: "load" });
+    await openFixture(page, url, entry);
   }
   const seeded = await page.evaluate("typeof window.fixtureMs === 'number'");
   assert.equal(seeded, !previous, "A obra deve ser preparada somente antes da primeira abertura.");

@@ -4,9 +4,25 @@
 
 ## Base da avaliação
 
-O [relatório do PR #41](integracao-p0.md) detalha as 22 regressões, resultados por plataforma e falhas conhecidas. O [registro de tarefas](progresso.md) separa 43 aceites técnicos, 16 tarefas em validação e 4 bloqueadas. SM-63 registra esta decisão. Atingir uma meta de laboratório não encerra as provas de campo.
+O [relatório do PR #41](integracao-p0.md) detalha as 22 regressões, resultados por plataforma e falhas conhecidas. O [registro de tarefas](progresso.md) separa 44 aceites técnicos, 15 tarefas em validação e 4 bloqueadas. SM-63 registra esta decisão. Atingir uma meta de laboratório não encerra as provas de campo.
 
 O [ensaio ampliado](https://github.com/dellanio/solanomusic/actions/runs/52504123679) reproduziu uma queda do servidor sem credencial, corrigida e [retestada na imagem](https://github.com/dellanio/solanomusic/actions/runs/52504646877/job/162435039680). A [auditoria do motor de fontes](https://github.com/dellanio/solanomusic/actions/runs/52504123679/job/162433263176) mantém o resultado negativo da origem completa da dependência de compilação. A revisão de direitos é obrigatória antes da distribuição.
+
+## Revisão de 29/12/2026
+
+A [auditoria de origem do PDF](fontkit.md#resultado-da-nova-coleta) registrou todos os componentes do inventário nos avisos e confirmou os quatro módulos recompilados. O processo retornou código 2 para a edição integral. A ferramenta permanece restrita à compilação. A revisão de distribuição segue aberta mesmo se os testes funcionais e de imagem passarem.
+
+A [conferência de intercâmbio](musicxml.md) atende ao aceite técnico de SM-49, incluindo sinalização das diferenças de reprodução, com verificações adicionais nos [66 perfis](perfis.md). A [reconexão MIDI](reconexao-midi.md), a [retomada das três saídas](entregas-i04.md) e o [foco na prova](foco-impressao.md) continuam em validação. Os controles locais cobrem portas MIDI simuladas, um Drive de teste e interação automatizada. Mantém-se a decisão de não abrir o piloto.
+
+A [revisão da retomada no Drive](drive-retomada.md) cobre prazos, mudanças de destino e atraso de indexação com respostas controladas. Permanecem abertas as provas de consentimento, transferência entre aparelhos e recuperação em domínio autorizado.
+
+A [remontagem do editor](remontagem.md) passou com o codificador MP3 recompilado, inclusive no teste de substituição e decodificação offline. A distribuição continua suspensa até concluir as revisões pendentes e garantir a entrega do material correspondente à edição escolhida.
+
+A [prova integrada de grade, conta e entregas](grade-integrada.md) confirmou os 66 controles técnicos e os tempos de codificação. A inserção em 1440 px ainda teve uma condição local acima do p95 alvo. A revisão musical, os aparelhos reais e os demais requisitos externos continuam pendentes. O parecer permanece **NÃO LIBERAR**.
+
+A [compilação com FontTools](tabela-pdf.md) reproduziu os HTMLs de edição e impressão e foi adotada no Orca e na montagem da imagem privada. A aprovação dos avisos de distribuição continua pendente. A [comparação de duas abas](revisao-local.md) confirmou a proteção de edições já observáveis antes de gravar e a preservação do histórico na cópia. Continuam pendentes a revisão das licenças e a homologação com usuários e dispositivos reais. A decisão permanece **não liberar**.
+
+A [conferência dos recibos antigos](recuperacao-e-historico.md#conferência-de-recibos-antigos) reduz o risco de usar uma gravação trocada na recuperação. Ainda falta referência de conteúdo em históricos sem vínculo e em restaurações antigas sem resumo do arquivo. O teste isolado não comprova os prazos de recuperação nem a retenção no serviço contratado.
 
 ## Responsáveis e condições para reabrir a decisão
 

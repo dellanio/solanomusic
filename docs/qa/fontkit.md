@@ -6,6 +6,8 @@ A [revisão medida](https://github.com/dellanio/solanomusic/commit/585f8f12fc643
 
 **Atualização do editor.** O [experimento de impressão](#experimento-de-impressão-sem-o-analisador-em-produção) separou o analisador da aplicação distribuída e da imagem final. A divergência histórica do pacote permanece registrada. A prova técnica não libera por si só a publicação geral.
 
+A [prova com FontTools](tabela-pdf.md) reproduziu os dois HTMLs sem executar o analisador histórico. Agora o Orca prepara essa tabela. A CI principal, a prova dos perfis e a construção da imagem de impressão exigem o arquivo verificado. Em uma instalação somente com Node, sem tabela, permanece a alternativa de desenvolvimento com o módulo UMD conferido.
+
 ## O que a compilação comprova
 
 O [registro npm](medicoes/origem-52264839131/publicacao.json) data a publicação da 1.1.0 em 14 de novembro de 2020 e da 1.1.1 em 28 de novembro. A consulta à 1.1.1 não devolveu `gitHead`. O SHA-512 coincide com o [lock do projeto](../../package-lock.json) e já aparece no lock do pdf-lib na [versão 1.14.0](https://github.com/Hopding/pdf-lib/blob/c9577682b6176ead2bf5167418702db987e15b45/yarn.lock#L625-L628) e na [1.17.1](https://github.com/Hopding/pdf-lib/blob/4beebbef7a261ed0be089bb1d63a5b6e28cc488a/yarn.lock#L625-L628). Isso identifica os bytes referenciados pelos projetos. Falta o vínculo do publicador com o commit de lançamento.
@@ -50,14 +52,28 @@ A [conferência independente](medicoes/origem-52264839131/objetos.json) usa 32 r
 | `dfa@1.2.0` | 1 | [Executar make na pré-publicação](https://github.com/foliojs/dfa/blob/3f5e603e5082caedabefefdf53e8a6ca3111e966/package.json) |
 | `unicode-trie@0.3.1` | 1 | [Compilar e limpar após publicar](https://github.com/foliojs/unicode-trie/blob/0e19655c9c291c133e577bcacd2c25b7c82455f7/package.json) |
 
-### Revisão dos avisos
+### Conferência por versão
+
+A auditoria de desenvolvimento agora confere o trio nome, versão e licença declarada de cada entrada dos [avisos](../../tools/qa/licenses/fontkit.txt). Na coleta de referência são 31 edições com código e uma com dados. Os dois avisos de `base64-js` e o de `codepoints` incluem os textos das respectivas revisões. O [teste](../../tools/qa/fontkit.test.ts) reconstrói o identificador de cada um dos três objetos Git a partir dos bytes transcritos. O gerador e os dados Unicode que ele lê têm origens distintas.
+
+O coletor produz em ordem estável os caminhos de 99 arquivos com código e 13 arquivos de dados. A comparação com o [inventário preservado](medicoes/origem-52264839131/fontkit-auditoria.json) inclui as duas listas, os objetos de cada arquivo, os avisos encontrados e a versão de Unicode. Omissão, duplicação ou substituição de um item gera `inventario-divergente`. Uma troca legítima exige nova análise da referência. O histórico original continua intacto.
+
+As sete edições sem aviso próprio na raiz continuam identificadas no relatório. A divergência de procedência de `@pdf-lib/fontkit` ainda exige revisão. Mantenha a biblioteca restrita à compilação e repita as provas da imagem e dos dois HTMLs antes da distribuição.
+
+### Resultado da nova coleta
+
+A [nova compilação isolada](https://github.com/dellanio/solanomusic/actions/runs/52549126472/job/162586530655) da [revisão 9a5eda8e](https://github.com/dellanio/solanomusic/commit/9a5eda8eaddd7b111fefe028ed0d19eec544b727) recompôs os quatro módulos JavaScript byte a byte. A lista de componentes, os objetos Git e os avisos observados coincidem com a referência. No [relatório desta execução](medicoes/origem-52549126472/fontkit-auditoria.json), `unlisted` e `dataWithoutEntry` estão vazios. O arquivo reproduz o JSON da etapa de auditoria com indentação para leitura.
+
+**A auditoria terminou com código 2.** Permanecem 12 divergências registradas. A revisão declara 1.1.0 e o pacote 1.1.1, oito cópias de tabelas e a declaração de tipos diferem, e faltam o identificador da revisão publicada e o arquivo de licença do próprio pacote. O controle continua reprovando essa origem. A suíte comum e a prova do codificador usam etapas separadas.
+
+### Revisão dos avisos na coleta original
 
 Os [avisos do editor](../../tools/qa/licenses/fontkit.txt) mencionavam os 29 nomes. Em 25 dos 32 pares, incluindo o gerador de dados, foi possível conferir um arquivo de licença na revisão indicada. O texto integral de 24 deles aparece nos avisos após remover espaços das extremidades do arquivo público. Um texto compartilhado pode aparecer sem identificar o componente a que também se aplica. A correspondência textual não resolve a atribuição.
 
 - **Fontkit.** O manifesto declara MIT. O pacote não traz um arquivo de licença próprio. A [proposta de inclusão](https://github.com/Hopding/fontkit/pull/6) estava aberta na coleta. Conservar o aviso da [origem foliojs](https://github.com/foliojs/fontkit/blob/e0232dddbb4decf040e5ed1b10fd921c831d4e40/LICENSE) e confirmar os termos das alterações no fork.
-- **Versões paralelas.** Os JS de `base64-js` diferem. O texto da [1.3.0](https://github.com/beatgammit/base64-js/blob/e331da161ff0af7f7745b738b2217ebb35c62c49/LICENSE) difere do aviso da [1.3.1](https://github.com/beatgammit/base64-js/blob/3c7872b37c994e1d8ee91314b5975b0730692ff6/LICENSE) incluído na coleta. Registrar os dois. Em `tiny-inflate` 1.0.2 e 1.0.3 o JS é idêntico, mas só a segunda traz arquivo de licença na raiz.
+- **Versões paralelas.** Os JS de `base64-js` diferem. O texto da [1.3.0](https://github.com/beatgammit/base64-js/blob/e331da161ff0af7f7745b738b2217ebb35c62c49/LICENSE) difere do aviso da [1.3.1](https://github.com/beatgammit/base64-js/blob/3c7872b37c994e1d8ee91314b5975b0730692ff6/LICENSE) incluído na coleta. Ambos estão registrados na revisão atual. Em `tiny-inflate` 1.0.2 e 1.0.3 o JS é idêntico, mas só a segunda traz arquivo de licença na raiz.
 - **Avisos ausentes na raiz.** Além de `tiny-inflate@1.0.2`, a coleta sinalizou `@pdf-lib/brotli`, `@pdf-lib/restructure`, `dfa`, `rollup-plugin-node-builtins`, `rollup-plugin-node-globals` e `unicode-trie`. Conferir atribuições e cabeçalhos individuais. Preservar o aviso [Apache 2.0 do decodificador Brotli](https://github.com/Hopding/brotli.js/blob/9e1b097706fefb429808d7ffaa6629d6bed6ea1c/dec/decode.js) e o [texto da licença](https://www.apache.org/licenses/LICENSE-2.0). Verificar o titular do aviso [ISC](https://spdx.org/licenses/ISC.html) de `rollup-plugin-node-builtins`.
-- **Dados de caracteres.** Os geradores leram 13 arquivos de `codepoints@1.3.0`. O [cabeçalho da base](https://github.com/foliojs/codepoints/blob/9004b7fa6d806891aec4e0c1a06ce3c912e86fd2/data/Blocks.txt) especifica Unicode 12.0.0. Falta identificar `codepoints` nos avisos e conferir os [termos de dados](https://www.unicode.org/copyright.html) e a [licença Unicode](https://www.unicode.org/license.txt) para as tabelas derivadas. Verificar também a versão de ICU usada na [adaptação de unicode-trie](https://github.com/foliojs/unicode-trie/blob/0e19655c9c291c133e577bcacd2c25b7c82455f7/README.md) e a origem das [tabelas de iconv-lite](https://github.com/pillarjs/iconv-lite/tree/efbbb0937ca8dda1c14e0b69958b9d6f20771f7a/encodings/tables).
+- **Dados de caracteres.** Os geradores leram 13 arquivos de `codepoints@1.3.0`. O [cabeçalho da base](https://github.com/foliojs/codepoints/blob/9004b7fa6d806891aec4e0c1a06ce3c912e86fd2/data/Blocks.txt) especifica Unicode 12.0.0. O gerador já está identificado. Falta conferir os [termos de dados](https://www.unicode.org/copyright.html) e a [licença Unicode](https://www.unicode.org/license.txt) para as tabelas derivadas. Verificar também a versão de ICU usada na [adaptação de unicode-trie](https://github.com/foliojs/unicode-trie/blob/0e19655c9c291c133e577bcacd2c25b7c82455f7/README.md) e a origem das [tabelas de iconv-lite](https://github.com/pillarjs/iconv-lite/tree/efbbb0937ca8dda1c14e0b69958b9d6f20771f7a/encodings/tables).
 
 ## Opções de empacotamento
 

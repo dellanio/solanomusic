@@ -15,6 +15,16 @@ A prévia indica se uma altura está fora da extensão sugerida e ainda dentro d
 
 Se o destino admite TAB, a digitação procura conservar cordas compatíveis, recalcula as casas e evita repetir uma corda no mesmo acorde. Confira a primeira posição impossível antes de aceitar os espaços em branco. Passar a um perfil sem TAB pede autorização para retirar a digitação salva. Um golpe sem vínculo compatível bloqueia a troca. Para remover uma pauta auxiliar, devolva as notas cruzadas à pauta de origem e transfira o conteúdo que seria perdido.
 
+## Cadastrar um instrumento ausente
+
+Em **Instrumentos**, escolha **Adicionar instrumento à grade**. Digite o nome em **Buscar instrumento**. Quando a busca deixa de encontrar opções, o cadastro sugere o texto completo em **Nome**. É possível também escolher **Criar instrumento…** diretamente.
+
+- Edite **Nome** para substituir a sugestão. A partir dessa edição, mesmo que o campo esteja vazio, ele deixa de acompanhar a busca enquanto o cadastro estiver aberto. Voltar a um instrumento da lista encerra o cadastro e descarta os campos não confirmados.
+- Use até 80 caracteres para o nome novo. Uma busca longa pede revisão antes de confirmar. Confira a abreviação proposta na partitura ou escreva uma abreviação própria.
+- Defina a clave, as linhas da pauta, a extensão e os semitons acima do som real. Escolha **Somente notação** para escrever sem áudio ou **Síntese aproximada** para ouvir uma aproximação. Confirme e reabra a obra para conferir o resultado.
+
+Veja o preenchimento no Chromium em [360 px](telas/nome-instrumento-360.png) e [1440 px](telas/nome-instrumento-1440.png).
+
 ## Reutilizar um perfil
 
 Em **Perfis pessoais**, dê um nome ao instrumento ativo e escolha **Salvar perfil atual**. Para guardar uma nova afinação ou um novo mapa, aplique antes a edição à obra. A cópia ganha identificador próprio. Procure pelo nome, com ou sem acentos, para usá-la na troca ou em **Adicionar instrumento à grade**. Confira a indicação **pessoal** no seletor.
@@ -36,6 +46,10 @@ Com duas ou mais partes, abra **Ordenar partes**. Arraste a alça para a posiç�
 Ao mudar a primeira parte, as quebras de sistema e página da grade acompanham o mesmo índice de compasso na nova referência. As decisões individuais continuam associadas aos identificadores de sua parte.
 
 ## Verificação
+
+Na revisão do [PR #64](https://github.com/dellanio/solanomusic/pull/64), a digitação tecla a tecla parou em “Flautim d” nos dois tamanhos de tela. A [prova de navegador](../../tests/web/personal-profiles.browser.test.ts) passou com [ac0fc6e8](https://github.com/dellanio/solanomusic/commit/ac0fc6e81daa9799bebbc712392c8160d109817c). A reabertura conservou o nome manual, a clave de Dó na terceira, quatro linhas, os extremos MIDI 48 e 83, a transposição de dois semitons e o aviso de instrumento sem áudio. O perfil original permaneceu intacto.
+
+A [prova do cadastro](../../tests/web/profile-lines.test.ts) expôs uma abreviação cortada no meio de uma clave musical e um nome de 81 unidades UTF-16 aceito a partir da busca. A correção [b0b5b082](https://github.com/dellanio/solanomusic/commit/b0b5b0829a85915fb10e309302a89033d11c4b4b) preserva os primeiros seis pontos de código e aplica ao nome novo o limite do campo. A validação de perfis já arquivados não mudou. Testes de interface e de arquivo não substituem a revisão musical dos 66 perfis.
 
 Em um ambiente com as dependências e o Chromium de teste, execute `npm run check`, `npm run build` e `npm run test:web`. Os casos sintéticos estão nos arquivos `tests/web/instrument-change*.test.ts`, `tests/web/personal-profiles*.test.ts` e `tests/web/part-order.browser.test.ts`.
 

@@ -65,6 +65,8 @@ O [script de configuração](tools/orca_setup.py) prepara a documentação e os 
 | macOS, Linux e WSL | `python3 tools/orca_setup.py` |
 | Windows com o inicializador Python | `py -3.12 tools/orca_setup.py` |
 
+Depois de instalar o VexFlow, o Orca usa FontTools e Brotli para preparar as [fontes de impressão](docs/qa/tabela-pdf.md) em `build/fontes/tabela-pdf.json`. A compilação verifica o arquivo antes de usá-lo. Se a verificação falhar, confira as dependências e as fontes originais e repita a preparação. A instalação só com npm continua funcionando em uma cópia limpa.
+
 Se `python3` não estiver disponível no Windows, selecione **Local only** no Orca e cole o comando de Windows no campo de script local. Mantenha `.venv` e `node_modules` separados em cada worktree.
 
 **Variáveis de ambiente** podem ficar em branco. Nesta etapa não há migrações de banco nem credenciais obrigatórias para Google, Firebase ou Drive. Em worktrees Git locais, o [arquivo de inclusão](.worktreeinclude) permite ao Orca copiar apenas o `.env.local` ignorado pelo Git, se ele existir na raiz da cópia principal. Reserve esse arquivo para configurações de desenvolvimento sem segredos. Use **Secrets** no Orca para valores sensíveis. Executar o script manualmente não copia arquivos de ambiente.

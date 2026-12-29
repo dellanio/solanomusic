@@ -37,7 +37,8 @@ def main():
     subprocess.run(
         [str(python), "-m", "pip", "--disable-pip-version-check", "--require-virtualenv",
          "install", "-r", str(DOCS / "requirements.txt"),
-         "-r", str(ROOT / "tools" / "qa" / "requirements.txt")],
+         "-r", str(ROOT / "tools" / "qa" / "requirements.txt"),
+         "-r", str(ROOT / "tools" / "qa" / "requirements-pdf.txt")],
         cwd=ROOT, check=True,
     )
     subprocess.run(
@@ -49,6 +50,8 @@ def main():
         [npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--engine-strict"],
         cwd=ROOT, check=True,
     )
+    print("SolanoMusic · Conferindo as fontes de impressão", flush=True)
+    subprocess.run([str(python), "tools/qa/pdf_table.py"], cwd=ROOT, check=True)
     print("SolanoMusic · Ambiente pronto. Verifique o núcleo com npm run check.")
 
 

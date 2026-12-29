@@ -98,3 +98,35 @@ test("SM-39 · só escutar dispositivos ativos, anunciar perda e reconexão e re
   expect(keys).toEqual([60, 62, 67, 69]);
   expect(states).toEqual([1, 0, 1, 2]);
 });
+
+test("SM-39 · aguardar a primeira entrada, ignorar mensagens atrasadas e aceitar substituição de porta com o mesmo ID", async () => {
+  const first = Object.assign(new EventTarget(), { state: "connected" });
+  const next = Object.assign(new EventTarget(), { state: "connected" });
+  const access = Object.assign(new EventTarget(), { inputs: new Map<string, typeof first>() });
+  const states: number[] = [];
+  const notes: number[] = [];
+  const refresh = () => access.dispatchEvent(new Event("statechange"));
+  const attack = (port: EventTarget, note: number) =>
+    port.dispatchEvent(Object.assign(new Event("midimessage"), { data: Uint8Array.of(144,note,100) }));
+  const stop = await connectMidi(async () => access as unknown as MIDIAccess,
+    bytes => notes.push(bytes[1]!), count => states.push(count));
+  expect(states).toEqual([0]);
+  access.inputs.set("teclado",first);
+  refresh();
+  refresh();
+  attack(first,60);
+  first.state = "disconnected";
+  attack(first,61);
+  access.inputs.set("teclado",next);
+  refresh();
+  attack(first,62);
+  attack(next,63);
+  access.inputs.clear();
+  refresh();
+  stop();
+  access.inputs.set("teclado",next);
+  refresh();
+  attack(next,64);
+  expect(notes).toEqual([60,63]);
+  expect(states).toEqual([0,1,0]);
+});
