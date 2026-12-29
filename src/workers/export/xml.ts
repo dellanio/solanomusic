@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from "fflate";
+import { xmlVoice, xmlVoiceLimit } from "../xml-voices";
 import { parseProject, type Project } from "../../core/archive";
 import { staffs, type Measure, type MusicEvent } from "../../core/model";
 import { transposeChord } from "../../core/harmony";
@@ -27,6 +28,7 @@ type OutputPart = {
 };
 type VoiceContext = {
   part: OutputPart;
+  slurLevels: Map<number, number>;
   divisions: number;
   voice: number;
   staff: number;
@@ -295,7 +297,22 @@ function signs(event: MusicEvent, previous: MusicEvent | undefined, next: MusicE
   let notation = "";
   let arts = "";
   let embellishments = "";
-  const slur = (edge: "start" | "stop") => '<slur type="' + edge + '" number="' + voice + '"/>';
+  function slur(edge: "start" | "stop") {
+    // MusicXML 4.0 limita number-level a 16, mesmo em partes de quatro pautas.
+    const levels = context.slurLevels;
+    let number = levels.get(voice);
+    if (edge === "stop") {
+      if (number === undefined) invalid("Ligadura de expressão sem início na voz.");
+      levels.delete(voice);
+    } else {
+      const used = new Set(levels.values());
+      number = 1;
+      while (used.has(number)) number++;
+      if (number > 16) invalid("Mais de 16 ligaduras de expressão simultâneas na parte.");
+      levels.set(voice, number);
+    }
+    return '<slur type="' + edge + '" number="' + number + '"/>';
+  }
   if (has(previous, "slur") && previous?.kind === "note" && event.kind === "note") notation += slur("stop");
   for (const sign of event.marks ?? []) {
     if (dynamics.has(sign)) before += direction(wrap("dynamics", empty(sign)), voice, staff);
@@ -448,6 +465,7 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
   let printed = 0;
   const words = new Map<number, boolean[]>();
   const named = new Set<number>();
+  const slurLevels = new Map<number, number>();
   let xml = "";
   const { profile } = output;
   for (const [i, primary] of part.measures.entries()) {
@@ -483,7 +501,7 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
       warn(gradualPlayback);
     }
     for (const [s, bar] of bars.entries()) {
-      if (bar.voices.length > 4) invalid("Mais de quatro vozes por pauta.");
+      if (bar.voices.length > xmlVoiceLimit) invalid("Mais de oito vozes por pauta.");
       if (bar.key) keys[s] = keyFor(bar.key, profile.percussion ? 0 : profile.writtenOffset);
       if (s && bar.startNumber !== undefined && bar.startNumber !== printed) {
         warn("A referência de numeração da pauta principal prevalece nesta parte.");
@@ -494,7 +512,7 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
         warn("Andamento ou barra da pauta adicional difere da principal.");
       }
       for (const [v, voice] of bar.voices.entries()) {
-        const number = s * 4 + v + 1;
+        const number = xmlVoice(s, v, staves.length);
         if (voice.name && !named.has(number)) {
           named.add(number);
           warn("O nome da voz " + (v + 1) + " da pauta " + (s + 1) + " fica no projeto. A cópia usa o número da voz.");
@@ -504,7 +522,7 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
         const openWords = words.get(number) ?? [];
         words.set(number, openWords);
         const context: VoiceContext = {
-          part: output, divisions, staff: s + 1, voice: number, flats, warn, openWords, ending: span,
+          part: output, slurLevels, divisions, staff: s + 1, voice: number, flats, warn, openWords, ending: span,
           languages: voice.lyricLanguages ?? [],
         };
         const measures = staves[s]!.measures;

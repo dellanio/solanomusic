@@ -54,3 +54,25 @@ test("SM-46 · limita a quantidade por pauta e aceita identificadores externos n
   expect(readXml(input(8)).project.score.parts[0]!.measures[0]!.voices).toHaveLength(8);
   expect(() => readXml(input(9))).toThrow(/oito vozes/i);
 });
+test("SM-49 · recusa a 17ª ligadura simultânea em vez de emitir um número inválido", () => {
+  const p = fullPiano();
+  const part = p.score.parts[0]!;
+  part.staves!.push({id: "terceira", measures: part.measures.map((m, i) => ({
+    ...m, id: "m-extra-" + i, voices: [{id: "v-extra-" + i, events: [{
+      id: "e-extra-" + i, kind: "note", midi: 40, duration: [1,1], start: [0,1],
+      marks: i ? [] : ["slur"],
+    }]}],
+  }))});
+  for (const line of [part, ...part.staves!]) {
+    for (const m of line.measures) for (const v of m.voices) {
+      const e = v.events[0]!;
+      if (e.kind === "note") delete e.crossStaff;
+    }
+  }
+  expect(() => writeXml(p)).toThrow(/16 ligaduras/i);
+  const first = part.measures[0]!.voices[0]!.events[0]!;
+  delete first.marks;
+  const xml = strFromU8(writeXml(p).bytes);
+  expect([...xml.matchAll(/<slur type="start" number="(\d+)"/g)].every(m => +m[1]! <= 16)).toBe(true);
+  expect(readXml(writeXml(p).bytes).report.losses).toEqual([]);
+});
