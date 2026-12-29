@@ -92,7 +92,12 @@ export function CardActions(props: Actions & { close: () => void }) {
         base: item.revision, operationId: pending.current.operationId, project,
       });
       if (activeId === item.id) await account.sync.attach({ project, ...receipt });
-      else await account.sync.forgetConfirmed(item.id);
+      else {
+        await account.sync.forgetConfirmed(item.id);
+        // Aplicar a revisão confirmada antes de devolver o foco. A releitura
+        // da conta pode demorar e o filtro já pode excluir o novo título.
+        props.update({ ...item, title: next, ...receipt });
+      }
     } else project = renameLocal(item, next);
     if (activeId === item.id) load(project, true);
     else {
@@ -130,7 +135,7 @@ export function CardActions(props: Actions & { close: () => void }) {
             {props.folders.map(name => <option key={name} value={name} />)}
           </datalist>
           {invalid?.field === "folder" ? (
-            <p role="alert" id={help}>Escolha um nome de pasta sem barras, diferente de “.” e “..”.</p>
+            <p role="alert" id={help}>Use um nome de pasta sem barras. Evite nomes formados apenas por um ou dois pontos.</p>
           ) : (
             <small id={help}>Digite uma pasta ou escolha uma com partituras. Deixe em branco para tirar da pasta.</small>
           )}

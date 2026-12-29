@@ -43,21 +43,21 @@ export function Catalog(props: Props) {
   const search = useRef<HTMLInputElement>(null);
   const searchHint = useId();
   const favoriteFilter = useRef<HTMLButtonElement>(null);
-  const [returnTo, setReturnTo] = useState<{ button: HTMLButtonElement | null; favorite: boolean } | null>(null);
-  const actionTrigger = useRef<HTMLButtonElement>(null);
+  const [returnTo, setReturnTo] = useState<{ id: string; favorite: boolean } | null>(null);
+  const actionId = (id: string, favorite: boolean) => searchHint + (favorite ? "-star-" : "-actions-") + id;
   // Durante a gravação o fieldset fica desabilitado. Restaurar a posição
   // só após a atualização da lista, inclusive quando o filtro retirar a obra.
   useLayoutEffect(() => {
     if (!returnTo || search.current?.matches(":disabled")) return;
-    const { button, favorite } = returnTo;
+    const { id, favorite } = returnTo;
+    const button = document.getElementById(actionId(id, favorite));
     const fallback = favorite ? favoriteFilter.current : search.current;
-    const target = button?.isConnected ? button : fallback;
-    target?.focus();
+    (button ?? fallback)?.focus();
     setReturnTo(null);
   }, [returnTo, props.busy]);
 
-  function closeActions() {
-    setReturnTo({ button: actionTrigger.current, favorite: false });
+  function closeActions(id: string) {
+    setReturnTo({ id, favorite: false });
     setExpanded("");
   }
   const [text, setText] = useState("");
@@ -152,27 +152,24 @@ export function Catalog(props: Props) {
             </button>
             <div className="score-tools">
               <small>{account ? "Salva na conta" : "Salva neste navegador"}</small>
-              <button type="button" aria-label={starred} title={starred} aria-pressed={card.favorite}
+              <button id={actionId(id, true)} type="button" aria-label={starred} title={starred} aria-pressed={card.favorite}
                 aria-describedby={"piece-" + id}
-                onClick={event => {
-                  const button = event.currentTarget;
-                  void work(async () => {
-                    await organizeItem(actions, {
-                      folder: card.folder, tags: card.tags, favorite: !card.favorite,
-                    });
-                    setReturnTo({ button, favorite: true });
+                onClick={() => void work(async () => {
+                  await organizeItem(actions, {
+                    folder: card.folder, tags: card.tags, favorite: !card.favorite,
                   });
-                }}>
+                  setReturnTo({ id, favorite: true });
+                })}>
                 <Star size={18} fill={card.favorite ? "currentColor" : "none"} />
               </button>
-              <button ref={show ? actionTrigger : undefined} type="button" title="Ações da partitura" aria-label="Ações da partitura"
+              <button id={actionId(id, false)} type="button" title="Ações da partitura" aria-label="Ações da partitura"
                 aria-describedby={"piece-" + id} aria-expanded={show} onClick={() => setExpanded(show ? "" : id)}>
                 <Ellipsis size={21} />
               </button>
               {(account || (show && !(unsavedGuest && activeId === id))) &&
                 <MoveToTrash {...actions} detach={detach} />}
             </div>
-            {show && <CardActions {...actions} close={closeActions} />}
+            {show && <CardActions {...actions} close={() => closeActions(id)} />}
           </article>
         );
       })}

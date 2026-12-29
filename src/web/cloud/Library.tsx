@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, useRef, useSyncExternalStore, type ReactNode } from "react";
 import {
   BookOpen,
   Check,
@@ -128,6 +128,7 @@ export function LibraryView({
   const [leave, setLeave] = useState(false);
   const [reload, refresh] = useState(0);
   const [catalogReset, resetCatalog] = useState(0);
+  const [failedAction, setFailedAction] = useState(0);
   const alertRef = useRef<HTMLParagraphElement>(null);
   const [scores, setScores] = useState<LibraryItem[]>([]);
   const [versions, setVersions] = useState<Revision[]>([]);
@@ -168,7 +169,9 @@ export function LibraryView({
     return damagedLocal(known).map(score => ({ score, last: checkpoints(score)[0] }));
   }, [account, tab, guestItems, reported]);
   const unavailable = (err: unknown) =>
-    err instanceof Error && err.name !== "ZodError" && err.name !== "TypeError"
+    err instanceof DOMException && err.name === "QuotaExceededError"
+      ? "Sem espaço neste navegador. Libere espaço e tente novamente."
+      : err instanceof Error && err.name !== "ZodError" && err.name !== "TypeError"
       ? err.message
       : "Não foi possível concluir. Confira a conexão e tente novamente.";
   function to(next: LibraryPage) {
@@ -188,9 +191,9 @@ export function LibraryView({
     again();
     setError(message);
   }
-  useEffect(() => {
-    if (catalogReset) alertRef.current?.focus();
-  }, [catalogReset]);
+  useLayoutEffect(() => {
+    if (catalogReset || failedAction) alertRef.current?.focus();
+  }, [catalogReset, failedAction]);
   async function work(action: () => Promise<void> | void) {
     if (lock.current) return;
     if (checkGuest()) {
@@ -208,7 +211,10 @@ export function LibraryView({
     } catch (e) {
       if (e instanceof CatalogChangedError) {
         refreshConflict("A obra mudou em outra aba. Atualizamos a biblioteca. Confira a versão antes de tentar novamente.");
-      } else setError(unavailable(e));
+      } else {
+        setError(unavailable(e));
+        if (tab === "Biblioteca") setFailedAction(n => n + 1);
+      }
       if (e instanceof DriveChangedError) setChanged(true);
     } finally {
       lock.current = false;
