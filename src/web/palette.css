@@ -561,6 +561,22 @@
   .sm-palette .pa-tabs { min-width:0; padding-block:1px; }
   .sm-palette .pa-search { min-width:0; padding-block:2px; }
 }
+@media screen and (min-width:568px) and (max-width:920px) and (max-height:600px) {
+  /* Uma única linha mantém as nove figuras disponíveis mesmo na bandeja curta. */
+  .sm-palette .pa-content:has([data-group="Entrada"]) {
+    display: grid;
+    grid-template-columns: 126px minmax(0, 1fr);
+    align-content: start;
+    column-gap: 6px;
+    padding-inline: 6px;
+  }
+  .sm-palette [data-group="Entrada"] + [data-group="Duração"] { margin-top: 0; }
+  .sm-palette [data-group="Duração"] .pa-grid {
+    grid-template-columns: repeat(9, minmax(44px, 1fr));
+    gap: 1px;
+  }
+  .sm-palette [data-group="Duração"] ~ .pa-group { grid-column: 1 / -1; }
+}
 @media (max-height: 500px) {
   .sm-palette .pa-detail {
     display: none;

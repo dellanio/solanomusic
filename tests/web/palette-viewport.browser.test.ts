@@ -312,15 +312,22 @@ test("SM-12 · a escrita em paisagem oferece nove figuras sem rolar a partir de 
     const viewport = await area(content);
     expect(await content.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     expect(await group.count()).toBe(9);
+    const top = (await area(panel.locator('[data-command="mode-note"]'))).y;
     for (const control of [...await panel.locator('[data-group="Entrada"] .pa-tool').all(), ...await group.all()]) {
       const cell = await area(control);
       expect(Math.min(cell.height, cell.width)).toBeGreaterThanOrEqual(44);
+      expect(cell.y).toBeCloseTo(top, 0);
       expect(cell.y).toBeGreaterThanOrEqual(viewport.y);
       expect(cell.y + cell.height, "Todas as durações visíveis em " + width).toBeLessThanOrEqual(viewport.y + viewport.height);
     }
     expect(await content.evaluate(el => el.scrollTop)).toBe(0);
   }
+  await panel.getByRole("button", {name:"Posição da paleta"}).tap();
+  await button(page, "Mais espaço para a pauta").tap();
   const last = group.last();
+  const small = await area(content);
+  const figure = await area(last);
+  expect(figure.y + figure.height).toBeLessThanOrEqual(small.y + small.height);
   await panel.locator('[data-command="mode-rest"]').tap();
   await last.tap();
   expect(await last.getAttribute("aria-pressed")).toBe("true");
