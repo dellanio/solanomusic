@@ -44,6 +44,7 @@ const query = "trashed = false and appProperties has { key='solano' and value='1
 const fileId = z.string().regex(/^[\w-]+$/);
 const requestKey = identifier.max(100);
 const version = z.string().regex(/^\d+$/);
+const currentVersion = z.object({ id: fileId, version, trashed: z.literal(false).optional() });
 const file = z.object({
   id: fileId,
   name: z.string().min(1),
@@ -100,7 +101,7 @@ const expired = () => new Error("A autorização do Drive expirou. Conecte novam
 const incomplete = () => new Error("Não foi possível confirmar a cópia. Tente novamente.");
 const tooBig = () => new Error("O arquivo do Drive ultrapassa o limite de 8 MiB.");
 
-async function readBytes(response: Response, signal: AbortSignal, expectedSize?: number) {
+async function readBytes(response: Response, signal: AbortSignal, expectedSize: number) {
   const reader = response.body?.getReader();
   if (!reader) throw incomplete();
   const chunks: Uint8Array<ArrayBuffer>[] = [];
@@ -110,10 +111,9 @@ async function readBytes(response: Response, signal: AbortSignal, expectedSize?:
     signal.throwIfAborted();
     if (done) break;
     size += value.byteLength;
-    if (size > (expectedSize ?? 8 * 1024 * 1024)) {
+    if (size > expectedSize) {
       await reader.cancel();
-      if (expectedSize !== undefined) throw new DriveChangedError();
-      throw tooBig();
+      throw new DriveChangedError();
     }
     chunks.push(value);
   }
@@ -138,6 +138,7 @@ type Reservation = {
   id?: string; writing?: Promise<DriveItem>;
 };
 
+type FileContent = Pick<z.infer<typeof file>, "id" | "size" | "version" | "sha256Checksum">;
 type ProjectReservation = Reservation & { ordinal: number };
 type ArtifactReservation = Reservation & { name: string; mime: string };
 
@@ -330,24 +331,37 @@ export class DriveClient {
     throw new Error("O Drive não confirmou a operação. Tente novamente.");
   }
 
+  private async media(grant: Grant, item: FileContent) {
+    const url = base + "/files/" + fileId.parse(item.id);
+    try {
+      const response = await this.request(grant, url + "?alt=media&supportsAllDrives=true");
+      const bytes = await readBytes(response, grant.signal, item.size);
+      if (bytes.byteLength !== item.size) throw new DriveChangedError();
+      if (item.sha256Checksum) {
+        if (item.sha256Checksum.toLowerCase() !== await checksum(bytes)) throw new DriveChangedError();
+      } else {
+        // Sem um resumo do Drive, só o tamanho não garante que os bytes
+        // pertencem à versão escolhida antes de iniciar a leitura.
+        const check = await this.request(grant, url + "?supportsAllDrives=true&fields=id,version,trashed");
+        const latest = currentVersion.safeParse(await check.json().catch(() => null));
+        if (!latest.success || latest.data.id !== item.id || latest.data.version !== item.version)
+          throw new DriveChangedError();
+      }
+      grant.signal.throwIfAborted();
+      return bytes;
+    } catch (error) {
+      if (error instanceof Missing) throw new DriveChangedError();
+      throw error;
+    }
+  }
+
   // appProperties é preenchido pelo cliente. O próprio Drive pode fornecer o
   // resumo dos bytes. Quando faltar, ler no máximo o tamanho da cópia local.
   private async verifyContent(
-    grant: Grant, id: string, size: number, reported: string | undefined, expected: string,
+    grant: Grant, item: FileContent, expected: string,
   ) {
-    let remote = reported?.toLowerCase();
-    if (!remote) {
-      try {
-        const response = await this.request(grant, base + "/files/" + id + "?alt=media");
-        const bytes = await readBytes(response, grant.signal, size);
-        if (bytes.length !== size) throw new DriveChangedError();
-        remote = await checksum(bytes);
-        grant.signal.throwIfAborted();
-      } catch (error) {
-        if (error instanceof Missing) throw new DriveChangedError();
-        throw error;
-      }
-    }
+    const remote = item.sha256Checksum?.toLowerCase() || await checksum(await this.media(grant, item));
+    grant.signal.throwIfAborted();
     if (remote !== expected) throw new DriveChangedError();
   }
 
@@ -410,13 +424,7 @@ export class DriveClient {
       selected.scoreId !== current.scoreId || selected.revision !== current.revision ||
       selected.requestId !== current.requestId)) throw new DriveChangedError();
     if (metadata.size > 8 * 1024 * 1024) throw tooBig();
-    const response = await this.request(grant, base + "/files/" + metadata.id + "?alt=media");
-    const data = await readBytes(response, grant.signal);
-    if (data.byteLength !== metadata.size) throw new DriveChangedError();
-    // appProperties descreve o envio inicial e pode ter ficado desatualizado.
-    // A soma calculada pelo Drive diz respeito ao conteúdo baixado agora.
-    if (metadata.sha256Checksum && metadata.sha256Checksum.toLowerCase() !== await checksum(data))
-      throw new DriveChangedError();
+    const data = await this.media(grant, metadata);
     const result = await readProject(data);
     grant.signal.throwIfAborted();
     if (result.status !== "ok") throw new Error(result.message);
@@ -500,14 +508,14 @@ export class DriveClient {
       grant.signal.throwIfAborted();
       const parsed = artifactFile.safeParse(raw);
       if (!parsed.success) throw new DriveChangedError();
-      const { id, version, size, appProperties: props, mimeType, sha256Checksum } = parsed.data;
+      const { id, version, size, appProperties: props, mimeType } = parsed.data;
       if ((slot.id && slot.id !== id) || name !== parsed.data.name || mimeType !== mime ||
           size !== data.length || props.requestId !== requestId || props.revision !== revision ||
           props.scoreId + props.scoreEnd !== scoreId || props.checksum !== slot.checksum) {
         throw new DriveChangedError();
       }
       this.verifyParent(slot.folder, parsed.data.parents);
-      await this.verifyContent(grant, id, size, sha256Checksum, slot.checksum);
+      await this.verifyContent(grant, parsed.data, slot.checksum);
       slot.id = id;
       return { id, name, version, scoreId, revision, requestId };
     };
@@ -614,7 +622,7 @@ export class DriveClient {
           metadata.size !== data.byteLength || metadata.appProperties.checksum !== slot.checksum)
         throw new DriveChangedError();
       this.verifyParent(slot.folder, metadata.parents);
-      await this.verifyContent(grant, item.id, data.byteLength, metadata.sha256Checksum, slot.checksum);
+      await this.verifyContent(grant, metadata, slot.checksum);
       slot.id = item.id;
       return item;
     };
