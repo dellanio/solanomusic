@@ -398,12 +398,20 @@ function drawMeasure(
   for (const voice of voices) voice.draw(context, stave);
   for (const element of [...beams, ...tuplets]) element.setContext(context).draw();
 
-  for (const { note, event, voiceId } of items) {
+  for (const { note, event } of items) {
     if (event.kind === "rest" && event.hidden) {
       const group = note.getSVGElement();
       if (group) group.style.opacity = "0";
-      if (isSpacer(event)) continue;
     }
+  }
+  return items;
+}
+
+// Consultar a geometria em sequência, sem invalidar o layout com a escrita
+// do próximo compasso. Conservar a ordem musical antes de priorizar rótulos.
+function measureHeads(annotations: { area: Area; item: Item }[]) {
+  for (const { area, item: { note, event, voiceId } } of annotations) {
+    if (event.kind === "rest" && event.hidden && isSpacer(event)) continue;
     note.noteHeads.forEach((head, i) => {
       const element = head.getSVGElement();
       if (!(element instanceof SVGGraphicsElement)) return;
@@ -421,7 +429,6 @@ function drawMeasure(
       });
     });
   }
-  return items;
 }
 
 function measurePlan(measures: Measure[]) {
@@ -593,6 +600,7 @@ export function drawRow(
     x += w;
   }
 
+  measureHeads(annotations);
   for (const line of lines.values()) addSpans(context, line);
   // Bravura's font metrics include large invisible ascenders and descenders.
   // Use the actual positions of heads, stems and labels for vertical spacing.

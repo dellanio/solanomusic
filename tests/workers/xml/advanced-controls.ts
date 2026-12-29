@@ -1,3 +1,5 @@
+import { ensureVoice } from "../../../src/core/voices";
+import { example } from "../../core/play/sample";
 import { fraction } from "../../../src/core/time";
 import type { MusicEvent } from "../../../src/core/model";
 import { guitar, verses } from "./controls";
@@ -30,4 +32,21 @@ export function diagram() {
     barre: { from: 1, to: 6, fret: 1, finger: 1 },
   };
   return project;
+}
+
+export function fullPiano() {
+  const { p, part } = example(2);
+  for (const [s, line] of [part, ...part.staves!].entries()) {
+    ensureVoice(p, line.id, 8);
+    for (const [i, bar] of line.measures.entries()) {
+      for (const [v, voice] of bar.voices.entries()) {
+        voice.events = [{
+          id: "n-" + [s, i, v].join("-"), kind: "note", start: [0, 1], duration: [1, 1],
+          midi: 60 - s * 24 + v + i, marks: i === 0 ? ["slur"] : [],
+          ...(v === 7 ? { crossStaff: true, lyrics: [s ? "Grave" : "Agudo"] } : {}),
+        }];
+      }
+    }
+  }
+  return p;
 }

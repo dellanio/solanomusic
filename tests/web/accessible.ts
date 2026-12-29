@@ -14,10 +14,11 @@ afterAll(async () => { await browser?.close(); }, 20000);
 // Área útil equivalente a uma tela de 1440 × 1080 a 200%, ou telefone de
 // 360 px. O zoom da partitura é testado separadamente com os controles reais.
 async function scene(action: (page: Page) => Promise<void>, touch = false) {
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     hasTouch: touch, deviceScaleFactor: 2, locale: "pt-BR",
     viewport: touch ? { width: 360, height: 800 } : { width: 720, height: 540 },
   });
+  const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   page.setDefaultTimeout(6000);
@@ -28,7 +29,7 @@ async function scene(action: (page: Page) => Promise<void>, touch = false) {
     await action(page);
     expect(errors).toEqual([]);
   } finally {
-    await page.close();
+    await context.close();
   }
 }
 

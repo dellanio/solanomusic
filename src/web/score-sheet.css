@@ -10,6 +10,7 @@
   overflow-wrap: anywhere;
   padding: 4px 3px;
 }
+.grade:not(.proof) .part-name[data-full-name] { font-size: clamp(11px, 1.1vw, 14px); }
 .part-name[aria-pressed=true] { color: #00695e; background: #e3f3ed; }
 .part-line.paired .staff { box-shadow: -1px 0 0 #273535; }
 .grade .systems .exercise-number { left: -6.2%; }
@@ -94,7 +95,8 @@
   .grade:not(.proof) .part-name {padding-inline:1px;}
 }
 @media screen and (max-width:540px) and (min-height:660px) {
-  .editor.tray-open:has(.paper-area .grade) { --tray-height:min(33dvh,330px); }
+  .editor.tray-open:has(.paper-area .grade) { --tray-height:clamp(238px,30dvh,330px); }
+  .editor.tray-open.short-tray:has(.paper-area .grade) { --tray-height:clamp(196px,25dvh,255px); }
   .tray-open .grade:not(.proof) .part-line + .part-line {margin-top:0;}
   .tray-open:has(.paper-area .grade) .sm-palette .pa-tabs {padding-block:0;}
 }

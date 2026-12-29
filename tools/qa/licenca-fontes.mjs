@@ -179,7 +179,14 @@ export function buildArgs(id, work, image, ci) {
   ];
 }
 
-function compile(id, source, image) {
+// O adaptador de prova só pode receber os mesmos bytes da versão instalada.
+export function saveEncoder(result, output) {
+  if (!inspect("lamejs", result).ok) throw new Error("Módulo recomposto divergente.");
+  writeFileSync(output, result, { flag: "wx", mode: 0o600 });
+}
+
+function compile(id, source, image, output) {
+  if (output && id !== "lamejs") throw new Error("Somente o codificador admite saída de prova.");
   const ci = process.env.CI === "true" && process.env.GITHUB_ACTIONS === "true";
   if (!ci) throw new Error("Compilação permitida apenas no ensaio do CI.");
   inspect(id);
@@ -210,20 +217,22 @@ function compile(id, source, image) {
       const stage = String(error.stderr ?? "").match(/SM61-ETAPA ([a-z-]{2,30})/)?.[1] ?? "docker";
       throw new Error("Falha no ambiente de compilação na etapa " + stage + ".");
     }
-    return { ...inspect(id, result), image, isolated: true };
+    const report = { ...inspect(id, result), image, isolated: true };
+    if (output && report.ok) saveEncoder(result, output);
+    return report;
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [, , command, id, dir, image] = process.argv;
+  const [, , command, id, dir, image, output] = process.argv;
   try {
     let report;
     if (command === "coletar" && dir && !image) report = await collect(id, resolve(dir));
     else if (command === "instalado" && !dir) report = inspect(id);
     else if (command === "compilar" && dir && image) {
-      report = compile(id, dir, image);
+      report = compile(id, dir, image, output);
       if (!report.ok) process.exitCode = 2;
     } else {
       throw new Error("Use instalado PACOTE, coletar PACOTE DIRETÓRIO ou compilar PACOTE FONTES IMAGEM.");

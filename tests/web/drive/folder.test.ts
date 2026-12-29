@@ -15,12 +15,15 @@ const output = (op: string): DriveArtifact => ({
   mime: "audio/midi", bytes: Uint8Array.of(77, 84, 104, 100), requestId: op,
 });
 type Metadata = {
-  id: string; mimeType: string; name: string; parents?: string[]; appProperties: Record<string, string>;
+  id: string; mimeType: string; name: string; parents?: string[]; version?: string; appProperties: Record<string, string>;
 };
 type Options = {
   scope: string; include_granted_scopes: boolean; callback(data: unknown): void;
 };
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 async function services() {
   const events: string[] = [];
@@ -29,7 +32,8 @@ async function services() {
   const saved = new Map<string, Metadata>();
   const state = {
     action: "picked", id: "ensaio", type: mime, writable: true, trashed: false, response: 200,
-    rename: false, lose: false, move: false, hold: false, close: 0, account: email, consent: 0,
+    holdReceipt: false, releaseReceipt: () => {}, receiptSignal: undefined as AbortSignal | undefined,
+    hideGlobal: false, root: "ok", rename: false, lose: false, move: false, hold: false, close: 0, account: email, consent: 0,
   };
   let reply: (data: unknown) => void;
   const choose = () => reply({ action: state.action, docs: [{ id: state.id, name: "Nome não verificado", mimeType: mime }] });
@@ -80,6 +84,7 @@ async function services() {
     if (url.pathname.endsWith("/generateIds")) return Response.json({ ids: ["item-" + ++next] });
     if (request.method === "POST") {
       pending = await request.json() as Metadata;
+      if (saved.has(pending.id)) return new Response(null, { status: 409 });
       created.push(pending);
       return new Response(null, { headers: { Location: url.origin + url.pathname + "?upload_id=controle" } });
     }
@@ -89,12 +94,27 @@ async function services() {
       const meta = { ...pending, version: "1", sha256Checksum: pending.appProperties.checksum, size: bytes.length,
         ...(state.move ? { parents: ["mudou"] } : {}) };
       saved.set(meta.id, meta);
+      if (state.holdReceipt) {
+        state.receiptSignal = request.signal;
+        await new Promise<void>(resolve => { state.releaseReceipt = resolve; });
+        return new Response(null, { status: 401 });
+      }
       return state.lose ? new Response(null, { status: 401 }) : Response.json(meta);
     }
     if (url.pathname.endsWith("/files")) {
       const key = /key='requestId' and value='([^']+)'/.exec(url.searchParams.get("q") ?? "")?.[1];
-      events.push("find " + key);
-      return Response.json({ files: [...saved.values()].filter(x => x.appProperties.requestId === key) });
+      const root = url.searchParams.get("q")?.includes("'root' in parents");
+      events.push((root ? "root " : "find ") + key);
+      const list = [...saved.values()].filter(x => x.appProperties.requestId === key);
+      if (!root) return Response.json({ files: state.hideGlobal ? [] : list });
+      if (state.root === "atrasada") return Response.json({ files: [] });
+      const files = list.filter(x => !x.parents || x.parents[0] === "raiz-da-conta");
+      if (state.root === "página" && !url.searchParams.get("pageToken"))
+        return Response.json({ files: [], nextPageToken: "mais" });
+      if (state.root === "mudou") return Response.json({ files: files.map(f => ({...f, version:"3"})) });
+      if (state.root === "outro") return Response.json({ files: files.map(f => ({...f, id:"outro"})) });
+      if (state.root === "duplicado") return Response.json({ files: files.concat(files) });
+      return Response.json({ files, incompleteSearch: state.root === "parcial" });
     }
     const id = url.pathname.split("/").at(-1)!;
     if (saved.has(id)) return Response.json(saved.get(id));
@@ -309,4 +329,85 @@ test("SM-30 · o manifesto da r18 mantém partes e perfis sem autorização ou e
     );
   }
   expect(await readProject(bytes)).toEqual({ status: "ok", project: p });
+});
+
+for (const kind of ["projeto","exportação"]) {
+  test.each([false,true])("SM-33 · " + kind + " movido da raiz após 401, busca global atrasada %s", async hidden => {
+    const {drive,state,created,uploaded,saved,events} = await services();
+    const send = () => kind === "projeto" ? drive.save(project,4,"perdido") : drive.saveArtifact(output("perdido"));
+    state.lose = true;
+    await expect(send()).rejects.toThrow(/expirou/);
+    const file = saved.get("item-1")!;
+    file.parents = ["nova-pasta"];
+    file.version = "2";
+    state.hideGlobal = hidden;
+    await drive.connect();
+    if (hidden) {
+      await expect(send()).rejects.toThrow(/confirmar/);
+      state.hideGlobal = false;
+    }
+    await expect(send()).rejects.toBeInstanceOf(DriveChangedError);
+    expect(file.parents).toEqual(["nova-pasta"]);
+    expect(events).toContain("root perdido");
+    file.parents = ["raiz-da-conta"];
+    file.version = "3";
+    state.root = "página";
+    await expect(send()).resolves.toMatchObject({id:"item-1",version:"3"});
+    expect(created).toHaveLength(1);
+    expect(uploaded).toHaveLength(1);
+  });
+
+  test("SM-32 · " + kind + " aguarda a indexação após 409 sem oferecer uma cópia extra", async () => {
+    const { drive, state, created, uploaded, events } = await services();
+    const send = () => kind === "projeto" ? drive.save(project, 4, "atraso") : drive.saveArtifact(output("atraso"));
+    state.lose = true;
+    await expect(send()).rejects.toThrow(/expirou/);
+    state.hideGlobal = true;
+    state.root = "atrasada";
+    await drive.connect();
+    await expect(send()).rejects.toThrow(/confirmar/);
+    expect(events).toContain("root atraso");
+    state.hideGlobal = false;
+    state.root = "ok";
+    await expect(send()).resolves.toMatchObject({ id: "item-1", version: "1" });
+    expect(created).toHaveLength(1);
+    expect(uploaded).toHaveLength(1);
+  });
+
+  test.each(["parcial","outro","duplicado","mudou"])(
+    "SM-32 · " + kind + " sem recibo se a conferência da raiz for %s", async fault => {
+      const {drive,state,uploaded} = await services();
+      const send = () => kind === "projeto" ? drive.save(project,4,"duvida") : drive.saveArtifact(output("duvida"));
+      const first = await send();
+      state.root = fault;
+      await expect(send()).rejects.toThrow(/mudou|confirmar|pasta/);
+      state.root = "ok";
+      expect(await send()).toEqual(first);
+      expect(uploaded).toHaveLength(1);
+    },
+  );
+}
+
+test.each(["projeto", "exportação"])("SM-32/56 · %s sem recibo libera a tela e conserva o pedido", async kind => {
+  const { drive, state, uploaded, created } = await services();
+  const folder = await drive.pickFolder();
+  const send = () => kind === "projeto" ? drive.save(project, 4, "lento") : drive.saveArtifact(output("lento"));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  state.holdReceipt = true;
+  const failure = vi.fn();
+  void send().catch(failure);
+  await vi.waitFor(() => expect(state.receiptSignal).toBeDefined());
+  await vi.advanceTimersByTimeAsync(180_000);
+  expect(failure).toHaveBeenCalledOnce();
+  expect(failure.mock.calls[0]?.[0].message).toMatch(/demorou.*novamente/i);
+  expect(state.receiptSignal?.aborted).toBe(true);
+  expect(drive.folder).toBe(folder);
+  state.holdReceipt = false;
+  await expect(send()).resolves.toMatchObject({ id: "item-1" });
+  state.releaseReceipt();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(drive.connected).toBe(true);
+  expect(created).toHaveLength(1);
+  expect(uploaded).toHaveLength(1);
+  expect(vi.getTimerCount()).toBe(0);
 });
