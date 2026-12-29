@@ -22,6 +22,25 @@ jobs:
           node-version: '24.24.0'
           package-manager-cache: false
       - run: python3 tools/orca_setup.py
+      - name: Registrar licenças dos leitores usados na compilação
+        run: |
+          .venv/bin/python - <<'PY'
+          import hashlib, importlib.metadata, json
+          from pathlib import Path
+          report = {}
+          for name in ("fonttools", "Brotli"):
+              package = importlib.metadata.distribution(name)
+              license_id = package.metadata.get("License-Expression") or package.metadata.get("License")
+              files = {str(path): hashlib.sha256(path.read_binary()).hexdigest()
+                       for path in package.files if path.name.lower().startswith(("license", "copying"))}
+              report[name] = {"version": package.version, "license": license_id, "files": files}
+          evidence = Path("build/qa/leitores-fontes.json")
+          evidence.parent.mkdir(exist_ok=True, parents=True)
+          evidence.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+          print(evidence.read_text(encoding="utf-8"))
+          if any(not r["license"] or not r["files"] for r in report.values()):
+              raise SystemExit("Revise as licenças dos leitores de fontes.")
+          PY
       - name: Conferir documentação e plano de 63 tarefas
         run: |
           python3 tools/documentacao/plano.py
@@ -596,10 +615,7 @@ jobs:
       - name: Validar os 66 perfis com partitura, arquivo, PDF e MIDI
         if: steps.mode.outputs.measure == 'true'
         run: |
-          npm ci --ignore-scripts --no-fund --no-audit
-          python3 -m venv .venv
-          .venv/bin/python -m pip install -r tools/qa/requirements.txt -r tools/qa/requirements-pdf.txt
-          .venv/bin/python tools/qa/pdf_table.py
+          python3 tools/orca_setup.py
           SM61_TABELA_PDF=build/fontes/tabela-pdf.json npm run build
           ok=0
           npx vitest run tests/qa/perfis.browser.test.ts || ok=$?
