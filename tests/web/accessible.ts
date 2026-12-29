@@ -35,6 +35,7 @@ async function scene(action: (page: Page) => Promise<void>, touch = false) {
 
 async function check(page: Page, name: string) {
   const report = await audit(page, name);
+  expect(report.browserName).toBe(process.env.SOLANO_ACESSO ?? "chromium");
   expect(report.language).toBe("pt-BR");
   expect(report.passed.length).toBeGreaterThan(0);
   expect.soft(report.violations, name).toEqual([]);
