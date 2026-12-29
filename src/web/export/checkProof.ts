@@ -73,7 +73,7 @@ function intersects(a:DOMRect,b:DOMRect) {
 }
 
 /** Separa a inspeção do DOM da geometria musical. Lê a disposição final, sem instrumentar o PDF. */
-export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],individual:boolean) {
+export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],individual:boolean,isolated:boolean) {
   const book=addressBook(p);
   const result:ProofIssue[]=[];
   const signatures=new Set<string>();
@@ -117,7 +117,8 @@ export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],indivi
       const value=el.textContent??"";
       if(!value) continue;
       const anchor=locate(el,book,initial);
-      const title=el.classList.contains("piece") ? "score" :
+      // Na prova isolada, o exercício fornece o título da página.
+      const title=el.classList.contains("piece") ? (isolated ? "exercise" : "score") :
         el.classList.contains("exercise-title") ? "exercise" : false;
       const font=svg || el.classList.contains("part-name")?"body":style.fontWeight==="700"?"title":"subtitle";
       const key=font+" "+value;

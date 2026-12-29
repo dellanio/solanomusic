@@ -577,11 +577,10 @@ export function App({ account, interrupted, loginMessage = "" }: {
     }
     setSingle(Boolean(view.part));
     select({voiceId:item.voiceId,start:item.start,ids:[]});
-    // Na prova de um único exercício, o título da página vem do bloco.
-    if (item.title) open(item.title==="exercise" || view.block!==undefined ? "renameExercise" : "rename");
-    else open(null);
+    const targetPanel=item.title==="exercise" ? "renameExercise" : item.title==="score" ? "rename" : null;
+    open(targetPanel);
     setRevisit(view);
-    if (!item.title) focusCursor.current=true;
+    if (!targetPanel) focusCursor.current=true;
   }
   function jump(staffId:string,index:number,voice:number,start:Fraction,focus=false) {
     const active=staffs(p.score).find(s=>s.id===staffId);
