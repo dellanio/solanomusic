@@ -36,15 +36,26 @@ async function scene(action: (page: Page) => Promise<void>, touch = false) {
       // O armazenamento em file: varia por motor. Entregar o mesmo HTML em
       // uma origem local interceptada e recusar qualquer requisição externa.
       const url = "http://127.0.0.1/";
-      await context.route("**/*", route => route.request().url() === url
+      await context.route(/^https?:\/\//, route => route.request().url() === url
         ? route.fulfill({ path: file, contentType: "text/html; charset=utf-8" })
         : route.abort());
       await page.goto(url);
     }
     await page.locator(".staff svg").first().waitFor();
-    await page.context().setOffline(true);
+    if (browser.browserType().name() === "chromium") await context.setOffline(true);
+    // O bloqueio HTTP acima preserva os objetos blob: de arquivos e workers locais.
     await action(page);
     expect(errors).toEqual([]);
+  } catch (error) {
+    if (process.env.SOLANO_ACESSO) {
+      const state = await page.evaluate(() => ({
+        focus: document.activeElement?.tagName,
+        dialog: document.querySelector("dialog[open]")?.getAttribute("aria-label"),
+        issues: Array.from(document.querySelectorAll('dialog [role="alert"]'), item => item.textContent),
+      }));
+      console.info("SM_FALHA", JSON.stringify(state), errors);
+    }
+    throw error;
   } finally {
     await context.close();
   }
@@ -85,14 +96,22 @@ async function focus(target: Locator, description: string) {
 // precisa chegar ao controle e deixá-lo à vista sem rolagem programática.
 async function tab(page: Page, target: Locator) {
   await target.waitFor();
+  const path: string[] = [];
   for (let n = 0; n < 80; n++) {
-    if (await target.evaluate(el => document.activeElement === el)) {
+    const step = await target.evaluate(el => {
+      const active = document.activeElement;
+      if (active === el) return null;
+      const order = [...document.querySelectorAll("button,input,select,textarea,a[href],[tabindex]")];
+      return active?.tagName + "@" + order.indexOf(active!);
+    });
+    if (step === null) {
       await focus(target, String(target));
       return;
     }
+    path.push(step);
     await page.keyboard.press("Tab");
   }
-  throw new Error("Controle fora da sequência de Tab — " + target);
+  throw new Error("Controle fora da sequência de Tab — " + target + ". Percurso " + path.join(", "));
 }
 
 async function enter(page: Page, target: Locator) {

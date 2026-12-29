@@ -24,9 +24,14 @@ test("SM-57 criar dueto e conferir pelo teclado a altura escrita e o som real", 
 
 test("SM-57 alterar e desfazer um acento por toque, sem arraste, a 200%", () => scene(async page => {
   async function tap(control: Locator) {
-    const box = await control.boundingBox();
-    expect(box?.width, String(control)).toBeGreaterThanOrEqual(44);
-    expect(box?.height, String(control)).toBeGreaterThanOrEqual(44);
+    // Obter as medidas em pixels CSS no DOM. No Firefox a conversão de
+    // coordenadas do protocolo retornou 43,999996 para uma caixa de 44 px.
+    const box = await control.evaluate(element => {
+      const { width, height } = element.getBoundingClientRect();
+      return { width, height };
+    });
+    expect(box.width, String(control)).toBeGreaterThanOrEqual(44);
+    expect(box.height, String(control)).toBeGreaterThanOrEqual(44);
     await control.tap();
   }
   await tap(button(page, "Página"));
