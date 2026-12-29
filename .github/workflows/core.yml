@@ -9,7 +9,8 @@ permissions:
 jobs:
   core:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    # A sequência completa já atingiu 12 minutos antes de terminar a leitura dos PDFs.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -27,8 +28,7 @@ jobs:
       - name: Ler MIDI em Mido e no JDK
         run: |
           export PATH="$JAVA_HOME_21_X64/bin:$PATH"
-          .venv/bin/python -m pip install mido==1.3.3
-          npx tsx tools/qa/midi.ts
+          node --import tsx tools/qa/midi.ts
           .venv/bin/python tools/qa/midi.py
       - run: npm run check
       - name: Registrar falhas funcionais quando houver erro de tipagem
@@ -68,6 +68,7 @@ jobs:
           fi
           .venv/bin/python tools/qa/pdf.py
           .venv/bin/python tools/qa/pdf_fonts.py
+          .venv/bin/python -B tests/acceptance/impressao.py
       - name: Provas visuais do ensaio sintético
         if: always()
         run: |

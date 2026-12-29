@@ -75,6 +75,10 @@ Obra de 12 pautas, 120 compassos e 10 mil eventos. Cada linha tem 30 amostras v�
 
 A [recompilação do codificador](https://github.com/dellanio/solanomusic/actions/runs/52504123679/job/162433263061) passou. A [auditoria de origem do fontkit](https://github.com/dellanio/solanomusic/actions/runs/52504123679/job/162433263176) terminou com código 2. O JavaScript foi reproduzido, mas o pacote completo diverge em metadados, tipos e tabelas. O analisador fica restrito à compilação. A imagem e os HTMLs foram verificados separadamente. A [pendência de atribuição](fontkit.md) permanece registrada.
 
+## Duração da automação
+
+Na [verificação intermediária](https://github.com/dellanio/solanomusic/actions/runs/52504646877/job/162435039557), o limite de 12 minutos interrompeu a leitura de vetores depois de concluídas a validação da conta e a restauração dos dados. O [fluxo de integração](../../.github/workflows/core.yml) passou a reservar até 25 minutos para o trabalho principal e a executar a inspeção detalhada I06 após a geração de `pdf.json`. Os limites de desempenho do produto permanecem iguais.
+
 ## Repetição local
 
 Com Node 24.24.0, Python 3.12, Java 21, Chromium e Poppler, o setup limpo instalou também o leitor MIDI. O plano gerado manteve 63 entradas e 22 regressões e a conferência verificou 75 páginas. A verificação estática e os dois builds passaram. O conjunto isolado teve 1.055 testes aprovados e cinco ignorados nessa execução. Em separado, passaram 216 testes web, um de layout, um de referência, dois de reabertura e 16 com os emuladores. Os grupos têm propósitos diferentes e não são uma contagem de cenários únicos.
