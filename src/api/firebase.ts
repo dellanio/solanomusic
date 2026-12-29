@@ -53,6 +53,14 @@ export function firebaseApi(app: App, origins: string[], options: JobOptions = {
   };
   const queueOptions: JobOptions = {
     async scanQueues(cursor, limit, now) {
+      // O SDK gRPC pode rejeitar a inicialização fora da promessa de query.get().
+      // Antecipar a autenticação aqui mantém a falha no ciclo recuperável da fila.
+      // A dupla de emuladores locais não usa credenciais administrativas.
+      if (!process.env.FIRESTORE_EMULATOR_HOST) {
+        const credential = app.options.credential;
+        if (!credential) throw new Error("A fila aguarda autenticação do serviço.");
+        await credential.getAccessToken();
+      }
       // Projetar apenas o próximo instante de trabalho e o caminho.
       // A paginação inclui filas sem marcador criadas pela versão anterior.
       let query = db.collectionGroup("jobQueues").orderBy(FieldPath.documentId())
