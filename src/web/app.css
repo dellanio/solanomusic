@@ -848,6 +848,7 @@ dialog dd {
   .rail button { font-size:12px; }
 }
 @media screen and (min-width: 921px) {
+  .top-actions .primary.export { min-width: max-content; }
   .editor:has(.sm-palette[data-side="right"]) {
     --sheet: min(1000px, calc(100vw - 2 * var(--left) - 144px));
   }
