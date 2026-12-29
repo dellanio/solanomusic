@@ -1,5 +1,13 @@
 # SM-57 · Corrigir títulos na prova de impressão
 
+## Voltar à prova após fechar o título
+
+**29 de dezembro de 2026 · [PR #67](https://github.com/dellanio/solanomusic/pull/67)** · [Falha reproduzida](https://github.com/dellanio/solanomusic/commit/8ef7ead7c776297991b353cf740a4acff170fd3d) · [Correção](https://github.com/dellanio/solanomusic/commit/41bcdb6fbca16938eda7034fbe858aae893d7d11)
+
+Em 1024 × 768 px, **Voltar à prova** ocupava três linhas e o contorno de teclado chegava ao limite da tela. A barra agora reserva a largura do rótulo e dos ícones nas telas acima de 920 px. A [captura após confirmar o título](telas/volta-prova-1024.png) mostra o botão em uma linha com o contorno azul completo.
+
+O [teste de retorno](../../tests/web/foco-impressao.browser.test.ts) conta as linhas de texto, verifica o espaço disponível e a posição do botão na tela após Esc e Enter. Passaram os cinco percursos em 360, 720, 768, 1024 e 1440 px. Uma repetição local temporária do percurso da folha inteira em 920, 921, 1100, 1101, 1230, 1231 e 1280 px, com altura de 800 px, também passou. Estes ensaios de teclado no Chromium não medem o anúncio por leitor de tela.
+
 ## Do alerta à correção
 
 Abra **Exportar**, escolha a folha inteira ou um exercício e selecione a grade ou uma parte. Use **Ver prova**. Quando faltar um caractere no PDF, o alerta distingue **Ir para o título da partitura** de **Ir para o título do exercício**. Selecione o aviso com Enter ou toque para editar o título indicado.
