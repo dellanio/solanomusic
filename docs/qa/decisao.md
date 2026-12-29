@@ -20,6 +20,8 @@ A [remontagem do editor](remontagem.md) passou com o codificador MP3 recompilado
 
 A [prova integrada de grade, conta e entregas](grade-integrada.md) confirmou os 66 controles técnicos e os tempos de codificação. A inserção em 1440 px ainda teve uma condição local acima do p95 alvo. A revisão musical, os aparelhos reais e os demais requisitos externos continuam pendentes. O parecer permanece **NÃO LIBERAR**.
 
+O [teste independente das fontes](tabela-pdf.md) reproduziu os HTMLs de edição e impressão. A [comparação de duas abas](revisao-local.md) confirmou a proteção de edições já observáveis antes de gravar e a preservação do histórico na cópia. Continuam pendentes a revisão das licenças e a homologação com usuários e dispositivos reais. A decisão permanece **não liberar**.
+
 ## Responsáveis e condições para reabrir a decisão
 
 | Fluxo | Situação e evidência | Responsável e nova prova |

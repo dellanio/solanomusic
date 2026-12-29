@@ -27,6 +27,19 @@ A [medição intermediária](https://github.com/dellanio/solanomusic/actions/run
 
 Os [testes de armazenamento](../../tests/web/library-local.test.ts) cobrem JSON, compactação com e sem miniatura, nova chave, exclusão, leitura do catálogo, histórico cheio e nova tentativa após erro de cota. Os [testes no Chromium](../../tests/web/guest-conflict.browser.test.ts) usam duas páginas na mesma origem e impedem a entrega do aviso em uma delas. As gravações permanecem reais. O resultado da revisão integrada fica no [PR #62](https://github.com/dellanio/solanomusic/pull/62).
 
+### Comparação no Chromium
+
+Na primeira versão dos testes, o editor recebia o aviso antes que o teste conseguisse retê-lo. Dois cenários falharam no Actions. O [ajuste do teste](https://github.com/dellanio/solanomusic/commit/cc12fd0a4d0ac995101951ec08b8f2ec3551526f) instala o interceptador antes da montagem do editor e verifica a chave e o título registrados. O cenário com aviso entregue continua exercitando o fluxo normal.
+
+Rodamos os mesmos quatro casos contra os dois arquivos compilados. As sequências cobrem gravação antes do aviso, exclusão pela biblioteca e o primeiro desfazer seguido de refazer com ou sem entrega do aviso.
+
+| Revisão | SHA-256 de dist/index.html | Resultado |
+| --- | --- | --- |
+| #61 | `f173e113da6e7520234a2d463040574cc84bdae24c450faf81485d734705e57e` | 4 falhas |
+| #62 | `29ebe0d990079819dbad8db8546d065ea02a825877b575d3aa0a956fbc8fc001` | 4 aprovações |
+
+As capturas em [1440 px](telas/revisao-local-1440.png) e [360 px](telas/revisao-local-360.png) mostram a cópia e a confirmação da gravação após conflito na partitura de teste. Foram feitas no Chromium com duas abas locais. As larguras emuladas não substituem a avaliação em aparelhos reais.
+
 ```sh
 npm run check
 npm run build
