@@ -1,4 +1,5 @@
 import type { Project } from "../archive";
+import { measureLabel } from "../measure-number";
 import { mapStaffs, type Measure, type Score } from "../model";
 import { compare, type Fraction } from "../time";
 import { quarter, quarterRate } from "./tempo";
@@ -20,13 +21,22 @@ export function staffMeasures(part: Part): Measure[][] {
 }
 
 export class RouteIssue extends Error {
-  constructor(readonly index: number, readonly reason: string) {
-    super("Compasso " + (index + 1) + " — " + reason);
+  constructor(readonly index: number, readonly reason: string, label = String(index + 1)) {
+    super("Compasso " + label + " — " + reason);
   }
 }
 
 function invalid(i: number, reason: string): never {
   throw new RouteIssue(i, reason);
+}
+
+/** Converter o índice local uma única vez. O botão de navegação usa a
+ * posição global mesmo se outro exercício tiver o mesmo número impresso. */
+function reportIssue(error: unknown, score: Score, first: number): never {
+  if (!(error instanceof RouteIssue)) throw error;
+  const index = first + error.index;
+  const bars = score.parts[0]?.measures;
+  throw new RouteIssue(index, error.reason, bars?.[index] ? measureLabel(bars, index) : undefined);
 }
 
 // Mesmo uma pauta silenciada participa da forma e do relógio da obra.
@@ -129,6 +139,10 @@ function repeats(bars: Bar[]) {
 function ordered(bars: Bar[], limit: number): number[] {
   const { startAt, endings } = repeats(bars);
   const positions = (key: string) => bars.flatMap((b, i) => b.signs.has(key) ? [i] : []);
+  function inFirstEnding(index: number) {
+    for (const [first, last] of endings) if (first <= index && index <= last) return true;
+    return false;
+  }
   const jumps = [...positions("dc"), ...positions("ds")];
   if (jumps.length > 1) invalid(jumps[1]!, "mais de um retorno D.C. ou D.S.");
   const jump = jumps[0];
@@ -138,6 +152,9 @@ function ordered(bars: Bar[], limit: number): number[] {
       const segnos = positions("segno");
       if (segnos.length !== 1 || segnos[0]! >= jump) invalid(jump, "indique um único Segno anterior ao D.S.");
       back = segnos[0]!;
+      if (inFirstEnding(back)) {
+        invalid(back, "o Segno está na primeira casa, omitida na volta. Mova-o para um compasso alcançável pelo D.S.");
+      }
     } else if (jump === 0) invalid(jump, "D.C. sem trecho anterior.");
   }
   const codas = positions("coda");
@@ -147,11 +164,16 @@ function ordered(bars: Bar[], limit: number): number[] {
     if (bars[at]!.signs.has("fine")) invalid(at, "Fine e salto para a Coda no mesmo ponto.");
     if (jump !== undefined && (at < back || at > jump)) invalid(at, "salto para a Coda fora do trecho de retorno.");
     if (codas.length !== 1 || codas[0]! <= at) invalid(at, "indique uma única Coda após o salto.");
+    if (jump !== undefined && inFirstEnding(codas[0]!)) {
+      invalid(codas[0]!, "a Coda está na primeira casa, omitida na volta. Indique um destino fora dessa casa.");
+    }
   }
 
   const result: number[] = [];
   const secondPass = new Set<number>();
   let returned = false;
+  let transferred = false;
+  let stoppedAtFine = false;
   let i = 0;
   while (i < bars.length) {
     const end = endings.get(i);
@@ -172,12 +194,30 @@ function ordered(bars: Bar[], limit: number): number[] {
       returned = true;
       i = back;
     } else if ((returned || jump === undefined) && signs.has("fine")) {
+      stoppedAtFine = true;
       break;
     } else if ((returned || jump === undefined) && signs.has("toCoda")) {
+      transferred = true;
       i = codas[0]!;
     } else {
       i++;
     }
+  }
+  // Um sinal visível pode não ter sido executado. A barra de repetição tem
+  // precedência na primeira visita e o retorno pula a primeira casa inteira.
+  if (jump !== undefined && !returned) {
+    const mark = bars[jump]!.signs.has("ds") ? "D.S." : "D.C.";
+    invalid(jump, "o ritornelo impede o salto " + mark + " na primeira casa. Mova-o para um compasso da segunda passagem.");
+  }
+  const transfer = transfers[0];
+  if (transfer !== undefined && !transferred) {
+    invalid(transfer, inFirstEnding(transfer)
+      ? "o salto para a Coda fica na primeira casa, omitida na volta. Mova o sinal para o trecho de retorno."
+      : "a execução termina antes do salto para a Coda. Confira a posição do Fine e do salto.");
+  }
+  if (!stoppedAtFine) {
+    const fine = bars.findIndex(bar => bar.signs.has("fine"));
+    if (fine >= 0) invalid(fine, "o Fine não encerra este percurso. Mova o sinal para um compasso tocado na passagem final.");
   }
   return result;
 }
@@ -185,10 +225,31 @@ function ordered(bars: Bar[], limit: number): number[] {
 /** Índices de compasso a partir de zero, na ordem a apresentar ao músico. */
 export function expandRoute(score: Score, limit = 16384): number[] {
   if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError("Limite de execução inválido.");
-  return ordered(writtenBars(score, 96), limit);
+  try { return ordered(writtenBars(score, 96), limit); }
+  catch (error) { return reportIssue(error, score, 0); }
+}
+
+/** Só as visitas que ainda contribuem para o estado da entrada. Uma volta
+ * restaura o que valia ao entrar no destino. Um salto adiante não acrescenta
+ * os compassos pulados. Cada índice entra e sai da pilha no máximo por visita. */
+function contextBefore(order: number[], from: number) {
+  const path: number[] = [];
+  for (let i = 0; i < from; i++) {
+    const index = order[i]!;
+    while (path.length && path.at(-1)! >= index) path.pop();
+    path.push(index);
+  }
+  return path;
 }
 
 export function performanceBars(
+  score: Score, bpm: number, start: number, linear: boolean, endMeasure?: number, initialUnit: Fraction = quarter,
+) {
+  try { return localBars(score, bpm, start, linear, endMeasure, initialUnit); }
+  catch (error) { return reportIssue(error, score, 0); }
+}
+
+function localBars(
   score: Score, bpm: number, start: number, linear: boolean, endMeasure?: number, initialUnit: Fraction = quarter,
 ) {
   const bars = writtenBars(score, bpm, initialUnit);
@@ -214,7 +275,8 @@ export function performanceBars(
   let previous = -1;
   const played = new Map<number, { bpm: number; unit: Fraction }>();
   let unit = initialUnit;
-  return selected.map(index => {
+  const context = contextBefore(indices, from);
+  function enter(index: number) {
     const bar = bars[index]!;
     if (previous < 0 || index <= previous) {
       const prior = played.get(index);
@@ -229,8 +291,13 @@ export function performanceBars(
     previous = index;
     const stop = bar.tempoTo === undefined ? undefined : quarterRate(bar.tempoTo, unit);
     if (stop !== undefined) bpm = stop;
-    return { index, ...bar, ...initial, tempoTo: stop };
-  });
+    return { ...initial, tempoTo: stop };
+  }
+  // Restaurar andamento e unidade sem avançar o relógio nem emitir ataques.
+  for (const index of context) enter(index);
+  return selected.map((index, i) => ({
+    index, ...bars[index]!, ...enter(index), contextBars: i === 0 ? context : undefined,
+  }));
 }
 
 // O primeiro compasso inicia um bloco mesmo nos projetos que omitem a
@@ -264,15 +331,15 @@ export function playbackRoute(p: Project, start: number, linear: boolean, endMea
     const localStart = Math.max(0, start - first);
     const localEnd = endMeasure !== undefined && endMeasure < stop ? endMeasure - first : undefined;
     try {
-      const bars = performanceBars(blockScore(score, first, stop), layouts.bpm ?? 96,
+      const bars = localBars(blockScore(score, first, stop), layouts.bpm ?? 96,
         localStart, linear, localEnd, layouts.tempoUnit);
       return bars.map(bar => {
         if (++size > 16384) invalid(bar.index, "limite de execução excedido. Revise as repetições.");
-        return { ...bar, index: first + bar.index, block, first };
+        const contextBars = bar.contextBars?.map(index => first + index);
+        return { ...bar, index: first + bar.index, block, first, contextBars };
       });
     } catch (error) {
-      if (error instanceof RouteIssue) invalid(first + error.index, error.reason);
-      throw error;
+      return reportIssue(error, score, first);
     }
   });
 }

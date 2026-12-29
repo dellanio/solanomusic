@@ -1,4 +1,5 @@
 import { checkPositions } from "./indications";
+import { measureLabel } from "./measure-number";
 import { maxProjectBytes, parseProject, type Project } from "./archive";
 import { mapStaffs, staffs, type Measure, type MusicEvent, type Score, type Staff, type Voice } from "./model";
 import { joinPlayerSpans, splitPlayerSpans } from "./instruments/player-data";
@@ -8,6 +9,8 @@ import { playbackRoute } from "./play/route";
 import { exercises } from "./exercises";
 import { invalidTies } from "./ties";
 import { compare, fraction, subtract, sum, type Fraction } from "./time";
+
+export { measureLabel, measureNumber } from "./measure-number";
 
 export type MeasureAction =
   | { kind: "insert"; side: "before" | "after"; count?: number }
@@ -36,23 +39,6 @@ const end = (event: MusicEvent) => sum([event.start, event.duration]);
 const linked = (event: MusicEvent) => event.marks?.some(m => m === "tie" || m === "slur");
 const rest = (start: Fraction, duration: Fraction, hidden = false): MusicEvent =>
   ({ id: id(), kind: "rest", start, duration, hidden });
-
-/** A posição de edição continua sendo o índice. A referência é apenas gráfica. */
-export function measureNumber(bars: readonly Measure[], index: number): number {
-  if (!Number.isInteger(index) || !bars[index]) throw new RangeError("Posição de compasso inválida.");
-  for (let i = index; i >= 0; i--) {
-    const reference = bars[i]!.startNumber;
-    if (reference !== undefined) return reference + index - i;
-  }
-  return index + 1;
-}
-
-/** A grade aceita posições desde 1, mesmo com reinícios de numeração na folha. */
-export function measureLabel(bars: readonly Measure[], index: number) {
-  const printed = measureNumber(bars, index);
-  const position = index + 1;
-  return printed === position ? String(printed) : printed + " (posição " + position + ")";
-}
 
 function blank(source: Measure): Measure {
   return {

@@ -162,7 +162,7 @@ export function Mixer({ p, volume, settings, current = 0, selection = [], onJump
         onChange={e => setLinear(e.target.checked)}/>Tocar sem saltos</label>
     </div>
     {issue && <div role="alert">
-      <p>Compasso {numbers[issue.index] ?? issue.index + 1} · {issue.reason}</p>
+      <p>{issue.message}</p>
       <p>Revise o destino ou marque “Tocar sem saltos” para o ensaio linear.</p>
       {onJump && numbers[issue.index] !== undefined && <button type="button" className="outline"
         onClick={() => onJump(issue.index)}>Ir ao compasso {numbers[issue.index]}</button>}

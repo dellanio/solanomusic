@@ -1,5 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { expect, test } from "vitest";
+import { createScore } from "../../src/web/music";
+import { openStored } from "./stored-project";
 import { button, check, current, dialog, duet, scene } from "./accessible";
 
 test("troca a unidade de referência e indica um andamento final para a coluna inteira do dueto", () => scene(async page => {
@@ -75,3 +77,40 @@ test("a volta extensa acompanha três compassos na grade e a casa final não vaz
   await mkdir("build/qa", { recursive: true });
   await page.screenshot({ path: "build/qa/casas-1440.png", scale: "css" });
 }), 35000);
+
+for (const width of [360, 1440]) test("M10 · distinguir o compasso 2 do segundo exercício em " + width + " px", () => scene(async page => {
+  await page.setViewportSize({ width, height:width === 360 ? 800 : 960 });
+  const p = createScore("Duas leituras", "flute", 7);
+  const m = p.score.parts[0]!.measures;
+  p.layouts.breaks = [m[0]!.id, m[3]!.id];
+  m[3]!.startNumber = 1;
+  m[3]!.voices[0]!.events[0]!.marks = ["segno"];
+  m[4]!.voices[0]!.events[0]!.marks = ["volta1", "toCoda"];
+  m[4]!.bar = "repeatEnd";
+  m[5]!.voices[0]!.events[0]!.marks = ["volta2", "ds"];
+  m[6]!.voices[0]!.events[0]!.marks = ["coda"];
+  await openStored(page, p);
+  await page.locator(".workspace .staff svg").first().waitFor();
+  const reason = /Compasso 2 \(posição 5\).*Coda.*primeira casa/i;
+  await button(page, "Mixagem").first().click();
+  const mixer = dialog(page, "Mixagem");
+  expect(await mixer.getByRole("alert").innerText()).toMatch(reason);
+  expect(await mixer.locator(".route").count()).toBe(0);
+  await check(page, "salto-localizado-" + width);
+  await mkdir("build/qa", { recursive: true });
+  await page.screenshot({ path: "build/qa/salto-localizado-" + width + ".png", scale: "css" });
+  await button(page, "Ir ao compasso 2").click();
+  await mixer.waitFor({ state:"hidden" });
+  await button(page, "Ir para compasso e tempo").click();
+  const position = dialog(page, "Posição na partitura");
+  expect(await position.locator('[name="measure"]').inputValue()).toBe("5");
+  await button(page, "Cancelar").click();
+  await button(page, "Exportar").first().click();
+  const panel = dialog(page, "Exportar");
+  expect(await panel.getByRole("alert").filter({hasText:reason}).count()).toBeGreaterThan(0);
+  expect(await button(page, "Baixar MIDI").isDisabled()).toBe(true);
+  await panel.locator("summary").filter({ hasText:/Obra inteira/ }).click();
+  await panel.getByLabel("Ignorar repetições e saltos").check();
+  expect(await button(page, "Baixar MIDI").isEnabled()).toBe(true);
+  expect(await current(page)).toEqual(p);
+}, width === 360), 35000);
