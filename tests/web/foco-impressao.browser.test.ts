@@ -70,3 +70,38 @@ for (const [width,height,scope] of [
     expect(await current(page)).toEqual(original);
   }),45000);
 }
+
+test("SM-57 · distinguir por toque os dois títulos com o mesmo símbolo ausente",()=>scene(async page=>{
+  const original=createScore("Dueto 🧭","flute",4);
+  const bars=original.score.parts[0]!.measures;
+  original.layouts.breaks=[bars[0]!.id,bars[2]!.id];
+  renameExercise(original,0,"Caminhos 🧭");
+  await openStored(page,original);
+  await button(page,"Exportar").first().tap();
+  await button(page,"Ver prova").tap();
+  const panel=dialog(page,"Exportar");
+  const warnings=panel.getByRole("button",{name:/glifo U\+1F9ED/});
+  await warnings.first().waitFor();
+  expect(await warnings.count()).toBe(2);
+  for (const [name,correction] of [["do exercício","Caminhos"],["da partitura","Dueto"]] as const) {
+    const warning=warnings.filter({hasText:"Ir para o título "+name});
+    expect(await warning.count()).toBe(1);
+    await warning.tap();
+    const editor=dialog(page,"Título "+name);
+    await editor.getByRole("textbox").fill(correction);
+    await button(page,"Confirmar").tap();
+    await button(page,"Voltar à prova").tap();
+    if(name==="do exercício") {
+      await warnings.first().waitFor();
+      expect(await warnings.count()).toBe(1);
+      expect(await button(page,"Baixar PDF").isDisabled()).toBe(true);
+    }
+  }
+  await panel.getByText("Nenhum alerta na prova.",{exact:true}).waitFor();
+  const [file]=await Promise.all([page.waitForEvent("download"),button(page,"Baixar PDF").tap()]);
+  expect(await file.failure()).toBeNull();
+  const saved=await current(page);
+  expect(saved.score.title).toBe("Dueto");
+  expect(saved.layouts.blocks?.[0]?.title).toBe("Caminhos");
+  expect(saved.score.revision).toBe(original.score.revision+2);
+},true),45000);
