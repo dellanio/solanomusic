@@ -20,7 +20,10 @@ type Metadata = {
 type Options = {
   scope: string; include_granted_scopes: boolean; callback(data: unknown): void;
 };
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 async function services() {
   const events: string[] = [];
@@ -29,6 +32,7 @@ async function services() {
   const saved = new Map<string, Metadata>();
   const state = {
     action: "picked", id: "ensaio", type: mime, writable: true, trashed: false, response: 200,
+    holdReceipt: false, releaseReceipt: () => {}, receiptSignal: undefined as AbortSignal | undefined,
     hideGlobal: false, root: "ok", rename: false, lose: false, move: false, hold: false, close: 0, account: email, consent: 0,
   };
   let reply: (data: unknown) => void;
@@ -90,6 +94,11 @@ async function services() {
       const meta = { ...pending, version: "1", sha256Checksum: pending.appProperties.checksum, size: bytes.length,
         ...(state.move ? { parents: ["mudou"] } : {}) };
       saved.set(meta.id, meta);
+      if (state.holdReceipt) {
+        state.receiptSignal = request.signal;
+        await new Promise<void>(resolve => { state.releaseReceipt = resolve; });
+        return new Response(null, { status: 401 });
+      }
       return state.lose ? new Response(null, { status: 401 }) : Response.json(meta);
     }
     if (url.pathname.endsWith("/files")) {
@@ -378,3 +387,27 @@ for (const kind of ["projeto","exportação"]) {
     },
   );
 }
+
+test.each(["projeto", "exportação"])("SM-32/56 · %s sem recibo libera a tela e conserva o pedido", async kind => {
+  const { drive, state, uploaded, created } = await services();
+  const folder = await drive.pickFolder();
+  const send = () => kind === "projeto" ? drive.save(project, 4, "lento") : drive.saveArtifact(output("lento"));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  state.holdReceipt = true;
+  const failure = vi.fn();
+  void send().catch(failure);
+  await vi.waitFor(() => expect(state.receiptSignal).toBeDefined());
+  await vi.advanceTimersByTimeAsync(180_000);
+  expect(failure).toHaveBeenCalledOnce();
+  expect(failure.mock.calls[0]?.[0].message).toMatch(/demorou.*novamente/i);
+  expect(state.receiptSignal?.aborted).toBe(true);
+  expect(drive.folder).toBe(folder);
+  state.holdReceipt = false;
+  await expect(send()).resolves.toMatchObject({ id: "item-1" });
+  state.releaseReceipt();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(drive.connected).toBe(true);
+  expect(created).toHaveLength(1);
+  expect(uploaded).toHaveLength(1);
+  expect(vi.getTimerCount()).toBe(0);
+});

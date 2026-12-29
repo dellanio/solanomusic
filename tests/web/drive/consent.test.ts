@@ -160,3 +160,27 @@ test("SM-29 · a espera após um 401 preserva o destino e o ID reservado da cóp
   expect(bodies[0]).toMatchObject({ id: "reserva", parents: ["sala"] });
   expect(bodies[1]).toEqual(bodies[0]);
 });
+
+test.each(["lista", "pasta", "projeto"])("SM-31 · leitura de %s interrompida libera uma nova consulta", async kind => {
+  const { drive, accept, http } = services();
+  const login = drive.connect();
+  accept(0);
+  await login;
+  http.mockImplementationOnce(async () => {
+    const response = Response.json({});
+    response.json = () => new Promise<never>(() => {});
+    return response;
+  });
+  const failure = vi.fn();
+  const pending = kind === "lista" ? drive.list() : kind === "pasta" ? drive.pickFolder() : drive.open("aula");
+  void pending.catch(failure);
+  await vi.advanceTimersByTimeAsync(0);
+  const signal = http.mock.lastCall![1].signal;
+  await vi.advanceTimersByTimeAsync(kind === "projeto" ? 180_000 : 25_000);
+  expect(failure).toHaveBeenCalledOnce();
+  expect(failure.mock.calls[0]?.[0].message).toMatch(/demorou.*novamente/i);
+  expect(signal?.aborted).toBe(true);
+  expect(drive.folder).toBeNull();
+  await expect(drive.list()).resolves.toEqual([]);
+  expect(vi.getTimerCount()).toBe(0);
+});
