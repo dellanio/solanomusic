@@ -164,13 +164,28 @@ test("SM-26 uma falha de cota mantém a edição na tela e permite baixar o arqu
   await other.close();
 }),35000);
 
-test("SM-26 a gravação confere a revisão mesmo sem receber o evento da outra aba",()=>scene(async page=>{
-  const {other,score}=await tabs(page);
-  // Reter a notificação em A, sem interceptar leitura ou gravação no navegador.
-  await page.evaluate(()=>{
-    window.addEventListener("storage",event=>event.stopImmediatePropagation(),true);
+// O evento chega diretamente a window. No Chromium, um listener registrado
+// após a montagem pode rodar depois do editor mesmo com captura habilitada.
+async function holdNotice(page: Page) {
+  await page.addInitScript(()=>{
+    window.addEventListener("storage",event=>{
+      if (!event.key?.startsWith("solano:obra:")) return;
+      event.stopImmediatePropagation();
+      Object.assign(window,{heldScoreKey:event.key});
+    },true);
   });
+}
+
+async function checkNotice(page: Page,id: string,title: string) {
+  await page.waitForFunction(key=>Reflect.get(window,"heldScoreKey")===key,"solano:obra:"+id);
+  expect(await page.locator(".filename").textContent()).toBe(title);
+}
+
+test("SM-26 a gravação confere a revisão mesmo sem receber o evento da outra aba",()=>scene(async page=>{
+  await holdNotice(page);
+  const {other,score}=await tabs(page);
   await rename(other,"Versão B");
+  await checkNotice(page,score.score.id,"Ensaio");
   const original=await current(other);
   expect(original.score.title).toBe("Versão B");
   await rename(page,"Versão A");
@@ -190,14 +205,13 @@ test("SM-26 a gravação confere a revisão mesmo sem receber o evento da outra 
 }),35000);
 
 test("SM-26 uma alteração não notificada durante a consulta à biblioteca impede a exclusão",()=>scene(async page=>{
+  await holdNotice(page);
   const {other,score}=await tabs(page);
-  await page.evaluate(()=>{
-    window.addEventListener("storage",event=>event.stopImmediatePropagation(),true);
-  });
   await button(page,"Minhas partituras").click();
   await button(page,"Ações da partitura").click();
   await button(page,"Mover Ensaio para a lixeira").click();
   await rename(other,"Versão B");
+  await checkNotice(page,score.score.id,"Ensaio");
   await button(page,"Confirmar envio à lixeira").click();
   await button(page,"Salvar edição pendente").waitFor();
   expect((await current(page)).score.title).toBe("Versão B");
@@ -209,14 +223,13 @@ test("SM-26 uma alteração não notificada durante a consulta à biblioteca imp
 }),35000);
 
 test.each([true,false])("SM-26 desfazer e refazer na cópia preservam o histórico anterior ao conflito (aviso retido %s)",delayed=>scene(async page=>{
+  if (delayed) await holdNotice(page);
   const {other,score}=await tabs(page,"Ensaio",()=>rename(page,"Primeira edição"));
-  if (delayed) await page.evaluate(()=>{
-    window.addEventListener("storage",event=>event.stopImmediatePropagation(),true);
-  });
   await rename(other,"Segunda edição");
   const external=await current(other);
   expect(external.score.title).toBe("Segunda edição");
-  if (!delayed) await button(page,"Salvar agora").waitFor();
+  if (delayed) await checkNotice(page,score.score.id,"Primeira edição");
+  else await button(page,"Salvar agora").waitFor();
   // A primeira ação após a mudança na outra aba já é um desfazer.
   await page.keyboard.press("Control+z");
   const undone=await current(page);
