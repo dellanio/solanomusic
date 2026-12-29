@@ -53,8 +53,9 @@ export function assertLocalRevision(project: Project) {
   return base;
 }
 
+export class CatalogChangedError extends Error {}
 function changed(): never {
-  throw new Error("A obra mudou em outra janela. Atualize a biblioteca.");
+  throw new CatalogChangedError("A obra mudou em outra janela. Atualize a biblioteca.");
 }
 function state(id: string) {
   const text = localStorage.getItem(key(id));
