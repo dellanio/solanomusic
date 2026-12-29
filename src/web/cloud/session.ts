@@ -175,7 +175,7 @@ export class Account {
     return this.driveCopies.get(id);
   }
   drivePlan(p: Project, base: number, forceNew = false) {
-    if (!this.drive) return;
+    if (!this.drive || this.sync.confirmedRevision(p.score.id) !== base) return;
     const key = p.score.id + ":" + base;
     const previous = forceNew ? undefined : this.#driveRequests.get(key);
     const selected = this.drive.folder;
@@ -189,12 +189,12 @@ export class Account {
   }
 
   async saveDrive(p: Project, forceNew = false) {
-    const { pending, base, sending } = this.sync.snapshot();
     if (this.closed || auth?.currentUser?.uid !== this.id) throw new ApiFailure(401);
-    if (!this.drive || !base || pending || sending)
+    const { base } = this.sync.snapshot();
+    const plan = this.drivePlan(p, base, forceNew);
+    if (!this.drive || !plan)
       throw new Error("Sincronize a revisão com a conta antes de enviar ao Drive.");
     const score = p.score.id;
-    const plan = this.drivePlan(p, base, forceNew)!;
     const entry = plan.entry ?? { request: uid(), folder: plan.folder, confirmed: false };
     this.#driveRequests.set(plan.key, entry);
     const copy = await this.drive.save(

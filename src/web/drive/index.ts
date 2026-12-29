@@ -25,8 +25,10 @@ export type DriveArtifact = {
 };
 
 export class DriveChangedError extends Error {
-  constructor() {
-    super("A cópia do Drive mudou ou foi removida. Salve uma nova cópia para preservar a anterior.");
+  constructor(reason?: "folder") {
+    super(reason === "folder"
+      ? "A cópia do Drive mudou de pasta ou o destino não foi confirmado. Confira antes de criar outra cópia."
+      : "A cópia do Drive mudou ou foi removida. Salve uma nova cópia para preservar a anterior.");
     this.name = "DriveChangedError";
   }
 }
@@ -220,7 +222,7 @@ export class DriveClient {
   }
 
   private verifyParent(folder: DriveFolder | null, parents?: string[]) {
-    if (folder && (parents?.length !== 1 || parents[0] !== folder.id)) throw folderChanged();
+    if (folder && (parents?.length !== 1 || parents[0] !== folder.id)) throw new DriveChangedError("folder");
   }
 
   private nextCopy(scoreId: string, revision: number) {

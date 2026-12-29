@@ -724,7 +724,7 @@ export function LibraryView({
                 <p>
                   <HardDrive />
                   Neste aparelho{" "}
-                  <strong>
+                  <strong aria-live="polite" aria-atomic="true">
                     {account
                       ? sync?.localTime
                         ? account.trusted
@@ -734,6 +734,10 @@ export function LibraryView({
                       : localSaved
                         ? "Salvo"
                         : "Ainda não salvo"}
+                    {account && sync?.pending && (
+                      <small>{sync.localError ? "Falha ao salvar neste aparelho" :
+                        sync.sending ? "Enviando à conta…" : "Envio à conta pendente"}</small>
+                    )}
                   </strong>
                 </p>
                 <p>
@@ -834,13 +838,13 @@ export function LibraryView({
                         {plan.retry && <p className="drive-receipt" role="status">Envio pendente em <bdi>{plan.folder?.name ?? "Meu Drive"}</bdi>.
                           Confira a cópia anterior ou solicite outra na pasta escolhida.</p>}
                       </> : <p>Confirme uma revisão na conta antes de enviar a cópia.</p>}
-                      <Action accent disabled={!confirmed || choosing} run={() => void send(changed)}>
+                      <Action accent disabled={!plan || choosing} run={() => void send(changed)}>
                         <Save size={18} />
                         {changed ? "Criar outra cópia" : plan?.retry ? "Conferir envio anterior" : "Salvar cópia no Drive"}
                       </Action>
                       {plan?.retry && sync && <>
                         <p className="drive-project-name"><bdi>{drive.copyName(project, sync.base)}</bdi></p>
-                        <Action disabled={!confirmed || choosing} run={() => void send(true)}>
+                        <Action disabled={choosing} run={() => void send(true)}>
                           Criar outra cópia nesta pasta
                         </Action>
                       </>}

@@ -253,6 +253,74 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect((await account.read(id)).project).toEqual(saved);
   }, 90000);
 
+  test("SM-34 rascunho pendente, conta r18 e Drive r16 permanecem distinguíveis", async () => {
+    const owner = randomUUID();
+    const { account } = await local.check(owner);
+    const score = createScore("Dueto", ["flute", "clarinet"], 2);
+    for (let base = 0; base < 16; base++) {
+      score.score.title = "Dueto " + (base + 1);
+      score.score.revision = base + 1;
+      await account.append({ base, operationId: randomUUID(), project: score });
+    }
+    const device = await newDevice();
+    const page = await device.open();
+    await login(page, owner);
+    await dialog(page).getByRole("button", { name: /Dueto 16.*Revisão 16/ }).click();
+    await revision(page, 16);
+    await button(page, "Minhas partituras").click();
+    await action(page, "Drive").click();
+    const connect = action(page, "Conectar Google Drive");
+    const send = action(page, "Salvar cópia no Drive");
+    await connect.click();
+    await dialog(page).getByText(/Autorização do Drive cancelada/).waitFor();
+    await connect.click();
+    await send.click();
+    await dialog(page).getByText(/autorização do Drive expirou/i).waitFor();
+    await connect.click();
+    await send.click();
+    await dialog(page).getByText(/Cópia confirmada no Drive/).waitFor();
+    await action(page, "Fechar").click();
+    for (const n of [17, 18]) {
+      await rename(page, "Dueto " + n);
+      await revision(page, n);
+    }
+    await device.setOffline(true);
+    await page.waitForFunction(() => !navigator.onLine);
+    await rename(page, "Dueto a sincronizar");
+    await button(page, "Salvar").click();
+    await page.locator(".cloud-trigger.attention").waitFor();
+    await button(page, "Conta e sincronização").click();
+    const status = dialog(page).locator(".status-list");
+    await status.waitFor();
+    const labels = await status.locator("p").allInnerTexts();
+    expect(labels[1]).toMatch(/Na conta\s+Revisão 18/);
+    expect(labels[2]).toMatch(/Drive\s+Revisão 16/);
+    expect(labels[0]).toMatch(/Neste aparelho.*pendente/is);
+    expect((await account.read(score.score.id)).revision).toBe(18);
+    const drive = await page.evaluate(() => window.driveTest.saved);
+    expect(Object.keys(drive)).toEqual(["local-1"]);
+    expect(await readProject(Uint8Array.from(drive["local-1"]!))).toEqual({ status: "ok", project: score });
+    for (const width of [360, 1440]) {
+      await page.setViewportSize({ width, height: width === 360 ? 800 : 960 });
+      await status.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      expect(await dialog(page).evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await mkdir("build/qa", { recursive: true });
+      await page.screenshot({ path: "build/qa/estados-drive-" + width + ".png", scale: "css" });
+    }
+    await action(page, "Drive").click();
+    expect(await send.isDisabled()).toBe(true);
+    await action(page, "Fechar").click();
+    await device.setOffline(false);
+    await revision(page, 19);
+    await button(page, "Conta e sincronização").click();
+    await status.waitFor();
+    const confirmed = await status.locator("p").allInnerTexts();
+    expect(confirmed[0]).not.toMatch(/pendente/i);
+    expect(confirmed[1]).toMatch(/Na conta\s+Revisão 19/);
+    expect(confirmed[2]).toMatch(/Drive\s+Revisão 16/);
+    expect(await page.evaluate(() => window.driveTest.saved)).toEqual(drive);
+  }, 90000);
+
   test("I04 a cópia externa alterada permanece editável ao escolher salvar outra cópia", async () => {
     const owner = randomUUID();
     const page = await (await newDevice()).open();
