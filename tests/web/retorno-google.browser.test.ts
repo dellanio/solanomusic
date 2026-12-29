@@ -55,8 +55,9 @@ test("SM-22 · o cancelamento na própria aba reabre a obra e oferece outra jane
   const html = await editor();
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
   try {
-    for (const width of [1440, 1024, 768, 360]) {
-      const page = await browser.newPage({ viewport: { width, height: width === 360 ? 800 : 900 } });
+    // 720 × 540 equivale à área útil de 1440 × 1080 com ampliação de 200%.
+    for (const [width, height] of [[1440, 900], [1024, 900], [768, 900], [360, 800], [720, 540]] as const) {
+      const page = await browser.newPage({ viewport: { width, height } });
       page.setDefaultTimeout(6000);
       const errors: string[] = [];
       page.on("pageerror", e => errors.push(e.name));
