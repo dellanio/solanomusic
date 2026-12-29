@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import type { Project } from "../../core/archive";
 import { instrumentFor } from "../music";
@@ -45,14 +46,25 @@ export function PartOrder({p,id,onMove,onSelect}:Props) {
     }}>
     <div className="ordered-players">
       <label>Parte ativa
-        <select value={id} onChange={e=>onSelect(e.target.value)}>
+        <select value={id} data-active-part onChange={e=>{
+          // A troca recria os campos da parte. Restaurar o seletor antes
+          // da próxima seta, sem carregar os dados da parte anterior.
+          const picker=e.currentTarget;
+          const panel=picker.closest("dialog");
+          const next=picker.value;
+          flushSync(()=>onSelect(next));
+          if (!picker.isConnected && panel?.open && document.activeElement===document.body)
+            panel.querySelector<HTMLSelectElement>("select[data-active-part]")?.focus();
+        }}>
           {parts.map((part,i)=><option value={part.id} key={part.id}>{labels[i]}</option>)}
         </select>
       </label>
-      <button type="button" disabled={!destination} aria-label="Subir parte" onClick={()=>stage(destination-1)}>
+      <button type="button" aria-disabled={!destination} tabIndex={destination?0:-1}
+        aria-label="Subir parte" onClick={()=>stage(destination-1)}>
         <ArrowUp size={18}/><span>Subir parte</span>
       </button>
-      <button type="button" disabled={destination===parts.length-1} aria-label="Descer parte" onClick={()=>stage(destination+1)}>
+      <button type="button" aria-disabled={destination===parts.length-1} tabIndex={destination===parts.length-1?-1:0}
+        aria-label="Descer parte" onClick={()=>stage(destination+1)}>
         <ArrowDown size={18}/><span>Descer parte</span>
       </button>
     </div>

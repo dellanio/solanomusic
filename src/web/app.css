@@ -82,6 +82,12 @@ button:disabled {
   opacity: 0.38;
   cursor: default;
 }
+.ordered-players button[aria-disabled="true"],
+.import-bars button[aria-disabled="true"] {
+  color: #536564;
+  border: 1px dashed #648980;
+  cursor: default;
+}
 button:focus-visible,
 .staff:focus-visible,
 summary:focus-visible,

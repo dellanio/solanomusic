@@ -147,11 +147,13 @@ function Sample({ preview, cursor, onMove }: { preview: Preview; cursor: Cursor;
         </select>
       ) : <strong>{profile.name}</strong>}
       <div className="import-bars">
-        <button type="button" aria-label="Compasso anterior" disabled={!bar} onClick={() => setBar(bar - 1)}>
+        <button type="button" aria-label="Compasso anterior" aria-disabled={!bar} tabIndex={bar?0:-1}
+          onClick={() => bar > 0 && setBar(bar - 1)}>
           <ChevronLeft size={18} />
         </button>
-        <span>Compasso {bar + 1} de {count}</span>
-        <button type="button" aria-label="Próximo compasso" disabled={bar + 1 >= count} onClick={() => setBar(bar + 1)}>
+        <span role="status" aria-atomic="true">Compasso {bar + 1} de {count}</span>
+        <button type="button" aria-label="Próximo compasso" aria-disabled={bar + 1 >= count} tabIndex={bar + 1 >= count?-1:0}
+          onClick={() => bar + 1 < count && setBar(bar + 1)}>
           <ChevronRight size={18} />
         </button>
       </div>
