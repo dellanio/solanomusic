@@ -15,7 +15,16 @@ const record = z.object({
 }).strict();
 type RecordItem = z.infer<typeof record>;
 type Deleted = Listing & z.infer<typeof marker> & { revision: number };
-const cache = new Map<string, Pick<RecordItem, "updated" | "revision" | "card">>();
+const cache = new Map<string, Pick<RecordItem, "updated" | "revision" | "card"> & { text: string }>();
+// Vincular cada ação ao conteúdo exibido, inclusive se o relógio se repetir.
+// Nenhum desses bytes vai para a ficha persistida nem para a lixeira.
+const snapshots = new WeakMap<Listing, string>();
+
+function confirmedText(item: Listing) {
+  const text = snapshots.get(item);
+  if (!text || localStorage.getItem(prefix + item.id) !== text) changed();
+  return text;
+}
 
 export class LocalConflictError extends Error {
   constructor() {
@@ -64,16 +73,22 @@ function remember(item: LibraryItem, trash?: z.infer<typeof marker>) {
 }
 function listing() {
   const items: Listing[] = [];
+  const missing = new Set(cache.keys());
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const item = localStorage.key(i);
       if (!item?.startsWith(prefix)) continue;
       try {
-        const raw = entry(item.slice(prefix.length), localStorage.getItem(item));
+        const text = localStorage.getItem(item);
+        if (!text) continue;
+        const raw = entry(item.slice(prefix.length), text);
         const { id, title, updated } = raw;
+        missing.delete(id);
         if (raw.format !== "json" && raw.preview)
-          cache.set(id, { updated, revision: raw.preview.revision, card: raw.preview.card });
-        items.push({ id, title, updated });
+          cache.set(id, { text, updated, revision: raw.preview.revision, card: raw.preview.card });
+        const row = { id, title, updated };
+        snapshots.set(row, text);
+        items.push(row);
       } catch {
         // Um item inválido não bloqueia as demais obras.
       }
@@ -81,6 +96,7 @@ function listing() {
   } catch {
     // A biblioteca pode estar indisponível no modo privado.
   }
+  for (const id of missing) cache.delete(id);
   return items.sort((a, b) => b.updated - a.updated);
 }
 
@@ -93,6 +109,7 @@ function scan() {
       if (!meta?.trash || meta.updated !== item.updated) active.push(item);
       else {
         const deleted = { ...item, ...meta.trash, revision: meta.revision };
+        snapshots.set(deleted, snapshots.get(item)!);
         if (deleted.expiresAt > Date.now()) trash.push(deleted);
         else remove(deleted);
       }
@@ -110,7 +127,9 @@ export function localTrash() {
   return scan().trash.sort((a, b) => b.deletedAt - a.deletedAt);
 }
 export function loadScore(id: string) {
-  const text = localStorage.getItem(prefix + id);
+  return readScore(id, localStorage.getItem(prefix + id));
+}
+function readScore(id: string, text: string | null) {
   const raw = entry(id, text);
   const meta = state(id);
   if (meta?.trash && meta.updated === raw.updated) throw new Error("Esta partitura está na lixeira.");
@@ -158,12 +177,10 @@ export function editionDate(id: string) {
     throw new LocalConflictError();
   return Math.max(Date.now(), (meta?.updated ?? 0) + 1, (cache.get(id)?.updated ?? 0) + 1);
 }
-function describe(item: Listing): LibraryItem {
+function describe(item: Listing, text: string): LibraryItem {
   const meta = state(item.id);
-  if (meta?.updated === item.updated && !meta.trash)
-    return { ...item, revision: meta.revision, card: meta.card };
   const recent = cache.get(item.id);
-  if (recent?.updated === item.updated) {
+  if (recent?.text === text) {
     // A pasta e as etiquetas podem ter mudado desde a gravação musical.
     const card = meta ? {
       ...recent.card, favorite: meta.card.favorite, folder: meta.card.folder,
@@ -171,16 +188,19 @@ function describe(item: Listing): LibraryItem {
     } : recent.card;
     return { ...item, card, revision: recent.revision };
   }
-  const project = loadScore(item.id);
+  const project = readScore(item.id, text);
   const value = { updated: item.updated, revision: project.score.revision, card: cardFor(project, meta?.card) };
-  cache.set(item.id, value);
+  cache.set(item.id, { ...value, text });
   return { ...item, ...value };
 }
 export function localCatalog() {
   const items: LibraryItem[] = [];
   for (const row of library()) {
     try {
-      items.push(describe(row));
+      const text = snapshots.get(row)!;
+      const card = describe(row, text);
+      snapshots.set(card, text);
+      items.push(card);
     } catch {
       // Manter os bytes íntegros das outras obras acessíveis.
     }
@@ -189,15 +209,16 @@ export function localCatalog() {
 }
 
 function selected(item: LibraryItem) {
-  const { id, title, updated } = entry(item.id, localStorage.getItem(prefix + item.id));
+  const text = confirmedText(item);
+  const { id, title, updated } = entry(item.id, text);
   const meta = state(id);
   if (item.updated !== updated || meta?.trash) changed();
-  const value = describe({ id, title, updated });
+  const value = describe({ id, title, updated }, text);
   if (item.revision !== value.revision) changed();
   return value;
 }
 export function selectedLocal(item: LibraryItem) {
-  return loadScore(selected(item).id);
+  return readScore(selected(item).id, confirmedText(item));
 }
 // Consultar não é uma edição. Só registrar qual obra retomar ao recarregar.
 export function openLocal(item: LibraryItem) {
@@ -226,7 +247,7 @@ export function trashLocal(item: LibraryItem) {
 function verify(item: Deleted) {
   const current = state(item.id);
   if (!current?.trash || current.trash.trashId !== item.trashId || current.updated !== item.updated) changed();
-  const raw = entry(item.id, localStorage.getItem(prefix + item.id));
+  const raw = entry(item.id, confirmedText(item));
   if (raw.updated !== current.updated) changed();
   return { ...current, title: raw.title, trash: current.trash };
 }
