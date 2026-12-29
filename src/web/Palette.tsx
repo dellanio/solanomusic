@@ -715,6 +715,7 @@ export function Palette({
             placeholder="Nome ou símbolo"
             aria-label="Pesquisar símbolo"
             value={query}
+            onFocus={() => setPositionMenu(false)}
             onChange={(event) => setQuery(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && rows[0]) {
