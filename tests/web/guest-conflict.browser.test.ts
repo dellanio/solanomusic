@@ -1,7 +1,8 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Page } from "playwright-core";
 import { expect, test } from "vitest";
+import { readProject, writeProject } from "../../src/core/archive";
 import { createScore } from "../../src/web/music";
 import { button, current, dialog, scene } from "./accessible";
 import { openStored, reloadStored } from "./stored-project";
@@ -120,3 +121,44 @@ test("SM-26 salvar a edição em tela pequena atualiza a biblioteca sem substitu
   await reloadStored(page,copy.score.id);
   await other.close();
 },true),35000);
+
+test("SM-26 uma importação nativa aguarda o salvamento e continua com o mesmo arquivo",()=>scene(async page=>{
+  const {other}=await tabs(page);
+  await rename(other,"Revisão B");
+  await button(page,"Salvar agora").waitFor();
+  const next = createScore("Leitura de hoje","flute",2);
+  await page.locator("input[type=file]").setInputFiles({
+    name:"ensaio.solano", mimeType:"application/octet-stream", buffer:Buffer.from(await writeProject(next)),
+  });
+  await page.getByText("Salve a edição pendente antes de abrir o arquivo.",{exact:true}).waitFor();
+  await button(page,"Salvar edição pendente").click();
+  await page.locator("dialog").waitFor({state:"hidden"});
+  expect((await current(page)).score.title).toBe("Leitura de hoje");
+  const titles=await page.evaluate(()=>Object.entries(localStorage)
+    .filter(([key])=>key.startsWith("solano:obra:")).map(([,value])=>JSON.parse(value).project.score.title).sort());
+  expect(titles).toEqual(["Ensaio (cópia)","Leitura de hoje","Revisão B"]);
+  await other.close();
+}),35000);
+
+test("SM-26 uma falha de cota mantém a edição na tela e permite baixar o arquivo editável",()=>scene(async page=>{
+  const {other,score}=await tabs(page);
+  await page.evaluate(()=>{
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value) {
+      if (key.startsWith("solano:obra:")) throw new DOMException("Sem espaço","QuotaExceededError");
+      set.call(this,key,value);
+    };
+  });
+  await rename(page,"Ensaio sem espaço");
+  await preventSwitch(page);
+  await button(page,"Minhas partituras").click();
+  await button(page,"Salvar edição pendente").click();
+  await page.getByText(/Não foi possível salvar\. Libere espaço/).waitFor();
+  const [download]=await Promise.all([page.waitForEvent("download"),button(page,"Baixar edição em memória").click()]);
+  const file=await readProject(await readFile(await download.path()));
+  if(file.status!=="ok") throw Error("Arquivo ilegível");
+  expect(file.project.score.title).toBe("Ensaio sem espaço");
+  expect(file.project.score.parts).toEqual(score.score.parts);
+  expect((await current(page)).score.title).toBe("Ensaio");
+  await other.close();
+}),35000);

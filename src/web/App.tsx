@@ -1325,7 +1325,9 @@ export function App({ account, interrupted, loginMessage = "" }: {
           submit={submit}
           onEdit={()=>setIssue("")}
         >
-          {panel === "import" && source && <ImportPanel file={source} onAccept={load} onCancel={()=>open(null)}/>}
+          {panel === "import" && source && (!account && dirtyGuest.current
+            ? <p role="status">Salve a edição pendente antes de abrir o arquivo.</p>
+            : <ImportPanel file={source} onAccept={load} onCancel={()=>open(null)}/>)}
           {panel === "library" && (
             <LibraryView
               start={libraryPage}
