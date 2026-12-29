@@ -16,6 +16,7 @@ const required = new Set([
   "package.json", "package-lock.json", "tsconfig.json", "index.html", "LICENSE",
   "vite.config.ts", "vite.press.ts", "src/layout/printable.json",
   "tests/workers/audio/encode.test.ts", "tests/workers/audio/sample.ts", "tests/fixtures/ensemble.json",
+  "tools/qa/pdf_table.py", "tools/qa/pdf-reference.json", "tools/qa/requirements-pdf.txt",
   "tools/qa/pdf-fonts.ts", "tools/qa/licenses.ts",
   ...["packages.json", "LGPL-3.0.txt", "firebase.txt", "fontkit.txt", "saxes-6.0.0.txt"]
     .map(name => "tools/qa/licenses/" + name),

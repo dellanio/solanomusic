@@ -1,7 +1,7 @@
 // Módulo do Vite executado somente pelo Node. O worker recebe dados
 // numéricos e contornos, sem o analisador nem o arquivo completo de Bravura.
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -66,7 +66,13 @@ function music(font: Font) {
 // A prova independente só admite o resultado exato da revisão de referência.
 // Não interpretar JSON ou carregar um analisador alternativo no editor.
 const tableHash = "35df2dfdfd2936c108ed4b3e9fbb1d435ff5dfbab23ac29a023d5f2306f10a41";
-export function pack(independent = process.env.SM61_TABELA_PDF) {
+function tablePath() {
+  const prepared = "build/fontes/tabela-pdf.json";
+  return process.env.SM61_TABELA_PDF ??
+    (lstatSync(prepared, { throwIfNoEntry: false }) ? prepared : undefined);
+}
+
+export function pack(independent = tablePath()) {
   const base64 = readFileSync(symbols, "utf8").match(/base64,([A-Za-z0-9+/=]+)/)?.[1];
   if (!base64) throw new Error("Bravura indisponível.");
   const files = {
@@ -92,7 +98,9 @@ export function pack(independent = process.env.SM61_TABELA_PDF) {
     body: text(create(Uint8Array.from(files.body))), title: text(create(Uint8Array.from(files.title))),
     subtitle: text(create(Uint8Array.from(files.subtitle))),
   };
-  return deflateSync(JSON.stringify(table), { level: 9 }).toString("base64");
+  const raw = Buffer.from(JSON.stringify(table));
+  if (sha(raw) !== tableHash) throw new Error("A tabela local de PDF diverge da referência.");
+  return deflateSync(raw, { level: 9 }).toString("base64");
 }
 
 export function pdfFonts(): Plugin {
@@ -104,8 +112,9 @@ export function pdfFonts(): Plugin {
     load(id) {
       if (id !== "\0" + virtual) return;
       for (const file of [symbols, ...Object.values(ttf)]) this.addWatchFile(resolve(file));
-      if (process.env.SM61_TABELA_PDF) this.addWatchFile(resolve(process.env.SM61_TABELA_PDF));
-      return "export default " + JSON.stringify(pack()) + ";";
+      const table = tablePath();
+      if (table !== undefined) this.addWatchFile(resolve(table));
+      return "export default " + JSON.stringify(pack(table)) + ";";
     },
   };
 }
