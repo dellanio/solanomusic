@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import type { Locator, Page } from "playwright-core";
 import { expect, test } from "vitest";
 import { openStored } from "./stored-project";
-import { createScore } from "../../src/web/music";
+import { createScore, writeAt } from "../../src/web/music";
 import { commands } from "../../src/web/catalog";
 import { button, current, focus, scene } from "./accessible";
 
@@ -107,3 +107,35 @@ test("SM-57 · setas na coluna de favoritos não voltam ao primeiro comando", ()
   await page.keyboard.press("ArrowUp");
   await focus(input, "Volta ao campo de pesquisa");
 }), 15000);
+test("SM-14 · corrigir a busca a partir de um resultado não apaga notas", () => scene(async page => {
+  const project = createScore("Teste de seleção", "flute", 2);
+  const voice = project.score.parts[0]!.measures[0]!.voices[0]!;
+  const note = writeAt(voice,[0,1],[1,4],65);
+  await openStored(page, project);
+  await button(page, "Selecionar").click();
+  await page.locator('[data-event-id="' + note + '"]').first().click();
+  await page.keyboard.press("Control+k");
+  const panel = page.locator('[data-palette="primary"]');
+  const input = panel.getByRole("searchbox");
+  await input.fill("adagio");
+  const result = panel.getByRole("button",{name:"Adagio",exact:true});
+  const star = panel.locator(".pa-result .pa-star");
+  for (const key of ["Delete","Backspace"]) {
+    await input.press("ArrowDown");
+    await focus(result, "Resultado antes da correção");
+    await page.keyboard.press(key);
+    await settle(page);
+    expect.soft(await current(page)).toEqual(project);
+    await focus(input, "Corrigir o termo sem afetar a seleção");
+    expect.soft(await input.inputValue()).toBe("adagio");
+  }
+  await input.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await focus(star, "Ir à estrela da mesma linha");
+  await page.keyboard.press("ArrowLeft");
+  await focus(result, "Voltar ao comando da mesma linha");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Delete");
+  await settle(page);
+  expect(await current(page)).not.toEqual(project);
+}), 20000);
