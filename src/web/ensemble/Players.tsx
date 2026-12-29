@@ -1,11 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Keyboard, Volume2 } from "lucide-react";
+import { Keyboard } from "lucide-react";
 import type { Project } from "../../core/archive";
 import { searchProfiles, soundFallback, validateProfile, type Instrument } from "../../core/instruments/profile";
-import { setHit, hitById, previewHit } from "../../core/instruments/kit";
 import { chordTabs, positions } from "../../core/instruments/tab";
 import { addPart, instrumentFor, locate, uid } from "../music";
-import { put, type Position, type Input } from "../edit";
+import type { Position } from "../edit";
 import { displayPitch } from "../../core/pitch";
 import { replaceInstrument, tunePart, type KeepPitch } from "./formation";
 import { PartOrder } from "./PartOrder";
@@ -233,28 +232,4 @@ export function updateTuning(p: Project, pos: Position, id: string, data: FormDa
   });
   const mode = data.get("retune") === "position" ? "position" : "pitch";
   tunePart(p, id, strings, Number(data.get("capo")), mode, choice);
-}
-
-export function HitPicker({inst,onSound}:{inst:Instrument;onSound:(pitch:number)=>void}) {
-  const [id,setId]=useState(inst.kit![0]!.id);
-  const hit=hitById(inst,id);
-  return <>
-    <p>{inst.name} · Escolha a técnica. A pré-escuta preserva a partitura.</p>
-    <label>Golpe<select name="hit" value={id} onChange={e=>setId(e.target.value)}>
-      {inst.kit!.map(h=><option key={h.id} value={h.id}>{h.name} · linha {h.line}</option>)}
-    </select></label>
-    <p>Linha {hit.line} · cabeça {hit.head} · entrada {hit.input??hit.midi} · som {hit.midi}</p>
-    <button type="button" className="outline" onClick={()=>previewHit(inst,id,onSound)}><Volume2 size={17}/> Pré-escutar golpe</button>
-  </>;
-}
-
-export function putHit(p:Project,id:string,pos:Position,input:Input,hitId:string) {
-  const inst=instrumentFor(p,id);
-  const hit=hitById(inst,hitId);
-  const {m}=locate(p,pos.voiceId,pos.start);
-  const voiceId=hit.voice ? m.voices[hit.voice-1]?.id ?? pos.voiceId : pos.voiceId;
-  const next=put(p,{...pos,voiceId},{...input,rest:false},hit.midi);
-  const note=locate(p,voiceId,next.start).e;
-  if (note.kind==="note") setHit(inst,note,hit.id);
-  return next;
 }

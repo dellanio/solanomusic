@@ -94,7 +94,7 @@ test("entrada MIDI pode diferir da saída e a técnica dá a voz e a haste", () 
   const n = { midi: 60 };
   kit.setHit(p, n, "a");
   expect(n).toMatchObject({ hit: "a", midi: 36, stem: "down" });
-  for (const change of [{ input: 37 }, { voice: 0 }, { voice: 5 }, { input: 128 }, { stem: "auto" }]) {
+  for (const change of [{ input: 37 }, { voice: 0 }, { voice: 9 }, { input: 128 }, { stem: "auto" }]) {
     expect(instrumentSchema.safeParse({ ...p, kit: [{ ...p.kit[0], ...change }, p.kit[1]] }).success).toBe(false);
   }
   for (const entry of catalog.filter(item => item.percussion)) {

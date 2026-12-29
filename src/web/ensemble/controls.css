@@ -37,3 +37,13 @@ dialog .modal-actions {position:sticky;bottom:0;background:white;padding:10px 0;
   .ensemble-actions .outline,.channel .outline {padding:8px 9px}
   .piano-keys button {font-size:12px}
 }
+
+.hit-confirmation {
+  padding: 12px;
+  border-inline-start: 3px solid #90651a;
+  border-radius: 6px;
+  background: #fff5e2;
+  color: #49330a;
+  overflow-wrap: anywhere;
+}
+.hit-confirmation strong { display: block; margin-bottom: 8px; }

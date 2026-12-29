@@ -51,7 +51,7 @@ import { staffs, partFor } from "../core/model";
 import { Players, updatePlayers } from "./ensemble/Players";
 import { CourseTuning, updateCourses } from "./ensemble/Courses";
 import { Percussion, submitPercussion } from "./ensemble/Percussion";
-import { Mixer, defaultRehearsal, readRehearsal, previewTone } from "./ensemble/Mixer";
+import { Mixer, defaultRehearsal, readRehearsal } from "./ensemble/Mixer";
 import { fitTab, movePart } from "./ensemble/formation";
 import { toggleChordPitch } from "./ensemble/tablature";
 import { Measures } from "./structure/Measures";
@@ -1322,7 +1322,7 @@ export function App({ account, interrupted }: { account: Account | null; interru
           {panel==="assignments" && <PlayerAssignments p={p} partId={part.id} index={count-1}
             onApply={({project})=>{ remember({p:project,pos}); open(null); }} onCancel={()=>open(null)}/>}
           {panel==="tuning" && <CourseTuning p={p} id={part.id} pos={pos}/>}
-          {panel==="hit" && <Percussion p={p} partId={part.id} onSound={previewTone}/>}
+          {panel==="hit" && <Percussion p={p} partId={part.id} pos={pos} volume={volume} pause={player.pause}/>}
           {panel === "mixer" && <Mixer p={p} volume={volume} settings={rehearsal} current={count-1} selection={pos.ids} onIsolate={player.pause}
             onJump={index=>{open(null);jump(staff.id,index,voice,[0,1]);}}/>}
           {panel==="tuplet" && <TupletFields bar={printedNumber} voice={voice+1}/>}

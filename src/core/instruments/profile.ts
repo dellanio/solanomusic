@@ -14,7 +14,7 @@ const hitSchema = z.object({
   head: z.enum(["normal", "X", "CX", "DI", "SQ", "TU", "TD", "CI"]),
   midi,
   input: midi.optional(),
-  voice: z.number().int().min(1).max(4).optional(),
+  voice: z.number().int().min(1).max(8).optional(),
   stem: z.enum(["up", "down"]).optional(),
 }).strict();
 

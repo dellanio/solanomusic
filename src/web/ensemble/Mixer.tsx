@@ -27,21 +27,6 @@ export const defaultRehearsal: Rehearsal = {
   follow: true, guide: false, loop: false,
 };
 
-export function previewTone(midi:number) {
-  const ctx=new AudioContext();
-  const source=ctx.createOscillator();
-  const amp=ctx.createGain();
-  const now=ctx.currentTime;
-  source.frequency.value=440*2**((midi-69)/12);
-  amp.gain.setValueAtTime(0,now);
-  amp.gain.linearRampToValueAtTime(0.12,now+0.012);
-  amp.gain.exponentialRampToValueAtTime(0.001,now+0.35);
-  source.connect(amp); amp.connect(ctx.destination);
-  source.onended=()=>void ctx.close();
-  source.start(now);
-  source.stop(now+0.36);
-}
-
 export function readRehearsal(p: Project, data: FormData): Rehearsal {
   const mix: Mix = Object.create(null);
   p.score.parts.forEach((part, i) => {
