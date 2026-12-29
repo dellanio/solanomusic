@@ -17,6 +17,12 @@ A [correção](https://github.com/dellanio/solanomusic/commit/841b850d088ec4390a
 - Se a alteração for detectada na biblioteca, a edição local é separada antes de prosseguir com a ação. Um pedido de exclusão antigo precisa ser revisto.
 - A gravação dos marcos verifica a base musical antes de substituir os registros. Uma recusa preserva os dez marcos anteriores.
 
+## Desfazer como primeira ação
+
+Na revisão intermediária, um primeiro comando de desfazer ainda podia apagar o histórico de refazer. Uma prova isolada das funções de edição com duas posições encontrou zero entradas disponíveis para refazer. A [correção do histórico](https://github.com/dellanio/solanomusic/commit/e2c1c0855035b269630a180e58133a1e1ed7a57e) remapeia as duas pilhas para a nova obra. A mesma sequência preservou a entrada e voltou à edição correta, com o identificador da cópia e o cursor correspondente. O histórico continua em memória enquanto a obra está aberta.
+
+A [medição intermediária](https://github.com/dellanio/solanomusic/actions/runs/52566425159) tem 30 pares por largura e não inclui o remapeamento posterior. O p95 da nota na abertura e na recarga foi de 52,7 e 63,0 ms em 1440 px, e de 42,2 e 47,7 ms em 360 px. São telas emuladas no Actions. Os resultados da ponta ficam no PR.
+
 ## Provas e limites
 
 Os [testes de armazenamento](../../tests/web/library-local.test.ts) cobrem JSON, compactação com e sem miniatura, nova chave, exclusão, leitura do catálogo, histórico cheio e nova tentativa após erro de cota. Os [testes no Chromium](../../tests/web/guest-conflict.browser.test.ts) usam duas páginas na mesma origem e impedem a entrega do aviso em uma delas. As gravações permanecem reais. O resultado da revisão integrada fica no [PR #62](https://github.com/dellanio/solanomusic/pull/62).
