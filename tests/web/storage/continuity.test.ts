@@ -144,3 +144,51 @@ test("I02 uma transação interrompida antes do envio impede postar um rascunho 
     expect(sync.snapshot()).toMatchObject({ pending: false, base: 1 });
   } finally { sync.dispose(); }
 });
+
+test.each([false, true])("I03 limpar cópias confirmadas não adota a edição de outra aba · envio tentado %s",
+  async attempted => {
+    const control = connection();
+    const first = control.create();
+    const second = control.create();
+    try {
+      const project = createScore("Partitura inicial", "flute", 1);
+      await first.attach({ project, revision: 3, updated: 40 });
+      const key = (await first.store.list())[0]!.copyId;
+      const other = await second.resume(key);
+      other.score.title = "Edição na segunda aba";
+      await second.edit(other);
+      if (attempted) {
+        control.lose(true);
+        await second.flush();
+        control.lose(false);
+      }
+      control.network.onLine = false;
+      const pending = await control.store().get(key);
+      expect(pending?.operation).toBeTruthy();
+
+      expect(await first.forgetConfirmed(attempted ? project.score.id : undefined)).toBe(0);
+      project.score.title = "Edição na primeira aba";
+      await first.edit(project);
+      await first.flush();
+
+      expect(await control.store().get(key)).toEqual(pending);
+      const rows = await control.store().list();
+      expect(rows).toHaveLength(2);
+      expect(rows.find(row => row.copyId !== key)).toMatchObject({
+        base: 3, project, operation: { base: 3, project, queued: true },
+      });
+      expect(first.snapshot()).toMatchObject({ pending: true, localError: false });
+      expect(control.writes).toHaveLength(attempted ? 1 : 0);
+      control.network.onLine = true;
+      await second.flush();
+      expect(control.writes.at(-1)).toMatchObject({
+        operationId: pending!.operation!.operationId, project: other, base: 3,
+      });
+      expect(second.snapshot()).toMatchObject({ pending: false, base: 4 });
+      expect(first.snapshot()).toMatchObject({ pending: true, base: 3 });
+    } finally {
+      first.dispose();
+      second.dispose();
+    }
+  },
+);
