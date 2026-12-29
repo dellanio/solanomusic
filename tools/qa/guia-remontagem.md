@@ -15,12 +15,16 @@ Os resumos detectam alterações em relação ao inventário. Para conferir a pr
 
 ## Alterar e testar
 
-Use Node.js 24.24.0, npm e pnpm 8.15.9. A instalação consulta os registros dos pacotes. As dependências de terceiros não estão incluídas. Use uma máquina descartável sem contas, credenciais ou partituras privadas. Examine primeiro o código que pretende executar.
+Use Python 3.12, Node.js 24.24.0, npm e pnpm 8.15.9. A instalação consulta os registros dos pacotes. As dependências de terceiros não estão incluídas. Use uma máquina descartável sem contas, credenciais ou partituras privadas. Examine primeiro o código que pretende executar.
 
 1. Em `editor/`, instale as dependências e faça a prova de referência.
 
 ```sh
 npm ci --ignore-scripts --no-fund --no-audit --engine-strict
+python3 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: -r tools/qa/requirements-pdf.txt
+.venv/bin/python tools/qa/pdf_table.py
+export SM61_TABELA_PDF="$PWD/build/fontes/tabela-pdf.json"
 node_modules/.bin/vitest run tests/workers/audio/encode.test.ts
 npm run build
 ```

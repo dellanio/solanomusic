@@ -8,6 +8,8 @@ permissions:
   contents: read
 jobs:
   core:
+    env:
+      SM61_TABELA_PDF: build/fontes/tabela-pdf.json
     runs-on: ubuntu-24.04
     # A sequência completa já atingiu 12 minutos antes de terminar a leitura dos PDFs.
     timeout-minutes: 25
@@ -596,8 +598,9 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           python3 -m venv .venv
-          .venv/bin/python -m pip install pymupdf==1.26.6 mido==1.3.3
-          npm run build
+          .venv/bin/python -m pip install -r tools/qa/requirements.txt -r tools/qa/requirements-pdf.txt
+          .venv/bin/python tools/qa/pdf_table.py
+          SM61_TABELA_PDF=build/fontes/tabela-pdf.json npm run build
           ok=0
           npx vitest run tests/qa/perfis.browser.test.ts || ok=$?
           .venv/bin/python tests/qa/perfis.py || ok=$?

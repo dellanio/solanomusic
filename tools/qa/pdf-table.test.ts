@@ -28,12 +28,13 @@ test("SM-61 só aceitar a tabela completa e idêntica à usada no PDF de referê
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
 test("SM-61 o editor e a prova recusam tabela local corrompida mesmo sem variável", () => {
   const dir = mkdtempSync(join(tmpdir(), "solano-orca-"));
   try {
     for (const name of ["node_modules", "tools"]) symlinkSync(resolve(name), join(dir, name), "junction");
-    mkdirSync(join(dir, "build/qa"), { recursive: true });
-    writeFileSync(join(dir, "build/qa/tabela-pdf.json"), "{}");
+    mkdirSync(join(dir, "build/fontes"), { recursive: true });
+    writeFileSync(join(dir, "build/fontes/tabela-pdf.json"), "{}");
     const env = { ...process.env };
     delete env.SM61_TABELA_PDF;
     for (const [module, method] of [["pdf-fonts", "pack"], ["proof-glyphs", "glyphMap"]]) {

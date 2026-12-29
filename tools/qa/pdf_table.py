@@ -1,6 +1,6 @@
 """Gerar, sem fontkit, as métricas das quatro edições fixadas do PDF.
 
-Ferramenta opcional de verificação. Não aceita fontes enviadas pelo usuário.
+Ferramenta de compilação do Orca e da imagem de impressão. Não aceita fontes enviadas pelo usuário.
 A compilação verifica o tamanho e o SHA-256 de todos os bytes gerados.
 """
 from base64 import b64decode
@@ -10,6 +10,7 @@ import json
 from math import floor
 from pathlib import Path
 import re
+from tempfile import NamedTemporaryFile
 
 from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
@@ -22,7 +23,7 @@ FACES = {
     "body": ROOT / "inter/Inter_400Regular.ttf",
 }
 SYMBOLS = Path("node_modules/vexflow/build/esm/src/fonts/bravura.js")
-TARGET = Path("build/qa/tabela-pdf.json")
+TARGET = Path("build/fontes/tabela-pdf.json")
 DIGEST = "35df2dfdfd2936c108ed4b3e9fbb1d435ff5dfbab23ac29a023d5f2306f10a41"
 
 
@@ -124,5 +125,13 @@ if __name__ == "__main__":
     if sha256(result).hexdigest() != DIGEST:
         raise ValueError("A tabela gerada diverge da referência.")
     TARGET.parent.mkdir(parents=True, exist_ok=True)
-    TARGET.write_bytes(result)
+    # Uma recompilação concorrente só deve encontrar a edição anterior ou a nova.
+    stream = NamedTemporaryFile(dir=TARGET.parent, delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            stream.write(result)
+        temporary.replace(TARGET)
+    finally:
+        temporary.unlink(missing_ok=True)
     print(TARGET, len(result), DIGEST)
