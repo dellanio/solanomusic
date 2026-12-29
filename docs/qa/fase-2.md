@@ -15,7 +15,7 @@ npm run test:layout
 npm run test:reference
 ```
 
-O último comando requer rede para buscar a versão fixada do OpenSheetMusicDisplay. A comparação é uma prova separada de leitura. O editor portátil funciona sem esse download e incorpora as fontes e licenças no HTML. O arquivo compilado fica fora do Git.
+O último comando requer rede na primeira busca da versão fixada do OpenSheetMusicDisplay e depois pode usar a [cópia conferida](fase-1.md). A comparação é uma prova separada de leitura. O editor portátil funciona sem esse download e incorpora as fontes e licenças no HTML. O arquivo compilado fica fora do Git.
 
 | Tarefas do plano | Evidência e critério de aceite |
 | --- | --- |

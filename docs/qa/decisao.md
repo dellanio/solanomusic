@@ -18,6 +18,8 @@ A [revisão da retomada no Drive](drive-retomada.md) cobre prazos, mudanças de 
 
 A [remontagem do editor](remontagem.md) passou com o codificador MP3 recompilado, inclusive no teste de substituição e decodificação offline. A distribuição continua suspensa até concluir as revisões pendentes e garantir a entrega do material correspondente à edição escolhida.
 
+A [prova integrada de grade, conta e entregas](grade-integrada.md) confirmou os 66 controles técnicos e os tempos de codificação. A inserção em 1440 px ainda teve uma condição local acima do p95 alvo. A revisão musical, os aparelhos reais e os demais requisitos externos continuam pendentes. O parecer permanece **NÃO LIBERAR**.
+
 ## Responsáveis e condições para reabrir a decisão
 
 | Fluxo | Situação e evidência | Responsável e nova prova |
