@@ -6,7 +6,7 @@ A [revisão medida](https://github.com/dellanio/solanomusic/commit/585f8f12fc643
 
 **Atualização do editor.** O [experimento de impressão](#experimento-de-impressão-sem-o-analisador-em-produção) separou o analisador da aplicação distribuída e da imagem final. A divergência histórica do pacote permanece registrada. A prova técnica não libera por si só a publicação geral.
 
-A [prova com FontTools](tabela-pdf.md) reproduziu os dois HTMLs sem executar o analisador histórico. O caminho alternativo continua opcional.
+A [prova com FontTools](tabela-pdf.md) reproduziu os dois HTMLs sem executar o analisador histórico. Agora o Orca prepara essa tabela. A CI principal, a prova dos perfis e a construção da imagem de impressão exigem o arquivo verificado. Em uma instalação somente com Node, sem tabela, permanece a alternativa de desenvolvimento com o módulo UMD conferido.
 
 ## O que a compilação comprova
 

@@ -4,6 +4,8 @@
 
 [Execução no GitHub](https://github.com/dellanio/solanomusic/actions/runs/52545141442/job/162572786420) · [Dados da prova](medicoes/remontagem-52545141442.json) · [Instruções incluídas na montagem](../../tools/qa/guia-remontagem.md) · [PR #55](https://github.com/dellanio/solanomusic/pull/55)
 
+O [PR #66](https://github.com/dellanio/solanomusic/pull/66) inclui o gerador, as versões das ferramentas Python e os resumos das fontes no kit. O guia prepara a tabela com FontTools. A [prova automatizada de troca do codificador](../../tools/qa/prova-remontagem.mjs) preserva a alternativa somente com Node. A [comparação das duas compilações](tabela-pdf.md) registra o alcance da conferência. A [nova prova no Chromium](https://github.com/dellanio/solanomusic/actions/runs/52581792255/job/162700305433) confirmou o marcador apenas no editor modificado e a igualdade dos 774.896 bytes do MP3 estéreo.
+
 ## Procedência dos arquivos
 
 O [preparador](../../tools/qa/remontagem.mjs) usa o commit do checkout. Seleciona o código do editor, a impressão, fontes, avisos, arquivos de versões e o teste sintético do codificador. Confere os objetos Git antes da cópia. Ignora mudanças locais. As 40 entradas do codificador passam pela validação do [inventário de origens](../../tools/qa/licenca-origens.json). A seleção não inclui exemplos de áudio do fornecedor, chaves, contas, arquivos de configuração local ou pastas de agentes.
