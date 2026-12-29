@@ -34,6 +34,7 @@ export class DriveChangedError extends Error {
 }
 class Missing extends Error {}
 class AlreadyExists extends Error {}
+type ReceiptSource = "upload" | "search" | "conflict";
 
 const origin = "https://www.googleapis.com";
 const base = origin + "/drive/v3";
@@ -224,7 +225,7 @@ export class DriveClient {
 
   private async verifyParent(
     grant: Grant, folder: DriveFolder | null, item: Pick<z.infer<typeof file>, "id" | "version" | "parents">,
-    requestId: string, recovered: "project" | "artifact" | undefined,
+    requestId: string, kind: "project" | "artifact", source: ReceiptSource,
   ) {
     if (folder) {
       if (item.parents?.length !== 1 || item.parents[0] !== folder.id) throw new DriveChangedError("folder");
@@ -232,11 +233,14 @@ export class DriveClient {
     }
     // O envio sem parents cria na raiz. Na retomada, o ID de pasta recebido
     // pode ser de outro destino. "root" é um alias de busca, não esse ID.
-    if (!recovered) return;
-    const matches = recovered === "project"
+    if (source === "upload") return;
+    const matches = kind === "project"
       ? await this.find(grant, requestId, true)
       : await this.findArtifact(grant, requestId, true);
     if (matches.length > 1) throw incomplete();
+    // Após 409, o GET direto pode enxergar o arquivo antes de qualquer lista.
+    // Sem indexação, manter o pedido pendente em vez de sugerir outro envio.
+    if (source === "conflict" && matches.length === 0) throw incomplete();
     const root = currentVersion.safeParse(matches[0]);
     if (!root.success || root.data.id !== item.id || root.data.version !== item.version)
       throw new DriveChangedError("folder");
@@ -540,7 +544,7 @@ export class DriveClient {
     grant: Grant, requestId: string, slot: ArtifactReservation, data: Uint8Array<ArrayBuffer>,
   ): Promise<DriveItem> {
     const { name, mime, revision, scoreId } = slot;
-    const confirm = async (raw: unknown, recovered: boolean): Promise<DriveItem> => {
+    const confirm = async (raw: unknown, source: ReceiptSource): Promise<DriveItem> => {
       grant.signal.throwIfAborted();
       const parsed = artifactFile.safeParse(raw);
       if (!parsed.success) throw new DriveChangedError();
@@ -550,14 +554,14 @@ export class DriveClient {
           props.scoreId + props.scoreEnd !== scoreId || props.checksum !== slot.checksum) {
         throw new DriveChangedError();
       }
-      await this.verifyParent(grant, slot.folder, parsed.data, requestId, recovered ? "artifact" : undefined);
+      await this.verifyParent(grant, slot.folder, parsed.data, requestId, "artifact", source);
       await this.verifyContent(grant, parsed.data, slot.checksum);
       slot.id = id;
       return { id, name, version, scoreId, revision, requestId };
     };
 
     const matches = await this.findArtifact(grant, requestId);
-    if (matches.length) return confirm(matches[0], true);
+    if (matches.length) return confirm(matches[0], "search");
     await this.verifyFolder(grant, slot.folder);
     if (!slot.id) {
       const ids = await this.request(grant, base + "/files/generateIds?count=1&space=drive&type=files");
@@ -593,12 +597,12 @@ export class DriveClient {
         headers: { "Content-Type": mime },
         body: data,
       });
-      return confirm(await response.json(), false);
+      return confirm(await response.json(), "upload");
     } catch (error) {
       if (!(error instanceof AlreadyExists)) throw error;
       // O PUT anterior pode ter sido aceito antes do 401 e ainda não constar da busca.
       const current = await this.request(grant, base + "/files/" + slot.id + "?supportsAllDrives=true&fields=" + fields);
-      return confirm(await current.json(), true);
+      return confirm(await current.json(), "conflict");
     }
   }
 
@@ -650,14 +654,14 @@ export class DriveClient {
     previous?: DriveItem,
   ) {
     const { scoreId, revision } = slot;
-    const confirm = async (metadata: z.infer<typeof file>, recovered: boolean) => {
+    const confirm = async (metadata: z.infer<typeof file>, source: ReceiptSource) => {
       grant.signal.throwIfAborted();
       const item = toItem(metadata);
       if ((slot.id && item.id !== slot.id) || item.scoreId !== scoreId ||
           item.revision !== revision || item.requestId !== requestId ||
           metadata.size !== data.byteLength || metadata.appProperties.checksum !== slot.checksum)
         throw new DriveChangedError();
-      await this.verifyParent(grant, slot.folder, metadata, requestId, recovered ? "project" : undefined);
+      await this.verifyParent(grant, slot.folder, metadata, requestId, "project", source);
       await this.verifyContent(grant, metadata, slot.checksum);
       slot.id = item.id;
       return item;
@@ -677,7 +681,7 @@ export class DriveClient {
 
     const matches = await this.find(grant, requestId);
     if (matches.length > 1) throw incomplete();
-    if (matches[0]) return confirm(matches[0], true);
+    if (matches[0]) return confirm(matches[0], "search");
     await this.verifyFolder(grant, slot.folder);
 
     // Uma busca vazia pode ocorrer antes de o Drive indexar o arquivo. Reutilizar o
@@ -723,10 +727,10 @@ export class DriveClient {
       });
       const result = file.safeParse(await uploaded.json());
       if (!result.success) throw new DriveChangedError();
-      return confirm(result.data, false);
+      return confirm(result.data, "upload");
     } catch (error) {
       if (!(error instanceof AlreadyExists)) throw error;
-      return confirm(await this.info(grant, slot.id), true);
+      return confirm(await this.info(grant, slot.id), "conflict");
     }
   }
 }
