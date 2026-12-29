@@ -31,3 +31,15 @@ npx vitest run tests/web/foco-impressao.browser.test.ts
 Com a alteração local sobre `aa840fd`, os seis casos novos passaram, incluindo download de PDF no último cenário. A análise automática do campo de correção em 360 e 1440 px registrou 15 regras aprovadas em cada largura, sem violações ou resultados inconclusivos nesses dois estados.
 
 A compilação passou. O comando `npm run check` aprovou a tipagem e 1.055 testes, com cinco ignorados nesse grupo. Os sete arquivos de navegador de foco de impressão, avisos, navegação dos painéis, colisões, diagramação, exercícios e regressões do PDF somaram 32 controles aprovados, incluindo os seis novos.
+
+## Títulos herdados e cabeçalhos a partir da página 2
+
+A correção segue a origem do texto impresso. Em um exercício sem título próprio, **Ir para o título da partitura** abre o nome da obra. O sufixo automático com o número do exercício aparece apenas na prova. Se o exercício tiver um título, o aviso da prova isolada abre esse título.
+
+A partir da segunda página, **Ir para o cabeçalho** edita o cabeçalho da grade ou da parte em prova, com o mesmo limite de 120 caracteres do painel **Página**. Deixe o campo vazio para voltar a usar o título naquela vista. Quando o cabeçalho já é herdado, o aviso abre a origem diretamente.
+
+Em `685df55`, cinco percursos falharam antes da correção. Na primeira página do exercício isolado sem nome, o aviso indicava o título do exercício vazio. Na página 2, todos os avisos levavam à pauta. Os novos testes distribuem os cenários entre 360, 720, 768, 1024 e 1440 px. Eles comparam a revisão inteira após confirmar e desfazer a edição, incluindo os textos das outras vistas, a margem e a quebra de página.
+
+Com a correção `b66caff`, a compilação passou. Os 11 controles de foco e os outros 26 dos seis arquivos relacionados passaram no Chromium 158. O axe-core 4.10.3 aprovou 15 regras em cada uma das duas telas de cabeçalho, sem violações ou resultados inconclusivos. As capturas usam teclado no navegador de teste.
+
+[Cabeçalho da parte em 360 × 800](telas/cabecalho-360.png) · [Cabeçalho da grade em 1440 × 900](telas/cabecalho-1440.png)
