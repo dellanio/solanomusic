@@ -31,7 +31,7 @@ import { preloadDrive, DriveChangedError, type DriveItem } from "../drive";
 import { canRedirect, configured, login, loginHere, logout, type Account } from "./session";
 import { ApiFailure, credits, DamagedRevision, patchSummary, type Remote, type Revision } from "./client";
 import { checkpoints, inspectCheckpoints, saveCheckpoint, restoreCheckpoint, copyOf, reasons } from "./checkpoints";
-import { activeKey, damagedLocal, loadScore, localDamage } from "./local";
+import { activeKey, CatalogChangedError, damagedLocal, loadScore, localDamage } from "./local";
 import { lesson, LessonSessionError } from "./lesson";
 
 const tabs = [
@@ -127,6 +127,8 @@ export function LibraryView({
   const [remember, setRemember] = useState(false);
   const [leave, setLeave] = useState(false);
   const [reload, refresh] = useState(0);
+  const [catalogReset, resetCatalog] = useState(0);
+  const alertRef = useRef<HTMLParagraphElement>(null);
   const [scores, setScores] = useState<LibraryItem[]>([]);
   const [versions, setVersions] = useState<Revision[]>([]);
   const [recovery, setRecovery] = useState<{
@@ -180,10 +182,19 @@ export function LibraryView({
     compareFile(null);
   }
   const again = () => refresh((n) => n + 1);
+  function refreshConflict(message: string) {
+    // Desmontar também a confirmação antiga antes de exibir a nova ficha.
+    resetCatalog(n => n + 1);
+    again();
+    setError(message);
+  }
+  useEffect(() => {
+    if (catalogReset) alertRef.current?.focus();
+  }, [catalogReset]);
   async function work(action: () => Promise<void> | void) {
     if (lock.current) return;
     if (checkGuest()) {
-      setError("A obra mudou em outra aba. Salve a cópia pendente antes de continuar.");
+      refreshConflict("A obra mudou em outra aba. Salve a cópia pendente antes de continuar.");
       return;
     }
     lock.current = true;
@@ -195,7 +206,9 @@ export function LibraryView({
     try {
       await action();
     } catch (e) {
-      setError(unavailable(e));
+      if (e instanceof CatalogChangedError) {
+        refreshConflict("A obra mudou em outra aba. Atualizamos a biblioteca. Confira a versão antes de tentar novamente.");
+      } else setError(unavailable(e));
       if (e instanceof DriveChangedError) setChanged(true);
     } finally {
       lock.current = false;
@@ -363,7 +376,7 @@ export function LibraryView({
             {note}
           </div>
         )}
-        {error && <p role="alert">{error}</p>}
+        {error && <p ref={alertRef} tabIndex={-1} className="library-error" role="alert">{error}</p>}
         {sync?.error && <p role="alert">{sync.error}</p>}
         {account && storageFailed && (
           <p role="alert">Não foi possível conferir os rascunhos deste aparelho. Baixe uma cópia antes de sair.</p>
@@ -535,7 +548,7 @@ export function LibraryView({
                   </section>
                 ))}
                 <Catalog account={account} reportDamage={reportDamage} items={account ? scores : guestItems}
-                  key={account?.id ?? "visitante"}
+                  key={account?.id ?? "visitante-" + catalogReset}
                   activeId={id} load={load} openRemote={openRemote} unsavedGuest={unsavedGuest}
                   work={work} notify={setNote} refresh={again}
                   update={next => setScores(rows => rows.map(row => row.id === next.id ? next : row))} />

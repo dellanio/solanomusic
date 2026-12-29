@@ -3,6 +3,7 @@ import * as storage from "../../src/web/storage";
 import * as codec from "../../src/web/storage-codec";
 import { specimen } from "../../tools/qa/scale-project";
 import { createScore } from "../../src/web/music";
+import { openLocal } from "../../src/web/cloud/local";
 import { saveCheckpoint } from "../../src/web/cloud/checkpoints";
 
 type Item = { id: string; updated: number; revision: number; card: {
@@ -144,6 +145,60 @@ test.each(["normal", "compact", "minimal"] as const)(
     expect(() => storage.save(first)).toThrow(/outra aba/);
     expect(rows.get(key) === saved).toBe(true);
     expect(storage.initial().score.title).toBe("Edição B");
+  },
+);
+
+test.each(["abrir","renomear","excluir","organizar"] as const)(
+  "SM-26 recusa %s por uma ficha antiga mesmo com título, data e revisão iguais", action => {
+    const score = createScore("Leitura","flute",2);
+    storage.save(score);
+    const [item] = storage.localCatalog();
+    const key = storage.prefix + score.score.id;
+    const newer = JSON.parse(rows.get(key)!);
+    newer.project.layouts.composer = "Outra edição";
+    const raw = JSON.stringify(newer);
+    rows.set(key,raw);
+    const actions = {
+      abrir: () => storage.selectedLocal(item!),
+      renomear: () => storage.renameLocal(item!,"Outro nome"),
+      excluir: () => storage.trashLocal(item!),
+      organizar: () => storage.organizeLocal(item!,{folder:"Aula",favorite:false,tags:[]}),
+    };
+    expect(actions[action]).toThrow(/Atualize a biblioteca/);
+    expect(rows.get(key) === raw).toBe(true);
+    expect(storage.localTrash()).toEqual([]);
+    expect(storage.localCatalog()[0]?.card.composer).toBe("Outra edição");
+  },
+);
+
+test("SM-24 a falta de espaço ao trocar de obra preserva a seleção e ambas as partituras", () => {
+  const first = createScore("A","flute",2);
+  const second = createScore("B","piano",2);
+  storage.save(first);
+  storage.save(second);
+  const list = storage.localCatalog();
+  const before = new Map(rows);
+  refuse = true;
+  expect(openLocal(list.find(item=>item.id===second.score.id)!)).toEqual(second);
+  expect(() => openLocal(list.find(item=>item.id===first.score.id)!)).toThrow(/espaço/);
+  expect(rows).toEqual(before);
+});
+
+test.each(["restaurar","descartar"] as const)(
+  "SM-26 a confirmação antiga não pode %s uma partitura substituída na lixeira", action => {
+    const score = createScore("Leitura","flute",2);
+    storage.save(score);
+    saveCheckpoint(score);
+    storage.trashLocal(storage.localCatalog()[0]!);
+    const item = storage.localTrash()[0]!;
+    const key = storage.prefix + score.score.id;
+    const newer = JSON.parse(rows.get(key)!);
+    newer.project.layouts.composer = "Edição recuperada em outra aba";
+    rows.set(key,JSON.stringify(newer));
+    const before = new Map(rows);
+    expect(() => action==="restaurar" ? storage.recoverLocal(item) :
+      storage.discardLocal(item,"EXCLUIR")).toThrow(/Atualize a biblioteca/);
+    expect(rows).toEqual(before);
   },
 );
 

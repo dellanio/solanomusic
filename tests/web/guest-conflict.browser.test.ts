@@ -39,6 +39,59 @@ async function preventSwitch(page:Page) {
   await button(page,"Cancelar").click();
 }
 
+test("SM-24 consultar uma obra em outra aba não altera a data de edição nem gera uma cópia",()=>scene(async page=>{
+  const {other,score}=await tabs(page);
+  const original=()=>page.evaluate(id=>localStorage.getItem("solano:obra:"+id),score.score.id);
+  const before=await original();
+  await button(other,"Nova partitura").click();
+  await button(other,"Criar partitura").click();
+  await dialog(other,"Nova partitura").waitFor({state:"hidden"});
+  expect((await current(other)).score.id).not.toBe(score.score.id);
+  await button(other,"Minhas partituras").click();
+  await other.locator(".score-link").filter({hasText:"Ensaio"}).click();
+  await dialog(other,"Minhas partituras").waitFor({state:"hidden"});
+  expect((await original())===before,"Ler a partitura não deve regravá-la").toBe(true);
+  await reloadStored(other,score.score.id);
+  await button(other,"Minhas partituras").click();
+  const resume=other.locator(".score-link").filter({hasText:"Continuar"});
+  await resume.waitFor();
+  expect(await resume.textContent()).toContain("Ensaio");
+  await other.keyboard.press("Escape");
+  expect(await button(page,"Salvo neste navegador").isVisible()).toBe(true);
+  await rename(page,"Edição única");
+  expect((await current(page)).score.id).toBe(score.score.id);
+  await button(other,"Salvar agora").waitFor();
+  await other.close();
+}),35000);
+
+test.each([360,1440])("SM-57 a exclusão recusada revela o aviso e atualiza a ficha em %i px",width=>scene(async page=>{
+  const {other,score}=await tabs(page);
+  await button(page,"Nova partitura").click();
+  await button(page,"Criar partitura").click();
+  await dialog(page,"Nova partitura").waitFor({state:"hidden"});
+  await page.setViewportSize({width,height:width===360?800:960});
+  await button(page,"Minhas partituras").click();
+  const item=page.locator("article").filter({hasText:"Ensaio"});
+  await item.getByRole("button",{name:"Ações da partitura"}).click();
+  await button(page,"Mover Ensaio para a lixeira").click();
+  await rename(other,"Estudo revisado");
+  const confirm=button(page,"Confirmar envio à lixeira");
+  await confirm.press("Enter");
+  const warning=dialog(page,"Minhas partituras").getByRole("alert").filter({hasText:/mudou em outra/});
+  await warning.waitFor();
+  expect(await warning.evaluate(el=>{
+    const box=el.getBoundingClientRect();
+    return document.activeElement===el && [box.top+1,box.bottom-1].every(y=>
+      el.contains(document.elementFromPoint(box.left+box.width/2,y)));
+  }),"O aviso deve receber foco e ficar inteiro à vista").toBe(true);
+  expect(await confirm.count()).toBe(0);
+  expect(await item.count()).toBe(0);
+  expect(await page.locator(".score-link").filter({hasText:"Estudo revisado"}).count()).toBe(1);
+  expect(await page.evaluate(id=>JSON.parse(localStorage.getItem("solano:ficha:"+id)??"{}").trash??null,
+    score.score.id)).toBeNull();
+  await other.close();
+}),35000);
+
 test("SM-26 uma cópia pendente não pode sumir ao criar outra obra",()=>scene(async page=>{
   const {other,score} = await tabs(page);
   await rename(other,"Versão B");
