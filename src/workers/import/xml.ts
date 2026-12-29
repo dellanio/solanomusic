@@ -78,14 +78,15 @@ function transpose(input: Node, bars: Measure[], index: number, { profile }: Con
   const octave = integer(value(item, "octave-change") ?? "0", -4, 4, "transposição de oitava");
   const offset = -(chromatic + 12 * octave);
   if (Math.abs(offset) > 48 || (index && profile.writtenOffset !== offset)) invalid("Mudança de transposição incompatível.");
-  profile.writtenOffset = offset;
+  // Subtrair a transposição nula pode produzir -0, que muda após serializar.
+  profile.writtenOffset = offset || 0;
   const steps = value(item, "diatonic");
   if (steps !== undefined) {
     const distance = -(integer(steps, -60, 60, "intervalo diatônico") + 7 * octave);
     if (Math.abs(distance) > 32 || (index && profile.writtenDiatonic !== distance)) {
       invalid("Intervalo diatônico incompatível.");
     }
-    profile.writtenDiatonic = distance;
+    profile.writtenDiatonic = distance || 0;
   }
 }
 

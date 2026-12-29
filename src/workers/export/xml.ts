@@ -29,6 +29,7 @@ type OutputPart = {
 type VoiceContext = {
   part: OutputPart;
   slurLevels: Map<number, number>;
+  location: string;
   divisions: number;
   voice: number;
   staff: number;
@@ -88,7 +89,8 @@ function pitched(midi: number, context: VoiceContext, accidental?: Note["acciden
     return { xml: wrap("pitch", contents), sign: accidental ? wrap("accidental", accidentalNames[accidental]) : "" };
   }
   const fallback = spelling(written, context.flats);
-  if (!fallback) invalid("Altura escrita fora das oitavas 0 a 9 do MusicXML.");
+  if (!fallback) invalid(context.location + " — MIDI " + midi +
+    ". Altura escrita fora das oitavas 0 a 9 do MusicXML. Use .solano para preservar a partitura.");
   context.warn("Acidente incompatível com a altura. Som preservado.");
   return { xml: wrap("pitch", fallback), sign: "" };
 }
@@ -522,6 +524,7 @@ function writePart(project: Project, partIndex: number, output: OutputPart, aler
         const openWords = words.get(number) ?? [];
         words.set(number, openWords);
         const context: VoiceContext = {
+          location: profile.name + ", c. " + (i + 1) + ", pauta " + (s + 1) + ", voz " + (v + 1),
           part: output, slurLevels, divisions, staff: s + 1, voice: number, flats, warn, openWords, ending: span,
           languages: voice.lyricLanguages ?? [],
         };
