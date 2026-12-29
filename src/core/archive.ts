@@ -185,7 +185,7 @@ function decode(bytes: Uint8Array): unknown {
   return JSON.parse(decoder.decode(bytes));
 }
 
-export async function readProject(input: Uint8Array): Promise<ReadResult> {
+export async function readProject(input: Uint8Array, verifySource?: (source: unknown) => boolean): Promise<ReadResult> {
   if (input.length < 22 || input.length > maxBytes) throw new Error("Tamanho de projeto inválido.");
   // Uma cópia explícita também isola Buffer do Node, cujo slice compartilha memória.
   const bytes = new Uint8Array(input);
@@ -211,10 +211,14 @@ export async function readProject(input: Uint8Array): Promise<ReadResult> {
     if(await sha256(item)!==files[name].sha256) throw new Error("Falha de integridade em "+name);
     data[name]=item;
   }
-  const project = parseProject({
+  // Os recibos históricos usavam a ordem do projeto na gravação. Conservar
+  // também a ordem interna dos campos, anterior à normalização do leitor atual.
+  const source = {
     score: decode(data["score.json"]!),
-    layouts: decode(data["layouts.json"]!),
     instruments: decode(data["instruments.json"]!),
-  });
+    layouts: decode(data["layouts.json"]!),
+  };
+  const project = parseProject(source);
+  if (verifySource && !verifySource(source)) throw new Error("O projeto diverge da gravação.");
   return { status: "ok", project };
 }

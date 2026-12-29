@@ -6,11 +6,11 @@ import { checkProof, type ProofIssue } from "./checkProof";
 
 type Report={pages:SystemRow[][]; issues:ProofIssue[]};
 type Options={
-  project:Project; pages:SystemRow[][]; individual:boolean; visible:boolean;
+  project:Project; pages:SystemRow[][]; partId:string|undefined; isolated:boolean; visible:boolean;
 };
 
 /** A medição espera as fontes e a montagem das pautas. A vista anterior nunca bloqueia a seguinte. */
-export function useProofWarnings({project,pages,individual,visible}:Options) {
+export function useProofWarnings({project,pages,partId,isolated,visible}:Options) {
   const ref=useRef<HTMLDivElement>(null);
   const [report,setReport]=useState<Report|null>(null);
   const [failure,setFailure]=useState<SystemRow[][]|null>(null);
@@ -24,7 +24,7 @@ export function useProofWarnings({project,pages,individual,visible}:Options) {
       frame=requestAnimationFrame(()=>{
         if(!live || !ref.current) return;
         try {
-          setReport({pages,issues:checkProof(ref.current,project,pages,individual)});
+          setReport({pages,issues:checkProof(ref.current,project,pages,partId,isolated)});
           setFailure(null);
         } catch {setFailure(pages);}
       });
@@ -35,7 +35,7 @@ export function useProofWarnings({project,pages,individual,visible}:Options) {
     ref.current?.querySelectorAll(".staff").forEach(s=>observer.observe(s,{childList:true}));
     void document.fonts.ready.then(refresh);
     return ()=>{live=false;observer.disconnect();cancelAnimationFrame(frame);};
-  },[pages,project,individual,visible]);
+  },[pages,project,partId,isolated,visible]);
   const issues=visible && report?.pages===pages ? report.issues : null;
   return {ref,issues,failed:visible&&failure===pages,blocked:issues?.some(v=>v.blocking)??false};
 }
@@ -63,7 +63,8 @@ export function ProofWarnings({full,offset,issues,failed,reveal}:NoticeProps) {
           <button type="button" onClick={()=>reveal(issue)}>
             <strong>{issue.message}</strong>
             <span>{issue.instrument} · compasso {number} · pág. {issue.page}</span>
-            <span>{issue.blocking?"Correção obrigatória · ":""}Ir para {issue.title?"o título":"a pauta"}</span>
+            <span>{issue.blocking?"Correção obrigatória · ":""}Ir para {issue.title==="heading" ? "o cabeçalho" :
+              issue.title==="exercise" ? "o título do exercício" : issue.title==="score" ? "o título da partitura" : "a pauta"}</span>
           </button>
         </li>;
       })}</ol>

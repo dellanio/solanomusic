@@ -2,7 +2,7 @@ import type { Project } from "../core/archive";
 import { demo } from "./music";
 import { cardFor, type LibraryItem } from "../core/library";
 import { compact } from "./storage-codec";
-import { activeKey, editionDate, loadScore, prefix, selectedLocal } from "./cloud/local";
+import { activeKey, assertLocalRevision, bindLocalEdit, editionDate, loadScore, prefix, selectedLocal } from "./cloud/local";
 export {
   prefix, library, loadScore, localCatalog, organizeLocal, selectedLocal,
   localTrash, trashLocal, recoverLocal, discardLocal,
@@ -26,15 +26,18 @@ export function initial() {
   return example;
 }
 
-function commit(id: string, text: string, select: boolean) {
+function commit(project: Project, text: string, select: boolean) {
+  const { id } = project.score;
   const key = prefix + id;
   const selecting = select && localStorage.getItem(activeKey) !== id;
-  const previous = selecting ? localStorage.getItem(key) : null;
+  // Revalidar inclusive depois da compressão e nas tentativas por cota.
+  const base = assertLocalRevision(project);
+  const previous = base.raw;
   // A substituição de uma única chave é atômica, inclusive se faltar espaço.
   localStorage.setItem(key, text);
-  if (!selecting) return;
   try {
-    localStorage.setItem(activeKey, id);
+    if (selecting) localStorage.setItem(activeKey, id);
+    base.raw = text;
   } catch (error) {
     // Desfaz só nossa gravação se outra aba ainda não tiver trocado a obra.
     if (localStorage.getItem(key) === text) {
@@ -45,7 +48,8 @@ function commit(id: string, text: string, select: boolean) {
   }
 }
 
-export function save(project: Project) {
+export function save(project: Project, previous: Project = project) {
+  bindLocalEdit(project, previous);
   store(project, true);
 }
 
@@ -67,7 +71,7 @@ function store(project: Project, select: boolean) {
   const text = JSON.stringify({ project, updated });
   if (text.length <= 2 * 1024 * 1024) {
     try {
-      commit(id, text, select);
+      commit(project, text, select);
       return;
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "QuotaExceededError")) throw error;
@@ -77,14 +81,14 @@ function store(project: Project, select: boolean) {
   const include = JSON.stringify(preview).length <= 16 * 1024;
   const packed = compact(text, { id, title, updated, ...(include ? { preview } : {}) });
   try {
-    commit(id, packed, select);
+    commit(project, packed, select);
   } catch (error) {
     if (!include || !(error instanceof DOMException && error.name === "QuotaExceededError")) throw error;
     // Reusar o conteúdo comprimido e seus verificadores, sem comprimir a
     // obra inteira uma segunda vez quando só falta espaço para a ficha.
     const minimal = JSON.parse(packed);
     delete minimal.preview;
-    commit(id, JSON.stringify(minimal), select);
+    commit(project, JSON.stringify(minimal), select);
   }
 }
 

@@ -22,7 +22,7 @@ async function interrupted() {
   const external = await writeProject(changed);
   expect(original.length).toBe(external.length);
   const control = {
-    hidden: false, reads: 0, writes: 0, upload: new Uint8Array(),
+    hidden: false, reads: 0, writes: 0, shared: false, replaceDuringRead: false, upload: new Uint8Array(),
     media: new Uint8Array(original), metadata: null as Metadata | null,
     alternate: null as Metadata | null, expireAlternate: false,
   };
@@ -62,10 +62,18 @@ async function interrupted() {
       control.metadata = { ...pending, version: "1", size: String(control.upload.length) };
       return new Response(null, { status: 401 });
     }
-    if (pathname.endsWith("/files"))
-      return Response.json({ files: control.hidden ? [] : [control.metadata, control.alternate].filter(Boolean) });
+    if (pathname.endsWith("/files")) {
+      const root = searchParams.get("q")?.includes("'root' in parents");
+      return Response.json({ files: control.hidden && !root ? [] : [control.metadata, control.alternate].filter(Boolean) });
+    }
     if (searchParams.get("alt") === "media") {
       control.reads++;
+      if (control.shared && searchParams.get("supportsAllDrives") !== "true")
+        return new Response(null, { status: 404 });
+      if (control.replaceDuringRead) {
+        control.metadata!.version = "2";
+        control.media = new Uint8Array(external);
+      }
       return new Response(control.media);
     }
     return Response.json(pathname.endsWith("/copia-2") ? control.alternate : control.metadata);
@@ -156,4 +164,23 @@ test.each([true, false])("I04 a nova cópia perde o recibo e a edição externa 
   });
   expect(control.media).toEqual(new Uint8Array(external));
   expect(control.writes).toBe(2);
+});
+
+test("SM-31/32 · reabrir a cópia e recuperar o recibo em drive compartilhado sem outro envio", async () => {
+  const { drive, source, control, retry } = await interrupted();
+  control.shared = true;
+  expect(await drive.open("copia-1")).toEqual(source);
+  expect(await retry()).toMatchObject({ id:"copia-1", version:"1" });
+  expect(control.reads).toBe(2);
+  expect(control.writes).toBe(1);
+});
+
+test("SM-33 · ao trocar a versão entre metadados e bytes, a abertura exige nova seleção", async () => {
+  const { drive, changed, control } = await interrupted();
+  const [selected] = await drive.list();
+  control.replaceDuringRead = true;
+  await expect(drive.open(selected!)).rejects.toBeInstanceOf(DriveChangedError);
+  control.replaceDuringRead = false;
+  expect(await drive.open((await drive.list())[0]!)).toEqual(changed);
+  expect(control.writes).toBe(1);
 });

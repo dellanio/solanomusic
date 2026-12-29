@@ -176,11 +176,8 @@ test("SM-57 · o teclado alcança os comandos em paisagem e volta ao acionador",
 
 // As ferramentas ativas recebem o foco por dentro do retângulo colorido.
 // Calcular o contraste a partir das cores efetivamente usadas no navegador.
-test("SM-57 · o contorno de foco se destaca da ferramenta ativa",()=>scene(async page=>{
-  const control=button(page,"Semínima");
-  await tab(page,control);
-  expect(await control.getAttribute("aria-pressed")).toBe("true");
-  const contrast=await control.evaluate(el=>{
+async function contrastOf(control: Locator) {
+  return control.evaluate(el=>{
     function luminance(rgb:string) {
       const [r,g,b]=rgb.match(/\d+/g)!.map(s=>{
         const c=Number(s)/255;
@@ -195,10 +192,36 @@ test("SM-57 · o contorno de foco se destaca da ferramenta ativa",()=>scene(asyn
     const ratio=(a:number,b:number)=>(Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
     return {outline:ratio(surface,edge),ink:ratio(surface,ink),width:parseFloat(style.outlineWidth)};
   });
-  expect(contrast.width).toBeGreaterThanOrEqual(2);
-  expect(contrast.outline).toBeGreaterThanOrEqual(3);
-  expect(contrast.ink).toBeGreaterThanOrEqual(4.5);
-}),25000);
+}
+
+for (const [width, height] of [[360,800], [720,540], [768,1024], [1024,768], [1440,960]] as const) {
+  test("SM-57 · foco da figura ativa com o ponteiro parado em " + width + " px", () => scene(async page => {
+    await page.setViewportSize({width, height});
+    await settle(page);
+    const control = button(page, "Semínima");
+    await tab(page, control);
+    expect(await control.getAttribute("aria-pressed")).toBe("true");
+    const initial = await contrastOf(control);
+    expect(initial.width).toBeGreaterThanOrEqual(2);
+    expect(initial.outline).toBeGreaterThanOrEqual(3);
+    expect(initial.ink).toBeGreaterThanOrEqual(4.5);
+
+    await control.hover();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await settle(page);
+    await focus(control, "Retorno à figura sob o ponteiro");
+    expect(await control.evaluate(el => el.matches(":hover"))).toBe(true);
+    const hovered = await contrastOf(control);
+    if (width === 360 || width === 1440) {
+      await mkdir("build/qa", {recursive:true});
+      await page.screenshot({path:"build/qa/foco-ponteiro-" + width + ".png", scale:"css"});
+    }
+    expect(hovered.outline).toBeGreaterThanOrEqual(3);
+    expect(hovered.ink).toBeGreaterThanOrEqual(4.5);
+    expect(hovered.width).toBeGreaterThanOrEqual(2);
+  }), 25000);
+}
 
 for (const [width,height] of [[512,384],[384,512]] as const) {
   test("SM-57 · teclado nos cinco fluxos com área de tablet a 200% em "+width+" × "+height,()=>scene(async page=>{
