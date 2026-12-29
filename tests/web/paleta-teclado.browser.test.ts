@@ -132,3 +132,28 @@ test("SM-11 · ajustar a posição não escreve, transpõe ou apaga a nota", () 
   expect(await panel.getAttribute("data-side")).toBe("left");
   expect(await current(page)).toEqual(project);
 }), 20000);
+
+test("SM-11 · a troca entre paleta e bandeja não devolve Delete à partitura", () => scene(async page => {
+  const {project, panel} = await selected(page);
+  const pin = panel.getByRole("button", {name:"Posição da paleta"});
+  for (const width of [360, 1440]) {
+    await pin.click();
+    await page.keyboard.press("Tab");
+    await focus(panel.locator(".pa-position button").first(), "Primeira opção de posição");
+    await page.setViewportSize({width, height:800});
+    await settle(page);
+    await focus(pin, "Posição após cruzar o limite da bandeja");
+    expect.soft(await pin.getAttribute("aria-expanded")).toBe("false");
+    await page.keyboard.press("Delete");
+    await settle(page);
+    expect(await current(page)).toEqual(project);
+  }
+  const grip = panel.getByRole("button", {name:"Mover paleta"});
+  await grip.press("ArrowRight");
+  await page.setViewportSize({width:360, height:800});
+  await settle(page);
+  await focus(pin, "Posição quando o controle de arraste desaparece");
+  await page.keyboard.press("Backspace");
+  await settle(page);
+  expect(await current(page)).toEqual(project);
+}), 20000);
