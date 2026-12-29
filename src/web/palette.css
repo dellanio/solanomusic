@@ -540,8 +540,21 @@
     grid-template-columns:144px minmax(0,1fr);
     grid-template-rows:48px minmax(0,1fr);
   }
+  /* Em paisagem, o botão focado continua presente na linha das ações.
+     A busca e a aba Favoritos não exibem o detalhe do símbolo. */
+  .sm-palette:has(> .pa-detail) {
+    grid-template-columns: 44px 144px minmax(0, 1fr);
+  }
+  .sm-palette:not([hidden]) > .pa-detail {
+    display: flex;
+    grid-area: 1 / 1;
+    margin: 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--pa-edge);
+  }
+  .sm-palette .pa-detail > span { display: none; }
   .sm-palette .pa-header { padding:0 6px; }
-  .sm-palette .pa-mobile-title, .sm-palette .pa-detail,
+  .sm-palette .pa-mobile-title,
   .sm-palette .pa-tabs button > svg { display:none; }
   .sm-palette .pa-position { left:6px; right:auto; }
   .sm-palette .pa-content { grid-column:1/-1; padding-block:4px; }
