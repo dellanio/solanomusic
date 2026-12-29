@@ -67,3 +67,18 @@ dialog:has(.export-panel) { scroll-padding-block:64px 24px; }
 .proof-warnings li strong {color:#123536;}
 .proof-warnings li span:last-child {font-weight:650;}
 .proof-warnings button:hover {background:#ffffffa6;}
+.file-preview {min-width:0;}
+.file-preview>.link-output {
+  display:flex; align-items:center; gap:8px; padding:0; min-height:44px;
+  color:#00695e; font-size:15px; line-height:1.4;
+}
+.file-preview>.link-output[aria-expanded=true] svg:last-child {transform:rotate(180deg);}
+.file-preview>div:not([hidden]) {
+  display:grid; gap:10px; min-width:0; padding:13px;
+  border:1px solid #b4cec8; border-radius:12px; background:#f5faf9;
+}
+.file-preview :is(label,select) {min-width:0;max-width:100%;}
+.file-preview :is(button,summary) {min-height:44px;}
+.file-preview [data-file-bytes],.file-preview li {overflow-wrap:anywhere;min-width:0;}
+.file-preview [data-file-bytes] {padding-block:6px;line-height:1.5;color:#123536;}
+.file-preview>div [role=alert] {color:#8e281c;}

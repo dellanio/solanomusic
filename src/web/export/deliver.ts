@@ -1,3 +1,4 @@
+import { exercises } from "../../core/exercises";
 import { zipSync } from "fflate";
 import { artifact, type Artifact, type Frozen } from "../../workers/export/frozen";
 import { collectProof } from "./proof";
@@ -41,7 +42,27 @@ async function printVersion(f:Frozen,signal:AbortSignal) {
   return artifact(f,pdf);
 }
 
+/** A resposta deve corresponder à revisão e às opções que o músico conferiu. */
+export function verifyLocal(frozen:Frozen,file:Artifact) {
+  const {format,allParts,midiGroups}=frozen.options;
+  const bundle=(format==="pdf" && allParts) || (format==="midi" && midiGroups) ||
+    ((format==="musicxml" || format==="mxl") && exercises(frozen.project).length>1);
+  const expected=artifact(frozen,file?.bytes,[],bundle);
+  if (!(file?.bytes instanceof Uint8Array) || !file.bytes.byteLength || file.name!==expected.name ||
+      file.mime!==expected.mime || file.scoreId!==expected.scoreId || file.revision!==expected.revision ||
+      file.requestId!==expected.requestId || !Array.isArray(file.warnings) ||
+      !file.warnings.every(value=>typeof value==="string"))
+    throw new Error("O arquivo está incompleto ou não corresponde ao pedido. Confira o arquivo novamente.");
+  return file;
+}
+
 export async function produce(f:Frozen,signal:AbortSignal,stage:(step:string)=>void,ids?:string[]):Promise<Artifact> {
+  const file=await renderLocal(f,signal,stage,ids);
+  signal.throwIfAborted();
+  return verifyLocal(f,file);
+}
+
+async function renderLocal(f:Frozen,signal:AbortSignal,stage:(step:string)=>void,ids?:string[]):Promise<Artifact> {
   signal.throwIfAborted();
   if (f.options.format!=="pdf") {
     stage(f.options.format==="mp3"?"Gerando áudio":"Gerando arquivo");

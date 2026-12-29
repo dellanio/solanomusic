@@ -11,7 +11,7 @@ import { timing } from "../../core/play/timeline";
 import { midiNotice } from "../../core/play/midi";
 import { clock, tailSeconds } from "../../core/play/plan";
 import { layoutFor, proofPlan } from "../../layout/part";
-import { freezeExport, type Format, type OutputOptions } from "../../workers/export/frozen";
+import { freezeExport, type Artifact, type Frozen, type Format, type OutputOptions } from "../../workers/export/frozen";
 import type { Account } from "../cloud/session";
 import { preloadDrive } from "../drive";
 import { instrumentFor } from "../music";
@@ -20,6 +20,7 @@ import { downloadFile } from "./deliver";
 import type { Delivery, Destination } from "./useDelivery";
 import type { ProofIssue, ProofView } from "./checkProof";
 import { ProofWarnings,useProofWarnings } from "./ProofWarnings";
+import { ConferirArquivo } from "./ConferirArquivo";
 import "./export.css";
 
 type Props={
@@ -129,29 +130,50 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
   const midiGroups=Boolean(midi.notice) && acceptedMidi===midi;
   const toDrive=destination==="drive";
   const busy=delivery.status?.busy??false;
+  function blocked(format:Format,all:boolean) {
+    if(busy) return "Aguarde a exportação em curso.";
+    if(toDrive && !account?.drive) return "Conecte o Drive ou escolha Baixar.";
+    if(format==="pdf" && !all && report.blocked) return "Confira os alertas da prova de impressão.";
+    if(format==="mp3") {
+      if(issues.length || !chosen.length) return issues[0] || "Confira as partes audíveis da mistura.";
+      if(!allow) return "Aceite os timbres aproximados em Áudio e MIDI para preparar o MP3.";
+    }
+    if(format==="midi") {
+      if(midi.error) return midi.error;
+      if(midi.notice && !midiGroups) return "Confirme a separação em ZIP em Áudio e MIDI.";
+    }
+    return "";
+  }
+  function freeze(format:Format,allParts=false) {
+    const audio=format==="midi"||format==="mp3";
+    if (audio && clip && (!Number.isInteger(start)||!Number.isInteger(end)||start<1||end>bars||start>end))
+      throw new Error("Escolha o primeiro e o último compasso do trecho.");
+    if (format==="midi" && midi.error) throw new Error(midi.error);
+    if (format==="midi" && midi.notice && !midiGroups) throw new Error("Confirme a separação em arquivos MIDI.");
+    const options:OutputOptions={
+      format,
+      ...(partId && format!=="solano" && !allParts?{partId}:{}),
+      ...(allParts?{allParts:true}:{}),
+      ...(audio?{linear}:{}),
+      ...(format==="midi" && midiGroups?{midiGroups:true}:{}),
+      ...(audio && clip?{startMeasure:start-1,endMeasure:end-1}:{}),
+      ...(format==="mp3"?{allowSubstitutes:allow,scope,...selectedMp3Clicks(mp3Clicks),
+        ...(scope==="current"?{mix:currentMix}:{})}:{}),
+    };
+    return freezeExport(format==="solano"?nativeProject:p,options,revision);
+  }
+  function deliver(frozen:Frozen,prepared?:Artifact) {
+    const processInAccount=Boolean(!prepared && confirmed && account && remote &&
+      (exercise<0 || frozen.options.format==="solano"));
+    close();
+    void delivery.run({frozen,destination,remote:processInAccount},prepared);
+  }
   function startExport(format:Format,allParts=false) {
     setError("");
-    const audio=format==="midi"||format==="mp3";
     try {
       if (toDrive && format==="solano") {drive();return;}
-      if (toDrive && !account?.drive) throw new Error("Conecte uma conta com Drive ou escolha Baixar.");
-      if (audio && clip && (!Number.isInteger(start)||!Number.isInteger(end)||start<1||end>bars||start>end))
-        throw new Error("Escolha o primeiro e o último compasso do trecho.");
-      if (format==="midi" && midi.error) throw new Error(midi.error);
-      if (format==="midi" && midi.notice && !midiGroups) throw new Error("Confirme a separação em arquivos MIDI.");
-      const options:OutputOptions={
-        format,
-        ...(partId && format!=="solano" && !allParts?{partId}:{}),
-        ...(allParts?{allParts:true}:{}),
-        ...(audio?{linear}:{}),
-        ...(format==="midi" && midiGroups?{midiGroups:true}:{}),
-        ...(audio && clip?{startMeasure:start-1,endMeasure:end-1}:{}),
-        ...(format==="mp3"?{allowSubstitutes:allow,scope,...selectedMp3Clicks(mp3Clicks),
-          ...(scope==="current"?{mix:currentMix}:{})}:{}),
-      };
-      const frozen=freezeExport(format==="solano"?nativeProject:p,options,revision);
-      close();
-      void delivery.run({frozen,destination,remote:Boolean(confirmed && account && remote && (exercise<0 || format==="solano"))});
+      if (blocked(format,allParts)) return;
+      deliver(freeze(format,allParts));
     } catch(e) {
       setError(e instanceof Error && e.name!=="ZodError"?e.message:"Confira as opções da exportação.");
     }
@@ -162,8 +184,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
     const Icon=all||grouped?Archive:icons[format];
     const name=toDrive?"Salvar "+label+" no Drive":"Baixar "+label;
     return <button type="button" className="output-file" aria-label={name} title={name}
-      disabled={busy || (format==="pdf" && !all && report.blocked) || (format==="mp3" && (!allow || !chosen.length || issues.length>0)) ||
-        (format==="midi" && Boolean(midi.error)) || (grouped && !midiGroups) || toDrive && !account?.drive}
+      disabled={Boolean(blocked(format,all))}
       onClick={()=>startExport(format,all)}>
       <Icon size={20} aria-hidden="true"/>
       <span><b>{label}</b><small>{description}</small></span>
@@ -210,6 +231,10 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
         {p.score.parts.map((item,i)=><option key={item.id} value={item.id}>{i+1}. {instrumentFor(p,item.id).name}</option>)}
       </select>
     </label>
+    <ConferirArquivo formats={labels} many={p.score.parts.length>1} grouped={Boolean(midi.notice)} toDrive={toDrive}
+      fingerprint={JSON.stringify([p.score.id,revision,p.score.revision,p.layouts.view,exercise,part,scope,
+        destination,allow,mp3Clicks,linear,clip,start,end,midiGroups,currentMix])}
+      blocked={blocked} freeze={freeze} deliver={deliver}/>
     <section aria-label="Impressão">
       <div className="output-heading"><h3>Impressão</h3>
         <button type="button" aria-expanded={showProof} onClick={()=>setShowProof(x=>!x)}>
