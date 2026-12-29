@@ -23,13 +23,54 @@ async function checkRow(control: Locator) {
   expect.soft(hidden, "O contorno do resultado deve caber na área da lista").toBeLessThanOrEqual(1);
 }
 
+// As linhas desta lista usam somente fundos sólidos, sem opacidade de grupo.
+// Um tratamento visual novo precisa de revisão antes de reutilizar a medida.
+async function searchContrast(panel: Locator) {
+  const pairs = await panel.locator(".pa-result .pa-tool").evaluateAll(controls => {
+    const combinations = new Set<string>();
+    for (const control of controls) {
+      for (const node of control.querySelectorAll(".pa-description, .pa-scope, .pa-text, .pa-symbol text, kbd")) {
+        const style = getComputedStyle(node);
+        const ink = node.tagName === "text" ? style.fill : style.color;
+        for (let parent: Element | null = node; parent; parent = parent.parentElement) {
+          const surface = getComputedStyle(parent);
+          if (surface.opacity !== "1" || surface.backgroundImage !== "none") throw Error("Rever a superfície da busca");
+          if (surface.backgroundColor === "rgba(0, 0, 0, 0)") continue;
+          combinations.add(ink + "/" + surface.backgroundColor);
+          break;
+        }
+      }
+    }
+    return [...combinations];
+  });
+  expect(pairs.length).toBeGreaterThan(0);
+  function light(color: string) {
+    const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+    if (!match) throw Error("Cor sem medição de contraste: " + color);
+    const [r, g, b] = match.slice(1).map(value => {
+      const c = Number(value) / 255;
+      return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+    });
+    return .2126 * r! + .7152 * g! + .0722 * b!;
+  }
+  for (const pair of pairs) {
+    const [a, b] = pair.split("/").map(light);
+    const ratio = (Math.max(a!, b!) + .05) / (Math.min(a!, b!) + .05);
+    expect(ratio, pair).toBeGreaterThanOrEqual(4.5);
+  }
+}
+
 test("SM-57 · a busca apresenta os símbolos e os nomes completos do catálogo", () => scene(async page => {
+  await page.setViewportSize({width:1440,height:960});
+  await page.reload();
+  await page.locator(".staff svg").first().waitFor();
   const panel = page.locator('[data-palette="primary"]');
   await page.keyboard.press("Control+k");
   await panel.getByRole("searchbox").waitFor();
   for (const [width, height] of [[1440,960],[1024,768],[768,1024],[360,800],[512,384],[480,320]] as const) {
     await page.setViewportSize({width, height});
     await settle(page);
+    await searchContrast(panel);
     const report = await panel.locator(".pa-result .pa-tool").evaluateAll(controls => {
       const broken: string[] = [], duplicate: string[] = [], overflow: string[] = [];
       for (const el of controls) {
@@ -49,6 +90,18 @@ test("SM-57 · a busca apresenta os símbolos e os nomes completos do catálogo"
     expect.soft(report.broken, "Palavras partidas em " + width).toEqual([]);
     expect.soft(report.duplicate, "Nome repetido em " + width).toEqual([]);
     expect.soft(report.overflow, "Resultado cortado em " + width).toEqual([]);
+    if (width === 1440 || width === 360) {
+      const field = panel.getByRole("searchbox");
+      await field.fill("andamento");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowRight");
+      await settle(page);
+      await focus(panel.locator(".pa-result .pa-star").first(), "Estrela do primeiro resultado");
+      await mkdir("build/qa", {recursive:true});
+      await page.screenshot({path:"build/qa/busca-legivel-" + width + ".png",scale:"css"});
+      await page.keyboard.press("ArrowUp");
+      await field.fill("");
+    }
   }
   expect(await panel.locator('[data-command="toCoda"] .pa-text').textContent()).toBe("al Coda");
   expect(await panel.locator('[data-command="duration-4"] .pa-symbol').count()).toBe(1);
@@ -88,6 +141,7 @@ test("SM-57 · a bandeja curta mostra o foco inteiro na busca e nos favoritos", 
   await checkRow(adagio);
   expect(await current(page)).toEqual(original);
 }), 20000);
+
 test("SM-57 · setas na coluna de favoritos não voltam ao primeiro comando", () => scene(async page => {
   const panel = page.locator('[data-palette="primary"]');
   await page.keyboard.press("Control+k");
@@ -107,6 +161,7 @@ test("SM-57 · setas na coluna de favoritos não voltam ao primeiro comando", ()
   await page.keyboard.press("ArrowUp");
   await focus(input, "Volta ao campo de pesquisa");
 }), 15000);
+
 test("SM-14 · corrigir a busca a partir de um resultado não apaga notas", () => scene(async page => {
   const project = createScore("Teste de seleção", "flute", 2);
   const voice = project.score.parts[0]!.measures[0]!.voices[0]!;
@@ -139,3 +194,22 @@ test("SM-14 · corrigir a busca a partir de um resultado não apaga notas", () =
   await settle(page);
   expect(await current(page)).not.toEqual(project);
 }), 20000);
+
+for (const [width, height] of [[360,800], [1440,960]] as const) {
+  test("SM-57 · a posição não encobre a busca ao devolver o foco em " + width + " px", () => scene(async page => {
+    await page.setViewportSize({width, height});
+    const panel = page.locator('[data-palette="primary"]');
+    await page.keyboard.press("Control+k");
+    const input = panel.getByRole("searchbox");
+    await input.fill("adagio");
+    const pin = panel.getByRole("button", {name:"Posição da paleta"});
+    await pin.click();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Delete");
+    await settle(page);
+    await focus(input, "Pesquisar acima do menu de posição");
+    expect(await pin.getAttribute("aria-expanded")).toBe("false");
+    await page.keyboard.press("Backspace");
+    expect(await input.inputValue()).toBe("adagi");
+  }), 15000);
+}
