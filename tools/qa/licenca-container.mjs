@@ -7,7 +7,7 @@ const id = process.argv[2];
 const home = "/tmp/biblioteca";
 let stage = "isolamento";
 try {
-  if (!["lamejs", "fontkit"].includes(id) || process.getuid() !== 1000 ||
+  if (!["lamejs", "fontkit", "unicode"].includes(id) || process.getuid() !== 1000 ||
       Object.values(networkInterfaces()).flat().some(net => !net.internal) ||
       Object.keys(process.env).some(key => /TOKEN|CREDENTIAL|PASSWORD|SECRET|_KEY$/.test(key))) {
     throw new Error();
@@ -33,6 +33,11 @@ try {
   if (id === "lamejs") {
     stage = "vite";
     node("vite/bin/vite.js", ["build"]);
+  } else if (id === "unicode") {
+    stage = "gerador-unicode";
+    node("@babel/node/bin/babel-node.js", ["src/generate.js"]);
+    stage = "babel-unicode";
+    node("@babel/cli/bin/babel.js", ["src/index.js", "--out-dir", "es"], { MODULE_TYPE: "es6" });
   } else {
     for (const generator of ["generate-data", "gen-use", "gen-indic"]) {
       stage = generator;
@@ -45,7 +50,17 @@ try {
   }
   stage = "modulo";
   // Nenhum módulo de saída é importado. O processo de comparação recebe somente bytes.
-  process.stdout.write(readFileSync(home + "/dist/" + (id === "lamejs" ? "lamejs.js" : "fontkit.es.js")));
+  if (id === "unicode") {
+    // Como no Makefile.js, os dois JSON são copiados sem transformação.
+    const outputs = {};
+    for (const name of ["data.json", "trie.json", "index.js"]) {
+      const folder = name === "index.js" ? "/es/" : "/src/";
+      outputs["es/" + name] = readFileSync(home + folder + name).toString("base64");
+    }
+    process.stdout.write(JSON.stringify(outputs));
+  } else {
+    process.stdout.write(readFileSync(home + "/dist/" + (id === "lamejs" ? "lamejs.js" : "fontkit.es.js")));
+  }
 } catch {
   console.error("SM61-ETAPA " + stage);
   process.exitCode = 1;

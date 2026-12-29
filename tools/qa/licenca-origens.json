@@ -1,4 +1,20 @@
 {
+  "unicode": {
+    "repository": "Hopding/unicode-properties",
+    "revision": "6d5bf7baeb9ab501706fac329058d7f75a323e55",
+    "package": "@pdf-lib/unicode-properties",
+    "version": "0.0.1",
+    "sourceVersion": "0.0.1",
+    "lock": "yarn.lock",
+    "entry": "es/index.js",
+    "inputs": {
+      "babel.config.js": "4523ac8731003f6018c0799f0ebafc5a11080179",
+      "package.json": "d4b754086bd63ba3312f6b2a8cd665c64b959417",
+      "src/generate.js": "0d82229e77631b8112998f9d2b244d20996ecec0",
+      "src/index.js": "083d89ab3195bc9b55c8a399df926366e868386f",
+      "yarn.lock": "91f235919adbb7696739e38f6bfe924ca7a6ddb7"
+    }
+  },
   "lamejs": {
     "repository": "gideonstele/lamejs",
     "revision": "1fb0ef5fa177413107e2e107d054a9b994e3f79c",

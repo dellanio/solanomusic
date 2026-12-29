@@ -524,14 +524,27 @@ jobs:
       - name: Selecionar a prova
         id: mode
         run: |
+          if [ "$id" = fontkit ] && git log -1 --format=%s | grep -Fq '[reproduzir-unicode]'; then
+            echo "unicode=true" >> "$GITHUB_OUTPUT"
+          fi
           if git log -1 --format=%s | grep -Eq '\[(conferir-fontes|validar-p0)\]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
-        if: steps.mode.outputs.measure == 'true'
+        if: steps.mode.outputs.measure == 'true' || steps.mode.outputs.unicode == 'true'
         with:
           node-version: '24.24.0'
           package-manager-cache: false
+      - name: Conferir os três módulos de Unicode sem rede durante a geração
+        if: steps.mode.outputs.unicode == 'true'
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/origem-unicode"
+          mkdir -p build/qa/origem
+          node tools/qa/licenca-fontes.mjs coletar unicode "$base"
+          docker build --iidfile "$base/image.id" -f tools/qa/licenca-deps.Dockerfile "$base/deps"
+          node tools/qa/licenca-fontes.mjs compilar unicode "$base/fontes" "$(cat "$base/image.id")" |
+            tee build/qa/origem/unicode.json
       - name: Comparar componentes na origem
         if: steps.mode.outputs.measure == 'true'
         run: |
@@ -571,7 +584,7 @@ jobs:
                   print("SM_COLETA",path.name,i,data[i:i+3000])
           PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        if: always() && steps.mode.outputs.measure == 'true'
+        if: always() && (steps.mode.outputs.measure == 'true' || steps.mode.outputs.unicode == 'true')
         with:
           name: prova-origem-${{ matrix.lib }}
           retention-days: 14
