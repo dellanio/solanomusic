@@ -28,7 +28,7 @@ São 171 comandos distintos, incluindo os 160 comandos da edição 0.3.0. Alguns
 1. Escolha a voz e a duração. Clique em uma área livre de uma pausa na altura desejada. Para selecionar um evento existente, use as setas horizontais. Com uma nota selecionada, uma duração nova tenta redimensioná-la. Esc fora da paleta limpa a seleção.
 2. Para escolher uma altura antes de gravar, use A a G. Na prévia, as setas verticais mudam a oitava. Enter confirma e Esc cancela. Com a nota já selecionada, as setas verticais mudam um semitom e Shift muda uma oitava.
 3. Clique em uma nota e depois no símbolo ou arraste o símbolo até a nota. Para acentuar um grupo, selecione a primeira nota, use Shift + clique nas seguintes e arraste o acento sobre qualquer uma delas. Ctrl + Z desfaz a operação inteira.
-4. A lupa ou Ctrl + K abre a pesquisa. Busque “anacruse”, “clave fa” ou “sfz”. As setas percorrem a lista e Enter aplica o resultado. Na busca, a estrela salva o item sem aplicá-lo. No computador, Alt + clique também alterna o favorito.
+4. A lupa ou Ctrl + K abre a pesquisa. Busque “anacruse”, “clave fa” ou “sfz”. Na lista, ↑ e ↓ percorrem os comandos e Enter aplica o resultado. Use → para ir à estrela e ← para voltar ao comando. Na coluna das estrelas, ↑ e ↓ mudam de linha e Espaço adiciona ou remove o favorito. A seta para cima na primeira linha volta ao campo de pesquisa. Para completar o termo, continue digitando com o foco em um resultado ou em sua estrela. Delete ou Backspace devolve o foco ao campo sem apagar o termo nem a nota. No campo, as duas teclas editam a pesquisa normalmente. No computador, Alt + clique também alterna o favorito. Com o foco no símbolo, use Alt + Enter para adicioná-lo ou removê-lo sem aplicar a ferramenta.
 5. Em **Texto**, use o hífen para dividir sílabas e o sublinhado para prolongar a sílaba anterior. Em **Técnica**, use **Cabeça em X** para a grafia de percussão. A alteração gráfica conserva a altura de reprodução.
 6. Em **Página**, duplique ou mova um exercício. O primeiro exercício que passa para outra folha aparece nesse painel. Em **Exportar**, abra **Ver prova** para conferir a folha antes de gerar o PDF.
 
@@ -52,6 +52,8 @@ No macOS, use Command nos atalhos que indicam Ctrl. Atalhos reservados pelo sist
 ## Celular
 
 A bandeja inferior deixa a pauta e o indicador de compasso, tempo e voz acima dos controles. Toque em **Escrita** para fechar ou recuperar a bandeja. A pauta recebe menos compassos por linha. A impressão usa a organização A4 de quatro compassos por sistema.
+
+Ao girar o celular, a estrela de favoritos fica junto à lupa. Na horizontal, a partir de 568 px de largura e até 920 px, as nove durações cabem ao lado de **Notas** e **Pausas** em telas de até 600 px de altura. Nas telas menores, deslize sobre a bandeja ou use a lupa. A busca conserva o texto durante o giro.
 
 <img src="qa/editor-celular.png" alt="Aba Técnica em uma tela de 390 pixels" width="390">
 

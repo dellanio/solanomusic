@@ -1,3 +1,4 @@
+import { pianoVoiceOwner, xmlVoiceLimit } from "../xml-voices";
 import { parseProject, type Override, type Project } from "../../core/archive";
 import type { Measure, MusicEvent } from "../../core/model";
 import { keyFor } from "../../layout/part";
@@ -77,14 +78,15 @@ function transpose(input: Node, bars: Measure[], index: number, { profile }: Con
   const octave = integer(value(item, "octave-change") ?? "0", -4, 4, "transposição de oitava");
   const offset = -(chromatic + 12 * octave);
   if (Math.abs(offset) > 48 || (index && profile.writtenOffset !== offset)) invalid("Mudança de transposição incompatível.");
-  profile.writtenOffset = offset;
+  // Subtrair a transposição nula pode produzir -0, que muda após serializar.
+  profile.writtenOffset = offset || 0;
   const steps = value(item, "diatonic");
   if (steps !== undefined) {
     const distance = -(integer(steps, -60, 60, "intervalo diatônico") + 7 * octave);
     if (Math.abs(distance) > 32 || (index && profile.writtenDiatonic !== distance)) {
       invalid("Intervalo diatônico incompatível.");
     }
-    profile.writtenDiatonic = distance;
+    profile.writtenDiatonic = distance || 0;
   }
 }
 
@@ -243,7 +245,7 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
   function track(staff: number, voice: string): Lane {
     const order = state.staves[staff]!.voices;
     if (!order.has(voice)) {
-      if (order.size >= 4) invalid("Mais de quatro vozes por pauta.");
+      if (order.size >= xmlVoiceLimit) invalid("Mais de oito vozes por pauta.");
       order.set(voice, order.size);
       source.voices++;
     }
@@ -308,10 +310,10 @@ function convertBar(input: Node, index: number, state: State, context: Context, 
     let staff = displayed;
     const marker = node.attrs.id;
     if (marker?.startsWith("SMcross-")) {
-      const owner = marker.match(/^SMcross-P[1-9]\d*-S([12])-V([1-8])-N[1-9]\d*$/);
+      const owner = marker.match(/^SMcross-P[1-9]\d*-S([12])-V([1-9]|1[0-6])-N[1-9]\d*$/);
       const original = Number(owner?.[1]) - 1;
       if (owner && !rest && bars.length === 2 && original !== displayed &&
-          owner[2] === explicit && Math.floor((Number(explicit) - 1) / 4) === original) {
+          owner[2] === explicit && pianoVoiceOwner(Number(explicit)) === original) {
         staff = original;
       } else warn("Troca de pauta com referência incompatível. Confira a mão de origem.");
     } else if (explicit && previous?.voice === explicit && previous.event.kind === "note" &&

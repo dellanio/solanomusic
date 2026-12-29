@@ -52,6 +52,12 @@ EXPECTED = {
 }
 
 
+# Duas pautas com oito vozes, incluindo as notas entre pautas nas vozes 12 e 16.
+EXPECTED["polifonia"] = [[
+    [(voice, 0, 12, key + i) for voice, key in
+     zip([1, 2, 3, 4, 9, 10, 11, 12, 5, 6, 7, 8, 13, 14, 15, 16], [*range(60, 68), *range(36, 44)])]
+    for i in (0, 1)
+]]
 EXPECTED["diagrama"] = EXPECTED["cordas"]
 EXPECTED["cruzamento"] = [[
     [(1, 0, 12, 72), (5, 0, 12, 48)], [(1, 0, 12, 72), (5, 0, 12, 50)],
@@ -163,7 +169,7 @@ def timeline(doc):
                     continue
                 voice = int(element.findtext("voice"))
                 staff = int(element.findtext("staff"))
-                home = 2 if voice == 5 else 1
+                home = 2 if voice in (5, 6, 7, 8, 13, 14, 15, 16) else 1
                 crossed = element.get("id", "").startswith("SMcross-")
                 require(staff == (3 - home if crossed else home), "Voz em pauta incorreta")
                 if element.find("chord") is None:
@@ -262,6 +268,13 @@ def negative_controls(schemas):
 
 def notation(name, doc):
     q = doc.xpath
+    if name == "polifonia":
+        starts = q('//slur[@type="start"]/@number')
+        stops = q('//slur[@type="stop"]/@number')
+        require(set(starts) == {str(i) for i in range(1, 17)} and starts == stops,
+                "As 16 ligaduras precisam de números distintos e estáveis")
+        require(q('//note[starts-with(@id, "SMcross-")]/voice/text()') == ["12", "16", "12", "16"],
+                "Identificação das vozes que atravessam pautas")
     if name == "forma":
         require(q("//ending/@number") == ["1", "1", "2", "2"], "Casas numeradas")
         require(q("//ending/@type") == ["start", "stop", "start", "discontinue"], "Limites das casas")
@@ -432,6 +445,9 @@ def reader_differences(name, data):
         compare("tuplet", mei["tuplet"], 1)
     if name in ("cordas", "diagrama"):
         compare("tab.course/tab.fret", sorted(data["tablature"]), [["1", "0"], ["2", "8"], ["4", "10"]])
+    if name == "polifonia":
+        compare("pulses", starts, [0] * 16 + [4 * ppq] * 16)
+        compare("slur", mei["slur"], 16)
     if name == "bateria":
         compare("grace", data["grace"], 1)
         compare("channels", [c for _, _, c in data["attacks"]], [10] * 6)
@@ -463,6 +479,7 @@ def reader_differences(name, data):
         expected["quintina"] = [48, 50, 62, 64, 64, 64, 64, 64, 65, 67, 69]
         expected["andamento"] = [60, 61, 62]
         expected["cruzamento"] = [48, 50, 72]
+        expected["polifonia"] = sorted(key + i for key in [*range(36, 44), *range(60, 68)] for i in (0, 1))
         compare("midi", sorted(event[1] for event in data["attacks"]), expected[name])
     return warnings
 
@@ -546,7 +563,7 @@ def audit():
             require(mei["measure"] == len(expected[0]), "Quantidade de compassos no destino")
             require(mei["note"] == sum(e[3] is not None for part in expected for bar in part for e in bar),
                     "Quantidade de notas no destino")
-            staff_count = {"conjunto": 7, "cruzamento": 4}.get(name, len(expected[0]))
+            staff_count = {"conjunto": 7, "cruzamento": 4, "polifonia": 4}.get(name, len(expected[0]))
             require(mei["staff"] == staff_count, "Quantidade de pautas no destino")
             if name == "marcos":
                 landmarks = [(tick, midi) for tick, midi, _ in data["attacks"]]
