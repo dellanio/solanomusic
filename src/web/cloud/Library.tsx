@@ -724,7 +724,7 @@ export function LibraryView({
                 <p>
                   <HardDrive />
                   Neste aparelho{" "}
-                  <strong>
+                  <strong aria-live="polite" aria-atomic="true">
                     {account
                       ? sync?.localTime
                         ? account.trusted
@@ -734,6 +734,10 @@ export function LibraryView({
                       : localSaved
                         ? "Salvo"
                         : "Ainda não salvo"}
+                    {account && sync?.pending && (
+                      <small>{sync.localError ? "Falha ao salvar neste aparelho" :
+                        sync.sending ? "Enviando à conta…" : "Envio à conta pendente"}</small>
+                    )}
                   </strong>
                 </p>
                 <p>
