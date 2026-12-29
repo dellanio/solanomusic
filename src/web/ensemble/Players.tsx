@@ -168,11 +168,18 @@ export function updatePlayers(p: Project,id:string,data:FormData,owner?:Owner) {
   return part;
 }
 
-export function Tuning({p,id,pos}:{p:Project;id:string;pos:Position}) {
+export function Tuning({p,id,pos,draft}:{p:Project;id:string;pos:Position;draft?:string[]}) {
   const inst=instrumentFor(p,id);
   const {e}=locate(p,pos.voiceId,pos.start);
+  function openPitch(n:number,i:number) {
+    const value = draft?.[i] ?? String(n);
+    const midi = Number(value);
+    return value && Number.isInteger(midi) && midi>=0 && midi<=127
+      ? displayPitch(midi,inst,"concert") : "Confira a altura";
+  }
   return <>
-    <p>{inst.name} · A primeira corda fica no alto da TAB. Os números indicam alturas MIDI reais.</p>
+    <p>{inst.name} · {inst.frets} casas. A primeira corda fica no alto da TAB.
+      A afinação indica o som real em MIDI, sem capotraste.</p>
     {e.kind==="note" && <>
       <p className="helper">A casa zero é a corda solta com o capotraste atual. Para manter a altura
         e permitir a troca de corda, escolha Automática.</p>
@@ -190,7 +197,7 @@ export function Tuning({p,id,pos}:{p:Project;id:string;pos:Position}) {
       </label>;
     })}
     <div className="form-grid">
-      {inst.strings?.map((n,i)=><label key={i}>Corda {i+1} · {displayPitch(n,inst,"concert")}
+      {inst.strings?.map((n,i)=><label key={i}>Corda {i+1} · {openPitch(n,i)}
         <input type="number" name={"tuning-"+(i+1)} min={0} max={127} defaultValue={n} required/>
       </label>)}
     </div>

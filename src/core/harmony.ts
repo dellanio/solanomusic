@@ -35,14 +35,18 @@ const names: Record<string, number> = {
 
 function root(input: string) {
   // Fadd9 começa com F e add9. A sílaba Fa consumiria a primeira letra de add.
-  const match = /^([DF](?=add|aug|alt|omit)|D[óo]|R[ée]|Mi|F[áa]|Sol|L[áa]|Si|[A-G])([#♯♭b]| (?:sustenido|bemol))?/iu.exec(input);
+  const match = /^([DF](?=add|aug|alt|omit)|D(?:ó|o\u0301?)|R(?:é|e\u0301?)|Mi|F(?:á|a\u0301?)|Sol|L(?:á|a\u0301?)|Si|[A-G])(##|bb|♯♯|♭♭|𝄪|𝄫|[#♯♭b♮]| (?:sustenido|bemol|bequadro))?/iu.exec(input);
   if (!match) return null;
   const name = match[1]!;
   const key = name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const accidental = match[2]?.toLowerCase() ?? "";
-  const flat = ["b", "♭", " bemol"].includes(accidental);
-  const pitch = names[key]! + (flat ? -1 : accidental ? 1 : 0);
-  return { token:match[0], name, accidental, flat, pitch, tail: input.slice(match[0].length) };
+  const flat = ["b", "♭", " bemol", "bb", "♭♭", "𝄫"].includes(accidental);
+  const natural = accidental === "♮" || accidental === " bequadro";
+  const double = ["##", "♯♯", "𝄪", "bb", "♭♭", "𝄫"].includes(accidental);
+  const alter = natural || !accidental ? 0 : (flat ? -1 : 1) * (double ? 2 : 1);
+  const step = chromatic.sharp[names[key]!]!;
+  const pitch = names[key]! + alter;
+  return { token:match[0], name, accidental, flat, natural, step, alter, pitch, tail: input.slice(match[0].length) };
 }
 
 // Separar graus, alterações e qualificadores sem interpretar um trecho de texto livre.
@@ -107,6 +111,24 @@ function splitChord(text:string) {
   return {main, bass, parts, separator:bass ? match![2]! : ""};
 }
 
+// Apresentações diferentes podem ter o mesmo significado na exportação e no
+// guia. A análise editável e o símbolo digitado conservam o texto original.
+const aliases = new Map([
+  [" maior", ""], [" menor", "m"], ["maj", ""], ["min", "m"], ["-", "m"], ["−", "m"],
+  ["7M", "maj7"], ["7+", "maj7"], ["M7", "maj7"], ["Δ7", "maj7"], ["min7", "m7"],
+  ["°", "dim"], ["º", "dim"], ["°7", "dim7"], ["º7", "dim7"], ["+", "aug"],
+  ["m7(b5)", "m7b5"], ["m7(♭5)", "m7b5"], ["m7♭5", "m7b5"], ["ø", "m7b5"], ["ø7", "m7b5"],
+]);
+
+/** A escrita estruturada usa o mesmo reconhecimento da edição. A fundamental
+ * e o baixo conservam o grau mesmo quando o acidente muda a oitava. */
+export function chordNotation(text:string) {
+  const split = splitChord(text);
+  if (!split) return null;
+  const suffix = split.main.tail;
+  return { root:split.main, bass:split.bass, suffix, quality:aliases.get(suffix) ?? suffix };
+}
+
 export function parseChord(text:string):ChordAnalysis|null {
   const split=splitChord(text);
   if (!split) return null;
@@ -125,10 +147,12 @@ function shift(note: Root, interval: number, preferFlats: boolean, spelling: Cho
   const latin = note.name.length > 1;
   let base = latin ? solfege[result[0]!]! : result[0]!;
   if (note.name === note.name.toLowerCase()) base = base.toLowerCase();
-  if (result.length === 1) return base;
+  else if (latin && note.name === note.name.toUpperCase()) base = base.toUpperCase();
+  if (note.name !== note.name.normalize("NFC")) base = base.normalize("NFD");
+  if (result.length === 1) return base + (note.natural ? note.token.slice(note.name.length) : "");
   const sharp = result[1] === "#";
   if (note.accidental.startsWith(" ")) return base + (sharp ? " sustenido" : " bemol");
-  if (note.accidental === "♯" || note.accidental === "♭" || (latin && !note.accidental)) {
+  if (/[♮♯♭𝄪𝄫]/u.test(note.accidental) || (latin && !note.accidental)) {
     return base + (sharp ? "♯" : "♭");
   }
   return base + result[1];

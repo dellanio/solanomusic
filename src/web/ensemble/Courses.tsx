@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Project } from "../../core/archive";
 import { instrumentSchema, type Instrument } from "../../core/instruments/profile";
 import { validateTab } from "../../core/instruments/tab";
 import { partFor } from "../../core/model";
 import type { Position } from "../edit";
-import { instrumentFor, uid } from "../music";
+import { instrumentFor, locate, uid } from "../music";
 import { Tuning, updateTuning } from "./Players";
+import { tuningLocation } from "./tuning-links";
+import { compareTuning, TuningPreview, type TuningReport } from "./TuningPreview";
 
 type Pair = NonNullable<Instrument["pairs"]>[number];
 type Props = { p: Project; id: string; pos: Position };
@@ -55,12 +57,13 @@ export function updateCourses(p: Project, pos: Position, id: string, data: FormD
   const next = checked.data;
   for (const staff of [working, ...(working.staves ?? [])]) {
     for (const [i, measure] of staff.measures.entries()) {
-      for (const voice of measure.voices) for (const note of voice.events) {
+      for (const [v,voice] of measure.voices.entries()) for (const note of voice.events) {
         if (note.kind !== "note") continue;
         try {
           validateTab(next, note);
         } catch {
-          throw new Error("Compasso " + (i+1) + ". A segunda corda excede o limite MIDI na posição escolhida.");
+          throw new Error("Compasso " + tuningLocation(staff.measures,i,v) +
+            ". A segunda corda excede o limite MIDI na posição escolhida.");
         }
       }
     }
@@ -79,7 +82,33 @@ export function CourseTuning({ p, id, pos }: Props) {
   const [strings, setStrings] = useState(()=>open.map(String));
   const [capo, setCapo] = useState(String(instrument.capo ?? 0));
 
+  const [preview, setPreview] = useState<TuningReport | null>(null);
+  const result = useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if (preview) result.current?.scrollIntoView({block:"center",inline:"nearest"});
+  }, [preview]);
+
+  function review(form:HTMLFormElement | null) {
+    if (!form || !form.reportValidity()) return;
+    // Rodar a mesma operação somente quando solicitada. A parte original,
+    // os perfis compartilhados e a revisão não participam da escrita.
+    const part = partFor(p.score,id);
+    const working = structuredClone(part);
+    const local:Project = {
+      ...p, score:{ ...p.score, parts:[working] }, instruments:[structuredClone(instrument)],
+    };
+    try {
+      const { e } = locate(local,pos.voiceId,pos.start);
+      updateCourses(local,pos,id,new FormData(form));
+      setPreview(compareTuning(part,working,e.id,instrumentFor(local,id)));
+    } catch (error) {
+      setPreview({ issue:error instanceof Error && error.name !== "ZodError"
+        ? error.message : "Confira a afinação, as ordens e o capotraste." });
+    }
+  }
+
   function update(event: FormEvent<HTMLDivElement>) {
+    setPreview(null);
     const target = event.target;
     if (!(target instanceof HTMLInputElement)) return;
     const { name, value } = target;
@@ -89,8 +118,8 @@ export function CourseTuning({ p, id, pos }: Props) {
       setStrings(list=>list.map((pitch,i)=>i === index ? value : pitch));
     }
   }
-  return <div style={{display:"contents"}} onInput={update}>
-    <Tuning p={p} id={id} pos={pos}/>
+  return <div style={{display:"contents"}} onInput={update} onChange={()=>setPreview(null)}>
+    <Tuning p={p} id={id} pos={pos} draft={strings}/>
     <details data-orders="">
       <summary>Cordas duplas e ordens</summary>
       <p className="helper">Cada ordem ocupa uma linha de TAB. O par compartilha a casa e a nota principal.
@@ -114,5 +143,15 @@ export function CourseTuning({ p, id, pos }: Props) {
       })}
       <p className="helper">As mudanças ficam na parte atual. Confira as posições manuais e os diagramas.</p>
     </details>
+    <div ref={result} style={{display:"grid",gap:8}}>
+      <div className="ensemble-actions">
+        <button type="button" className="outline" onClick={e=>review(e.currentTarget.form)}>Conferir afinação</button>
+      </div>
+      <div aria-live="polite" aria-atomic="true" style={{minWidth:0}}>
+        {preview && <section className="channel" role="region" aria-label="Prévia da afinação" style={{overflowWrap:"anywhere"}}>
+          <TuningPreview report={preview}/>
+        </section>}
+      </div>
+    </div>
   </div>;
 }

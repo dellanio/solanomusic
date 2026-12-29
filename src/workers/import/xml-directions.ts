@@ -1,5 +1,6 @@
 import type { Measure, MusicEvent } from "../../core/model";
 import { analyzeChord, transposeChord } from "../../core/harmony";
+import { readSpelling } from "../xml-harmony";
 import { compare, fraction, subtract, sum, type Fraction } from "../../core/time";
 import { all, child, integer, invalid, value, type Node } from "./xml-nodes";
 import { readNavigation, tempos } from "./xml-form";
@@ -19,12 +20,19 @@ function harmony(node: Node, warn: Warn, offset: number) {
   if (child(node, "degree") || child(node, "inversion")) {
     warn("Confira as alterações e a inversão da cifra.");
   }
-  if (child(root, "root-step")?.attrs.text !== undefined || (bass && child(bass, "bass-step")?.attrs.text !== undefined) ||
-      kind.attrs.text !== undefined || kind.attrs["use-symbols"] === "yes" || node.attrs["print-object"] === "no") {
-    warn("Confira a apresentação personalizada da cifra na origem.");
-  }
   const written = symbol(root, "root") + quality + (bass ? "/" + symbol(bass, "bass") : "");
   const id = node.attrs.id;
+  const rootText = child(root, "root-step")?.attrs.text;
+  const bassText = bass && child(bass, "bass-step")?.attrs.text;
+  const custom = kind.attrs["use-symbols"] === "yes" || node.attrs["print-object"] === "no";
+  if (id && !custom && !child(node, "degree") && !child(node, "inversion")) {
+    const original = readSpelling(id, offset, written, rootText, bassText, kind.attrs.text);
+    if (original !== undefined) return original;
+  }
+  if (rootText !== undefined || bassText !== undefined || kind.attrs.text !== undefined || custom) {
+    warn("Confira a apresentação personalizada da cifra na origem.");
+  }
+  // Manter a leitura das referências ASCII usadas nas exportações anteriores.
   if (id?.startsWith("SMchord-")) {
     const match = /^SMchord-P[1-9]\d*-N[1-9]\d*-([A-G][bs]?)(?:-([A-G][bs]?))?$/.exec(id);
     if (match) {
