@@ -4,6 +4,38 @@ import { createScore } from "../../src/web/music";
 import { button,check,current,dialog,scene,tab } from "./accessible";
 import { openStored,reloadStored } from "./stored-project";
 
+test.each([360,1440])("SM-36 · buscar e cadastrar um instrumento ausente sem truncar o nome em %i px",width=>scene(async page=>{
+  const project=createScore("Oficina","flute",2);
+  await openStored(page,project);
+  await page.setViewportSize({width,height:width===360?800:960});
+  await button(page,"Instrumentos").first().click();
+  const form=dialog(page,"Instrumentos");
+  const query=form.getByRole("searchbox",{name:"Buscar instrumento"});
+  const name=form.getByRole("textbox",{name:"Nome",exact:true});
+  await query.pressSequentially("Flautim de bambu");
+  expect(await name.inputValue()).toBe("Flautim de bambu");
+  await query.press("Backspace");
+  expect(await name.inputValue()).toBe("Flautim de bamb");
+  await query.press("u");
+  await name.fill("Flautim da oficina");
+  await query.pressSequentially(" artesanal");
+  expect(await name.inputValue()).toBe("Flautim da oficina");
+  await form.locator("select[name=action]").selectOption("add");
+  await form.locator("select[name=clef]").selectOption("alto");
+  await form.locator("input[name=lines]").fill("4");
+  await form.locator("input[name=low]").fill("48");
+  await form.locator("input[name=high]").fill("83");
+  await form.locator("input[name=offset]").fill("2");
+  await button(page,"Confirmar").click();
+  await form.waitFor({state:"hidden"});
+  await reloadStored(page,project.score.id);
+  const after=await current(page);
+  expect(after.score.parts).toHaveLength(2);
+  expect(after.instruments[1]).toMatchObject({name:"Flautim da oficina",clef:"alto",lines:4,
+    low:48,high:83,writtenOffset:2,sound:"none"});
+  expect(after.instruments[0]).toEqual(project.instruments[0]);
+},true),35000);
+
 test("SM-36 · salvar o instrumento ativo, pesquisar a variante, reutilizar e excluir só a cópia pessoal",()=>scene(async page=>{
   const p=createScore("Biblioteca de ensaio","guitar",1);
   p.instruments[0]!.strings![5]=38;
