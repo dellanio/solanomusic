@@ -22,6 +22,9 @@ test.each([360,1440])("SM-36 · buscar e cadastrar um instrumento ausente sem tr
   expect(await name.inputValue()).toBe("");
   await query.fill("piano");
   expect(await name.count()).toBe(0);
+  await query.fill("Z".repeat(81));
+  expect(await name.getAttribute("aria-invalid")).toBe("true");
+  expect(await form.getByRole("alert").filter({hasText:/80 caracteres/}).count()).toBe(1);
   await query.fill("Flautim de bambu");
   expect(await name.inputValue()).toBe("Flautim de bambu");
   await name.fill("Flautim da oficina");
