@@ -105,3 +105,73 @@ test("SM-57 · distinguir por toque os dois títulos com o mesmo símbolo ausent
   expect(saved.layouts.blocks?.[0]?.title).toBe("Caminhos");
   expect(saved.score.revision).toBe(original.score.revision+2);
 },true),45000);
+
+for(const [width,isolated,individual,number,title] of [
+  [720,true,true,1,"Título da partitura"],
+  [768,false,true,2,"Título da partitura"],
+  [1024,true,true,2,"Título do exercício"],
+  [360,true,true,2,"Cabeçalho"],
+  [1440,false,false,2,"Cabeçalho"],
+] as const) {
+  test("SM-57 · origem de "+title+" na página "+number+" em "+width+" px",()=>scene(async page=>{
+    await page.setViewportSize({width,height:width===360?800:900});
+    const bad="Caminhos 🧭";
+    const original=createScore(title==="Título da partitura"?bad:"Estudos",["flute","clarinet"],4);
+    const [first,second]=original.score.parts;
+    original.layouts.breaks=[first!.measures[0]!.id,first!.measures[2]!.id];
+    renameExercise(original,0,"Abertura");
+    renameExercise(original,1,title==="Título do exercício"?bad:"");
+    const line=individual?second!:first!;
+    original.layouts.overrides=[
+      individual?{heading:"Grade"}:{partId:second!.id,heading:"Clarinete"},
+      {...(individual?{partId:line.id}:{}),pageBreaks:[line.measures[3]!.id],margin:14,
+        ...(title==="Cabeçalho"?{heading:bad}:{})},
+    ];
+    await openStored(page,original);
+    await enter(page,button(page,"Exportar"));
+    const panel=dialog(page,"Exportar");
+    const block=panel.getByLabel("Exercício da exportação");
+    const part=panel.getByLabel("Escopo da exportação");
+    if(isolated) {
+      await tab(page,block);
+      await page.keyboard.press("End");
+    }
+    if(individual) {
+      await tab(page,part);
+      await page.keyboard.press("End");
+    }
+    await enter(page,button(page,"Ver prova"));
+    const warning=panel.getByRole("button",{name:/glifo U\+1F9ED/}).filter({hasText:"pág. "+number});
+    await warning.waitFor();
+    expect(await button(page,"Baixar PDF").isDisabled()).toBe(true);
+    expect(await warning.innerText()).toContain("Ir para o "+title.toLowerCase());
+    await enter(page,warning);
+    const field=dialog(page,title).getByRole("textbox",{name:title});
+    await focus(field,"Editar a origem do texto da página "+number);
+    expect(await field.inputValue()).toBe(bad);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Caminhos");
+    if(title==="Cabeçalho") {
+      expect(await field.getAttribute("maxlength")).toBe("120");
+      await check(page,"cabecalho-"+width);
+      await mkdir("build/qa",{recursive:true});
+      await page.screenshot({path:"build/qa/cabecalho-"+width+".png",scale:"css"});
+    }
+    await page.keyboard.press("Enter");
+    await focus(button(page,"Voltar à prova"),"Devolver o teclado à prova");
+    await page.keyboard.press("Enter");
+    await panel.getByText("Nenhum alerta na prova.",{exact:true}).waitFor();
+    expect(await block.inputValue()).toBe(isolated?"1":"-1");
+    expect(await part.inputValue()).toBe(individual?line.id:"");
+    expect(await button(page,"Baixar PDF").isEnabled()).toBe(true);
+    const expected=structuredClone(original);
+    expected.score.revision++;
+    if(title==="Cabeçalho") expected.layouts.overrides![1]!.heading="Caminhos";
+    else if(title==="Título da partitura") expected.score.title="Caminhos";
+    else renameExercise(expected,1,"Caminhos");
+    expect(await current(page)).toEqual(expected);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+z");
+    expect(await current(page)).toEqual(original);
+  }),45000);
+}
