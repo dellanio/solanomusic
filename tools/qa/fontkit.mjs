@@ -47,21 +47,29 @@ function probe(file, expected, publishedText, sourceText) {
 }
 
 function coverage(inventory) {
+  const incomplete = row => !row || [row.name, row.version, row.license].some(
+    field => typeof field !== "string" || !field.trim() || /[·\r\n]/.test(field)
+  ) || !Array.isArray(row.notices);
   if (!Array.isArray(inventory?.packages) || !inventory.packages.length ||
-      !Array.isArray(inventory.data) || !inventory.data.some(row => row.name === "codepoints") ||
+      !Array.isArray(inventory.data) || inventory.data.some(incomplete) ||
+      !inventory.data.some(row => row.name === "codepoints") ||
       !Array.isArray(inventory.external) ||
-      inventory.packages.some(row => !row.name || !row.version || !row.modules?.length ||
-        !Array.isArray(row.notices))) throw new Error("Inventário de componentes incompleto.");
+      inventory.packages.some(row => incomplete(row) || !row.modules?.length))
+    throw new Error("Inventário de componentes incompleto.");
   const text = readFileSync(join(here, "licenses/fontkit.txt"), "utf8");
-  const mentions = new Set(text.split(/\r?\n/).filter(line => line.includes(" · "))
-    .map(line => line.split(" · ")[0]));
-  // A presença do nome nos avisos não verifica a suficiência do texto.
+  // Um mesmo nome pode ter várias versões com avisos diferentes.
+  // A ficha registra a declaração do pacote. A suficiência dos termos ainda exige revisão.
+  const mentions = new Set(text.split(/\r?\n/).flatMap(line => {
+    const fields = line.split(" · ");
+    return fields.length >= 4 && fields[3].trim() ? [fields.slice(0, 3).join(" · ")] : [];
+  }));
+  const absent = row => !mentions.has([row.name, row.version, row.license].join(" · "));
   const missing = list => [...new Set(list.map(row => row.name))].sort();
   return {
     inventory,
-    unlisted: missing(inventory.packages.filter(item => !mentions.has(item.name))),
+    unlisted: missing(inventory.packages.filter(absent)),
     withoutNotice: missing(inventory.packages.filter(item => !item.notices.length)),
-    dataWithoutEntry: missing(inventory.data.filter(item => !mentions.has(item.name))),
+    dataWithoutEntry: missing(inventory.data.filter(absent)),
   };
 }
 

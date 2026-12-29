@@ -101,7 +101,9 @@ test("o inventário separa código incorporado de dados e aponta componentes sem
   const report = inspectEdition(sample);
   expect(report.inventory.external).toEqual(["pako"]);
   expect(report.inventory.data).toContainEqual(expect.objectContaining({ name: "codepoints" }));
-  expect(report.unlisted).toEqual(["controle-sem-ficha"]);
+  // A ficha real de dfa é 1.2.0. O controle usa 1.0.0 e também deve ficar pendente.
+  expect(report.unlisted).toEqual(["controle-sem-ficha", "dfa"]);
+  expect(report.dataWithoutEntry).toEqual(["codepoints"]);
   expect(report.withoutNotice).toEqual(["controle-sem-ficha","dfa"]);
   expect(report.differences).toContain("componente-sem-ficha");
   sample.inventory.packages = [];
