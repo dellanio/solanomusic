@@ -162,3 +162,28 @@ test("SM-26 uma falha de cota mantém a edição na tela e permite baixar o arqu
   expect((await current(page)).score.title).toBe("Ensaio");
   await other.close();
 }),35000);
+
+test("SM-26 a gravação confere a revisão mesmo sem receber o evento da outra aba",()=>scene(async page=>{
+  const {other,score}=await tabs(page);
+  // Reter a notificação em A, sem interceptar leitura ou gravação no navegador.
+  await page.evaluate(()=>{
+    window.addEventListener("storage",event=>event.stopImmediatePropagation(),true);
+  });
+  await rename(other,"Versão B");
+  const original=await current(other);
+  expect(original.score.title).toBe("Versão B");
+  await rename(page,"Versão A");
+  const copy=await current(page);
+  expect(copy.score.id).not.toBe(score.score.id);
+  expect(copy.score.title).toBe("Versão A (cópia)");
+  expect(copy.score.parts).toEqual(score.score.parts);
+  expect(await page.locator(".filename").textContent()).toBe(copy.score.title);
+  await rename(page,"Nova versão A");
+  expect((await current(page)).score.id).toBe(copy.score.id);
+  await page.keyboard.press("Control+z");
+  expect(await current(page)).toEqual(copy);
+  await reloadStored(page,copy.score.id);
+  expect(await page.evaluate(id=>JSON.parse(localStorage.getItem("solano:obra:"+id)!).project,
+    score.score.id)).toEqual(original);
+  await other.close();
+}),35000);

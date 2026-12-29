@@ -127,3 +127,34 @@ test("a ficha compacta é lida sem abrir o projeto e cede espaço à música sob
   expect(storage.initial()).toEqual(project);
   expect(storage.localCatalog()[0]?.card.composer).toBe(project.layouts.composer);
 });
+
+test.each(["normal", "compact", "minimal"] as const)(
+  "SM-26 recusa a gravação de outra aba sobre uma revisão substituída (%s)", mode => {
+    quota = mode;
+    const score = createScore("Original", "flute", 2);
+    const key = storage.prefix + score.score.id;
+    storage.save(score);
+    const first = storage.initial();
+    const second = storage.loadScore(score.score.id);
+    // Mesmo relógio e número de revisão. Só o conteúdo permite distinguir as gravações.
+    first.score.title = "Edição A";
+    second.score.title = "Edição B";
+    storage.save(second);
+    const saved = rows.get(key);
+    expect(() => storage.save(first)).toThrow(/outra aba/);
+    expect(rows.get(key) === saved).toBe(true);
+    expect(storage.initial().score.title).toBe("Edição B");
+  },
+);
+
+test("SM-26 não recria na mesma chave uma partitura já removida em outra aba", () => {
+  const score = createScore("Original", "flute", 2);
+  const key = storage.prefix + score.score.id;
+  storage.save(score);
+  const first = storage.initial();
+  rows.delete(key);
+  rows.delete("solano:atual");
+  expect(() => storage.save(first)).toThrow(/outra aba/);
+  expect(rows.has(key)).toBe(false);
+  expect(rows.has("solano:atual")).toBe(false);
+});
