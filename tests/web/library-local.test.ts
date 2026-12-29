@@ -158,3 +158,54 @@ test("SM-26 não recria na mesma chave uma partitura já removida em outra aba",
   expect(rows.has(key)).toBe(false);
   expect(rows.has("solano:atual")).toBe(false);
 });
+
+test("SM-26 a leitura da biblioteca não autoriza gravar por cima da aba mais nova ou de seus marcos", () => {
+  const score = createScore("Leitura", "flute", 2);
+  storage.save(score);
+  const first = storage.initial();
+  const second = storage.initial();
+  second.score.title = "Nova leitura";
+  storage.save(second);
+  for (let i=0;i<10;i++) saveCheckpoint(second);
+  const key = "solano:marcos:" + score.score.id;
+  const before = rows.get(key);
+  expect(storage.localCatalog()[0]?.title).toBe("Nova leitura");
+  expect(() => saveCheckpoint(first,"structure")).toThrow(/outra aba/);
+  expect(rows.get(key) === before).toBe(true);
+  expect(() => storage.save(first)).toThrow(/outra aba/);
+});
+
+test("SM-26 conferir novamente a base entre o JSON e a tentativa compactada", () => {
+  const score = createScore("Primeira versão", "flute", 2);
+  storage.save(score);
+  const external = structuredClone(score);
+  external.score.title = "Versão concorrente";
+  const key = storage.prefix + score.score.id;
+  const text = JSON.stringify({project:external,updated:Date.now()});
+  const writer = vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {
+    rows.set(key,text);
+    throw new DOMException("Cota", "QuotaExceededError");
+  });
+  try {
+    score.score.title = "Alteração durante a compressão";
+    expect(() => storage.save(score)).toThrow(/outra aba/);
+    expect(rows.get(key) === text).toBe(true);
+  } finally { writer.mockRestore(); }
+});
+
+test("SM-26 a base acompanha uma edição sem espaço e a troca de ID inicia uma obra independente", () => {
+  const score = createScore("Original", "flute", 2);
+  storage.save(score);
+  const edited = structuredClone(score);
+  edited.score.title = "Correção";
+  refuse = true;
+  expect(() => storage.save(edited,score)).toThrow();
+  refuse = false;
+  storage.save(edited);
+  expect(storage.initial().score.title).toBe("Correção");
+  const copy = structuredClone(edited);
+  copy.score.id = "outra-leitura";
+  storage.save(copy,edited);
+  expect(storage.loadScore(edited.score.id)).toEqual(edited);
+  expect(storage.initial()).toEqual(copy);
+});

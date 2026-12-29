@@ -187,3 +187,22 @@ test("SM-26 a gravação confere a revisão mesmo sem receber o evento da outra 
     score.score.id)).toEqual(original);
   await other.close();
 }),35000);
+
+test("SM-26 uma alteração não notificada durante a consulta à biblioteca impede a exclusão",()=>scene(async page=>{
+  const {other,score}=await tabs(page);
+  await page.evaluate(()=>{
+    window.addEventListener("storage",event=>event.stopImmediatePropagation(),true);
+  });
+  await button(page,"Minhas partituras").click();
+  await button(page,"Ações da partitura").click();
+  await button(page,"Mover Ensaio para a lixeira").click();
+  await rename(other,"Versão B");
+  await button(page,"Confirmar envio à lixeira").click();
+  await button(page,"Salvar edição pendente").waitFor();
+  expect((await current(page)).score.title).toBe("Versão B");
+  expect(await page.evaluate(id=>JSON.parse(localStorage.getItem("solano:ficha:"+id)??"{}").trash??null,
+    score.score.id)).toBeNull();
+  await button(page,"Salvar edição pendente").click();
+  expect((await current(page)).score.title).toBe("Ensaio (cópia)");
+  await other.close();
+}),35000);
