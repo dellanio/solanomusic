@@ -279,14 +279,20 @@ export class Scores {
       if (!tx.remove) return;
       const head = await visible(tx, uid, id);
       const raw = await tx.read(path);
-      if (!raw) return;
-      const current = version.parse(raw);
+      const parsed = version.safeParse(raw);
+      if (!parsed.success) return;
+      const current = parsed.data;
       if (current.revision !== selected.revision || current.updated !== selected.updated ||
+          current.operationId !== selected.operationId ||
           current.revision >= head.revision || retained(current, head.revision, this.now())) return;
       if (key && identifier.safeParse(key).success) {
         const receiptPath = target + "/operations/o_" + key;
-        const receipt = await tx.read(receiptPath);
-        if (receipt && operation.parse(receipt).revision === current.revision) tx.remove(receiptPath);
+        // Um recibo sem vínculo confiável não impede a remoção dos blocos
+        // vencidos nem autoriza excluir uma operação possivelmente distinta.
+        const receipt = operation.safeParse(await tx.read(receiptPath));
+        if (receipt.success && receipt.data.revision === current.revision &&
+            receipt.data.updated === current.updated && receipt.data.restoredFrom === current.restoredFrom)
+          tx.remove(receiptPath);
       }
       for (let n = 0; n < current.chunks; n++) tx.remove(path + "/solanoChunks/" + n);
       tx.remove(path);
