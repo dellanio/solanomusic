@@ -38,7 +38,7 @@ function service() {
   const consent: Consent[] = [];
   const requests: Request[] = [];
   const files = new Map<string, { entry: Entry; data: Uint8Array<ArrayBuffer> }>();
-  const state = { email, deny: false, expire: false, hidden: false, incomplete: false, corrupt: false };
+  const state = { email, deny: false, expire: false, hidden: false, incomplete: false, corrupt: false, shared: false, moveDuringRead: false };
   const drafts = new Map<string, Entry>();
   let sequence = 0;
   vi.stubGlobal("google", { accounts: { oauth2: { initTokenClient: (config: Consent) => ({
@@ -82,7 +82,13 @@ function service() {
     }
     const item = files.get(pathname.split("/").at(-1)!);
     if (!item) return new Response(null, { status: 404 });
-    return searchParams.has("alt") ? new Response(item.data) : Response.json(item.entry);
+    if (searchParams.has("alt")) {
+      if (state.shared && searchParams.get("supportsAllDrives") !== "true")
+        return new Response(null, { status: 404 });
+      if (state.moveDuringRead) item.entry.version = "2";
+      return new Response(item.data);
+    }
+    return Response.json(item.entry);
   });
   return { consent, requests, files, state };
 }
@@ -217,4 +223,20 @@ test("rejeita nome, MIME e corpo inválidos e bloqueia a criação em busca inco
   state.incomplete = true;
   await expect(drive.saveArtifact(output)).rejects.toThrow();
   expect(files.size).toBe(0);
+});
+
+test.each([false,true])("SM-56 · confirmar bytes sem resumo em drive compartilhado, mudança simultânea %s", async move => {
+  const {state, files, requests} = service();
+  const drive = create();
+  await drive.connect();
+  const original = await drive.saveArtifact(output);
+  const file = files.get(original.id)!;
+  delete file.entry.sha256Checksum;
+  state.shared = !move;
+  state.moveDuringRead = move;
+  const retry = drive.saveArtifact(output);
+  if (move) await expect(retry).rejects.toBeInstanceOf(DriveChangedError);
+  else await expect(retry).resolves.toEqual(original);
+  expect(requests.filter(r => r.method === "PUT")).toHaveLength(1);
+  expect(file.data).toEqual(output.bytes);
 });
