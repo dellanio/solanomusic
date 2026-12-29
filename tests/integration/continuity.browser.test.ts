@@ -119,6 +119,84 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     return new URL(r.url()).pathname.split("/")[2]!;
   }
 
+  test("SM-29 espera encerrada libera a edição e uma nova tentativa por gesto", async () => {
+    const page = await (await newDevice()).open();
+    await login(page, randomUUID());
+    const id = await create(page, "Aula de leitura");
+    await button(page, "Minhas partituras").click();
+    await action(page, "Drive").click();
+    await page.clock.install();
+    await page.evaluate(() => { window.driveTest.pauseConsent = true; });
+    const connect = action(page, "Conectar Google Drive");
+    await connect.click();
+    await page.waitForFunction(() => window.driveTest.scopes.length === 1);
+    await page.clock.fastForward(180_001);
+    const notice = dialog(page).getByText(/conexão com o Drive demorou demais/i);
+    await notice.waitFor();
+    await page.evaluate(() => {
+      window.driveTest.pauseConsent = false;
+      window.dispatchEvent(new Event("autorizar-tarde"));
+    });
+    await mkdir("build/qa", { recursive: true });
+    for (const width of [1440, 360]) {
+      await page.setViewportSize({ width, height: width === 360 ? 800 : 900 });
+      await notice.scrollIntoViewIfNeeded();
+      expect(await dialog(page).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      expect(await connect.isEnabled()).toBe(true);
+      await page.screenshot({ path: "build/qa/drive-espera-" + width + ".png", animations: "disabled" });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await action(page, "Fechar").click();
+    await rename(page, "Aula pronta");
+    await revision(page, 2);
+    const copy = await download(page);
+    expect(copy.project.score).toMatchObject({ id, title: "Aula pronta" });
+    await button(page, "Minhas partituras").click();
+    await action(page, "Drive").click();
+    await connect.click();
+    await action(page, "Salvar cópia no Drive").waitFor();
+    expect(await page.evaluate(() => window.driveTest.gestures)).toEqual([true, true]);
+    expect(await page.evaluate(() => window.driveTest.saved)).toEqual({});
+  }, 90000);
+
+  test("SM-32/33 após 401 distingue indexação pendente de mudança de pasta", async () => {
+    const owner = randomUUID();
+    const page = await (await newDevice()).open();
+    await login(page, owner);
+    const id = await create(page, "Aula de conjunto");
+    await button(page, "Minhas partituras").click();
+    await action(page, "Drive").click();
+    const connect = action(page, "Conectar Google Drive");
+    const save = action(page, "Salvar cópia no Drive");
+    await connect.click();
+    await dialog(page).getByText(/Autorização do Drive cancelada/).waitFor();
+    await connect.click();
+    await save.click();
+    await dialog(page).getByText(/autorização do Drive expirou/i).waitFor();
+    await page.evaluate(() => { window.driveTest.delayedIndex = true; });
+    await connect.click();
+    await save.click();
+    await dialog(page).getByText(/Não foi possível confirmar a cópia/).waitFor();
+    expect(await action(page, "Criar outra cópia").count()).toBe(0);
+    const sent = await page.evaluate(() => {
+      window.driveTest.delayedIndex = false;
+      window.driveTest.parents["local-1"] = ["transferida"];
+      return window.driveTest.saved["local-1"]!;
+    });
+    await save.click();
+    await dialog(page).getByText(/A cópia do Drive mudou de pasta/).waitFor();
+    expect(await page.evaluate(() => Object.keys(window.driveTest.saved))).toEqual(["local-1"]);
+    await action(page, "Criar outra cópia").click();
+    await dialog(page).getByText(/Cópia confirmada no Drive/).waitFor();
+    const audit = await page.evaluate(() => window.driveTest);
+    expect(audit.parents).toEqual({ "local-1": ["transferida"], "local-2": [] });
+    expect(audit.saved).toEqual({ "local-1": sent, "local-2": sent });
+    expect(audit.names["local-2"]).not.toBe(audit.names["local-1"]);
+    expect(audit.actions.filter(item => item.startsWith("envio "))).toHaveLength(2);
+    const { account } = await local.check(owner);
+    expect(await account.history(id)).toMatchObject([{ revision: 1 }]);
+  }, 90000);
+
   test("SM-29/56 pasta de destino, seletor acessível e reenvio da cópia confirmada", async () => {
     const page = await (await newDevice()).open();
     await login(page, randomUUID());
@@ -263,7 +341,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect(requestId).toBeTruthy();
     expect(audit.actions).toEqual([
       "consulta " + requestId, "reserva", "início " + requestId,
-      "envio " + requestId, "consulta " + requestId,
+      "envio " + requestId, "consulta " + requestId, "raiz " + requestId,
     ]);
     expect(await readProject(new Uint8Array(audit.saved["local-1"]!))).toEqual({ status: "ok", project: saved });
     expect(await account.list()).toMatchObject([{ id, revision: 1 }]);
@@ -476,7 +554,8 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect(audit.names["local-1"]).toBe(file.suggestedFilename());
     expect(Buffer.from(audit.saved["local-1"]!).equals(bytes)).toBe(true);
     expect(audit.actions.filter(a => a.startsWith("envio "))).toHaveLength(1);
-    expect(audit.actions.at(-1)).toBe(audit.actions[0]);
+    expect(audit.actions.at(-2)).toBe(audit.actions[0]);
+    expect(audit.actions.at(-1)).toBe(audit.actions[0]!.replace("consulta ", "raiz "));
     expect(jobs).toBe(1);
     expect(downloadTypes).toEqual([mime]);
     expect(local.renders.slice(firstRender)).toEqual([format.toLowerCase()]);

@@ -18,6 +18,8 @@ type Audit = {
   saved: Record<string, number[]>;
   names: Record<string, string>;
   parents: Record<string, string[]>;
+  pauseConsent?: boolean;
+  delayedIndex?: boolean;
   pauseFolder?: boolean;
   validating?: boolean;
   omitChecksum?: boolean;
@@ -37,6 +39,12 @@ export function localDrive() {
         requestAccessToken() {
           audit.gestures.push(navigator.userActivation.isActive);
           audit.scopes.push(options.scope);
+          if (audit.pauseConsent) {
+            window.addEventListener("autorizar-tarde", () => options.callback({
+              access_token: "local-atrasado", expires_in: 300, scope: options.scope,
+            }), { once: true });
+            return;
+          }
           const wrongIdentity = options.login_hint !== sessionStorage.getItem("solano-teste");
           if (options.include_granted_scopes || wrongIdentity || audit.scopes.length === 1) {
             options.callback({ error: "access_denied" });
@@ -116,8 +124,12 @@ export function localDrive() {
     if (url.pathname === "/drive/v3/files") {
       const q = url.searchParams.get("q") ?? "";
       const id = /key='requestId' and value='([^']+)'/.exec(q)?.[1];
-      if (id) audit.actions.push("consulta " + id);
-      const matches = [...files.values()].filter(file => !id || file.appProperties.requestId === id);
+      const root = q.includes("'root' in parents");
+      if (id) audit.actions.push((root ? "raiz " : "consulta ") + id);
+      if (audit.delayedIndex) return Response.json({ files: [] });
+      const matches = [...files.values()]
+        .map(file => ({ ...file, parents: audit.parents[file.id] ?? [] }))
+        .filter(file => (!id || file.appProperties.requestId === id) && (!root || !file.parents.length));
       return Response.json({ files: audit.omitChecksum
         ? matches.map(item => ({ ...item, version: "2", sha256Checksum: undefined })) : matches });
     }

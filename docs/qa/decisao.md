@@ -12,6 +12,8 @@ O [ensaio ampliado](https://github.com/dellanio/solanomusic/actions/runs/5250412
 
 A [conferência de intercâmbio](musicxml.md) atende ao aceite técnico de SM-49, incluindo sinalização das diferenças de reprodução, com verificações adicionais nos [66 perfis](perfis.md). A [reconexão MIDI](reconexao-midi.md), a [retomada das três saídas](entregas-i04.md) e o [foco na prova](foco-impressao.md) continuam em validação. Os controles locais cobrem portas MIDI simuladas, um Drive de teste e interação automatizada. Mantém-se a decisão de não abrir o piloto.
 
+A [revisão da retomada no Drive](drive-retomada.md) cobre prazos, mudanças de destino e atraso de indexação com respostas controladas. Permanecem abertas as provas de consentimento, transferência entre aparelhos e recuperação em domínio autorizado.
+
 ## Responsáveis e condições para reabrir a decisão
 
 | Fluxo | Situação e evidência | Responsável e nova prova |
