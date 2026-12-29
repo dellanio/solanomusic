@@ -18,7 +18,25 @@ Outras capturas da grade de ensaio em [768 px](telas/bandeja-dueto-768.png), [10
 4. Com o foco na colcheia, pressionar Alt + Enter. O favorito muda sem trocar a duração ativa. Abrir Favoritos com Alt + 8 e remover o item pelo mesmo atalho. Ao esvaziar a lista, o foco volta à aba. A região de estado identifica a ação e o símbolo. O teste compara o projeto antes e depois.
 5. Executar `npm run check`, `npm run build`, os testes de navegador e as provas de diagramação e referência. No ambiente local com fontes do codificador, passaram 1.163 testes de unidade e integração, com cinco ignorados. Passaram também 39 testes de navegador em 11 arquivos, um de diagramação e um de referência.
 
-As falhas foram reproduzidas antes dos ajustes de layout e teclado. A revisão independente repetiu o percurso em Chromium, incluindo a busca. Ainda falta validar leitores de tela, teclado virtual e orientação no aparelho físico. Em paisagem de pouca altura, a estrela de detalhe continua oculta. É possível usar a busca ou o atalho.
+As falhas foram reproduzidas antes dos ajustes de layout e teclado. A revisão independente repetiu o percurso em Chromium, incluindo a busca. Ainda falta validar leitores de tela, teclado virtual e orientação no aparelho físico. A revisão seguinte cobre a rotação para a horizontal.
+
+## Escrita em paisagem
+
+No [PR #58](https://github.com/dellanio/solanomusic/pull/58), a [revisão 212f8ecc](https://github.com/dellanio/solanomusic/commit/212f8ecc32a1e53bf840de4b734c12d5ff797302) mantém o mesmo botão de favorito na linha de ações. A lupa, o menu de posição e o fechamento continuam ao lado. A aba de favoritos e a busca usam suas próprias estrelas.
+
+**Antes em 800 × 360 px** • Faltava a estrela ao girar. Só a primeira linha de durações aparecia por inteiro.
+
+![Bandeja anterior em paisagem](telas/giro-escrita-antes-800.png)
+
+**Depois em 800 × 360 px** • A pauta permanece visível acima das nove durações e dos cinco acidentes. O compasso, tempo e voz continuam disponíveis no canto inferior esquerdo.
+
+![Estrela e duas linhas de símbolos em paisagem](telas/giro-escrita-800.png)
+
+O [ensaio de rotação](../../tests/web/acesso-rotacao.browser.test.ts) conferiu o cursor e os alvos em [11 tamanhos de janela](medicoes/giro-escrita.json) com Chromium. Compare [360 × 800](telas/giro-escrita-360.png), [512 × 384](telas/giro-escrita-512.png) e [1024 × 768](telas/giro-escrita-1024.png). O cursor fica à vista, o menor alvo medido tem 44 px e a janela inteira não exige rolagem horizontal. A bandeja permite rolagem própria em telas estreitas.
+
+O [teste da paleta](../../tests/web/palette-viewport.browser.test.ts) reproduziu a perda de foco da estrela na mudança para 800 × 360 e o corte de 11 px da primeira linha em 568 × 320. Depois da mudança, verificou os dois modos de entrada e as nove durações sem rolagem inicial em 568, 640, 720 e 800 px. Também conferiu a última figura na bandeja curta em 800 e 568 px e a busca por “fermata” ao alternar entre 568 × 320 e 360 × 800. Ao fechar a busca, a duração escolhida continuava selecionada e o projeto permaneceu intacto.
+
+A revisão local passou em 1.168 testes com cinco ignorados, 41 testes de navegador relacionados, diagramação e referência. A execução usou as fontes verificadas do codificador. O teste em aparelho real com o teclado virtual aberto e leitor de tela ainda está pendente.
 
 ## SM-58 · Referência de desempenho anterior à mudança
 

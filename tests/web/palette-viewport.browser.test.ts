@@ -268,3 +268,82 @@ test("SM-57 · Alt + Enter guarda a figura focada sem aplicar e devolve o foco a
   expect(await panel.locator(".pa-empty").count()).toBe(1);
   expect(await current(page)).toEqual(p);
 }, true), 30000);
+
+test("SM-57 · girar o telefone mantém a estrela e o foco no símbolo de escrita", () => scene(async page => {
+  const panel = primary(page);
+  const star = panel.locator(".pa-detail .pa-star");
+  const eighth = panel.locator('[data-command="duration-8"]');
+  const original = createScore("Rotação da paleta", ["flute", "clarinet"], 2);
+  await openStored(page, original);
+  await eighth.focus();
+  await star.focus();
+  const turns = [[800,360], [480,320], [512,384], [720,540], [360,800]] as const;
+  for (const [width, height] of turns) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect.soft(await star.evaluate(el => el === document.activeElement), "Foco em " + width).toBe(true);
+    expect.soft(await star.isVisible(), "Estrela em " + width).toBe(true);
+    if (!(await star.isVisible())) continue;
+    for (const control of [star, ...await panel.locator(".pa-header button:visible").all()]) {
+      const { width: w, height: h } = await area(control);
+      expect(Math.min(w, h)).toBeGreaterThanOrEqual(44);
+      expect(await control.evaluate(el => {
+        const b = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(b.x + b.width/2, b.y + b.height/2));
+      })).toBe(true);
+    }
+    expect(await star.getAttribute("aria-label")).toContain("Colcheia");
+    if (width === 800) await star.tap();
+    expect(await star.getAttribute("aria-pressed")).toBe("true");
+  }
+  expect(await current(page)).toEqual(original);
+}, true), 30000);
+
+test("SM-12 · a escrita em paisagem oferece nove figuras sem rolar a partir de 568 px", () => scene(async page => {
+  const p = createScore("Escrita em paisagem", ["flute", "clarinet"], 2);
+  await openStored(page, p);
+  const panel = primary(page);
+  const content = panel.locator(".pa-content");
+  const group = panel.locator('[data-group="Duração"] .pa-tool');
+  for (const [width, height] of [[568,320], [640,360], [720,540], [800,360]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => document.fonts.ready.then(() =>
+      new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    const viewport = await area(content);
+    expect(await content.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await group.count()).toBe(9);
+    const top = (await area(panel.locator('[data-command="mode-note"]'))).y;
+    for (const control of [...await panel.locator('[data-group="Entrada"] .pa-tool').all(), ...await group.all()]) {
+      const cell = await area(control);
+      expect(Math.min(cell.height, cell.width)).toBeGreaterThanOrEqual(44);
+      expect(cell.y).toBeCloseTo(top, 0);
+      expect(cell.y).toBeGreaterThanOrEqual(viewport.y);
+      expect(cell.y + cell.height, "Todas as durações visíveis em " + width).toBeLessThanOrEqual(viewport.y + viewport.height);
+    }
+    expect(await content.evaluate(el => el.scrollTop)).toBe(0);
+  }
+  await panel.getByRole("button", {name:"Posição da paleta"}).tap();
+  await button(page, "Mais espaço para a pauta").tap();
+  const last = group.last();
+  for (const [width, height] of [[800,360], [568,320]] as const) {
+    await page.setViewportSize({ width, height });
+    const small = await area(content);
+    const figure = await area(last);
+    expect(figure.y + figure.height).toBeLessThanOrEqual(small.y + small.height);
+  }
+  await panel.locator('[data-command="mode-rest"]').tap();
+  await last.tap();
+  expect(await last.getAttribute("aria-pressed")).toBe("true");
+  await panel.getByRole("button", {name:"Buscar símbolos"}).tap();
+  const input = panel.getByRole("searchbox");
+  await input.fill("fermata");
+  for (const [width, height] of [[360,800], [568,320]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await input.inputValue()).toBe("fermata");
+    expect(await input.evaluate(el => el === document.activeElement)).toBe(true);
+    expect(await panel.locator(".pa-detail").count()).toBe(0);
+  }
+  await page.keyboard.press("Escape");
+  expect(await last.getAttribute("aria-pressed")).toBe("true");
+  expect(await current(page)).toEqual(p);
+}, true), 30000);

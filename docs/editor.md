@@ -53,6 +53,8 @@ No macOS, use Command nos atalhos que indicam Ctrl. Atalhos reservados pelo sist
 
 A bandeja inferior deixa a pauta e o indicador de compasso, tempo e voz acima dos controles. Toque em **Escrita** para fechar ou recuperar a bandeja. A pauta recebe menos compassos por linha. A impressão usa a organização A4 de quatro compassos por sistema.
 
+Ao girar o celular, a estrela de favoritos fica junto à lupa. Na horizontal, a partir de 568 px de largura e até 920 px, as nove durações cabem ao lado de **Notas** e **Pausas** em telas de até 600 px de altura. Nas telas menores, deslize sobre a bandeja ou use a lupa. A busca conserva o texto durante o giro.
+
 <img src="qa/editor-celular.png" alt="Aba Técnica em uma tela de 390 pixels" width="390">
 
 ## Onde ficam os dados
