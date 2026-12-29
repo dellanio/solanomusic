@@ -149,11 +149,22 @@ function Modal({
     const d = ref.current!;
     const trigger = document.activeElement;
     d.showModal();
-    d.querySelector<HTMLElement>(".pitch-preview, input:not([type=hidden]), textarea, select")?.focus();
-    return () => {
+    const field = d.querySelector<HTMLElement>(".pitch-preview, input:not([type=hidden]), textarea, select");
+    field?.focus();
+    const preview = field?.matches(".pitch-preview");
+    function finish() {
       d.close();
+      if (preview && document.activeElement !== document.body) return;
       if (trigger instanceof HTMLElement && trigger.isConnected && !trigger.closest("dialog"))
         trigger.focus({preventScroll:true});
+    }
+    return () => {
+      if (!preview) return finish();
+      // Fechar a prévia ainda montada força o navegador a restaurar o foco
+      // na pauta antiga. Aguarde a remoção e respeite o novo destino do cursor.
+      queueMicrotask(() => {
+        if (!d.isConnected) finish();
+      });
     };
   }, []);
   return (
