@@ -419,6 +419,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await importCopy(page, await writeProject(study()));
     await revision(page, 1);
     let jobs = 0;
+    const firstRender = local.renders.length;
     const downloadTypes: string[] = [];
     page.on("response", r => {
       if (r.url().startsWith(local.api + "/jobs/") && r.url().endsWith("/download"))
@@ -478,6 +479,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect(audit.actions.at(-1)).toBe(audit.actions[0]);
     expect(jobs).toBe(1);
     expect(downloadTypes).toEqual([mime]);
+    expect(local.renders.slice(firstRender)).toEqual([format.toLowerCase()]);
   }, 90000);
 
   test("I02 reabre a última edição no aparelho ainda sem rede e envia uma vez ao reconectar", async () => {
