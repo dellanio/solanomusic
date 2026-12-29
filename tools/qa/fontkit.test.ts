@@ -156,3 +156,29 @@ test("SM-61 os avisos de base64-js e codepoints conservam o texto de cada objeto
     expect(blob).toBe(expected);
   }
 });
+
+test("SM-61 nenhum item pode sumir ou se repetir no inventário reproduzido", () => {
+  const sample = control();
+  sample.inventory = structuredClone(snapshot.inventory);
+  expect(inspectEdition(sample).differences).not.toContain("inventario-divergente");
+  const rows = sample.inventory.packages;
+  const duplicate = structuredClone(rows[0]!);
+  const removed = rows.pop()!;
+  expect(inspectEdition(sample).differences).toContain("inventario-divergente");
+  rows.push(duplicate);
+  expect(inspectEdition(sample).differences).toContain("inventario-divergente");
+  rows[rows.length - 1] = removed;
+  sample.inventory.data[0]!.modules.pop();
+  expect(inspectEdition(sample).differences).toContain("inventario-divergente");
+});
+
+test("SM-61 uma troca do objeto de um módulo precisa de uma nova revisão", () => {
+  const sample = control();
+  const copy = structuredClone(snapshot.inventory);
+  const item = copy.packages[0];
+  item.blobs[item.modules[0]] = "0".repeat(40);
+  sample.inventory = copy;
+  const report = inspectEdition(sample);
+  expect(report.unlisted).toEqual([]);
+  expect(report.differences).toContain("inventario-divergente");
+});
