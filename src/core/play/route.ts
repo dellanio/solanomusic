@@ -1,4 +1,5 @@
 import type { Project } from "../archive";
+import { measureLabel } from "../measure-number";
 import { mapStaffs, type Measure, type Score } from "../model";
 import { compare, type Fraction } from "../time";
 import { quarter, quarterRate } from "./tempo";
@@ -20,13 +21,22 @@ export function staffMeasures(part: Part): Measure[][] {
 }
 
 export class RouteIssue extends Error {
-  constructor(readonly index: number, readonly reason: string) {
-    super("Compasso " + (index + 1) + " — " + reason);
+  constructor(readonly index: number, readonly reason: string, label = String(index + 1)) {
+    super("Compasso " + label + " — " + reason);
   }
 }
 
 function invalid(i: number, reason: string): never {
   throw new RouteIssue(i, reason);
+}
+
+/** Converter o índice local uma única vez. O botão de navegação usa a
+ * posição global mesmo se outro exercício tiver o mesmo número impresso. */
+function reportIssue(error: unknown, score: Score, first: number): never {
+  if (!(error instanceof RouteIssue)) throw error;
+  const index = first + error.index;
+  const bars = score.parts[0]?.measures;
+  throw new RouteIssue(index, error.reason, bars?.[index] ? measureLabel(bars, index) : undefined);
 }
 
 // Mesmo uma pauta silenciada participa da forma e do relógio da obra.
@@ -209,7 +219,8 @@ function ordered(bars: Bar[], limit: number): number[] {
 /** Índices de compasso a partir de zero, na ordem a apresentar ao músico. */
 export function expandRoute(score: Score, limit = 16384): number[] {
   if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError("Limite de execução inválido.");
-  return ordered(writtenBars(score, 96), limit);
+  try { return ordered(writtenBars(score, 96), limit); }
+  catch (error) { return reportIssue(error, score, 0); }
 }
 
 /** Só as visitas que ainda contribuem para o estado da entrada. Uma volta
@@ -226,6 +237,13 @@ function contextBefore(order: number[], from: number) {
 }
 
 export function performanceBars(
+  score: Score, bpm: number, start: number, linear: boolean, endMeasure?: number, initialUnit: Fraction = quarter,
+) {
+  try { return localBars(score, bpm, start, linear, endMeasure, initialUnit); }
+  catch (error) { return reportIssue(error, score, 0); }
+}
+
+function localBars(
   score: Score, bpm: number, start: number, linear: boolean, endMeasure?: number, initialUnit: Fraction = quarter,
 ) {
   const bars = writtenBars(score, bpm, initialUnit);
@@ -307,7 +325,7 @@ export function playbackRoute(p: Project, start: number, linear: boolean, endMea
     const localStart = Math.max(0, start - first);
     const localEnd = endMeasure !== undefined && endMeasure < stop ? endMeasure - first : undefined;
     try {
-      const bars = performanceBars(blockScore(score, first, stop), layouts.bpm ?? 96,
+      const bars = localBars(blockScore(score, first, stop), layouts.bpm ?? 96,
         localStart, linear, localEnd, layouts.tempoUnit);
       return bars.map(bar => {
         if (++size > 16384) invalid(bar.index, "limite de execução excedido. Revise as repetições.");
@@ -315,8 +333,7 @@ export function playbackRoute(p: Project, start: number, linear: boolean, endMea
         return { ...bar, index: first + bar.index, block, first, contextBars };
       });
     } catch (error) {
-      if (error instanceof RouteIssue) invalid(first + error.index, error.reason);
-      throw error;
+      return reportIssue(error, score, first);
     }
   });
 }
