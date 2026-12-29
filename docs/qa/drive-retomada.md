@@ -46,6 +46,21 @@ npx --yes firebase-tools@15.40.0 emulators:exec --project demo-solano --only aut
 
 Os testes em [Drive](../../tests/web/drive) controlam autorizações, relógio e respostas HTTP. Os [fluxos em Chromium](../../tests/integration/continuity.browser.test.ts) usam emuladores de Auth e Firestore, API de controle e [Drive em memória](../../tests/integration/continuity/drive-local.ts). Avançar o relógio exercita o encerramento da espera. Esse ensaio não mede a latência de uma rede real.
 
+## Revisão das capturas e medição independente da conta
+
+As capturas locais do [celular em 360 px](telas/drive-espera-360.png) e do [computador em 1440 px](telas/drive-espera-1440.png) usam uma identidade sintética. O aviso e a ação de conectar cabem no painel. Não há indicador de teclado visível nessas imagens. A verificação de foco continua separada. A [execução completa do PR #54](https://github.com/dellanio/solanomusic/actions/runs/52540624204/job/162557184276) passou no navegador, nos emuladores, na recuperação do backup e na verificação dos PDFs.
+
+A [medição de SM-58](https://github.com/dellanio/solanomusic/actions/runs/52540624204/job/162557184169) verificou a gravação na conta, com API do projeto e Auth e Firestore emulados. A [coleta original](medicoes/remoto-52540624204/remote.json) inclui os 120 registros, navegador 158.0.8127.88, Node 24.24.0 e condições de ensaio. A obra sintética tem 12 pautas, 120 compassos e 10.000 eventos. O navegador usou 10 Mbit/s por direção e 80 ms de latência.
+
+| Ação | Conexão | Amostras | p95 local em ms | p95 de confirmação em ms |
+| --- | --- | ---: | ---: | ---: |
+| Automática | Primeiro envio | 30 | 184,1 | 1.626,0 |
+| Automática | Reutilização | 30 | 163,0 | 1.569,9 |
+| Manual | Primeiro envio | 30 | 187,2 | 723,4 |
+| Manual | Reutilização | 30 | 153,7 | 660,5 |
+
+O p95 é a 29ª observação da série de 30 em ordem crescente. Foram conferidos a aplicação do perfil de rede, um POST por amostra, a confirmação da revisão 2 e a igualdade do conteúdo reaberto. Todos os registros atenderam aos limites de 250 ms para o rascunho e cinco segundos para a conta. A transferência ao Drive e a visibilidade de uma nota em um aparelho físico precisam de medições próprias.
+
 ## Homologação externa
 
 Com contas de teste e domínio autorizados, executar I01, I04 e I11 em dois aparelhos. Conferir autorização, negação, renovação, cópia em Meu Drive, pasta compartilhada, expiração após transferência e alteração pelo segundo aparelho. Registrar somente versão, plataforma, resultado e duração sem incluir endereços de e-mail, tokens, URLs privadas ou partituras. Falta essa prova para o aceite.
