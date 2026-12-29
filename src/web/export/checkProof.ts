@@ -6,7 +6,7 @@ import { missingGlyphs } from "../../layout/glyphs";
 import { instrumentFor } from "../music";
 
 type Anchor={ staffId:string; measureId:string; index:number; voiceId:string; start:Fraction };
-export type ProofIssue=Anchor & { page:number; message:string; blocking:boolean; title:boolean; instrument:string };
+export type ProofIssue=Anchor & { page:number; message:string; blocking:boolean; title:"score"|"exercise"|false; instrument:string };
 export type ProofView={part:string; block:string|undefined};
 type PositionIndex={events:Map<string,Anchor>; bars:Map<string,Anchor[]>};
 
@@ -83,8 +83,8 @@ export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],indivi
     const first=rows[0]!;
     const initial=book.bars.get(first.staves[0]!.id)![first.start]!;
     const sheet=sheets[i];
-    function issue(where:Anchor,message:string,blocking=false,title=false) {
-      const key=[i,where.voiceId,...where.start,message].join("/");
+    function issue(where:Anchor,message:string,blocking=false,title:ProofIssue["title"]=false) {
+      const key=[i,where.voiceId,...where.start,title,message].join("/");
       if(signatures.has(key)) return;
       signatures.add(key);
       result.push({...where,page:i+1,message,blocking,title,instrument:instrumentFor(p,where.staffId).name});
@@ -117,7 +117,8 @@ export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],indivi
       const value=el.textContent??"";
       if(!value) continue;
       const anchor=locate(el,book,initial);
-      const title=el.classList.contains("piece");
+      const title=el.classList.contains("piece") ? "score" :
+        el.classList.contains("exercise-title") ? "exercise" : false;
       const font=svg || el.classList.contains("part-name")?"body":style.fontWeight==="700"?"title":"subtitle";
       const key=font+" "+value;
       let missing=seenFaces.get(key);

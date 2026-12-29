@@ -71,7 +71,7 @@ import { pagePlan, proofPlan, keyFor, applyOverride, layoutFor } from "../layout
 import { ScoreSheet } from "./ScoreSheet";
 import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
-import { exercises } from "../core/exercises";
+import { exercises, renameExercise } from "../core/exercises";
 import { selectRange } from "./input/selection";
 import { KeySettings } from "./input/KeySettings";
 import { loadKeys, originalKey, resolveKey, visibleKey } from "./input/shortcuts";
@@ -116,6 +116,7 @@ const titles = {
   tuplet: "Quiáltera personalizada",
   settings: "Página e exercícios",
   rename: "Título da partitura",
+  renameExercise: "Título do exercício",
   tempo: "Andamento",
   transpose: "Transpor",
   rehearsal: "Marca de ensaio",
@@ -327,7 +328,9 @@ export function App({ account, interrupted, loginMessage = "" }: {
     ? printPages : pagePlan(display,columns,partId,columns<4),
     [display,columns,printing,partId,printPages]);
   const measureIndex=ms.indexOf(point.m);
-  const exerciseStart=useMemo(()=>exercises(p).find(g=>g.first<=measureIndex && measureIndex<g.end)!.first,[p,measureIndex]);
+  const blocks=useMemo(()=>exercises(p),[p]);
+  const exerciseIndex=blocks.findIndex(g=>g.first<=measureIndex && measureIndex<g.end);
+  const exerciseStart=blocks[exerciseIndex]!.first;
   const preceding=ms.slice(exerciseStart,measureIndex+1).reverse();
   const attributes = {
     key:keyFor(preceding.find(m=>m.key)?.key ?? "C",offset),
@@ -574,9 +577,11 @@ export function App({ account, interrupted, loginMessage = "" }: {
     }
     setSingle(Boolean(view.part));
     select({voiceId:item.voiceId,start:item.start,ids:[]});
-    open(item.title && !view.block?"rename":null);
+    // Na prova de um único exercício, o título da página vem do bloco.
+    if (item.title) open(item.title==="exercise" || view.block!==undefined ? "renameExercise" : "rename");
+    else open(null);
     setRevisit(view);
-    if (!item.title || view.block) focusCursor.current=true;
+    if (!item.title) focusCursor.current=true;
   }
   function jump(staffId:string,index:number,voice:number,start:Fraction,focus=false) {
     const active=staffs(p.score).find(s=>s.id===staffId);
@@ -967,6 +972,9 @@ export function App({ account, interrupted, loginMessage = "" }: {
               throw new Error("Escolha outra altura.");
             toggleChordPitch(e, pitch - offset);
             break;
+          case "renameExercise":
+            renameExercise(d,exerciseIndex,value);
+            break;
           case "rename":
             d.score.title = value || "Sem título";
             break;
@@ -1028,7 +1036,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
     open("addPitch");
   }
   const twoHands=canCrossStaff(p,staff.id);
-  const simpleText = panel === "text" || panel === "rename" || panel === "rehearsal";
+  const simpleText = panel === "text" || panel === "rename" || panel === "renameExercise" || panel === "rehearsal";
   const sheetButtons = [
     { label: "Instrumentos", icon: <Guitar />, run: () => open("instruments") },
     { label: "Mixagem", icon: <SlidersVertical />, run: () => open("mixer") },
@@ -1520,6 +1528,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
                 maxLength={80}
                 onFocus={(e) => e.target.select()}
                 defaultValue={
+                  panel === "renameExercise" ? blocks[exerciseIndex]!.block.title :
                   panel === "rename"
                     ? p.score.title
                     : panel === "rehearsal"
