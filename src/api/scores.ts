@@ -171,22 +171,24 @@ export async function authorizeRevision(reader: Pick<Documents, "read">, uid: st
   if (meta.revision !== revision || !retained(meta, current.revision, now)) missing();
 }
 
-// Uma restauração confirmada tem vida própria. A origem pode ter expirado
-// enquanto a resposta estava em trânsito. Só o destino precisa continuar
-// disponível e corresponder ao recibo da conta.
-async function confirmedRestore(tx: Transaction, path: string, current: number, now: number,
-  request: z.infer<typeof restore>, raw: unknown) {
-  const { base, from, operationId } = request;
+// O destino precisa continuar disponível e corresponder ao recibo da conta.
+// Na restauração, a origem pode ter expirado após a primeira tentativa.
+async function confirmedWrite(tx: Transaction, path: string, current: number, now: number,
+  request: z.infer<typeof restore> | z.infer<typeof append>, digest: string, raw: unknown) {
+  const { base, operationId } = request;
+  const from = "from" in request ? request.from : undefined;
   const revision = base + 1;
   const parsed = operation.safeParse(raw);
   if (!parsed.success) throw new DamagedRevision(revision);
   const receipt = parsed.data;
-  if (receipt.digest !== operationDigest(base, from))
+  if (receipt.digest !== digest)
     throw new ApiError(409, "Operação já usada em outra alteração.");
-  if (receipt.revision !== revision || revision > current || from > base ||
+  if (receipt.revision !== revision || revision > current || (from !== undefined && from > base) ||
       (receipt.restoredFrom !== undefined && receipt.restoredFrom !== from))
     throw new DamagedRevision(revision);
-  const target = version.safeParse(await tx.read(path + "/revisions/" + revision));
+  const index = await tx.read(path + "/revisions/" + revision);
+  if (!index && revision < current) missing();
+  const target = version.safeParse(index);
   if (!target.success || target.data.revision !== revision || target.data.updated !== receipt.updated ||
       target.data.restoredFrom !== receipt.restoredFrom ||
       (target.data.operationId !== undefined && target.data.operationId !== operationId))
@@ -391,7 +393,8 @@ export class Scores {
       const confirmed = await this.db.atomic(async tx => {
         const current = await visible(tx, uid, id);
         const previous = await tx.read(op);
-        if (previous) return confirmedRestore(tx, path, current.revision, this.now(), request, previous);
+        if (previous) return confirmedWrite(tx, path, current.revision, this.now(), request,
+          operationDigest(base, request.from), previous);
       });
       if (confirmed) return confirmed;
       project = (await this.load(uid, id, request.from)).project;
@@ -427,13 +430,8 @@ export class Scores {
       const previous = await tx.read(op);
       if (previous) {
         // Outra tentativa pode ter concluído durante a leitura da origem.
-        if ("from" in request) {
-          if (!stored) missing();
-          return confirmedRestore(tx, path, stored.revision, this.now(), request, previous);
-        }
-        const receipt = operation.parse(previous);
-        if (receipt.digest !== digest) throw new ApiError(409, "Operação já usada em outra alteração.");
-        return summary.parse(receipt);
+        if (!stored) missing();
+        return confirmedWrite(tx, path, stored.revision, this.now(), request, digest, previous);
       }
       if ((head ? summary.parse(head).revision : 0) !== base)
         throw new ApiError(409, "A versão da conta mudou. Compare antes de salvar.");
