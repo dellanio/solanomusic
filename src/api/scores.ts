@@ -171,6 +171,30 @@ export async function authorizeRevision(reader: Pick<Documents, "read">, uid: st
   if (meta.revision !== revision || !retained(meta, current.revision, now)) missing();
 }
 
+// Uma restauração confirmada tem vida própria. A origem pode ter expirado
+// enquanto a resposta estava em trânsito. Só o destino precisa continuar
+// disponível e corresponder ao recibo da conta.
+async function confirmedRestore(tx: Transaction, path: string, current: number, now: number,
+  request: z.infer<typeof restore>, raw: unknown) {
+  const { base, from, operationId } = request;
+  const revision = base + 1;
+  const parsed = operation.safeParse(raw);
+  if (!parsed.success) throw new DamagedRevision(revision);
+  const receipt = parsed.data;
+  if (receipt.digest !== operationDigest(base, from))
+    throw new ApiError(409, "Operação já usada em outra alteração.");
+  if (receipt.revision !== revision || revision > current || from > base ||
+      (receipt.restoredFrom !== undefined && receipt.restoredFrom !== from))
+    throw new DamagedRevision(revision);
+  const target = version.safeParse(await tx.read(path + "/revisions/" + revision));
+  if (!target.success || target.data.revision !== revision || target.data.updated !== receipt.updated ||
+      target.data.restoredFrom !== receipt.restoredFrom ||
+      (target.data.operationId !== undefined && target.data.operationId !== operationId))
+    throw new DamagedRevision(revision);
+  if (!retained(target.data, current, now)) missing();
+  return summary.parse(receipt);
+}
+
 const newest = (a: { revision: number }, b: { revision: number }) => b.revision - a.revision;
 
 export class Scores {
@@ -355,8 +379,15 @@ export class Scores {
     const { base, operationId } = request;
     const external = "origin" in request && request.origin === "drive";
     if (external && !base) badRequest();
+    const op = path + "/operations/o_" + operationId;
     let project: Project;
     if ("from" in request) {
+      const confirmed = await this.db.atomic(async tx => {
+        const current = await visible(tx, uid, id);
+        const previous = await tx.read(op);
+        if (previous) return confirmedRestore(tx, path, current.revision, this.now(), request, previous);
+      });
+      if (confirmed) return confirmed;
       project = (await this.load(uid, id, request.from)).project;
     } else {
       try {
@@ -376,7 +407,6 @@ export class Scores {
     });
     const archiveSha256 = createHash("sha256").update(payload).digest("hex");
     const structureHash = revisionStructureHash(project);
-    const op = path + "/operations/o_" + operationId;
     const chunks = Math.ceil(payload.length / chunkBytes);
     return this.db.atomic(async (tx) => {
       await assertOpen(tx, uid);
@@ -386,10 +416,15 @@ export class Scores {
       if (!head && this.db.identity && !(await this.db.identity.active(uid)))
         throw new ApiError(401, "Sessão encerrada.");
       const stored = head ? storedScore.parse(head) : undefined;
-      if (stored?.trash) missing();
+      if (stored?.trash || (stored && stored.id !== id)) missing();
       // Uma confirmação perdida continua idempotente mesmo com a base já avançada.
       const previous = await tx.read(op);
       if (previous) {
+        // Outra tentativa pode ter concluído durante a leitura da origem.
+        if ("from" in request) {
+          if (!stored) missing();
+          return confirmedRestore(tx, path, stored.revision, this.now(), request, previous);
+        }
         const receipt = operation.parse(previous);
         if (receipt.digest !== digest) throw new ApiError(409, "Operação já usada em outra alteração.");
         return summary.parse(receipt);
