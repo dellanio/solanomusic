@@ -1,16 +1,17 @@
 import { useMemo, useState } from "react";
 import { Volume2 } from "lucide-react";
 import type { Project } from "../../core/archive";
-import { hitById, previewHit } from "../../core/instruments/kit";
+import { hitById, previewHit, setHit } from "../../core/instruments/kit";
 import { type KitEdit, previewKit, saveKit } from "../../core/instruments/percussion";
 import type { Instrument, KitHit } from "../../core/instruments/profile";
 import { partFor } from "../../core/model";
 import { ensureVoice } from "../../core/voices";
-import type { Input, Position } from "../edit";
-import { instrumentFor, staffOf } from "../music";
-import { putHit } from "./Players";
+import { measureNumber } from "../../core/measures";
+import { compare } from "../../core/time";
+import { put, type Input, type Position } from "../edit";
+import { instrumentFor, locate, staffOf } from "../music";
 
-type Props = { p: Project; partId: string; onSound: (midi: number) => void };
+type Props = { p: Project; pos: Position; partId: string; onSound: (midi: number) => void };
 type Action = KitEdit["action"] | "insert";
 type Fields = {
   hitName: string; hitLine: string; hitHead: string; hitInput: string;
@@ -67,6 +68,24 @@ function edit(action: string, id: string, draft: Fields): KitEdit {
   return { action, hit };
 }
 
+/** A técnica pode encaminhar o golpe a uma voz diferente da selecionada.
+ * Refazer a consulta ao confirmar impede usar uma autorização antiga. */
+function replacement(p:Project, pos:Position, inst:Instrument, hit:KitHit) {
+  const {m}=locate(p,pos.voiceId,pos.start);
+  const target=hit.voice ? m.voices[hit.voice-1] : m.voices.find(voice=>voice.id===pos.voiceId);
+  if (!target) return;
+  const {e}=locate(p,target.id,pos.start);
+  if (e.kind!=="note") return;
+  const bars=staffOf(p,pos.voiceId).measures;
+  const where="Compasso "+measureNumber(bars,bars.indexOf(m))+" · voz "+(m.voices.indexOf(target)+1);
+  const name=inst.kit?.find(item=>item.id===e.hit)?.name ?? "nota MIDI "+e.midi;
+  if (compare(e.start,pos.start)!==0) return {error:where+". Selecione o início do golpe ou escolha uma pausa."};
+  return {
+    where, label:"Substituir "+name+" por "+hit.name+" e manter a duração",
+    value:JSON.stringify([p.score.revision,target.id,e.id,e.hit,e.midi,hit.id]),
+  };
+}
+
 export function submitPercussion(p: Project, partId: string, pos: Position, input: Input, data: FormData): Position {
   const field = (name: string) => String(data.get(name) ?? "").trim();
   const action = field("hitAction") || "insert";
@@ -74,9 +93,19 @@ export function submitPercussion(p: Project, partId: string, pos: Position, inpu
   const staff = staffOf(p, pos.voiceId);
   if (partFor(p.score, staff.id).id !== partId) throw new Error("Confira a parte ativa.");
   if (action === "insert") {
-    const hit = hitById(instrumentFor(p, partId), id);
-    if (hit.voice) ensureVoice(p, staff.id, hit.voice);
-    return putHit(p, partId, pos, input, id);
+    const inst=instrumentFor(p,partId);
+    const hit=hitById(inst,id);
+    const occupied=replacement(p,pos,inst,hit);
+    if (occupied?.error) throw new Error(occupied.error);
+    if (occupied && data.get("replaceHit")!==occupied.value)
+      throw new Error(occupied.where+". Confirme a substituição ou escolha uma pausa.");
+    if (hit.voice) ensureVoice(p,staff.id,hit.voice);
+    const {m}=locate(p,pos.voiceId,pos.start);
+    const voiceId=hit.voice ? m.voices[hit.voice-1]!.id : pos.voiceId;
+    const next=put(p,{...pos,voiceId},{...input,rest:false},hit.midi);
+    const note=locate(p,voiceId,next.start).e;
+    if (note.kind==="note") setHit(inst,note,id);
+    return next;
   }
   if (action === "remove" && !data.has("confirmRemove")) throw new Error("Confirme a retirada da técnica.");
   const change = edit(action, id, {
@@ -118,7 +147,7 @@ const fieldStyle = { minWidth:0, maxWidth:"100%", paddingInline:8 };
 const checkStyle = { width:22, height:22, minHeight:22, flexShrink:0, padding:0, margin:0 };
 const checkLabel = { display:"flex", alignItems:"center", gap:10, lineHeight:1.4 };
 
-export function Percussion({ p, partId, onSound }: Props) {
+export function Percussion({ p, pos, partId, onSound }: Props) {
   const inst = instrumentFor(p, partId);
   const saved = inst.kit ?? [];
   const [action, setAction] = useState<Action>(saved.length ? "insert" : "add");
@@ -154,6 +183,7 @@ export function Percussion({ p, partId, onSound }: Props) {
       return { error:error instanceof Error ? error.message : "Confira a técnica." };
     }
   }, [action, id, draft, inst, p, partId]);
+  const occupied=action==="insert" && preview.hit ? replacement(p,pos,inst,preview.hit) : undefined;
   return <>
     <p>{inst.name} · {inst.lines === 1 ? "Uma linha" : (inst.lines ?? 5) + " linhas"}.
       A pré-escuta toca uma referência sintetizada e preserva a partitura.</p>
@@ -182,7 +212,7 @@ export function Percussion({ p, partId, onSound }: Props) {
         <label>Som de saída<input {...control("hitMidi")} type="number" min={0} max={127} required/></label>
         <label>Voz de entrada<select {...control("hitVoice")}>
           <option value="">Voz ativa</option>
-          {[1,2,3,4].map(n=><option key={n} value={n}>Voz {n}</option>)}
+          {[1,2,3,4,5,6,7,8].map(n=><option key={n} value={n}>Voz {n}</option>)}
         </select></label>
         <label>Haste<select {...control("hitStem")}>
           <option value="">Automática</option><option value="up">Para cima</option><option value="down">Para baixo</option>
@@ -194,6 +224,12 @@ export function Percussion({ p, partId, onSound }: Props) {
       {preview.hit && <p>{description(preview.hit)}</p>}
       {preview.result && action === "edit" && <p>Golpes vinculados nesta parte · {preview.result.linked}.</p>}
     </div>
+    {occupied && (occupied.error ? <p role="alert">{occupied.error}</p> :
+      <div key={occupied.value} className="hit-confirmation">
+        <strong role="status">{occupied.where}</strong>
+        <label style={checkLabel}><input type="checkbox" required name="replaceHit"
+          value={occupied.value} style={checkStyle}/>{occupied.label}</label>
+      </div>)}
     {action !== "remove" && <button type="button" className="outline" disabled={!preview.hit}
       onClick={()=>{ if (preview.instrument && preview.hit) previewHit(preview.instrument,id,onSound); }}>
       <Volume2 size={17}/> Pré-escutar golpe
