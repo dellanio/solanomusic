@@ -268,3 +268,33 @@ test("SM-57 · Alt + Enter guarda a figura focada sem aplicar e devolve o foco a
   expect(await panel.locator(".pa-empty").count()).toBe(1);
   expect(await current(page)).toEqual(p);
 }, true), 30000);
+
+test("SM-57 · girar o telefone mantém a estrela e o foco no símbolo de escrita", () => scene(async page => {
+  const panel = primary(page);
+  const star = panel.locator(".pa-detail .pa-star");
+  const eighth = panel.locator('[data-command="duration-8"]');
+  const original = createScore("Rotação da paleta", ["flute", "clarinet"], 2);
+  await openStored(page, original);
+  await eighth.focus();
+  await star.focus();
+  const turns = [[800,360], [480,320], [512,384], [720,540], [360,800]] as const;
+  for (const [width, height] of turns) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect.soft(await star.evaluate(el => el === document.activeElement), "Foco em " + width).toBe(true);
+    expect.soft(await star.isVisible(), "Estrela em " + width).toBe(true);
+    if (!(await star.isVisible())) continue;
+    for (const control of [star, ...await panel.locator(".pa-header button:visible").all()]) {
+      const { width: w, height: h } = await area(control);
+      expect(Math.min(w, h)).toBeGreaterThanOrEqual(44);
+      expect(await control.evaluate(el => {
+        const b = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(b.x + b.width/2, b.y + b.height/2));
+      })).toBe(true);
+    }
+    expect(await star.getAttribute("aria-label")).toContain("Colcheia");
+    if (width === 800) await star.tap();
+    expect(await star.getAttribute("aria-pressed")).toBe("true");
+  }
+  expect(await current(page)).toEqual(original);
+}, true), 30000);
