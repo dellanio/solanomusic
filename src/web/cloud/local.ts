@@ -199,6 +199,15 @@ function selected(item: LibraryItem) {
 export function selectedLocal(item: LibraryItem) {
   return loadScore(selected(item).id);
 }
+// Consultar não é uma edição. Só registrar qual obra retomar ao recarregar.
+export function openLocal(item: LibraryItem) {
+  const project = selectedLocal(item);
+  if (localStorage.getItem(activeKey) !== item.id) {
+    try { localStorage.setItem(activeKey, item.id); }
+    catch { throw new Error("Não foi possível trocar de obra neste navegador. Confira o espaço disponível."); }
+  }
+  return project;
+}
 export function organizeLocal(item: LibraryItem, input: Placement) {
   const current = selected(item);
   const card = changePlacement(current.card, item.card.version, input);

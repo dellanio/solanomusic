@@ -2,8 +2,7 @@ import { useState } from "react";
 import { Ellipsis, Star } from "lucide-react";
 import { matchItem, type LibraryItem, type Card } from "../../core/library";
 import { createScore } from "../music";
-import { selectedLocal } from "../storage";
-import { localDamage } from "./local";
+import { localDamage, openLocal } from "./local";
 import { MoveToTrash } from "./Trash";
 import { CardActions, organizeItem, type Actions } from "./CardActions";
 
@@ -57,7 +56,7 @@ export function Catalog(props: Props) {
     if (account) await openRemote(item.id);
     else {
       if (unsavedGuest) throw new Error("Baixe sua edição pendente antes de trocar de obra.");
-      try { load(selectedLocal(item)); }
+      try { load(openLocal(item), true); }
       catch (error) {
         if (!localDamage(item.id)) throw error;
         props.reportDamage(item.id);
