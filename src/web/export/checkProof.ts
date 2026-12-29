@@ -1,12 +1,12 @@
 import type { Project } from "../../core/archive";
 import { staffs } from "../../core/model";
 import { compare, subtract, sum, type Fraction } from "../../core/time";
-import type { SystemRow } from "../../layout/part";
+import { layoutFor, type SystemRow } from "../../layout/part";
 import { missingGlyphs } from "../../layout/glyphs";
 import { instrumentFor } from "../music";
 
 type Anchor={ staffId:string; measureId:string; index:number; voiceId:string; start:Fraction };
-export type ProofIssue=Anchor & { page:number; message:string; blocking:boolean; title:"score"|"exercise"|false; instrument:string };
+export type ProofIssue=Anchor & { page:number; message:string; blocking:boolean; title:"score"|"exercise"|"heading"|false; instrument:string };
 export type ProofView={part:string; block:string|undefined};
 type PositionIndex={events:Map<string,Anchor>; bars:Map<string,Anchor[]>};
 
@@ -73,7 +73,11 @@ function intersects(a:DOMRect,b:DOMRect) {
 }
 
 /** Separa a inspeção do DOM da geometria musical. Lê a disposição final, sem instrumentar o PDF. */
-export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],individual:boolean,isolated:boolean) {
+export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],partId:string|undefined,isolated:boolean) {
+  const individual=Boolean(partId)||p.score.parts.length===1;
+  // isolateExercise compõe o título com o nome da obra quando o bloco não tem nome.
+  const pageTitle=isolated && p.layouts.blocks?.[0]?.title ? "exercise" : "score";
+  const laterTitle=layoutFor(p,partId).heading ? "heading" : pageTitle;
   const book=addressBook(p);
   const result:ProofIssue[]=[];
   const signatures=new Set<string>();
@@ -117,8 +121,8 @@ export function checkProof(host:HTMLElement,p:Project,pages:SystemRow[][],indivi
       const value=el.textContent??"";
       if(!value) continue;
       const anchor=locate(el,book,initial);
-      // Na prova isolada, o exercício fornece o título da página.
-      const title=el.classList.contains("piece") ? (isolated ? "exercise" : "score") :
+      const title=el.classList.contains("piece") ? pageTitle :
+        el.classList.contains("later-title") ? laterTitle :
         el.classList.contains("exercise-title") ? "exercise" : false;
       const font=svg || el.classList.contains("part-name")?"body":style.fontWeight==="700"?"title":"subtitle";
       const key=font+" "+value;

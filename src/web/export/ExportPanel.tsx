@@ -92,7 +92,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
   const active=p.score.parts.find(item=>item.id===part)??p.score.parts[0]!;
   const setting=layoutFor(p,partId);
   const pages=useMemo(()=>proofPlan(p,partId),[p,partId]);
-  const report=useProofWarnings({project:p,pages,individual:Boolean(partId)||p.score.parts.length===1,
+  const report=useProofWarnings({project:p,pages,partId,
     isolated:exercise>=0,visible:showProof});
   // As partes retiradas da obra não acompanham um pedido de outra revisão.
   const currentMix = useMemo((): Mix => {

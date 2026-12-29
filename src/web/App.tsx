@@ -117,6 +117,7 @@ const titles = {
   settings: "Página e exercícios",
   rename: "Título da partitura",
   renameExercise: "Título do exercício",
+  heading: "Cabeçalho",
   tempo: "Andamento",
   transpose: "Transpor",
   rehearsal: "Marca de ensaio",
@@ -577,7 +578,8 @@ export function App({ account, interrupted, loginMessage = "" }: {
     }
     setSingle(Boolean(view.part));
     select({voiceId:item.voiceId,start:item.start,ids:[]});
-    const targetPanel=item.title==="exercise" ? "renameExercise" : item.title==="score" ? "rename" : null;
+    const targetPanel=item.title==="heading" ? "heading" :
+      item.title==="exercise" ? "renameExercise" : item.title==="score" ? "rename" : null;
     open(targetPanel);
     setRevisit(view);
     if (!targetPanel) focusCursor.current=true;
@@ -971,6 +973,9 @@ export function App({ account, interrupted, loginMessage = "" }: {
               throw new Error("Escolha outra altura.");
             toggleChordPitch(e, pitch - offset);
             break;
+          case "heading":
+            applyOverride(d,partId,{heading:value});
+            break;
           case "renameExercise":
             renameExercise(d,exerciseIndex,value);
             break;
@@ -1035,7 +1040,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
     open("addPitch");
   }
   const twoHands=canCrossStaff(p,staff.id);
-  const simpleText = panel === "text" || panel === "rename" || panel === "renameExercise" || panel === "rehearsal";
+  const simpleText = panel === "heading" || panel === "text" || panel === "rename" || panel === "renameExercise" || panel === "rehearsal";
   const sheetButtons = [
     { label: "Instrumentos", icon: <Guitar />, run: () => open("instruments") },
     { label: "Mixagem", icon: <SlidersVertical />, run: () => open("mixer") },
@@ -1524,9 +1529,10 @@ export function App({ account, interrupted, loginMessage = "" }: {
               <input
                 name="value"
                 autoFocus
-                maxLength={80}
+                maxLength={panel === "heading" ? 120 : 80}
                 onFocus={(e) => e.target.select()}
                 defaultValue={
+                  panel === "heading" ? layoutFor(p,partId).heading :
                   panel === "renameExercise" ? blocks[exerciseIndex]!.block.title :
                   panel === "rename"
                     ? p.score.title
