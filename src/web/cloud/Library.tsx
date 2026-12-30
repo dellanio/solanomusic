@@ -356,6 +356,7 @@ export function LibraryView({
             key={name}
             type="button"
             aria-pressed={name === tab}
+            data-initial-focus={name === "Biblioteca" && name === tab ? "" : undefined}
             onClick={() => to(name)}
             disabled={busy}
           >
