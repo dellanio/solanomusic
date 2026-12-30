@@ -12,7 +12,7 @@ RUN set -eu; \
         npm install --prefix /tmp/gestor --ignore-scripts --no-fund --no-audit --no-save pnpm@8.15.9; \
         /tmp/gestor/node_modules/.bin/pnpm install --frozen-lockfile --ignore-scripts; \
         cmp versoes pnpm-lock.yaml ;; \
-      '@pdf-lib/fontkit') \
+      '@pdf-lib/fontkit'|'@pdf-lib/unicode-properties') \
         cp versoes yarn.lock; \
         npm install --prefix /tmp/gestor --ignore-scripts --no-fund --no-audit --no-save yarn@1.22.22; \
         /tmp/gestor/node_modules/.bin/yarn install --frozen-lockfile --ignore-scripts --non-interactive --no-progress; \

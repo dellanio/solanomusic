@@ -41,9 +41,9 @@ O README corresponde ao objeto Git público. No manifesto, trocar apenas a vers�
 
 ## Componentes que entram no módulo ES
 
-O observador de Rollup registrou 114 módulos em `src/`, 9 virtuais e 99 arquivos de pacotes com código retido. São 29 nomes e 31 pares de nome e versão, pois aparecem duas versões de `base64-js` e de `tiny-inflate`. A única importação externa da saída ES foi `pako`. Esse inventário mede a composição da biblioteca antes de o editor otimizar o HTML. A saída UMD inclui dependências próprias e exige sua própria revisão de avisos.
+O observador de Rollup registrou 114 módulos em `src/`, 9 virtuais e 99 arquivos de pacotes com código retido. São 29 nomes e 31 pares de nome e versão, pois aparecem duas versões de `base64-js` e de `tiny-inflate`. A única importação externa da saída ES foi `pako`. Esse inventário mede a composição da biblioteca antes de o editor otimizar o HTML. A saída UMD tem [inventário e avisos próprios](#inventário-da-saída-umd).
 
-A [conferência independente](medicoes/origem-52264839131/objetos.json) usa 32 revisões públicas. Para reproduzi-la, abra cada repositório na revisão indicada e compare o ID de objeto Git de cada caminho em `matched` com `blobs` do par nome e versão no relatório ampliado. Houve correspondência direta para 77 dos 99 arquivos e para os 13 arquivos de dados lidos pelos geradores. Os 22 caminhos em `unconfirmed` exigem uma etapa de compilação adicional.
+A [conferência independente](medicoes/origem-52264839131/objetos.json) usa 32 revisões públicas. Para reproduzi-la, abra cada repositório na revisão indicada e compare o ID de objeto Git de cada caminho em `matched` com `blobs` do par nome e versão no relatório ampliado. Houve correspondência direta para 77 dos 99 arquivos e para os 13 arquivos de dados lidos pelos geradores. Os 22 caminhos em `unconfirmed` foram examinados na [prova complementar](#prova-complementar-dos-22-arquivos-gerados) abaixo. O registro original foi mantido.
 
 | Pacote | Arquivos sem confirmação direta | Receita pública |
 | --- | ---: | --- |
@@ -51,6 +51,40 @@ A [conferência independente](medicoes/origem-52264839131/objetos.json) usa 32 r
 | `@pdf-lib/unicode-properties@0.0.1` | 3 | [Gerar o módulo ES e copiar duas tabelas](https://github.com/Hopding/unicode-properties/blob/6d5bf7baeb9ab501706fac329058d7f75a323e55/Makefile.js) |
 | `dfa@1.2.0` | 1 | [Executar make na pré-publicação](https://github.com/foliojs/dfa/blob/3f5e603e5082caedabefefdf53e8a6ca3111e966/package.json) |
 | `unicode-trie@0.3.1` | 1 | [Compilar e limpar após publicar](https://github.com/foliojs/unicode-trie/blob/0e19655c9c291c133e577bcacd2c25b7c82455f7/package.json) |
+
+### Prova complementar dos 22 arquivos gerados
+
+[PR #73](https://github.com/dellanio/solanomusic/pull/73) · [Controle de cobertura](../../tools/qa/licenca-fontes.test.ts) · [Receita de reprodução](../../tools/qa/reproduzir-geradores.sh)
+
+O controle cruza o mapa de objetos da revisão anterior e o [inventário do módulo ES](medicoes/origem-52549126472/fontkit-auditoria.json) por nome, versão e caminho. Contabiliza 77 coincidências diretas, 21 arquivos recompilados e um arquivo recomposto por transformação textual. Os 13 arquivos de dados da coleta original ficam fora desses 99 arquivos de código.
+
+| Pacote | Verificação | Evidência |
+| --- | --- | --- |
+| @pdf-lib/restructure 0.0.1 | Compilação dos 17 arquivos CoffeeScript com cabeçalho e encapsulamento | [17 objetos Git](medicoes/coffee-1.7.1.json) |
+| unicode-trie 0.3.1 | Compilação de index.coffee com cabeçalho e opção bare | [Objeto de index.js](medicoes/coffee-1.7.1.json) |
+| @pdf-lib/unicode-properties 0.0.1 | Babel e gerador de dados, sem rede durante a compilação. Conferidos os bytes de es/index.js, es/data.json e es/trie.json | [Execução no Docker](https://github.com/dellanio/solanomusic/actions/runs/52601701546/job/162768989523) e [três resultados](medicoes/unicode-52601701546.json) |
+| dfa 1.2.0 | Transformação textual dos 2.442 bytes de entrada. A saída tem 2.462 bytes e o mesmo identificador Git do módulo observado | [Registro separado](medicoes/dfa-1.2.0.json) |
+
+O [verificador CoffeeScript](../../tools/qa/coffee.mjs) confere o SHA-256 do [compilador 1.7.1](https://github.com/jashkenas/coffeescript/blob/4ab8503e5afc567f784d0e69c75a75a6e2bbab38/extras/coffee-script.js) e o objeto Git de cada fonte. A coleta inicial usou Node.js 24.24.0, com processo filho sem variáveis herdadas nem permissão para abrir arquivos ou iniciar processos. O isolamento de rede da repetição usa Docker. O JavaScript produzido é lido como texto.
+
+A [comparação de dfa](../../tools/qa/dfa.mjs) só aceita o SHA-256 da [revisão indicada de StateMachine.js](https://github.com/foliojs/dfa/blob/3f5e603e5082caedabefefdf53e8a6ca3111e966/src/StateMachine.js). Converte as declarações e a exportação e ajusta os espaços e comentários conforme a edição observada. O resultado comprova a correspondência de conteúdo. As versões históricas de Babel e Rollup continuam sem confirmação.
+
+A geração de Unicode usa o [yarn.lock do próprio pacote](https://github.com/Hopding/unicode-properties/blob/6d5bf7baeb9ab501706fac329058d7f75a323e55/yarn.lock), com codepoints 1.2.1. A coleta de dados do fontkit usou 1.3.0. O [inventário de dados](../../tools/qa/ucd.json) separa as duas edições e registra os objetos das revisões de origem.
+
+### Origem dos dados de caracteres
+
+A conferência por caminho e objeto Git encontrou 13 correspondências em cada edição. A contagem dos 99 módulos não inclui estes arquivos de dados.
+
+| Pacote | Revisão de origem | Base oficial e arquivos |
+| --- | --- | --- |
+| codepoints 1.2.1 | [foliojs/codepoints](https://github.com/foliojs/codepoints/tree/d34dd5abd44d9e201ed2a2737293388cc5b6713f/data) | [Unicode 8.0.0](https://github.com/unicode-org/unicodetools/tree/243a758f24ad7d9a900235c580d3ac97de8668e8/unicodetools/data/ucd/8.0.0-Update) · 13/13 |
+| codepoints 1.3.0 | [foliojs/codepoints](https://github.com/foliojs/codepoints/tree/9004b7fa6d806891aec4e0c1a06ce3c912e86fd2/data) | [Unicode 12.0.0](https://github.com/unicode-org/unicodetools/tree/243a758f24ad7d9a900235c580d3ac97de8668e8/unicodetools/data/ucd/12.0.0-Update) · 13/13 |
+
+O [teste local](../../tools/qa/ucd.test.ts) compara os dados de 1.3.0 medidos no inventário original. Na prova isolada, o [verificador](../../tools/qa/ucd.mjs) lê os bytes instalados de 1.2.1, que o gerador de Unicode recebe do lock. Uma alteração de arquivo, de versão ou de quantidade invalida a prova.
+
+Os manifestos de codepoints declaram MIT para o código. A revisão 1.2.1 não contém licença na raiz. Para as bases, o kit preserva uma cópia exata da [licença da revisão consultada](https://github.com/unicode-org/unicodetools/blob/243a758f24ad7d9a900235c580d3ac97de8668e8/LICENSE) em [unicode.txt](../../tools/qa/licenses/unicode.txt), junto das referências aos [termos do Unicode](https://www.unicode.org/copyright.html) e ao [texto vigente](https://www.unicode.org/license.txt). Os anos do aviso na revisão e no site diferem. Conferir com os responsáveis a cobertura dos dados históricos, a manutenção das atribuições e o conteúdo de cada entrega antes da distribuição.
+
+Para repetir os controles locais dos registros, execute `npx vitest run tools/qa/{coffee,dfa,licenca-fontes}.test.ts` em Bash. Para repetir a geração a partir das origens, o [workflow](../../.github/workflows/core.yml) usa o marcador `[reproduzir-unicode]` no assunto do commit. O ensaio baixa os arquivos pelas revisões fixadas e instala dependências com scripts desativados. Executa os geradores na imagem privada sem rede e compara os resultados com os objetos de referência. A divergência da publicação completa do fontkit continua registrada e o controle histórico segue separado.
 
 ### Conferência por versão
 
@@ -91,7 +125,17 @@ Em 29 de dezembro de 2026, a revisão cruzou as sete entradas sem aviso na raiz 
 
 Os [testes de avisos](../../tools/qa/fontkit.test.ts) fixam os endereços e os dois textos comuns por SHA-256. Na comparação, o bloco do Brotli conserva a abertura do comentário e termina na última linha dos termos. O de Joyent dispensa o prefixo de comentário de cada linha. Ambos usam LF e terminam sem quebra de linha. A prova offline compara os textos locais com os resumos calculados na revisão de origem. Para repetir a inspeção, compare as linhas indicadas na ficha com os objetos da revisão e execute `npx vitest run tools/qa/fontkit.test.ts`.
 
-O conjunto de sete entradas continua visível em `withoutNotice`. Esta revisão não resolve as diferenças de publicação do fontkit, a reprodução dos 19 módulos gerados, os termos dos dados Unicode nem a suficiência das atribuições. O arquivo de avisos acompanha o kit de remontagem. A aplicação e a imagem de impressão continuam sem o JavaScript desse analisador.
+O conjunto de sete entradas continua visível em `withoutNotice`. A [prova complementar](#prova-complementar-dos-22-arquivos-gerados) examina esses 19 módulos e mais três arquivos de Unicode. Permanecem abertas as diferenças de publicação do fontkit, os termos dos dados Unicode e a suficiência das atribuições. O arquivo de avisos acompanha o kit de remontagem. A aplicação e a imagem de impressão continuam sem o JavaScript desse analisador.
+
+## Inventário da saída UMD
+
+A preparação de fontes sem a tabela do FontTools lê `dist/fontkit.umd.js`. A [configuração de origem](https://github.com/Hopding/fontkit/blob/72b8e42bd6a398d496a63a6d483eabeed43861fb/rollup.config.js) deixa `pako` externo em ES e incorpora o compressor em UMD. O [observador](../../tools/qa/fontkit-container.mjs) captura cada lista antes da minificação, sem executar os arquivos gerados.
+
+Na [execução isolada do PR #74](https://github.com/dellanio/solanomusic/actions/runs/52604006132/job/162776946653), os [bytes e o inventário UMD](medicoes/umd-52604006132.json) foram comparados com a [referência histórica](medicoes/origem-52264839131/fontkit-auditoria.json). A saída tinha o mesmo SHA-256 da UMD medida anteriormente. O Rollup registrou 114 módulos próprios, 9 virtuais e 115 arquivos de dependências, sem importações externas. A lista de 99 arquivos comuns coincidiu com a referência ES por pacote, versão, caminho e objeto Git. Os demais 16 pertencem a [pako 1.0.11](https://github.com/nodeca/pako/tree/a718e4f6e5ce87b0964d8f84541d92a23263365b).
+
+O [mapa de objetos](../../tools/qa/pako.json) fixa esses 16 arquivos e a licença na mesma revisão pública. O [teste local](../../tools/qa/fontkit-umd.test.ts) compara a cópia instalada e procura nos [avisos do kit](../../tools/qa/licenses/fontkit.txt) o texto MIT e o cabeçalho Zlib de cada um dos onze arquivos de `lib/zlib`. A verificação também rejeita trocas de conteúdo, perdas de módulos e duplicação de pako.
+
+Após a primeira coleta, o [comparador](../../tools/qa/fontkit-umd.mjs) passou a exigir também os bytes e o inventário ES da **mesma compilação**. Para repetir essa prova no Actions, use `[inventariar-umd]` no título do commit. A saída atual inclui `esSha256`, ausente na primeira coleta. O ensaio `[validar-p0]` inclui a prova e mantém a auditoria integral da edição, que ainda exige revisão das divergências. As comparações técnicas não autorizam a distribuição do kit.
 
 ## Opções de empacotamento
 
