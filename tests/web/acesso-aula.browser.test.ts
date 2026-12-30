@@ -15,7 +15,7 @@ async function proof(page:Page, sheet=false) {
   await tab(page,region);
   expect(await region.locator(".paper").count()).toBe(1);
   if (sheet) expect(await region.locator(".exercise-number").allTextContents()).toEqual(["1.","2.","3.","4."]);
-  await tab(page,button(page,"Baixar PDF"));
+  await tab(page,button(page,/^Baixar PDF,/));
 }
 
 for (const [width,height] of [[512,384],[384,512]] as const) {
@@ -129,7 +129,7 @@ test("SM-57 · escrever, ouvir e desfazer sem cortar o acesso à conta com o tra
   await button(page,"Pausar").waitFor();
   await page.keyboard.press("Enter");
   await button(page,"Continuar").waitFor();
-  const account=button(page,"Conta e sincronização");
+  const account=button(page,/^Conta e sincronização/);
   for (const [width,height] of [[512,384],[384,512],[800,360],[480,320]] as const) {
     await page.setViewportSize({width,height});
     const targets=await account.evaluate(el=>[...el.closest("header")!.querySelectorAll("button")]

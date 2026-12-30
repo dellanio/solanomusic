@@ -19,7 +19,7 @@ test("SM-41 o teclado define andamento e grupos da grade e a duração tocada de
   await dialog(page, "Inserir nota").waitFor();
   await page.keyboard.press("Enter");
   const original=await current(page);
-  await button(page,"Andamento").click();
+  await button(page,/^Andamento/).click();
   const form = dialog(page,"Andamento");
   const inBar = form.getByRole("combobox",{name:"Aplicar andamento"});
   expect(await inBar.count()).toBe(1);

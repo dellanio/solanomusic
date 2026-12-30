@@ -57,7 +57,7 @@ test("SM-50 · deslocar e ocultar um texto na parte não altera cifra, dinâmica
   await out.locator(".proof .staff svg").first().waitFor();
   expect(await out.locator(".proof svg text").filter({hasText:"Com calma"}).count()).toBe(0);
   expect(await out.locator(".proof svg text").filter({hasText:/^D$/}).count()).toBe(1);
-  const [download]=await Promise.all([page.waitForEvent("download"),button(page,"Baixar PDF").click()]);
+  const [download]=await Promise.all([page.waitForEvent("download"),button(page,/^Baixar PDF,/).click()]);
   await writeFile("build/qa/posicao.pdf",await readFile(await download.path()));
   await reloadStored(page,p.score.id);
   await view.selectOption(part.id);

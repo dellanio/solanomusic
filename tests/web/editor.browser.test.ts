@@ -21,7 +21,7 @@ test("editor funciona em arquivo local, com ponteiro e em tela estreita", async 
     await page.getByRole("button", { name: "Desfazer", exact: true }).click();
     await page.keyboard.press("Control+k");
     await page.locator("[data-palette] input").first().fill("anacruse");
-    await page.getByRole("button", { name: "Anacruse", exact: true }).first().click();
+    await page.getByRole("button", { name: /^Anacruse / }).first().click();
     await page.locator("dialog").waitFor();
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Nova partitura", exact: true }).first().click();
@@ -53,7 +53,7 @@ test("todas as ferramentas estão acessíveis em ambas as paletas e os favoritos
   page.on("pageerror", (e) => errors.push(e.message));
   try {
     await page.goto(pathToFileURL(resolve("dist/index.html")).href);
-    await page.getByRole("button", { name: "Abrir segunda paleta" }).click();
+    await page.getByRole("button", { name: "Abrir outra paleta" }).click();
     const a = page.locator('[data-palette="primary"]'),
       b = page.locator('[data-palette="secondary"]');
     const commands = new Set<string>();
@@ -135,13 +135,13 @@ test("impressão A4 e exportação de cópias reais do projeto e de MIDI", async
   page.setDefaultTimeout(4500);
   try {
     await page.goto(pathToFileURL(resolve("dist/index.html")).href);
-    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
     await page.locator("[data-event-id]").first().click();
     await page.keyboard.press("Alt+3");
     await page.locator('[data-command="mf"]').click();
     for (const [name, header] of [
-      ["Baixar .solano", "PK"],
-      ["Baixar MIDI", "MThd"],
+      [/^Baixar \.solano,/, "PK"],
+      [/^Baixar MIDI,/, "MThd"],
     ] as const) {
       await button("Exportar").click();
       const [download] = await Promise.all([page.waitForEvent("download"), button(name).click()]);
@@ -175,7 +175,7 @@ test("voz 2 no terceiro tempo a 100% e 200%, inclusive após redistribuir os com
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(5000);
   try {
-    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
     await page.goto(pathToFileURL(resolve("dist/index.html")).href);
     await button("Nova partitura").first().click();
     await button("Criar partitura").click();

@@ -7,6 +7,8 @@ FROM python:3.12-slim-bookworm AS metrics
 WORKDIR /build
 COPY tools/qa/requirements-pdf.txt ./tools/qa/
 RUN python -m pip install --no-cache-dir --only-binary=:all: --no-deps -r tools/qa/requirements-pdf.txt
+COPY tools/qa/pdf_readers.py tools/qa/pdf-readers.json ./tools/qa/
+RUN python tools/qa/pdf_readers.py
 COPY tools/qa/pdf_table.py tools/qa/pdf-reference.json ./tools/qa/
 COPY tools/documentacao/fontes ./tools/documentacao/fontes
 COPY --from=deps /build/node_modules/vexflow/build/esm/src/fonts/bravura.js ./node_modules/vexflow/build/esm/src/fonts/

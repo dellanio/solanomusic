@@ -188,12 +188,12 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
     const grouped=format==="midi" && Boolean(midi.notice);
     const label=all?"Partes em ZIP":grouped?"MIDI em ZIP":labels[format];
     const Icon=all||grouped?Archive:icons[format];
-    const name=toDrive?"Salvar "+label+" no Drive":"Baixar "+label;
+    const name=(toDrive?"Salvar no Drive, ":"Baixar ")+label+", "+description;
     return <button type="button" className="output-file" aria-label={name} title={name}
       disabled={Boolean(blocked(format,all))}
       onClick={()=>startExport(format,all)}>
       <Icon size={20} aria-hidden="true"/>
-      <span><b>{label}</b><small>{description}</small></span>
+      <span><b>{label}</b>{" "}<small>{description}</small></span>
       {toDrive?<Cloud size={17}/>:<Download size={17}/>}
     </button>;
   }
@@ -263,10 +263,10 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
       <div className="output-grid">
         {action("pdf",pages.length+(pages.length===1?" página":" páginas"))}
         {p.score.parts.length>1? action("pdf","Um PDF por parte",true): exercise>=0?null:
-          <button className="output-file" type="button" aria-label="Imprimir PDF" onClick={print}>
-            <Printer size={20}/><span>Imprimir<small>Vista atual</small></span></button>}
+          <button className="output-file" type="button" onClick={print}>
+            <Printer size={20}/><span>Imprimir{" "}<small>Vista atual</small></span></button>}
       </div>
-      {p.score.parts.length>1 && exercise<0 && <button type="button" className="link-output" aria-label="Imprimir PDF"
+      {p.score.parts.length>1 && exercise<0 && <button type="button" className="link-output"
         onClick={print}><Printer size={16}/>Imprimir a vista aberta no editor</button>}
     </section>
     <section aria-label="Gravação">

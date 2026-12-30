@@ -21,12 +21,12 @@ O [inventário conferido](../../tools/qa/licenses/packages.json) registra nome, 
 | Código próprio | SolanoMusic 0.3.0 | [MIT do projeto](../../LICENSE) |
 | Interface | React e React DOM 19.3.1, scheduler 0.28.0 | [MIT](https://github.com/react/react/blob/main/LICENSE) |
 | Ícones | lucide-react 1.96.0 | [ISC com atribuições MIT dos ícones derivados de Feather](https://github.com/lucide-icons/lucide/blob/main/LICENSE) |
-| Validação e arquivos ZIP | zod 3.25.76, fflate 0.8.3 | [MIT do Zod](https://github.com/colinhacks/zod/blob/v3.25.76/LICENSE) e [MIT do fflate](https://github.com/101arrowz/fflate/blob/master/LICENSE) |
+| Validação e arquivos ZIP | zod 4.6.7, fflate 0.8.3 | [MIT do Zod](https://github.com/colinhacks/zod/blob/v4.6.7/LICENSE) e [MIT do fflate](https://github.com/101arrowz/fflate/blob/master/LICENSE) |
 | Notação musical | vexflow 5.12.0, structured-clone-es 1.0.0 | [MIT do VexFlow](https://github.com/vexflow/vexflow/blob/5.12.0/LICENSE) e [ISC do auxiliar](https://github.com/vexflow/vexflow/blob/5.12.0/licenses/structured-clone-es.md) |
 | Fontes do editor | @fontsource-variable/inter e @fontsource/lora 6.0.1 | [OFL 1.1](https://openfontlicense.org/open-font-license-official-text/), avisos de cada pacote |
 | XML e MXL | saxes 6.0.0, xmlchars 2.2.0 | [ISC e créditos adicionais do saxes](https://github.com/lddubeau/saxes/blob/v6.0.0/LICENSE) e [MIT do xmlchars](https://github.com/lddubeau/xmlchars/blob/v2.2.0/LICENSE) |
 | PDF | pdf-lib 1.17.1, @pdf-lib/standard-fonts 1.0.0 e @pdf-lib/upng 1.0.1 | [MIT do pdf-lib](https://github.com/Hopding/pdf-lib/blob/v1.17.1/LICENSE.md), [MIT das fontes padrão](https://github.com/Hopding/standard-fonts/blob/master/LICENSE.md) e [MIT do UPNG](https://github.com/Hopding/upng/blob/master/LICENSE) |
-| Preparação das métricas no Orca e na imagem privada | FontTools 4.61.1 e Brotli 1.2.0 | Ferramentas de compilação. A [conferência das declarações e dos arquivos de licença](https://github.com/dellanio/solanomusic/actions/runs/52581792255/job/162700305528) registra resumos em `leitores-fontes.json`. Conferir também `LICENSE.external` do FontTools. |
+| Preparação das métricas no Orca e na imagem privada | FontTools 4.61.1 e Brotli 1.2.1 | Ferramentas de compilação. A [conferência das declarações e dos arquivos de licença](https://github.com/dellanio/solanomusic/actions/runs/52581792255/job/162700305528) registra resumos em `leitores-fontes.json`. Conferir também `LICENSE.external` do FontTools. |
 | Compilação de desenvolvimento somente com Node e sem a tabela | @pdf-lib/fontkit 1.1.1 | MIT declarada no manifesto instalado. Ver a pendência de componentes já empacotados abaixo. |
 | Compressão para PDF | pako 1.0.11 | [MIT e Zlib em lib/zlib](https://github.com/nodeca/pako/blob/1.0.11/README.md#license) |
 | Código auxiliar TypeScript | tslib 2.8.1 e 1.14.1 interna ao pdf-lib | [0BSD](https://github.com/microsoft/tslib/blob/main/LICENSE.txt), com o aviso autoral de cada cópia |
@@ -136,7 +136,7 @@ O [inventário do servidor](../../tools/qa/licenses-server.tsv) lista 301 entrad
 | [firebase-admin 14.7.0](https://github.com/firebase/firebase-admin-node/blob/main/LICENSE) | Autenticação e Firestore no serviço, Apache 2.0. A interface web usa o SDK de cliente. |
 | [Playwright Core 1.62.0](https://github.com/microsoft/playwright/blob/main/LICENSE) | Controle do navegador para a impressão, Apache 2.0. |
 | [Chromium](https://github.com/chromium/chromium/blob/main/LICENSE) | Executável fornecido pelo Debian. Conferir também os componentes e avisos específicos da imagem em `/usr/share/doc`. |
-| [tsx 4.23.16](https://github.com/privatenumber/tsx/blob/master/LICENSE) e [Vite 8.1.5](https://github.com/vitejs/vite/blob/main/LICENSE) | Execução TypeScript e empacotamento, respectivamente. Ambos declaram MIT. |
+| [tsx 4.23.16](https://github.com/privatenumber/tsx/blob/master/LICENSE) e [Vite 8.1.7](https://github.com/vitejs/vite/blob/main/LICENSE) | Execução TypeScript e empacotamento, respectivamente. Ambos declaram MIT. |
 
 O arquivo de dependências não contém o campo de licença de [@types/node 22.20.1](https://github.com/DefinitelyTyped/DefinitelyTyped/blob/master/LICENSE), [undici-types 6.21.0](https://github.com/nodejs/undici/blob/v6.21.0/LICENSE) e [limiter 1.1.5](https://github.com/jhurliman/node-rate-limiter/blob/main/LICENSE.txt). As origens indicam MIT. A tabela mantém a ausência do campo para revisão do artefato instalado.
 

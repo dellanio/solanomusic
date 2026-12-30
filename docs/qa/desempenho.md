@@ -1,5 +1,41 @@
 # SM-58 · Tempo de resposta
 
+## Repetição após corrigir o foco
+
+Em 29 de dezembro de 2026, o [editor revisado](https://github.com/dellanio/solanomusic/commit/f8a6756a6072e5516f1a765fb9e1b7798ab4d8b5) completou 60 pares offline no Chromium 158.0.8127.0 em Linux. As duas larguras usaram o mesmo HTML. Cada linha reúne 30 observações válidas da obra média. Os tempos são p95 em ms.
+
+| Largura | Acesso | Abertura | Inserção | Salvamento | Inserções acima do limite |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [1440 px](medicoes/foco-f8a6756a/performance-1440.json) | Inicial | 1036,4 | 73,4 | 19,6 | 1/30 |
+| [1440 px](medicoes/foco-f8a6756a/performance-1440.json) | Recarga | 923,7 | 78,6 | 25,0 | 1/30 |
+| [360 px](medicoes/foco-f8a6756a/performance-360.json) | Inicial | 869,3 | 51,1 | 18,7 | 0/30 |
+| [360 px](medicoes/foco-f8a6756a/performance-360.json) | Recarga | 804,1 | 68,5 | 22,1 | 0/30 |
+
+Os quatro grupos cumpriram as metas de p95. Em 1440 px houve duas inserções acima de 100 ms, com máximos de 138,9 ms na abertura inicial e 221,8 ms na recarga. A janela de 360 px usa emulação de toque. Continuam pendentes os aparelhos de referência e a rede de homologação.
+
+## Recarga em origem estável
+
+[PR #72](https://github.com/dellanio/solanomusic/pull/72) · [Revisão da medição](https://github.com/dellanio/solanomusic/commit/123effbab61de16e1bfe379521d67b2ec600dc08) · [Regressões de recarga](../../tests/web/performance-open.browser.test.ts)
+
+Uma [execução da revisão a6a6605](https://github.com/dellanio/solanomusic/actions/runs/52593819352/attempts/1) não encontrou a obra ao consultar o armazenamento após recarregar um documento `file:`. Não foi possível reproduzir a perda de forma consistente. A falha ocorreu no ensaio e permanece registrada independentemente de novas tentativas.
+
+O [preparador](../../tools/qa/performance-open.ts) atende as duas navegações na mesma origem HTTPS reservada ao teste, com o navegador offline. O Playwright fornece os bytes do HTML compilado e bloqueia as demais requisições. O código que cria a obra é removido após a primeira navegação. O observador continua ativo. Os testes comparam a obra salva byte a byte, conferem a seleção, limpam o marcador de sessão e verificam, em outro cenário, que a remoção deliberada da obra não é revertida pelo preparador.
+
+A abertura inclui a entrega do HTML pelo Playwright e desconta a preparação medida. A interceptação desativa o cache HTTP. A segunda leitura mede uma recarga no mesmo contexto. A série tem método diferente das anteriores em `file:` e não serve para calcular ganho percentual sobre elas.
+
+### 29 de dezembro de 2026 · Chromium 158.0.8127.0 no executor Linux
+
+Cada linha resume 30 tentativas com a obra de 12 pautas, 120 compassos e 10.000 eventos. O p95 é o 29º valor em ordem crescente. A coluna de excessos conta inserções acima de 150 ms em 360 px ou 100 ms em 1440 px.
+
+| Janela e dados brutos | Etapa | Abrir p95 (ms) | Nota p95 (ms) | Gravar p95 (ms) | Excessos de nota | Meta local |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| [360 px](medicoes/recarga-123effba/performance-360.json) | Primeira abertura | 877,3 | 57,4 | 21,5 | 0/30 | atingiu |
+| [360 px](medicoes/recarga-123effba/performance-360.json) | Recarga | 891,5 | 68,6 | 23,8 | 0/30 | atingiu |
+| [1440 px](medicoes/recarga-123effba/performance-1440.json) | Primeira abertura | 965,4 | 66,5 | 19,3 | 0/30 | atingiu |
+| [1440 px](medicoes/recarga-123effba/performance-1440.json) | Recarga | 1002,4 | 70,9 | 22,1 | 1/30 | atingiu |
+
+As 120 inserções ficaram visíveis e persistidas. O maior tempo de inserção em 1440 px foi 135,5 ms na recarga. Os arquivos preservam todas as tentativas, a versão do navegador, o SHA-256 do HTML e as leituras de memória. Para repetir após compilar, execute `node --import tsx tools/qa/performance.ts` com Chrome disponível ou `CHROME_PATH` configurado. A homologação continua pendente no notebook e no telefone de referência.
+
 ## Obra média no Chrome do GitHub Actions
 
 Contagens fixas de 12 pautas, 120 compassos e 10.000 eventos. Em cada largura há 30 contextos independentes com duas aberturas por par. A primeira recebe a obra antes do editor, a segunda reabre a edição que chegou ao armazenamento. Cada linha válida exige confirmação do glifo e da revisão no armazenamento. O p50 usa a posição 15 e o p95 a 29, em ordem crescente. Unidades em milissegundos, sem arredondamento para decidir o aceite.

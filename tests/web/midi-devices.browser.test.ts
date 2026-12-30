@@ -36,11 +36,11 @@ test("SM-39 · navegar pelas 128 teclas, incluindo a oitava incompleta, e escrev
     names.push(...await keys.evaluateAll(nodes => nodes.map(el => el.getAttribute("aria-label") ?? "")));
   }
   expect(await higher.isDisabled()).toBe(true);
-  expect(names).toEqual(Array.from({length:128},(_,midi) => displayPitch(midi,{writtenOffset:0},"concert")));
+  expect(names).toEqual(Array.from({length:128},(_,midi) => displayPitch(midi,{writtenOffset:0},"concert").replace(/-?\d+$/, " $&")));
   expect(await current(page)).toEqual(p);
-  await button(page, "Sol9").click();
+  await button(page, "Sol 9").click();
   for (let n = 0; n < 10; n++) await lower.click();
-  await button(page, "Dó-1").click();
+  await button(page, "Dó -1").click();
   const after = await current(page);
   expect(after.score.revision).toBe(2);
   expect(after.score.parts[0]!.measures[0]!.voices[0]!.events.slice(0,2)).toMatchObject([
@@ -82,7 +82,7 @@ test("SM-39 · desconexão e reconexão da entrada, teclado disponível e nenhum
   await check(page, "teclado-sem-dispositivo");
   await mkdir("build/qa", {recursive:true});
   await page.screenshot({path:"build/qa/midi-desconectado-360.png", scale:"css"});
-  await button(page, "Dó4").click();
+  await button(page, "Dó 4").click();
   await emit("mudar-entrada");
   await state.filter({ hasText: /MIDI conectad/i }).waitFor();
   await emit("tocar-entrada");
@@ -129,7 +129,7 @@ test("SM-39 · soltar Dó4 não duplica a nota e a recusa de permissão mantém 
   expect(await notice.innerText()).toMatch(/teclado virtual/i);
   await attack();
   expect(await current(page)).toEqual(first);
-  await button(page, "Ré4").click();
+  await button(page, "Ré 4").click();
   const second = await current(page);
   expect(second.score.revision).toBe(2);
   expect(second.score.parts[0]!.measures[0]!.voices[0]!.events[1]).toMatchObject({midi:62,start:[1,4]});
@@ -173,7 +173,7 @@ for (const width of [360,1440]) {
     await mkdir("build/qa",{recursive:true});
     await page.screenshot({path:"build/qa/midi-aguardando-"+width+".png",scale:"css"});
     expect(await current(page)).toEqual(p);
-    await button(page,"Ré4").click();
+    await button(page,"Ré 4").click();
     await emit("chegou-midi");
     await emit("chegou-midi");
     await status.filter({hasText:/^Entrada MIDI conectada/}).waitFor();

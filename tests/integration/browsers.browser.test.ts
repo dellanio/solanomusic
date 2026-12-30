@@ -40,8 +40,8 @@ function notes(project: Project) {
       note.kind === "note" ? [note.midi, ...(note.extra ?? [])] : []))));
 }
 
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first();
-async function save(page: Page, action: string) {
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).first();
+async function save(page: Page, action: string | RegExp) {
   await button(page, "Exportar").click();
   const [file] = await Promise.all([page.waitForEvent("download"), button(page, action).click()]);
   return { name: file.suggestedFilename(), mimeType: "application/octet-stream", buffer: await readFile(await file.path()) };
@@ -141,8 +141,8 @@ for (const engine of [firefox, webkit]) {
       if (playing) await stop.click();
       if (audio.sampleRate) await page.waitForFunction(() => document.documentElement.dataset.closed === "yes");
 
-      const project = await save(page, "Baixar .solano");
-      const midi = await save(page, "Baixar MIDI");
+      const project = await save(page, /^Baixar \.solano,/);
+      const midi = await save(page, /^Baixar MIDI,/);
       expect(project.name).toMatch(/\.solano$/i);
       expect(midi.buffer.subarray(0, 4).toString()).toBe("MThd");
       await open(page, midi);
@@ -165,7 +165,7 @@ for (const engine of [firefox, webkit]) {
       expect(external).toBe(0);
       expect(errors).toEqual([]);
       const result = {
-        engine: engine.name(), version: browser.version(), revision: process.env.GITHUB_SHA,
+        engine: engine.name(), version: browser.version(), revision: process.env.SM57_REVISAO ?? process.env.GITHUB_SHA,
         audio, midiBytes: midi.buffer.length, nativeBytes: project.buffer.length, external,
       };
       console.info("SM_NAVEGADOR", JSON.stringify(result));

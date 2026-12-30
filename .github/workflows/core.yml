@@ -24,23 +24,8 @@ jobs:
       - run: python3 tools/orca_setup.py
       - name: Registrar licenças dos leitores usados na compilação
         run: |
-          .venv/bin/python - <<'PY'
-          import hashlib, importlib.metadata, json
-          from pathlib import Path
-          report = {}
-          for name in ("fonttools", "Brotli"):
-              package = importlib.metadata.distribution(name)
-              license_id = package.metadata.get("License-Expression") or package.metadata.get("License")
-              files = {str(path): hashlib.sha256(path.read_binary()).hexdigest()
-                       for path in package.files if path.name.lower().startswith(("license", "copying"))}
-              report[name] = {"version": package.version, "license": license_id, "files": files}
-          evidence = Path("build/qa/leitores-fontes.json")
-          evidence.parent.mkdir(exist_ok=True, parents=True)
-          evidence.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-          print(evidence.read_text(encoding="utf-8"))
-          if any(not r["license"] or not r["files"] for r in report.values()):
-              raise SystemExit("Revise as licenças dos leitores de fontes.")
-          PY
+          .venv/bin/python tools/qa/test_pdf_readers.py
+          .venv/bin/python tools/qa/pdf_readers.py
       - name: Conferir documentação e plano de 63 tarefas
         run: |
           python3 tools/documentacao/plano.py
@@ -304,6 +289,7 @@ jobs:
       - name: Selecionar ensaio completo
         id: mode
         run: |
+          echo "SM57_REVISAO=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           if git log -1 --format=%s | grep -Fq '[navegadores]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
@@ -323,6 +309,15 @@ jobs:
           pactl load-module module-null-sink sink_name=solano rate=48000
           pactl set-default-sink solano
           npx vitest run tests/integration/browsers.browser.test.ts
+      - name: Percorrer criação, paleta, mixagem, importação e exportação nos dois motores
+        if: steps.mode.outputs.measure == 'true'
+        run: |
+          status=0
+          for motor in firefox webkit; do
+            SOLANO_ACESSO="$motor" npx vitest run --reporter=verbose --no-file-parallelism \
+              tests/web/accessibility.browser.test.ts tests/web/library-focus.browser.test.ts || status=1
+          done
+          exit "$status"
       - name: Conferir conflitos do visitante no Chromium
         if: steps.mode.outputs.measure == 'true'
         run: npx vitest run --no-file-parallelism --reporter=verbose tests/web/guest-conflict.browser.test.ts tests/web/guest-recovery.browser.test.ts
@@ -539,7 +534,16 @@ jobs:
       - name: Selecionar a prova
         id: mode
         run: |
+          if [ "$id" = fontkit ] && git log -1 --format=%s | grep -Eq '\[(inventariar-umd|validar-p0)\]'; then
+            echo "umd=true" >> "$GITHUB_OUTPUT"
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$id" = fontkit ] && git log -1 --format=%s | grep -Eq '\[(reproduzir-unicode|validar-p0)\]'; then
+            echo "unicode=true" >> "$GITHUB_OUTPUT"
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
           if git log -1 --format=%s | grep -Eq '\[(conferir-fontes|validar-p0)\]'; then
+            echo "components=true" >> "$GITHUB_OUTPUT"
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -547,8 +551,29 @@ jobs:
         with:
           node-version: '24.24.0'
           package-manager-cache: false
+      - name: Conferir os três módulos de Unicode sem rede durante a geração
+        if: steps.mode.outputs.unicode == 'true'
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/origem-unicode"
+          mkdir -p build/qa/origem
+          node tools/qa/licenca-fontes.mjs coletar unicode "$base"
+          docker build --iidfile "$base/image.id" -f tools/qa/licenca-deps.Dockerfile "$base/deps"
+          node tools/qa/licenca-fontes.mjs compilar unicode "$base/fontes" "$(cat "$base/image.id")" |
+            tee build/qa/origem/unicode.json
+          bash tools/qa/reproduzir-geradores.sh "$base/image.id"
+      - name: Conferir os módulos retidos na saída UMD
+        if: steps.mode.outputs.umd == 'true'
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/origem-umd"
+          mkdir -p build/qa/origem
+          node tools/qa/licenca-fontes.mjs coletar fontkit "$base"
+          docker build --iidfile "$base/image.id" -f tools/qa/licenca-deps.Dockerfile "$base/deps"
+          node tools/qa/fontkit-umd.mjs "$base/fontes" "$(cat "$base/image.id")" |
+            tee build/qa/origem/fontkit-umd.json
       - name: Comparar componentes na origem
-        if: steps.mode.outputs.measure == 'true'
+        if: steps.mode.outputs.components == 'true'
         run: |
           set -euo pipefail
           npm ci --ignore-scripts --no-fund --no-audit
@@ -616,6 +641,7 @@ jobs:
         if: steps.mode.outputs.measure == 'true'
         run: |
           python3 tools/orca_setup.py
+          .venv/bin/python tools/qa/pdf_readers.py
           SM61_TABELA_PDF=build/fontes/tabela-pdf.json npm run build
           ok=0
           npx vitest run tests/qa/perfis.browser.test.ts || ok=$?

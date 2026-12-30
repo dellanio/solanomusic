@@ -10,6 +10,7 @@ import { layoutFor, type SystemRow } from "../layout/part";
 import { Staff as MusicStaff, type StaffProps } from "./Staff";
 import { rowMetrics } from "./engraveSvg";
 import { instrumentFor } from "./music";
+import { withVisible } from "./accessibleName";
 import "./score-sheet.css";
 
 // As obras do primeiro formato podem conter só nome, ID e transposição.
@@ -175,13 +176,14 @@ export function ScoreSheet({
                 const label = staffLabel(staff.instrument, printing);
                 const grand = staff.lower || row.staves[index+1]?.partId === staff.partId;
                 const title = staff.instrument.name + (grand ? staff.lower ? " · esquerda" : " · direita" : "");
+                const short = staff.lower ? "M.E." : grand && !multi ? "M.D." : label;
                 const shown = staff.measures[0]!.voices[voice] ? voice : 0;
                 return <div className={"part-line"+(grand?" paired":"")} key={staff.id} data-staff={staff.id}>
                   {(multi || grand) && <button type="button" className="part-name"
                     data-full-name={label === staff.instrument.name || undefined}
-                    aria-label={"Selecionar "+title} aria-pressed={active.id===staff.id}
+                    aria-label={withVisible("Selecionar "+title, short)} aria-pressed={active.id===staff.id}
                     onClick={()=>onStaff(staff.id,row.start)} title={title}>
-                    {staff.lower ? "M.E." : grand && !multi ? "M.D." : label}
+                    {short}
                   </button>}
                   <MusicStaff measures={staff.measures} printing={printing}
                     label={title} metrics={metrics} instrument={staff.instrument}

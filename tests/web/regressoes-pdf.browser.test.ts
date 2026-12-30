@@ -113,7 +113,7 @@ async function capture(panel:Locator,scope:Scope,anchors:Anchor[]) {
 
 async function download(page:Page,kind:"PDF"|"Partes em ZIP") {
   const [file]=await Promise.all([
-    page.waitForEvent("download",{timeout:35000}),button(page,"Baixar "+kind).click(),
+    page.waitForEvent("download",{timeout:35000}),button(page,new RegExp("^Baixar "+kind+",")).click(),
   ]);
   const body=await readFile(await file.path());
   await dialog(page,"Exportar").waitFor({state:"hidden"});

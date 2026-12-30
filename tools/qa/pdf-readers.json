@@ -1,0 +1,17 @@
+{
+  "fonttools": {
+    "version": "4.61.1",
+    "license": "MIT",
+    "files": {
+      "fonttools-4.61.1.dist-info/licenses/LICENSE": "6787208f83f659ccbc2223b2fde952ffa6f7e8aca62f1a8a2bf5bc51bb1b2383",
+      "fonttools-4.61.1.dist-info/licenses/LICENSE.external": "94a83aaee0729a0f302d34acc4acecbd9d58366f262429075fe557e4a54b2e69"
+    }
+  },
+  "Brotli": {
+    "version": "1.2.1",
+    "license": "MIT",
+    "files": {
+      "brotli-1.2.1.dist-info/licenses/LICENSE": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
+    }
+  }
+}

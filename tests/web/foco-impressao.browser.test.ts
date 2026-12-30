@@ -32,7 +32,7 @@ for (const [width,height,scope] of [
     await enter(page,button(page,"Ver prova"));
     const warning=panel.getByRole("button",{name:/glifo U\+1F9ED/i});
     await warning.waitFor();
-    expect(await button(page,"Baixar PDF").isDisabled()).toBe(true);
+    expect(await button(page,/^Baixar PDF,/).isDisabled()).toBe(true);
     const title=scoreTitle ? "Título da partitura" : "Título do exercício";
     const field=dialog(page,title).getByRole("textbox",{name:title});
     const back=button(page,"Voltar à prova");
@@ -76,7 +76,7 @@ for (const [width,height,scope] of [
       if (!save) await warning.waitFor();
     }
     await panel.getByText("Nenhum alerta na prova.",{exact:true}).waitFor();
-    expect(await button(page,"Baixar PDF").isEnabled()).toBe(true);
+    expect(await button(page,/^Baixar PDF,/).isEnabled()).toBe(true);
     const expected=structuredClone(original);
     expected.score.revision++;
     if(scoreTitle) expected.score.title="Caminhos";
@@ -111,11 +111,11 @@ test("SM-57 · distinguir por toque os dois títulos com o mesmo símbolo ausent
     if(name==="do exercício") {
       await warnings.first().waitFor();
       expect(await warnings.count()).toBe(1);
-      expect(await button(page,"Baixar PDF").isDisabled()).toBe(true);
+      expect(await button(page,/^Baixar PDF,/).isDisabled()).toBe(true);
     }
   }
   await panel.getByText("Nenhum alerta na prova.",{exact:true}).waitFor();
-  const [file]=await Promise.all([page.waitForEvent("download"),button(page,"Baixar PDF").tap()]);
+  const [file]=await Promise.all([page.waitForEvent("download"),button(page,/^Baixar PDF,/).tap()]);
   expect(await file.failure()).toBeNull();
   const saved=await current(page);
   expect(saved.score.title).toBe("Dueto");
@@ -160,7 +160,7 @@ for(const [width,isolated,individual,number,title] of [
     await enter(page,button(page,"Ver prova"));
     const warning=panel.getByRole("button",{name:/glifo U\+1F9ED/}).filter({hasText:"pág. "+number});
     await warning.waitFor();
-    expect(await button(page,"Baixar PDF").isDisabled()).toBe(true);
+    expect(await button(page,/^Baixar PDF,/).isDisabled()).toBe(true);
     expect(await warning.innerText()).toContain("Ir para o "+title.toLowerCase());
     await enter(page,warning);
     const field=dialog(page,title).getByRole("textbox",{name:title});
@@ -180,7 +180,7 @@ for(const [width,isolated,individual,number,title] of [
     await panel.getByText("Nenhum alerta na prova.",{exact:true}).waitFor();
     expect(await block.inputValue()).toBe(isolated?"1":"-1");
     expect(await part.inputValue()).toBe(individual?line.id:"");
-    expect(await button(page,"Baixar PDF").isEnabled()).toBe(true);
+    expect(await button(page,/^Baixar PDF,/).isEnabled()).toBe(true);
     const expected=structuredClone(original);
     expected.score.revision++;
     if(title==="Cabeçalho") expected.layouts.overrides![1]!.heading="Caminhos";

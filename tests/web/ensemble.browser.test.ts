@@ -82,7 +82,7 @@ test("SM-36 a SM-42 escrita em etapas, afinação, mapa de bateria, mixer e queb
     await page.goto(pathToFileURL(resolve("dist/index.html")).href);
     await start(page,"guitar");
     await click("Entrada MIDI");
-    await click("Dó4");
+    await click("Dó 4");
     await click("Fechar");
     await page.locator("[data-tab-event]").first().waitFor();
     expect((await current(page)).score.parts[0]!.measures[0]!.voices[0]!.events[0]).toMatchObject({midi:60});

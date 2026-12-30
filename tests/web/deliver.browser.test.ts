@@ -12,7 +12,7 @@ test("I06 o PDF direto tem as páginas e o papel da prova, sem cursor ou control
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
   page.setDefaultTimeout(5500);
-  const click=(name:string)=>page.getByRole("button",{name,exact:true}).first().click();
+  const click=(name:string | RegExp)=>page.getByRole("button",{name,exact:true}).first().click();
   try {
     await page.goto(pathToFileURL(resolve("dist/index.html")).href);
     await page.locator(".staff svg").first().waitFor();
@@ -25,10 +25,10 @@ test("I06 o PDF direto tem as páginas e o papel da prova, sem cursor ou control
     });
     page.on("console",msg=>{ if (msg.text().startsWith("Saída ")) console.log(msg.text().slice(0,160)); });
     await click("Exportar");
-    expect(await page.getByRole("button",{name:"Baixar PDF",exact:true}).count()).toBe(1);
+    expect(await page.getByRole("button",{name:/^Baixar PDF,/,exact:true}).count()).toBe(1);
     await mkdir("build/qa",{recursive:true});
     await page.screenshot({path:"build/qa/exportar.png",animations:"disabled"});
-    const [pdf]=await Promise.all([page.waitForEvent("download",{timeout:25000}),click("Baixar PDF")]);
+    const [pdf]=await Promise.all([page.waitForEvent("download",{timeout:25000}),click(/^Baixar PDF,/)]);
     const bytes=await readFile(await pdf.path());
     const doc=await PDFDocument.load(bytes);
     expect(doc.getPageCount()).toBe(1);
@@ -44,13 +44,13 @@ test("I06 o PDF direto tem as páginas e o papel da prova, sem cursor ou control
     await page.keyboard.press("d");
     await page.keyboard.press("Enter");
     await click("Exportar");
-    const [xml]=await Promise.all([page.waitForEvent("download"),click("Baixar MusicXML")]);
+    const [xml]=await Promise.all([page.waitForEvent("download"),click(/^Baixar MusicXML,/)]);
     const parsed=readXml(await readFile(await xml.path()));
     expect(parsed.project.score.parts).toHaveLength(2);
     expect(parsed.report.result.notes).toBe(1);
     await click("Exportar");
     await page.getByLabel(/Aceitar.*síntese/).check();
-    const [mp3]=await Promise.all([page.waitForEvent("download",{timeout:30000}),click("Baixar MP3")]);
+    const [mp3]=await Promise.all([page.waitForEvent("download",{timeout:30000}),click(/^Baixar MP3,/)]);
     const signal=await readFile(await mp3.path());
     expect(signal[0]).toBe(255);
     expect(signal.byteLength).toBeGreaterThan(100000);

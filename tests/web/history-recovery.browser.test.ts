@@ -24,9 +24,9 @@ test("SM-27 · antes de mudar estrutura, importar ou restaurar, conservar a obra
   });
   await page.waitForFunction(id => localStorage.getItem("solano:atual") !== id, original.score.id);
   expect(await marks()).toMatchObject([{ reason: "import", project: altered }, { reason: "structure" }]);
-  await button(page, "Minhas partituras").click();
+  await button(page, "Minhas partituras, SolanoMusic").click();
   await page.getByRole("button", { name: /Dueto local.*Revisão/i }).first().click();
-  await button(page, "Minhas partituras").click();
+  await button(page, "Minhas partituras, SolanoMusic").click();
   await button(page, "Histórico").click();
   await page.getByRole("button", { name: /Restaurar como cópia.*Antes de alterar a estrutura/ }).click();
   expect((await current(page)).score.parts).toEqual(original.score.parts);
@@ -37,7 +37,7 @@ test("SM-27 · recuperar o último marco íntegro após dano no original e no ma
   await duet(page);
   const original = await current(page);
   const id = original.score.id;
-  await button(page, "Minhas partituras").click();
+  await button(page, "Minhas partituras, SolanoMusic").click();
   await button(page, "Histórico").click();
   await button(page, "Guardar versão").click();
   await page.getByText(/Versão guardada neste navegador/).waitFor();
@@ -49,7 +49,7 @@ test("SM-27 · recuperar o último marco íntegro após dano no original e no ma
   }, id);
   await page.reload();
   await page.setViewportSize({ width: 360, height: 760 });
-  await button(page, "Minhas partituras").click();
+  await button(page, "Minhas partituras, SolanoMusic").click();
   await page.getByText(/Obra local danificada/).waitFor();
   await page.getByText(/Último marco íntegro.*Dueto local/).waitFor();
   await button(page, "Recuperar marco como cópia").click();

@@ -21,15 +21,15 @@ test("SM-52 · o glifo ausente leva ao tempo e à parte da folha original, sem g
   const issue=panel.getByRole("button",{name:/glifo U\+1F9ED/i});
   await issue.waitFor();
   expect(await issue.innerText()).toMatch(/Clarinete.*compasso 5/i);
-  expect(await button(page,"Baixar PDF").isDisabled()).toBe(true);
-  expect(await button(page,"Baixar .solano").isEnabled()).toBe(true);
+  expect(await button(page,/^Baixar PDF,/).isDisabled()).toBe(true);
+  expect(await button(page,/^Baixar \.solano,/).isEnabled()).toBe(true);
   await check(page,"aviso-impressao");
   await mkdir("build/qa",{recursive:true});
   await issue.scrollIntoViewIfNeeded();
   await page.screenshot({path:"build/qa/prova-alerta-360.png",scale:"css"});
   await issue.tap();
   expect(await page.getByLabel("Vista da partitura").inputValue()).toBe(clarinet.id);
-  expect(await button(page,"Ir para compasso e tempo").innerText()).toMatch(/Compasso 5\s+Tempo 2/i);
+  expect(await button(page,/^Ir para compasso e tempo/).innerText()).toMatch(/Compasso 5\s+Tempo 2/i);
   expect(await current(page)).toEqual(p);
   await button(page,"Voltar à prova").tap();
   await issue.waitFor();
@@ -38,7 +38,7 @@ test("SM-52 · o glifo ausente leva ao tempo e à parte da folha original, sem g
   await panel.getByLabel("Escopo da exportação").selectOption(p.score.parts[0]!.id);
   await panel.getByText("Nenhum alerta na prova.",{exact:true}).waitFor();
   expect(await issue.count()).toBe(0);
-  expect(await button(page,"Baixar PDF").isEnabled()).toBe(true);
+  expect(await button(page,/^Baixar PDF,/).isEnabled()).toBe(true);
 },true),45000);
 
 test("SM-52 · uma virada ocupada avisa o músico e a aceitação vale apenas para a vista",()=>scene(async page=>{
@@ -62,7 +62,7 @@ test("SM-52 · uma virada ocupada avisa o músico e a aceitação vale apenas pa
   await page.screenshot({path:"build/qa/prova-virada-1440.png",scale:"css"});
   await button(page,"Aceitar avisos desta vista").click();
   expect(await panel.getByText(/Avisos aceitos/).count()).toBe(1);
-  expect(await button(page,"Baixar PDF").isEnabled()).toBe(true);
+  expect(await button(page,/^Baixar PDF,/).isEnabled()).toBe(true);
   await scope.selectOption("");
   await panel.getByText("Nenhum alerta na prova.",{exact:true}).waitFor();
   await scope.selectOption(part.id);
@@ -81,7 +81,7 @@ test("SM-52 · o texto invisível de um layout não bloqueia seu PDF",()=>scene(
   await button(page,"Exportar").first().click();
   await button(page,"Ver prova").click();
   await dialog(page,"Exportar").getByText("Nenhum alerta na prova.",{exact:true}).waitFor();
-  const [file]=await Promise.all([page.waitForEvent("download"),button(page,"Baixar PDF").click()]);
+  const [file]=await Promise.all([page.waitForEvent("download"),button(page,/^Baixar PDF,/).click()]);
   expect(await file.failure()).toBeNull();
 }),45000);
 test("SM-52 · menos de uma semínima entre as duas mãos merece revisão de virada",()=>scene(async page=>{

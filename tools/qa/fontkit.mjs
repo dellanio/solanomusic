@@ -150,7 +150,7 @@ export function inspectEdition({ source, registry, outputs, inventory }) {
   };
 }
 
-function compile(source, image) {
+export function rebuild(source, image) {
   const ci = process.env.CI === "true" && process.env.GITHUB_ACTIONS === "true";
   if (!ci) throw new Error("Prova de compilação reservada ao CI.");
   const temp = mkdtempSync(join(tmpdir(), "solano-fontkit-"));
@@ -180,18 +180,22 @@ function compile(source, image) {
       const stage = String(error.stderr ?? "").match(/SM61-ETAPA ([a-z-]{2,30})/)?.[1] ?? "docker";
       throw new Error("A recompilação não terminou na etapa " + stage + ".");
     }
-    const { inventory, outputs } = JSON.parse(result.toString("utf8"));
-    const report = inspectEdition({
-      source: json(join(tree, "package.json")),
-      registry: json(join(project, "build/qa/origem/publicacao.json")),
-      outputs: Object.fromEntries([...names, ...indexes.map(file => "src/" + file)]
-        .map(name => [name, Buffer.from(outputs[name], "base64")])),
-      inventory,
-    });
-    return { ...report, isolated: true, image };
+    return { ...JSON.parse(result.toString("utf8")), manifest: json(join(tree, "package.json")) };
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
+}
+
+function compile(source, image) {
+  const { inventory, outputs, manifest } = rebuild(source, image);
+  const report = inspectEdition({
+    source: manifest,
+    registry: json(join(project, "build/qa/origem/publicacao.json")),
+    outputs: Object.fromEntries([...names, ...indexes.map(file => "src/" + file)]
+      .map(name => [name, Buffer.from(outputs[name], "base64")])),
+    inventory,
+  });
+  return { ...report, isolated: true, image };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

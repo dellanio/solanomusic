@@ -85,7 +85,7 @@ for (const [width,height] of [[512,384],[1440,900]] as const) {
     await inspect(page,next,"Ré4");
     await at(page,next);
     await page.keyboard.press("Shift+ArrowLeft");
-    expect(await button(page,"Ir para compasso e tempo").innerText()).toContain("2 itens");
+    expect(await button(page,/^Ir para compasso e tempo/).innerText()).toContain("2 itens");
     await at(page,next-1);
     await inspect(page,next-1,"Pausa");
     await at(page,next-1);
@@ -182,7 +182,7 @@ test("SM-57 · Alt+2 foca Sinais e a saída da paleta devolve o teclado à pauta
   await search.waitFor();
   await page.keyboard.type("Acento");
   await page.keyboard.press("ArrowDown");
-  await focus(button(page,"Acento"),"Símbolo da busca");
+  await focus(button(page,/^Acento /),"Símbolo da busca");
   await page.keyboard.press("Escape");
   await focus(button(page,"Buscar símbolos"),"Saída da busca");
   await page.keyboard.press("Escape");
@@ -219,7 +219,7 @@ for (const reading of [false,true]) {
 
 test("SM-57 · fechar a paleta adicional devolve o foco ao botão que a abriu",()=>scene(async page=>{
   await page.setViewportSize({width:1440,height:900});
-  const opener=button(page,"Abrir segunda paleta");
+  const opener=button(page,"Abrir outra paleta");
   await enter(page,opener);
   const panel=page.getByRole("complementary",{name:"Paleta adicional"});
   const close=panel.getByRole("button",{name:"Fechar paleta",exact:true});

@@ -171,6 +171,32 @@ export async function authorizeRevision(reader: Pick<Documents, "read">, uid: st
   if (meta.revision !== revision || !retained(meta, current.revision, now)) missing();
 }
 
+// O destino precisa continuar disponível e corresponder ao recibo da conta.
+// Na restauração, a origem pode ter expirado após a primeira tentativa.
+async function confirmedWrite(tx: Transaction, path: string, current: number, now: number,
+  request: z.infer<typeof restore> | z.infer<typeof append>, digest: string, raw: unknown) {
+  const { base, operationId } = request;
+  const from = "from" in request ? request.from : undefined;
+  const revision = base + 1;
+  const parsed = operation.safeParse(raw);
+  if (!parsed.success) throw new DamagedRevision(revision);
+  const receipt = parsed.data;
+  if (receipt.digest !== digest)
+    throw new ApiError(409, "Operação já usada em outra alteração.");
+  if (receipt.revision !== revision || revision > current || (from !== undefined && from > base) ||
+      (receipt.restoredFrom !== undefined && receipt.restoredFrom !== from))
+    throw new DamagedRevision(revision);
+  const index = await tx.read(path + "/revisions/" + revision);
+  if (!index && revision < current) missing();
+  const target = version.safeParse(index);
+  if (!target.success || target.data.revision !== revision || target.data.updated !== receipt.updated ||
+      target.data.restoredFrom !== receipt.restoredFrom ||
+      (target.data.operationId !== undefined && target.data.operationId !== operationId))
+    throw new DamagedRevision(revision);
+  if (!retained(target.data, current, now)) missing();
+  return summary.parse(receipt);
+}
+
 const newest = (a: { revision: number }, b: { revision: number }) => b.revision - a.revision;
 
 export class Scores {
@@ -255,14 +281,20 @@ export class Scores {
       if (!tx.remove) return;
       const head = await visible(tx, uid, id);
       const raw = await tx.read(path);
-      if (!raw) return;
-      const current = version.parse(raw);
+      const parsed = version.safeParse(raw);
+      if (!parsed.success) return;
+      const current = parsed.data;
       if (current.revision !== selected.revision || current.updated !== selected.updated ||
+          current.operationId !== selected.operationId ||
           current.revision >= head.revision || retained(current, head.revision, this.now())) return;
       if (key && identifier.safeParse(key).success) {
         const receiptPath = target + "/operations/o_" + key;
-        const receipt = await tx.read(receiptPath);
-        if (receipt && operation.parse(receipt).revision === current.revision) tx.remove(receiptPath);
+        // Um recibo sem vínculo confiável não impede a remoção dos blocos
+        // vencidos nem autoriza excluir uma operação possivelmente distinta.
+        const receipt = operation.safeParse(await tx.read(receiptPath));
+        if (receipt.success && receipt.data.revision === current.revision &&
+            receipt.data.updated === current.updated && receipt.data.restoredFrom === current.restoredFrom)
+          tx.remove(receiptPath);
       }
       for (let n = 0; n < current.chunks; n++) tx.remove(path + "/solanoChunks/" + n);
       tx.remove(path);
@@ -355,9 +387,27 @@ export class Scores {
     const { base, operationId } = request;
     const external = "origin" in request && request.origin === "drive";
     if (external && !base) badRequest();
+    const op = path + "/operations/o_" + operationId;
     let project: Project;
     if ("from" in request) {
-      project = (await this.load(uid, id, request.from)).project;
+      const lookup = () => this.db.atomic(async tx => {
+        const current = await visible(tx, uid, id);
+        const previous = await tx.read(op);
+        if (previous) return confirmedWrite(tx, path, current.revision, this.now(), request,
+          operationDigest(base, request.from), previous);
+      });
+      const confirmed = await lookup();
+      if (confirmed) return confirmed;
+      try {
+        project = (await this.load(uid, id, request.from)).project;
+      } catch (error) {
+        // Outra tentativa pode ter terminado antes da remoção da origem.
+        if (error instanceof DamagedRevision || (error instanceof ApiError && error.status === 404)) {
+          const concurrent = await lookup();
+          if (concurrent) return concurrent;
+        }
+        throw error;
+      }
     } else {
       try {
         project = parseProject(request.project);
@@ -376,7 +426,6 @@ export class Scores {
     });
     const archiveSha256 = createHash("sha256").update(payload).digest("hex");
     const structureHash = revisionStructureHash(project);
-    const op = path + "/operations/o_" + operationId;
     const chunks = Math.ceil(payload.length / chunkBytes);
     return this.db.atomic(async (tx) => {
       await assertOpen(tx, uid);
@@ -386,13 +435,13 @@ export class Scores {
       if (!head && this.db.identity && !(await this.db.identity.active(uid)))
         throw new ApiError(401, "Sessão encerrada.");
       const stored = head ? storedScore.parse(head) : undefined;
-      if (stored?.trash) missing();
+      if (stored?.trash || (stored && stored.id !== id)) missing();
       // Uma confirmação perdida continua idempotente mesmo com a base já avançada.
       const previous = await tx.read(op);
       if (previous) {
-        const receipt = operation.parse(previous);
-        if (receipt.digest !== digest) throw new ApiError(409, "Operação já usada em outra alteração.");
-        return summary.parse(receipt);
+        // Outra tentativa pode ter concluído durante a leitura da origem.
+        if (!stored) missing();
+        return confirmedWrite(tx, path, stored.revision, this.now(), request, digest, previous);
       }
       if ((head ? summary.parse(head).revision : 0) !== base)
         throw new ApiError(409, "A versão da conta mudou. Compare antes de salvar.");

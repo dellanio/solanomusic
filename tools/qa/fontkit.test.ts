@@ -182,3 +182,41 @@ test("SM-61 uma troca do objeto de um módulo precisa de uma nova revisão", () 
   expect(report.unlisted).toEqual([]);
   expect(report.differences).toContain("inventario-divergente");
 });
+
+test("SM-61 os sete pacotes sem aviso na raiz têm uma referência de origem por versão", () => {
+  const folder = "docs/qa/medicoes/origem-52264839131/";
+  const sources: {entries: Array<{
+    name: string; version: string; repository: string; revision: string;
+    matched: string[]; unconfirmed: string[]; notice: unknown;
+  }>} = JSON.parse(readFileSync(folder + "objetos.json", "utf8"));
+  const notes = readFileSync("tools/qa/licenses/fontkit.txt", "utf8");
+  const pending = sources.entries.filter(entry => entry.notice === null);
+  const inventory = snapshot.inventory.packages as Array<{
+    name: string; version: string; modules: string[]; notices: string[];
+  }>;
+  expect(pending.map(item => item.name).sort()).toEqual(snapshot.withoutNotice);
+  for (const entry of pending) {
+    const id = entry.name + "@" + entry.version;
+    const item = inventory.find(row => row.name === entry.name && row.version === entry.version);
+    expect(item?.notices, id).toEqual([]);
+    expect([...entry.matched, ...entry.unconfirmed].sort(), id).toEqual([...item!.modules].sort());
+    const url = "https://github.com/" + entry.repository + "/blob/" + entry.revision;
+    expect(notes.split("\n"), id).toContain(id + " · " + url + "/package.json");
+    if (entry.unconfirmed.length) expect(notes.split("\n"), id).toContain(url + "/README.md");
+  }
+});
+
+test("SM-61 a ficha liga os sete cabeçalhos às declarações preservadas", () => {
+  const notes = readFileSync("tools/qa/licenses/fontkit.txt", "utf8");
+  const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+  const apache = notes.match(/\/\* Copyright 2013 Google Inc\.[\s\S]*?limitations under the License\./)?.[0];
+  const joyent = notes.match(/Copyright Joyent, Inc\.[\s\S]*?USE OR OTHER DEALINGS IN THE SOFTWARE\./)?.[0];
+  expect(digest(apache ?? "")).toBe("cdaf58960a28099d1ebbd34282a92a63090efabe83dbdde51e1fdd7ed4c29af6");
+  expect(digest(joyent ?? "")).toBe("2b4aef6b8e85a528aaf8294a4e975b9a7e278bc893b97652c5f946cd6ab751bd");
+  const base = "https://github.com/Hopding/brotli.js/blob/9e1b097706fefb429808d7ffaa6629d6bed6ea1c/";
+  for (const file of ["bit_reader", "context", "decode", "dictionary", "prefix", "transform"]) {
+    expect(notes.includes(base + "dec/" + file + ".js#L1-L13"), file).toBe(true);
+  }
+  const util = "https://github.com/calvinmetcalf/rollup-plugin-node-builtins/blob/385b27079d74dff17eaaff87215078b407f44946/src/es6/util.js";
+  expect(notes.includes(util + "#L1-L20")).toBe(true);
+});
