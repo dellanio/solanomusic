@@ -90,7 +90,7 @@ test("SM-57 · só a paleta que removeu o favorito reposiciona o foco", () => sc
     await panel.locator('[data-command="' + id + '"]').press("Alt+Enter");
   }
   await page.keyboard.press("Alt+8");
-  await button(page, "Abrir segunda paleta").click();
+  await button(page, "Abrir outra paleta").click();
   const second = page.locator('[data-palette="secondary"]');
   const tab = second.getByRole("tab", {name:"Favoritos"});
   await tab.click();
@@ -160,7 +160,7 @@ test("SM-11 · a troca entre paleta e bandeja não devolve Delete à partitura",
 
 test("SM-11 · a bandeja recebe o foco de posição da segunda paleta", () => scene(async page => {
   const {project, panel} = await selected(page);
-  await button(page, "Abrir segunda paleta").click();
+  await button(page, "Abrir outra paleta").click();
   const second = page.locator('[data-palette="secondary"]');
   const pin = second.getByRole("button", {name:"Posição da paleta"});
   await pin.click();

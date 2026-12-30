@@ -63,7 +63,7 @@ test("SM-35 · interrompe a transferência do editor, recusa sessão injetada e 
       await page.setViewportSize({ width: 390, height: 850 });
     }
     await page.goto(url + "?via=controle-ficticio");
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     const prepare = button("Preparar aula offline");
     const start = page.waitForRequest(r => !r.isNavigationRequest() && r.url() === url);
     await prepare.click();

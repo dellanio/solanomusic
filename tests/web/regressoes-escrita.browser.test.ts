@@ -47,7 +47,7 @@ async function command(page:Page,name:string) {
   await page.keyboard.press("Control+k");
   const palette=page.locator('[data-palette="primary"]');
   await palette.locator("input").first().fill(name);
-  await palette.getByRole("button",{name,exact:true}).first().click();
+  await palette.getByRole("button",{name:new RegExp("^"+name+" ")}).first().click();
 }
 
 async function midi(page:Page) {
@@ -55,7 +55,7 @@ async function midi(page:Page) {
   const panel=dialog(page,"Exportar");
   const [file]=await Promise.all([
     page.waitForEvent("download"),
-    panel.getByRole("button",{name:"Baixar MIDI",exact:true}).click(),
+    panel.getByRole("button",{name:/^Baixar MIDI,/,exact:true}).click(),
   ]);
   const bytes=await readFile(await file.path());
   expect(bytes.subarray(0,4).toString()).toBe("MThd");

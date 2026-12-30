@@ -11,7 +11,7 @@ test("SM-58 a recarga mede só a revisão salva mesmo sem o marcador da sessão"
   await openFixture(page, JSON.stringify({project,updated:0}));
   expect.soft(await page.evaluate(() => location.origin)).toBe("https://desempenho.example.test");
   expect(await page.evaluate("typeof window.fixtureMs")).toBe("number");
-  await button(page,"Renomear partitura").click();
+  await button(page,/^Renomear partitura/).click();
   await page.locator("dialog input[name=value]").fill("Revisão gravada");
   await button(page,"Confirmar").click();
   const saved=await current(page);

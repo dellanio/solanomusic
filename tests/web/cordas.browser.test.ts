@@ -85,7 +85,7 @@ test.each(cases)("M07 · acorde em 5/8 com capo, $instrument em $width px", samp
   await button(page,"Exportar").first().click();
   const [file] = await Promise.all([
     page.waitForEvent("download"),
-    dialog(page,"Exportar").getByRole("button",{ name:"Baixar MIDI", exact:true }).click(),
+    dialog(page,"Exportar").getByRole("button",{ name:/^Baixar MIDI,/, exact:true }).click(),
   ]);
   const bytes = await readFile(await file.path());
   const events = messages(bytes).slice(1).flat();

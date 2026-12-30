@@ -16,19 +16,19 @@ test("a biblioteca local filtra, organiza e duplica a obra escolhida sem alterar
     const url = "https://biblioteca.example.test/";
     await page.route("**/*", route => route.request().url() === url
       ? route.fulfill({ path: resolve("dist/index.html"), contentType: "text/html" }) : route.abort());
-    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
     const panel = page.locator("dialog");
-    const tab = (name: string) => panel.getByRole("button", { name, exact: true });
+    const tab = (name: string | RegExp) => panel.getByRole("button", { name, exact: true });
     const search = panel.getByRole("searchbox", { name: "Buscar partituras" });
     await page.goto(url);
-    await button("Minhas partituras").waitFor();
+    await button("Minhas partituras, SolanoMusic").waitFor();
     // Em 360 px a barra recolhe o botão Salvar. O atalho continua disponível.
     await page.keyboard.press("Control+s");
     const before = await page.evaluate(() => {
       const id = localStorage.getItem("solano:atual");
       return JSON.parse(localStorage.getItem("solano:obra:" + id)!).project;
     });
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     expect(await search.count()).toBe(1);
     await search.fill("CLARINETE");
     const original = panel.locator("article").filter({ hasText: "Estudos de ritmo" });
@@ -43,7 +43,7 @@ test("a biblioteca local filtra, organiza e duplica a obra escolhida sem alterar
     await tab("Guardar organização").click();
     await tab("Adicionar aos favoritos").click();
     await page.reload();
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     await search.fill("pratica articulacao");
     await tab("Favoritos").click();
     await panel.getByLabel("Filtrar por pasta").selectOption({ label: "Oficina" });
@@ -70,7 +70,7 @@ test("a biblioteca local filtra, organiza e duplica a obra escolhida sem alterar
     await page.setViewportSize({ width: 360, height: 780 });
     await tab("Guardar título").click();
     await panel.waitFor({ state: "hidden" });
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     await tab("Ações da partitura").click();
     await tab("Duplicar").click();
     await panel.waitFor({ state: "hidden" });
@@ -81,7 +81,7 @@ test("a biblioteca local filtra, organiza e duplica a obra escolhida sem alterar
     expect(copy.score.title).toBe("Linha de estudo (cópia)");
     expect(copy.score.id).not.toBe(before.score.id);
     expect(copy.score.parts).toEqual(before.score.parts);
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     await tab("Favoritos").click();
     await tab("Ações da partitura").click();
     const [file] = await Promise.all([page.waitForEvent("download"), tab("Baixar .solano").click()]);

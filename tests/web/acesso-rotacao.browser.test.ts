@@ -55,7 +55,7 @@ test("SM-57 · abrir e girar conserva o cursor, o anúncio, o transporte e os al
     expect.soft(geometry.overflow,"Rolagem da janela em "+width).toBe(0);
     expect.soft(await page.getByRole("status").filter({hasText:/Clarinete.*Compasso 2.*Tempo 3.*Voz 1/i}).count(),
       "Anúncio de posição em "+width).toBe(1);
-    const names=["Desfazer","Voltar ao início","Ir para compasso e tempo","Semínima","Colcheia","Semifusa"];
+    const names=["Desfazer","Voltar ao início",/^Ir para compasso e tempo/,"Semínima","Colcheia","Semifusa"];
     const sides=[];
     for (const name of names) {
       const control=button(page,name);
@@ -99,7 +99,7 @@ for (const [width,height] of [[360,800],[800,360],[768,1024],[1024,768]] as cons
     const library=dialog(page,"Minhas partituras");
     if (await button(page,"Nova partitura").isVisible()) await tap(button(page,"Nova partitura"));
     else {
-      await tap(button(page,"Minhas partituras"));
+      await tap(button(page,"Minhas partituras, SolanoMusic"));
       await tap(library.getByRole("button",{name:"Nova partitura",exact:true}));
     }
     const form=dialog(page,"Nova partitura");
@@ -124,7 +124,7 @@ for (const [width,height] of [[360,800],[800,360],[768,1024],[1024,768]] as cons
     await tap(button(page,"Confirmar"));
     await panel.waitFor({state:"hidden"});
 
-    await tap(button(page,"Minhas partituras"));
+    await tap(button(page,"Minhas partituras, SolanoMusic"));
     const [chooser]=await Promise.all([
       page.waitForEvent("filechooser",{timeout:15000}),
       tap(library.getByRole("button",{name:/Importar MusicXML/})),
@@ -141,7 +141,7 @@ for (const [width,height] of [[360,800],[800,360],[768,1024],[1024,768]] as cons
     await review.waitFor({state:"hidden"});
     expect((await current(page)).score.parts[0]!.measures[0]!.voices[0]!.events[0]).toMatchObject({duration:[1,12]});
     await tap(button(page,"Exportar"));
-    await validateMidi(page,()=>tap(button(page,"Baixar MIDI")));
+    await validateMidi(page,()=>tap(button(page,/^Baixar MIDI,/)));
   },true),55000);
 }
 
@@ -167,7 +167,7 @@ test("SM-57 · o teclado alcança os comandos em paisagem e volta ao acionador",
   await focus(mix,"Retorno da mixagem");
   const exporting=button(page,"Exportar");
   await enter(page,exporting);
-  await tab(page,button(page,"Baixar MIDI"));
+  await tab(page,button(page,/^Baixar MIDI,/));
   await check(page,"paisagem-exportar");
   await page.keyboard.press("Escape");
   await dialog(page,"Exportar").waitFor({state:"hidden"});
@@ -261,7 +261,7 @@ for (const [width,height] of [[512,384],[384,512]] as const) {
     await panel.waitFor({state:"hidden"});
     await focus(mix,"Volta da mixagem");
 
-    await enter(page,button(page,"Minhas partituras"));
+    await enter(page,button(page,"Minhas partituras, SolanoMusic"));
     const library=dialog(page,"Minhas partituras");
     const [chooser]=await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),
       enter(page,library.getByRole("button",{name:/Importar MusicXML/}))]);
@@ -279,7 +279,7 @@ for (const [width,height] of [[512,384],[384,512]] as const) {
 
     const exporting=button(page,"Exportar");
     await enter(page,exporting);
-    await tab(page,button(page,"Baixar MIDI"));
+    await tab(page,button(page,/^Baixar MIDI,/));
     await audit("exportar");
     await page.screenshot({path:out+"exportar-"+width+".png",scale:"css"});
     await validateMidi(page,()=>page.keyboard.press("Enter"));

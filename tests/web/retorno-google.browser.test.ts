@@ -69,7 +69,7 @@ test("SM-22 · o cancelamento na própria aba reabre a obra e oferece outra jane
         errors.push(route.request().resourceType());
         return route.abort();
       });
-      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
       await page.goto(selector);
       const draft = JSON.stringify({ project: guest, updated: Date.now() });
       await page.evaluate(([id, content]) => {
@@ -77,7 +77,7 @@ test("SM-22 · o cancelamento na própria aba reabre a obra e oferece outra jane
         localStorage.setItem("solano:atual", id!);
       }, [guest.score.id, draft]);
       await page.goto(root);
-      await button("Conta e sincronização").click();
+      await button(/^Conta e sincronização/).click();
       await button("Entrar com Google").waitFor();
       expect(await button("Entrar nesta aba").isVisible()).toBe(true);
       if (width === 1440) {

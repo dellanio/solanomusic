@@ -80,7 +80,7 @@ test("SM-57 · a busca apresenta os símbolos e os nomes completos do catálogo"
           const text = document.createRange();
           text.selectNodeContents(glyph);
           if (text.getClientRects().length > 1) broken.push(id);
-          if (glyph.textContent?.toLowerCase() === el.getAttribute("aria-label")?.toLowerCase()) duplicate.push(id);
+          if (glyph.textContent?.toLowerCase() === el.querySelector(".pa-description")?.firstChild?.textContent?.trim().toLowerCase()) duplicate.push(id);
         }
         if (el.scrollWidth > el.clientWidth + 1) overflow.push(id);
       }
@@ -127,7 +127,7 @@ test("SM-57 · a bandeja curta mostra o foco inteiro na busca e nos favoritos", 
   await input.fill("adagio");
   await page.keyboard.press("ArrowDown");
   await settle(page);
-  const adagio = panel.getByRole("button", {name:"Adagio",exact:true});
+  const adagio = panel.getByRole("button", {name:/^Adagio /});
   await checkRow(adagio);
   expect(await page.locator(".workspace").boundingBox()).toEqual(space);
   await mkdir("build/qa", {recursive:true});
@@ -173,7 +173,7 @@ test("SM-14 · corrigir a busca a partir de um resultado não apaga notas", () =
   const panel = page.locator('[data-palette="primary"]');
   const input = panel.getByRole("searchbox");
   await input.fill("adagio");
-  const result = panel.getByRole("button",{name:"Adagio",exact:true});
+  const result = panel.getByRole("button",{name:/^Adagio /});
   const star = panel.locator(".pa-result .pa-star");
   for (const key of ["Delete","Backspace"]) {
     await input.press("ArrowDown");

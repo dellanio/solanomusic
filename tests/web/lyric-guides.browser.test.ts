@@ -62,7 +62,7 @@ test("SM-18 · uma referência coral visível só na parte acompanha a entrada, 
   await button(page,"Ver prova").click();
   const preview=dialog(page,"Exportar");
   expect(await preview.locator("[data-lyric-guide]").count()).toBe(3);
-  const [download]=await Promise.all([page.waitForEvent("download"),button(page,"Baixar PDF").click()]);
+  const [download]=await Promise.all([page.waitForEvent("download"),button(page,/^Baixar PDF,/).click()]);
   await writeFile("build/qa/referencia-coro.pdf",await readFile(await download.path()));
   expect((await current(page)).score.parts).toEqual(p.score.parts);
 }),45000);
