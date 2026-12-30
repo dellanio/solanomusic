@@ -99,6 +99,7 @@ for (const cancel of [false, true]) {
     const original = await current(page);
     await enter(page, button(page, "Minhas partituras"));
     const library = dialog(page, "Minhas partituras");
+    await focus(library.getByRole("button", { name: "Biblioteca", exact: true }), "Entrada na biblioteca");
     // A interceptação do seletor é assíncrona no Chromium. Registrá-la antes
     // de percorrer os controles garante que Enter seja o único acionamento.
     const pending = page.waitForEvent("filechooser", { timeout: 15000 });
