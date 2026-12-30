@@ -25,6 +25,24 @@ A comparação com [a base do PR #65](https://github.com/dellanio/solanomusic/co
 
 A execução local usou Python 3.13.5, FontTools 4.57.0 e Brotli 1.1.0. Outra execução com FontTools 4.61.1 e o mesmo Brotli produziu a mesma tabela. O [ambiente preparado](../../tools/qa/requirements-pdf.txt) fixa FontTools 4.61.1 e Brotli 1.2.0. O Actions registra versões, licenças declaradas e resumos dos arquivos de licença em `leitores-fontes.json`. A revisão de distribuição permanece aberta.
 
+## Conferência dos avisos dos leitores
+
+[PR #70](https://github.com/dellanio/solanomusic/pull/70) · [Implementação](https://github.com/dellanio/solanomusic/commit/3371a99053d6d707eed91e9b31fe1244d809ff29) · [Referência com SHA-256](../../tools/qa/pdf-readers.json) · [Testes](../../tools/qa/test_pdf_readers.py)
+
+No [job do editor do PR #68](https://github.com/dellanio/solanomusic/actions/runs/52588189235/job/162722464632), o arquivo `leitores-fontes.json` do artefato `solanomusic-provas` registrou as versões, licenças declaradas e resumos dos avisos instalados em Linux. A conferência dos bytes nas revisões dos mantenedores coincidiu nos três arquivos.
+
+| Pacote | Arquivo de origem | Conteúdo verificado |
+| --- | --- | --- |
+| FontTools 4.61.1 | [LICENSE](https://github.com/fonttools/fonttools/blob/0a6517921cb779fef919a5e2cbc1a01e77375ced/LICENSE) | Licença MIT |
+| FontTools 4.61.1 | [LICENSE.external](https://github.com/fonttools/fonttools/blob/0a6517921cb779fef919a5e2cbc1a01e77375ced/LICENSE.external) | Fontes de teste sob OFL 1.1, Adobe AGL e AGLFN sob BSD de três cláusulas, cu2qu sob Apache 2.0 e atribuições de PyFilesystem2 |
+| Brotli 1.2.0 | [LICENSE](https://github.com/google/brotli/blob/028fb5a23661f123017c060daa546b55cf4bde29/LICENSE) | Licença MIT |
+
+A regra anterior aceitava a retirada de `LICENSE.external` quando restava a licença principal. O [controle](../../tools/qa/pdf_readers.py) confere os arquivos registrados nos metadados da instalação. Inclui todos os caminhos na pasta `licenses` e os nomes iniciados por LICENSE, LICENCE, COPYING, NOTICE ou COPYRIGHT. O programa grava a coleta em `build/qa/leitores-fontes.json` antes de compará-la à referência. Mudanças de nome, conteúdo, versão ou licença exigem nova revisão. A ausência de um pacote ou falha de leitura também interrompe a verificação.
+
+Para repetir, execute `python3 tools/qa/test_pdf_readers.py` com a biblioteca padrão. Em Linux, após preparar o Orca, rode `.venv/bin/python tools/qa/pdf_readers.py`. A CI faz a verificação na instalação do editor e quando a prova dos perfis é selecionada. O Docker aplica o mesmo controle na etapa de métricas antes de gerar a tabela. A imagem final recebe apenas o resultado da compilação de impressão dessa etapa. As ferramentas Python de leitura de fontes ficam fora da imagem final.
+
+Os oito testes passaram localmente, incluindo a perda de um aviso externo e a presença de um aviso em subpasta com outro nome. Passaram também 20 testes relacionados. A comparação local com [o PR #69](https://github.com/dellanio/solanomusic/commit/76182c9130081fafd77528e7ba36f3af91e0edbe) encontrou os mesmos bytes no editor e no HTML de impressão. O escopo se limita aos avisos declarados pelas duas ferramentas de compilação. Continuam pendentes a análise do caminho somente com Node e a decisão dos responsáveis pela distribuição.
+
 ## Reprodução em uma cópia limpa
 
 Use Python 3.12 com venv, Node 24.24.0 e Poppler. O controle inicial requer uma cópia sem a tabela local.
