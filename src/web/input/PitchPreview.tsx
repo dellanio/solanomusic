@@ -35,7 +35,7 @@ export function PitchPreview({pitch, setPitch, tonal, concertKey, offset, byDegr
       {offset!==0 && <span>Escrita · Som real {spelled(pitch-offset,concertKey).label}</span>}
     </div>
     <div className="pitch-steps">
-      <button type="button" aria-label="Descer oitava" title="Descer oitava" disabled={!fits(pitch-12)} onClick={()=>setPitch(pitch-12)}>
+      <button type="button" aria-label="Descer 8ª" title="Descer 8ª" disabled={!fits(pitch-12)} onClick={()=>setPitch(pitch-12)}>
         <ArrowDown size={17}/>8ª
       </button>
       <button type="button" aria-label="Descer um grau" title="Descer um grau" disabled={!fits(lower)} onClick={()=>setPitch(lower)}>
@@ -44,7 +44,7 @@ export function PitchPreview({pitch, setPitch, tonal, concertKey, offset, byDegr
       <button type="button" aria-label="Subir um grau" title="Subir um grau" disabled={!fits(higher)} onClick={()=>setPitch(higher)}>
         <Plus size={16}/>Grau
       </button>
-      <button type="button" aria-label="Subir oitava" title="Subir oitava" disabled={!fits(pitch+12)} onClick={()=>setPitch(pitch+12)}>
+      <button type="button" aria-label="Subir 8ª" title="Subir 8ª" disabled={!fits(pitch+12)} onClick={()=>setPitch(pitch+12)}>
         <ArrowUp size={17}/>8ª
       </button>
     </div>

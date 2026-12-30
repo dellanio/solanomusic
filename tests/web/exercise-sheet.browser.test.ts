@@ -18,7 +18,7 @@ async function start(page:Page) {
   await list.waitFor();
   return {settings,list};
 }
-async function download(page:Page,name:string) {
+async function download(page:Page,name:string | RegExp) {
   const pending=page.waitForEvent("download");
   await button(page,name).click();
   const result=await pending;
@@ -51,14 +51,14 @@ test("SM-20 mover o quarto exercício pelo teclado ou arrastar só altera a orde
   await settings.waitFor({state:"hidden"});
   await button(page,"Exportar").click();
   await page.getByLabel("Exercício da exportação",{exact:true}).selectOption("2");
-  const pdf=await download(page,"Baixar PDF");
+  const pdf=await download(page,/^Baixar PDF,/);
   expect(pdf.name).toContain("Resposta");
   const single=await PDFDocument.load(pdf.bytes);
   expect(single.getPageCount()).toBe(1);
   expect(single.getTitle()).toContain("Resposta");
   await writeFile("build/qa/trecho.pdf",pdf.bytes);
   await button(page,"Exportar").click();
-  const full=await download(page,"Baixar PDF");
+  const full=await download(page,/^Baixar PDF,/);
   const all=await PDFDocument.load(full.bytes);
   expect(all.getPageCount()).toBe(1);
   expect(all.getTitle()).toContain("Quatro motivos");
@@ -114,7 +114,7 @@ test("SM-20 importar compassos como cópia independente preserva a origem e o ar
   await page.keyboard.press("Escape");
   await button(page,"Exportar").click();
   await page.getByLabel("Exercício da exportação",{exact:true}).selectOption("4");
-  const file=await download(page,"Baixar .solano");
+  const file=await download(page,/^Baixar \.solano,/);
   const loaded=await readProject(new Uint8Array(file.bytes));
   if (loaded.status==="unsupported") throw new Error(loaded.message);
   expect(loaded.project).toEqual(after);

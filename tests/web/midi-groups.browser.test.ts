@@ -16,7 +16,7 @@ async function prepare(page: Page) {
   const panel = dialog(page, "Exportar");
   const recording = panel.locator('section[aria-label="Gravação"]');
   const consent = recording.getByRole("checkbox", { name:/Separar.*MIDI.*ZIP/i });
-  const zip = button(page, "Baixar MIDI em ZIP");
+  const zip = button(page, /^Baixar MIDI em ZIP,/);
   expect(await recording.innerText()).toMatch(/16 vozes.*15 canais.*2 arquivos.*canal 10/i);
   expect(await zip.isDisabled()).toBe(true);
   expect(await consent.isChecked()).toBe(false);
@@ -25,9 +25,9 @@ async function prepare(page: Page) {
 
 test("SM-53 · em 360 px a oferta exige escolha e baixa a mesma revisão em dois MIDI", () => scene(async page => {
   const { p, panel, consent, zip } = await prepare(page);
-  expect(await button(page, "Baixar MIDI").count()).toBe(0);
+  expect(await button(page, /^Baixar MIDI,/).count()).toBe(0);
   await button(page, "Google Drive").click();
-  expect(await button(page, "Salvar MIDI em ZIP no Drive").isDisabled()).toBe(true);
+  expect(await button(page, /^Salvar no Drive, MIDI em ZIP,/).isDisabled()).toBe(true);
   await button(page, "Baixar").click();
   await consent.check();
   expect(await zip.isEnabled()).toBe(true);
@@ -63,7 +63,7 @@ test("SM-53 · trocar de parte, percurso ou trecho revoga o ZIP e quinze canais 
   const select = panel.getByLabel("Escopo da exportação");
   await select.selectOption(p.score.parts[3]!.id);
   expect(await consent.count()).toBe(0);
-  expect(await button(page, "Baixar MIDI").isEnabled()).toBe(true);
+  expect(await button(page, /^Baixar MIDI,/).isEnabled()).toBe(true);
   await select.selectOption("");
   expect(await zip.isDisabled()).toBe(true);
   await consent.check();
@@ -79,7 +79,7 @@ test("SM-53 · trocar de parte, percurso ou trecho revoga o ZIP e quinze canais 
   expect(await consent.isChecked()).toBe(false);
   await last.fill("1");
   expect(await consent.count()).toBe(0);
-  const [download] = await Promise.all([page.waitForEvent("download"), button(page, "Baixar MIDI").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), button(page, /^Baixar MIDI,/).click()]);
   expect(download.suggestedFilename()).toBe("Teste vozes · grade · r18.mid");
   expect(new Uint8Array(await readFile(await download.path()))).toEqual(midiBytes(p, { linear:true, endMeasure:0 }));
   expect(await current(page)).toEqual(p);

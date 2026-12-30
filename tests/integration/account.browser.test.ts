@@ -89,9 +89,9 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     context.setDefaultTimeout(20000);
-    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
     const panel = page.locator("dialog");
-    const tab = (name: string) => panel.getByRole("button", { name, exact: true });
+    const tab = (name: string | RegExp) => panel.getByRole("button", { name, exact: true });
     const email = randomUUID() + "@example.com";
 
     async function recordView(view: "biblioteca" | "privacidade") {
@@ -130,7 +130,7 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     }
 
     await page.goto(origin);
-    await button("Conta e sincronização").click();
+    await button(/^Conta e sincronização/).click();
     await panel.getByRole("checkbox", { name: /Este aparelho é pessoal/ }).check();
     const [popup] = await Promise.all([page.waitForEvent("popup"), button("Entrar com Google").click()]);
     await popup.waitForURL("http://" + authHost + "/emulator/auth/handler**");
@@ -166,7 +166,7 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
       project: { score: { id: scoreUrl.split("/").at(-1) } },
     });
     await panel.waitFor({ state: "hidden" });
-    await button("Conta e sincronização").click();
+    await button(/^Conta e sincronização/).click();
     await panel.getByText("Revisão 1", { exact: true }).waitFor();
     await tab("Fechar").click();
     await button("Exportar").click();
@@ -175,7 +175,7 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     expect(await remote.isChecked()).toBe(true);
     const [queued, delivery] = await Promise.all([
       page.waitForResponse(r => r.url() === api + "/exports" && r.request().method() === "POST"),
-      page.waitForEvent("download"), tab("Baixar MIDI").click(),
+      page.waitForEvent("download"), tab(/^Baixar MIDI,/).click(),
     ]);
     expect(queued.status()).toBe(202);
     expect(queued.request().postDataJSON()).toMatchObject({ revisionId: 1, format: "midi" });
@@ -187,7 +187,7 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
       status: 503, headers: { "Access-Control-Allow-Origin": origin },
     }), { times: 1 });
     await button("Exportar").click();
-    await tab("Baixar .solano").click();
+    await tab(/^Baixar \.solano,/).click();
     await page.locator(".notice").filter({ hasText: /Sem resposta/ }).waitFor();
     await button("Exportar").click();
     const [local] = await Promise.all([
@@ -197,7 +197,7 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     if (await panel.isVisible()) await tab("Fechar").click();
     // Na escola o editor permanece aberto, mas a API deixa de responder.
     await page.route(api + "/**", (route) => route.abort());
-    await button("Renomear partitura").click();
+    await button(/^Renomear partitura/).click();
     await panel.locator("input[name=value]").fill("Arranjo a recuperar");
     await tab("Confirmar").click();
     await page.locator(".cloud-trigger.attention").waitFor();
@@ -213,23 +213,23 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     const parallel = await context.newPage();
     await parallel.goto(origin);
     await parallel.getByRole("button", { name: /Arranjo a recuperar.*Revisão 2/ }).click();
-    await parallel.getByRole("button", { name: "Renomear partitura" }).click();
+    await parallel.getByRole("button", { name: /^Renomear partitura/ }).click();
     await parallel.locator("input[name=value]").fill("Segunda aba");
     await parallel.getByRole("button", { name: "Confirmar", exact: true }).click();
     await parallel.locator(".cloud-trigger").getByText("Rev. 3").waitFor();
-    await button("Renomear partitura").click();
+    await button(/^Renomear partitura/).click();
     await panel.locator("input[name=value]").fill("Primeira aba");
     await tab("Confirmar").click();
     await page.locator(".cloud-trigger.attention").waitFor();
-    await button("Conta e sincronização").click();
+    await button(/^Conta e sincronização/).click();
     await panel.getByText(/Na conta · Segunda aba/).waitFor();
     await panel.getByText(/Neste aparelho · Primeira aba/).waitFor();
     await tab("Manter as duas versões").click();
     await page.locator(".cloud-trigger").getByText("Rev. 1").waitFor();
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     await panel.getByRole("button", { name: /Primeira aba .cópia.*Revisão 1/ }).waitFor();
     await panel.getByRole("button", { name: /Segunda aba.*Revisão 3/ }).click();
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     await tab("Histórico").click();
     const nameRevision = tab("Nomear revisão 2");
     await panel.locator(".revision").filter({ hasText: "Revisão 2" }).waitFor();
@@ -262,7 +262,7 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await panel.waitFor({ state: "hidden" });
     await page.locator(".piece").filter({ hasText: "Arranjo a recuperar" }).waitFor();
     await page.locator(".cloud-trigger").getByText("Rev. 4").waitFor();
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     await panel.getByRole("button", { name: /Arranjo a recuperar.*Revisão 4/ }).waitFor();
     const search = panel.getByRole("searchbox", { name: "Buscar partituras" });
     expect(await search.count()).toBe(1);
@@ -288,13 +288,13 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await trash.click();
     await tab("Confirmar envio à lixeira").click();
     await panel.waitFor({ state: "hidden" });
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     await tab("Lixeira").click();
     await tab("Restaurar Arranjo a recuperar").click();
     await panel.getByRole("button", { name: /Arranjo a recuperar.*Revisão 4/ }).click();
     await panel.waitFor({ state: "hidden" });
     await page.locator(".cloud-trigger").getByText("Rev. 4").waitFor();
-    await button("Conta e sincronização").click();
+    await button(/^Conta e sincronização/).click();
     await recordView("privacidade");
     await tab("Limpar cópias confirmadas").click();
     await tab("Confirmar limpeza neste aparelho").click();
@@ -314,11 +314,11 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     await tab("Confirmar saída").click();
     await panel.waitFor({ state: "hidden" });
     await page.reload();
-    await button("Conta e sincronização").click();
+    await button(/^Conta e sincronização/).click();
     await tab("Entrar com Google").waitFor();
     expect(await page.getByText(email).count()).toBe(0);
     expect(await page.getByText("Arranjo a recuperar").count()).toBe(0);
-    await parallel.getByRole("button", { name: "Conta e sincronização" }).click();
+    await parallel.getByRole("button", { name: /^Conta e sincronização/ }).click();
     await parallel.getByRole("button", { name: "Entrar com Google" }).waitFor();
     expect(await parallel.getByText("Segunda aba").count()).toBe(0);
 
@@ -342,7 +342,7 @@ test.runIf(authHost && process.env.FIRESTORE_EMULATOR_HOST)(
     expect(closed.status()).toBe(200);
     await panel.waitFor({ state: "hidden" });
     await page.reload();
-    await button("Conta e sincronização").click();
+    await button(/^Conta e sincronização/).click();
     await tab("Entrar com Google").waitFor();
     expect(await page.getByText(email).count()).toBe(0);
     expect(errors).toEqual([]);

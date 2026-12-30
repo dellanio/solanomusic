@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { parseProject, writeProject } from "../../src/core/archive";
 import { createScore, writeAt } from "../../src/web/music";
 
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first();
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).first();
 async function saved(page: Page) {
   const project = parseProject(await page.evaluate(() =>
     JSON.parse(localStorage.getItem("solano:obra:" + localStorage.getItem("solano:atual"))!).project));
@@ -66,7 +66,7 @@ test("M07 a TAB desenha cada escolha e conserva a última ao retirar outra altur
     expect(await saved(page)).toMatchObject({ extra: [67], extraTabs: [{ string: 2, fret: 8 }] });
     await page.keyboard.press("Control+k");
     await page.getByRole("searchbox", { name: "Pesquisar símbolo" }).fill("Transpor");
-    await button(page, "Transpor").click();
+    await button(page, /^Transpor /).click();
     await button(page, "Confirmar").click();
     expect(await page.locator('dialog [role="alert"]').allTextContents()).toEqual([]);
     expect(await saved(page)).toMatchObject({

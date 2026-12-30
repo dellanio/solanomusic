@@ -29,7 +29,7 @@ async function prepare(page:Page,id:"clarinet"|"guitar", {secondExercise=false,n
   await page.keyboard.press("Control+k");
   const palette=page.locator('[data-palette="primary"]');
   await palette.locator("input").first().fill("Transpor");
-  await palette.getByRole("button",{name:"Transpor",exact:true}).first().click();
+  await palette.getByRole("button",{name:/^Transpor /}).first().click();
   const panel=dialog(page,"Transpor");
   await panel.waitFor();
   const preview=panel.locator("[data-transpose-preview]");

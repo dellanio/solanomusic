@@ -5,7 +5,7 @@ import { button, dialog, enter, focus, scene, tab } from "./accessible";
 for (const width of [360, 1440]) {
   test("SM-57 a biblioteca começa antes de Importar e da busca em " + width + " px", () => scene(async page => {
     await page.setViewportSize({ width, height: width === 360 ? 800 : 960 });
-    const trigger = button(page, "Minhas partituras");
+    const trigger = button(page, "Minhas partituras, SolanoMusic");
     await enter(page, trigger);
     const panel = dialog(page, "Minhas partituras");
     const section = panel.getByRole("button", { name: "Biblioteca", exact: true });
@@ -27,7 +27,7 @@ for (const width of [360, 1440]) {
 for (const width of [320, 360, 768, 1024, 1440]) {
   test("SM-57 a orientação da busca permanece legível e a limpeza devolve o foco em " + width + " px", () => scene(async page => {
     await page.setViewportSize({ width, height: width === 320 ? 480 : 800 });
-    await enter(page, button(page, "Minhas partituras"));
+    await enter(page, button(page, "Minhas partituras, SolanoMusic"));
     const panel = dialog(page, "Minhas partituras");
     const search = panel.getByRole("searchbox", { name: "Buscar partituras" });
     await tab(page, search);
@@ -78,7 +78,7 @@ for (const width of [320, 360, 768, 1024, 1440]) {
 
 test("SM-57 renomear e cancelar mantém o teclado na partitura escolhida", () => scene(async page => {
   await page.keyboard.press("Control+s");
-  await enter(page, button(page, "Minhas partituras"));
+  await enter(page, button(page, "Minhas partituras, SolanoMusic"));
   const actions = button(page, "Ações da partitura");
   await enter(page, actions);
   await enter(page, button(page, "Renomear"));
@@ -91,7 +91,7 @@ test("SM-57 renomear e cancelar mantém o teclado na partitura escolhida", () =>
 test("SM-57 corrigir a pasta e as etiquetas sem perder a digitação e voltar ao resultado", () => scene(async page => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.keyboard.press("Control+s");
-  await enter(page, button(page, "Minhas partituras"));
+  await enter(page, button(page, "Minhas partituras, SolanoMusic"));
   const panel = dialog(page, "Minhas partituras");
   const actions = button(page, "Ações da partitura");
   await enter(page, actions);
@@ -136,7 +136,7 @@ test("SM-57 corrigir a pasta e as etiquetas sem perder a digitação e voltar ao
 
 test("SM-57 alternar o favorito preserva a posição mesmo se a partitura sair da lista", () => scene(async page => {
   await page.keyboard.press("Control+s");
-  await enter(page, button(page, "Minhas partituras"));
+  await enter(page, button(page, "Minhas partituras, SolanoMusic"));
   const favorites = button(page, "Favoritos");
   const remove = button(page, "Remover dos favoritos");
   await enter(page, button(page, "Adicionar aos favoritos"));
@@ -150,7 +150,7 @@ test("SM-57 alternar o favorito preserva a posição mesmo se a partitura sair d
 
 test("SM-57 renomear outra obra mantém o foco na ficha que mudou de revisão", () => scene(async page => {
   await page.keyboard.press("Control+s");
-  const library = button(page, "Minhas partituras");
+  const library = button(page, "Minhas partituras, SolanoMusic");
   await enter(page, library);
   const panel = dialog(page, "Minhas partituras");
   await enter(page, button(page, "Ações da partitura"));
@@ -170,7 +170,7 @@ test("SM-57 renomear outra obra mantém o foco na ficha que mudou de revisão", 
 test("SM-57 uma falha de cota mostra o erro e mantém a organização para nova tentativa", () => scene(async page => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.keyboard.press("Control+s");
-  await enter(page, button(page, "Minhas partituras"));
+  await enter(page, button(page, "Minhas partituras, SolanoMusic"));
   await enter(page, button(page, "Ações da partitura"));
   await enter(page, button(page, "Mover e etiquetar"));
   const panel = dialog(page, "Minhas partituras");

@@ -57,7 +57,7 @@ for(const width of [360,1440]) {
     await position(page);
     const label=await status(page).innerText();
     expect.soft(label).toContain("Compasso 41, tempo 2 + 1/3, Voz 1");
-    const location=button(page,"Ir para compasso e tempo");
+    const location=button(page,/^Ir para compasso e tempo/);
     expect.soft(await location.innerText()).toContain("Tempo 2 + 1/3");
     await page.keyboard.press("Enter");
     const panel=dialog(page,"Eventos e propriedades");
@@ -77,7 +77,7 @@ for(const width of [360,1440]) {
     const p=await score(page,width);
     await position(page);
     const original=await status(page).innerText();
-    const location=button(page,"Ir para compasso e tempo");
+    const location=button(page,/^Ir para compasso e tempo/);
     const cursor=page.locator(".staff-selection line").first();
     const before=await cursor.getAttribute("x1");
     const activate=async(name:string)=>width===360?button(page,name).tap():enter(page,button(page,name));
@@ -204,7 +204,7 @@ test("SM-57 · o nome longo da voz cabe na faixa e permanece inteiro na descriç
   await button(page,"Pausar").tap();
   await button(page,"Continuar").waitFor();
   for(let i=0;i<2;i++) await button(page,"Avançar evento").tap();
-  const location=button(page,"Ir para compasso e tempo");
+  const location=button(page,/^Ir para compasso e tempo/);
   const session=await page.context().newCDPSession(page);
   for (const [width,height] of [[360,800],[512,384],[1440,960]] as const) {
     await page.setViewportSize({width,height});
@@ -228,7 +228,7 @@ test("SM-57 · o nome longo da voz cabe na faixa e permanece inteiro na descriç
     });
     expect.soft(measured,"Posição e número da voz visíveis em "+width).toEqual({inside:true,number:true,place:true});
     const {nodes}=await session.send("Accessibility.getFullAXTree");
-    const accessible=nodes.find(n=>n.role?.value==="button" && n.name?.value==="Ir para compasso e tempo");
+    const accessible=nodes.find(n=>n.role?.value==="button" && String(n.name?.value).startsWith("Ir para compasso e tempo, Compasso "));
     expect(accessible?.description?.value).toContain("Voz 2 · "+voice);
     expect(await location.getAttribute("title")).toContain(voice);
   }

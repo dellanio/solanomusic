@@ -14,7 +14,7 @@ async function grade(page: Page, p = staggered()) {
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
   return current(page);
 }
-const click = (page: Page, label: string) => button(page, label).first().click();
+const click = (page: Page, label: string | RegExp) => button(page, label).first().click();
 const consent = (page: Page) => page.getByLabel(/Aceitar.*síntese/);
 
 async function snapshot(page: Page, target: Locator, name: string, width: number) {
@@ -30,7 +30,7 @@ async function snapshot(page: Page, target: Locator, name: string, width: number
 async function decode(page: Page, scenario: string, seconds = 2.25) {
   await consent(page).check();
   const [download] = await Promise.all([
-    page.waitForEvent("download", { timeout: 30000 }), click(page, "Baixar MP3"),
+    page.waitForEvent("download", { timeout: 30000 }), click(page, /^Baixar MP3,/),
   ]);
   expect(download.suggestedFilename()).toMatch(/grade.*\.mp3$/);
   const bytes = await readFile(await download.path());
@@ -104,7 +104,7 @@ test("a estimativa e o MP3 seguem a escolha de cliques independente do ensaio", 
   expect(await count.count()).toBe(1);
   expect(await count.isChecked()).toBe(false);
   expect(await meter.isChecked()).toBe(false);
-  const estimate = () => button(page, "Baixar MP3").locator("small").innerText();
+  const estimate = () => button(page, /^Baixar MP3,/).locator("small").innerText();
   expect(await estimate()).toBe("cerca de 54 kB");
   await meter.check();
   expect(await estimate()).toBe("cerca de 54 kB");
@@ -141,13 +141,13 @@ test("o diagnóstico distingue a faixa em pausa do timbre que falta depois de B"
   await click(page, "Exportar");
   const panel = page.locator('section[aria-label="Gravação"]');
   await consent(page).check();
-  expect(await button(page, "Baixar MP3").isDisabled()).toBe(true);
+  expect(await button(page, /^Baixar MP3,/).isDisabled()).toBe(true);
   await panel.locator("summary").filter({hasText:/Obra inteira/}).click();
   await page.getByLabel("Escolher trecho").check();
   await page.getByLabel("Até o compasso").fill("1");
   await consent(page).check();
   expect(await panel.innerText()).toMatch(/Voz.*só pausas neste trecho/i);
-  expect(await button(page, "Baixar MP3").isEnabled()).toBe(true);
+  expect(await button(page, /^Baixar MP3,/).isEnabled()).toBe(true);
 }), 35000);
 
 type Output = { state: string; forms: string[]; stops: number };
@@ -221,7 +221,7 @@ test("I10 · testar a faixa muda, corrigir o timbre do coral sem tocar no perfil
   await channel.locator("select").selectOption("piano");
   await click(page,"Confirmar");
   await click(page, "Exportar");
-  const mp3 = button(page, "Baixar MP3");
+  const mp3 = button(page, /^Baixar MP3,/);
   await consent(page).check();
   expect(await mp3.isDisabled()).toBe(true);
   const panel = page.locator('section[aria-label="Gravação"]');

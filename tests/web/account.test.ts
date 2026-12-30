@@ -79,3 +79,31 @@ test("SM27 um marco local continua íntegro ao recuperar uma cópia independente
   expect(checkpoints(p.score.id)).toHaveLength(1);
   expect(checkpoints("outra")).toHaveLength(0);
 });
+
+for (const method of ["append", "restore", "restoreDrive"] as const) {
+  const task = method === "restore" ? "SM-27" : method === "restoreDrive" ? "SM-33" : "SM-24";
+  test.each([
+    { revision: 3, updated: 16 },
+    { revision: 5, updated: 16 },
+    { revision: 4, updated: 16, restoredFrom: 2 },
+    { revision: 4, updated: 16, restoredFrom: null },
+    { revision: 4 },
+  ])(task + " · " + method + " rejeita confirmação incompatível (%j)", async body => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(body)));
+    const api = new CloudApi("https://api.example", async () => "token");
+    const project = createScore("Obra da turma", "clarinet", 2);
+    const request = method === "restore" ? api.restore(project.score.id, 1, 3, "repor")
+      : api[method]({ project, base: 3, operationId: "gravar" });
+    await expect(request).rejects.toMatchObject({ status: 502 });
+  });
+}
+
+test("SM-27 · o cliente aceita a origem solicitada e o recibo anterior ao registro de origem", async () => {
+  const summary = { revision: 4, updated: 16 };
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(Response.json({ ...summary, restoredFrom: 1 }))
+    .mockResolvedValueOnce(Response.json(summary)));
+  const api = new CloudApi("https://api.example", async () => "token");
+  for (let attempt = 0; attempt < 2; attempt++)
+    await expect(api.restore("obra", 1, 3, "repor")).resolves.toEqual(summary);
+});

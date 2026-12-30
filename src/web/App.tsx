@@ -43,6 +43,7 @@ import { Transpose, transposeForm } from "./ensemble/Transpose";
 import { ChordFields, applyChord } from "./lyrics/ChordFields";
 import { LyricFields, applyLyrics } from "./lyrics/LyricFields";
 import { addPickup, setPickup } from "../core/pickup";
+import { withVisible } from "./accessibleName";
 import { categories, commands, byId, type Command } from "./catalog";
 import { Palette, type PaletteRequest } from "./Palette";
 import { useWorkspace } from "./input/workspace";
@@ -1122,12 +1123,19 @@ export function App({ account, interrupted, loginMessage = "" }: {
         <SkipBack size={19} fill="currentColor" />
       </Tool>
       <Transport player={player}/>
-      {!player.active && <Tool name="Andamento" click={() => open("tempo")} cls="bpm">
+      {!player.active && <Tool name={withVisible("Andamento", pulse.bpm+" bpm")} click={() => open("tempo")} cls="bpm">
         <Music2 size={18} />
         {pulse.bpm} bpm
       </Tool>}
     </>
   );
+  // O texto visível destes botões muda com a obra e também entra no nome acessível.
+  const exportText = delivery.status?.busy ? "Gerando…" : revisit ? "Voltar à prova" : "Exportar";
+  const accountText = sync?.error ? "Revisar" : sync?.pending ? "Pendente" : sync?.base ? "Rev. " + sync.base : "Conta";
+  const pageText = continuous ? "Leitura contínua" : "Página "+Math.min(page,pages.length)+" de "+pages.length;
+  const placeText = ["Compasso "+shown.number,"Tempo "+shown.beat,shown.voice,
+    !paused && pos.ids.length > 1 && pos.ids.length+" itens"].filter(Boolean).join(", ");
+  const searchKey = (/Mac|iP(ad|hone)/.test(navigator.platform) ? "⌘" : "Ctrl") + " K";
   const onScroll = () => {
     const area = workspace.current!;
     const rects = [...area.querySelectorAll("article")];
@@ -1141,12 +1149,12 @@ export function App({ account, interrupted, loginMessage = "" }: {
     >
       <header className="topbar">
         <div className="brand-zone">
-          <Tool name="Minhas partituras" click={() => shelf()} cls="brand">
+          <Tool name="Minhas partituras, SolanoMusic" click={() => shelf()} cls="brand">
             <Logo />
             <span>SolanoMusic</span>
           </Tool>
           <span className="rule" />
-          <Tool name="Renomear partitura" cls="filename" click={() => open("rename")}>
+          <Tool name={withVisible("Renomear partitura", p.score.title)} cls="filename" click={() => open("rename")}>
             <span>{p.score.title}</span>
             <ChevronDown size={16} />
           </Tool>
@@ -1167,23 +1175,17 @@ export function App({ account, interrupted, loginMessage = "" }: {
             <Save size={18} />
             Salvar
           </Tool>
-          <Tool name={revisit?"Voltar à prova":"Exportar"} cls="primary export" click={() => open("export")}>
-            <Download size={18} /> {delivery.status?.busy?"Gerando…":revisit?"Voltar à prova":"Exportar"} <ChevronDown size={15} />
+          <Tool name={withVisible(revisit?"Voltar à prova":"Exportar", exportText)} cls="primary export" click={() => open("export")}>
+            <Download size={18} /> {exportText} <ChevronDown size={15} />
           </Tool>
           <Tool
-            name="Conta e sincronização"
+            name={withVisible("Conta e sincronização", accountText)}
             cls={"cloud-trigger" + (sync?.error ? " attention" : sync?.pending ? " pending" : "")}
             click={() => shelf("Conta")}
           >
             <Cloud size={21} />
             <span aria-live="polite">
-              {sync?.error
-                ? "Revisar"
-                : sync?.pending
-                  ? "Pendente"
-                  : sync?.base
-                    ? "Rev. " + sync.base
-                    : "Conta"}
+              {accountText}
             </span>
           </Tool>
         </div>
@@ -1215,7 +1217,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
             }}>{point.e.crossStaff?"Mostrar na pauta original":"Mostrar na outra pauta"}</button>}
             {inst.strings && <button onClick={()=>open("tuning")}>Afinação e TAB</button>}
             {inst.percussion && <button onClick={()=>open("hit")}>Mapa de percussão</button>}
-            <button type="button" aria-label="Editar formação" onClick={()=>open("instruments")}><Plus size={16}/><span className="mode-text">Instrumento</span></button>
+            <button type="button" aria-label="Editar formação, Instrumento" onClick={()=>open("instruments")}><Plus size={16}/><span className="mode-text">Instrumento</span></button>
           </div>}
           <ScoreSheet project={display} pages={pages} partId={partId} active={staff}
             printing={printing} voice={voice} onPick={pick} onStaff={chooseStaff}
@@ -1259,9 +1261,9 @@ export function App({ account, interrupted, loginMessage = "" }: {
             <KeyboardMusic />
             Acorde
           </Tool>
-          <Tool name="Buscar comando" click={searchTools}>
+          <Tool name={"Buscar " + searchKey + ", comandos e símbolos"} click={searchTools}>
             <Search />
-            Buscar <kbd>{/Mac|iP(ad|hone)/.test(navigator.platform) ? "⌘" : "Ctrl"} K</kbd>
+            Buscar <kbd>{searchKey}</kbd>
           </Tool>
           <Tool name="Ajuda e atalhos" click={() => open("help")}>
             <CircleHelp />
@@ -1304,7 +1306,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
       )}
       <Tool
         cls="more-palette outline"
-        name={!palette ? "Mostrar escrita" : second ? "Fechar segunda paleta" : "Abrir segunda paleta"}
+        name={!palette ? "Mostrar escrita" : second ? "Fechar paleta adicional" : "Abrir outra paleta"}
         click={() => {
           if (!palette) showPalette(true);
           else setSecond(!second);
@@ -1314,25 +1316,25 @@ export function App({ account, interrupted, loginMessage = "" }: {
         {!palette ? "Escrita" : second ? "Fechar paleta" : "Outra paleta"}
       </Tool>
       <footer className="statusbar">
-        <Tool name="Organizar página" cls="page-badge" click={() => open("settings")}>
-          {continuous ? "Leitura contínua" : "Página "+Math.min(page,pages.length)+" de "+pages.length}
+        <Tool name={withVisible("Organizar página", pageText)} cls="page-badge" click={() => open("settings")}>
+          {pageText}
         </Tool>
         <span id="score-position" className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {announcement}
         </span>
-        <button type="button" className="position" aria-label="Ir para compasso e tempo" aria-describedby="score-position"
+        <button type="button" className="position" aria-label={"Ir para compasso e tempo, "+placeText} aria-describedby="score-position"
           title={(player.paused||point.v.name?announcement+" ":"")+"Ir para compasso e tempo · Ctrl+G"}
           aria-keyshortcuts="Control+g Meta+g" onClick={()=>open("position")}>
-          <span>{player.paused && <Pause size={12} fill="currentColor" aria-hidden="true"/>}Compasso {shown.number}</span>
-          <span>Tempo {shown.beat}</span>
-          <span className="position-voice">{shown.voice}</span>
+          <span>{player.paused && <Pause size={12} fill="currentColor" aria-hidden="true"/>}Compasso {shown.number}</span>{" "}
+          <span>Tempo {shown.beat}</span>{" "}
+          <span className="position-voice">{shown.voice}</span>{" "}
           {!paused && pos.ids.length > 1 && <span>{pos.ids.length} itens</span>}
         </button>
         <div className="zoom">
           <Tool name="Diminuir zoom" click={() => setZoom((z) => Math.max(60, z - 10))}>
             <Minus size={18} />
           </Tool>
-          <Tool name="Restaurar zoom" click={() => setZoom(100)}>
+          <Tool name={withVisible("Restaurar zoom", zoom+"%")} click={() => setZoom(100)}>
             {zoom}%
           </Tool>
           <Tool name="Aumentar zoom" click={() => setZoom((z) => Math.min(200, z + 10))}>
@@ -1508,7 +1510,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
                 onReset={()=>{try{change(d=>applyOverride(d,partId,null));open(null);}catch(err){fail(err);}}}/>
               <Exercises p={p} staffId={staff.id} partId={partId} change={change}
                 listen={(first,last)=>{open(null);player.playRange(first,last);}}/>
-              <Tool name="Formar acorde" click={promptPitch}>
+              <Tool name="Formar acorde na seleção" click={promptPitch}>
                 <KeyboardMusic />
                 Formar acorde na seleção
               </Tool>

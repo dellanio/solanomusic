@@ -7,13 +7,13 @@ import { createScore } from "../../src/web/music";
 import { startLocal } from "./continuity/environment";
 
 const dialog = (page: Page) => page.locator("dialog");
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const action = (page: Page, name: string) => dialog(page).getByRole("button", { name, exact: true });
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
+const action = (page: Page, name: string | RegExp) => dialog(page).getByRole("button", { name, exact: true });
 const revision = (page: Page, n: number) => page.locator(".cloud-trigger").getByText("Rev. " + n, { exact: true }).waitFor();
 
 async function login(page: Page, id: string, personal = true) {
   await page.evaluate(sub => sessionStorage.setItem("solano-teste", sub), id);
-  await button(page, "Conta e sincronização").click();
+  await button(page, /^Conta e sincronização/).click();
   await dialog(page).getByRole("checkbox", { name: /Este aparelho é pessoal/ }).setChecked(personal);
   const network: string[] = [];
   page.on("requestfailed", r => {
@@ -45,14 +45,14 @@ async function enterPitch(page: Page, key: string) {
 }
 
 async function rename(page: Page, title: string) {
-  await button(page, "Renomear partitura").click();
+  await button(page, /^Renomear partitura/).click();
   await dialog(page).locator("input[name=value]").fill(title);
   await action(page, "Confirmar").click();
   await dialog(page).waitFor({ state: "hidden" });
 }
 
 async function download(page: Page) {
-  await button(page, "Conta e sincronização").click();
+  await button(page, /^Conta e sincronização/).click();
   const [file] = await Promise.all([
     page.waitForEvent("download"), action(page, "Baixar projeto editável").click(),
   ]);
@@ -123,7 +123,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     const page = await (await newDevice()).open();
     await login(page, randomUUID());
     const id = await create(page, "Aula de leitura");
-    await button(page, "Minhas partituras").click();
+    await button(page, "Minhas partituras, SolanoMusic").click();
     await action(page, "Drive").click();
     await page.clock.install();
     await page.evaluate(() => { window.driveTest.pauseConsent = true; });
@@ -151,7 +151,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await revision(page, 2);
     const copy = await download(page);
     expect(copy.project.score).toMatchObject({ id, title: "Aula pronta" });
-    await button(page, "Minhas partituras").click();
+    await button(page, "Minhas partituras, SolanoMusic").click();
     await action(page, "Drive").click();
     await connect.click();
     await action(page, "Salvar cópia no Drive").waitFor();
@@ -164,7 +164,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     const page = await (await newDevice()).open();
     await login(page, owner);
     const id = await create(page, "Aula de conjunto");
-    await button(page, "Minhas partituras").click();
+    await button(page, "Minhas partituras, SolanoMusic").click();
     await action(page, "Drive").click();
     const connect = action(page, "Conectar Google Drive");
     const save = action(page, "Salvar cópia no Drive");
@@ -201,7 +201,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     const page = await (await newDevice()).open();
     await login(page, randomUUID());
     await create(page, "Roteiro de ensaio");
-    await button(page, "Minhas partituras").click();
+    await button(page, "Minhas partituras, SolanoMusic").click();
     await action(page, "Drive").click();
     const connect = action(page, "Conectar Google Drive");
     await connect.click();
@@ -266,7 +266,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await choose.click();
     await button(page, "Controle estudo").click();
     await page.waitForFunction(() => window.driveTest.validating);
-    expect(await action(page, "Salvar MIDI no Drive").isDisabled()).toBe(true);
+    expect(await action(page, /^Salvar no Drive, MIDI,/).isDisabled()).toBe(true);
     expect(await ready.isDisabled()).toBe(true);
     await page.evaluate(() => {
       window.driveTest.pauseFolder = false;
@@ -324,7 +324,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     const saved = (await account.read(id)).project;
     expect((await download(page)).project).toEqual(saved);
 
-    await button(page, "Minhas partituras").click();
+    await button(page, "Minhas partituras, SolanoMusic").click();
     await action(page, "Drive").click();
     await action(page, "Conectar Google Drive").click();
     await action(page, "Salvar cópia no Drive").click();
@@ -367,7 +367,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await login(page, owner);
     await dialog(page).getByRole("button", { name: /Dueto 16.*Revisão 16/ }).click();
     await revision(page, 16);
-    await button(page, "Minhas partituras").click();
+    await button(page, "Minhas partituras, SolanoMusic").click();
     await action(page, "Drive").click();
     const connect = action(page, "Conectar Google Drive");
     const send = action(page, "Salvar cópia no Drive");
@@ -389,7 +389,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await rename(page, "Dueto a sincronizar");
     await button(page, "Salvar").click();
     await page.locator(".cloud-trigger.attention").waitFor();
-    await button(page, "Conta e sincronização").click();
+    await button(page, /^Conta e sincronização/).click();
     const status = dialog(page).locator(".status-list");
     await status.waitFor();
     const labels = await status.locator("p").allInnerTexts();
@@ -412,7 +412,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await action(page, "Fechar").click();
     await device.setOffline(false);
     await revision(page, 19);
-    await button(page, "Conta e sincronização").click();
+    await button(page, /^Conta e sincronização/).click();
     await status.waitFor();
     const confirmed = await status.locator("p").allInnerTexts();
     expect(confirmed[0]).not.toMatch(/pendente/i);
@@ -432,7 +432,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     changed.score.title = "Estudo B";
     const external = await writeProject(changed);
 
-    await button(page, "Minhas partituras").click();
+    await button(page, "Minhas partituras, SolanoMusic").click();
     await action(page, "Drive").click();
     await action(page, "Conectar Google Drive").click();
     await dialog(page).getByText(/Autorização do Drive cancelada/).waitFor();
@@ -482,7 +482,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect((await account.read(id, 2)).project).toEqual(changed);
     expect((await account.read(id, 1)).project).toEqual(original);
     expect(await page.evaluate(() => window.driveTest.saved)).toEqual(copies);
-    await button(page, "Minhas partituras").click();
+    await button(page, "Minhas partituras, SolanoMusic").click();
     await action(page, "Histórico").click();
     await dialog(page).getByText(/Antes de restaurar do Drive/).waitFor();
   }, 75000);
@@ -508,7 +508,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     });
     await button(page, "Exportar").click();
     await action(page, "Google Drive").click();
-    const save = action(page, "Salvar " + format + " no Drive");
+    const save = action(page, new RegExp("^Salvar no Drive, " + format + ","));
     if (format === "MP3") {
       expect(await save.isDisabled()).toBe(true);
       await dialog(page).getByRole("checkbox", { name: /Aceitar timbres/ }).check();
@@ -575,7 +575,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await page.keyboard.press("Control+k");
     const palette = page.locator('[data-palette="primary"]');
     await palette.locator("input").first().fill("Letra");
-    await palette.getByRole("button", { name: "Letra", exact: true }).first().click();
+    await palette.getByRole("button", { name: /^Letra / }).first().click();
     await dialog(page).locator('[name="language"]').fill("pt-BR");
     await dialog(page).locator('textarea[name="value"]').fill("Sol");
     await action(page, "Confirmar").click();
@@ -607,6 +607,46 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect(posts).toBe(1);
   }, 75000);
 
+  test("I03 a limpeza preserva dois rascunhos offline após retomar a mesma cópia", async () => {
+    const owner = randomUUID();
+    const device = await newDevice();
+    const first = await device.open();
+    await login(first, owner);
+    const id = await create(first, "Estudo da turma");
+    await device.setOffline(true);
+    await rename(first, "Revisão compartilhada");
+    await first.locator(".cloud-trigger.attention").waitFor();
+
+    // A segunda aba lista o rascunho antes da confirmação, mas só o abre depois.
+    const second = await device.open();
+    const resume = dialog(second).getByRole("button", { name: /Revisão compartilhada.*Retomar/ });
+    await resume.waitFor();
+    await device.setOffline(false);
+    await revision(first, 2);
+    await resume.click();
+    await revision(second, 2);
+
+    await device.setOffline(true);
+    await rename(second, "Estudo da segunda aba");
+    await second.locator(".cloud-trigger.attention").waitFor();
+    await button(first, /^Conta e sincronização/).click();
+    await action(first, "Limpar cópias confirmadas").click();
+    await action(first, "Confirmar limpeza neste aparelho").click();
+    await dialog(first).getByText(/Limpeza concluída/).waitFor();
+    await action(first, "Fechar").click();
+    await rename(first, "Estudo da primeira aba");
+    await first.locator(".cloud-trigger.attention").waitFor();
+    await second.close();
+    await first.close();
+
+    const reopened = await device.open();
+    const pending = (title: RegExp) => dialog(reopened).getByRole("button", { name: title });
+    await pending(/Estudo da primeira aba.*Retomar/).waitFor();
+    await pending(/Estudo da segunda aba.*Retomar/).waitFor();
+    const { account } = await local.check(owner);
+    expect(await account.history(id)).toMatchObject([{ revision: 2 }, { revision: 1 }]);
+  }, 75000);
+
   test("I03 duas abas com a mesma base conservam a obra confirmada e a cópia em conflito", async () => {
     const owner = randomUUID();
     const device = await newDevice();
@@ -621,7 +661,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     const pitchB = await enterPitch(second, "d");
     expect(pitchA).not.toBe(pitchB);
     await second.locator(".cloud-trigger.attention").waitFor();
-    await button(second, "Conta e sincronização").click();
+    await button(second, /^Conta e sincronização/).click();
     await dialog(second).getByText(/Na conta · Base compartilhada · revisão 2/).waitFor();
     await dialog(second).getByText(/Neste aparelho · Base compartilhada/).waitFor();
     await dialog(second).getByText(/Diferenças em .*compassos 1/).waitFor();
@@ -658,7 +698,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await button(page, "Exportar").click();
     const [queued, file] = await Promise.all([
       page.waitForResponse(r => r.url() === local.api + "/exports" && r.request().method() === "POST"),
-      page.waitForEvent("download"), action(page, "Baixar MIDI").click(),
+      page.waitForEvent("download"), action(page, /^Baixar MIDI,/).click(),
     ]);
     expect(queued.status()).toBe(202);
     const { jobId } = await queued.json() as { jobId: string };
@@ -667,7 +707,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await page.context().setOffline(true);
     await rename(page, "Rascunho da primeira conta");
     await page.locator(".cloud-trigger.attention").waitFor();
-    await button(page, "Conta e sincronização").click();
+    await button(page, /^Conta e sincronização/).click();
     await action(page, "Sair da conta").click();
     await dialog(page).getByText(/Há alterações pendentes.*retomá-las/).waitFor();
     await action(page, "Confirmar saída").click();
@@ -700,7 +740,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect(await dialog(page).getByRole("region", { name: "Última exportação" }).count()).toBe(0);
     expect(await action(page, "Baixar a mesma revisão").count()).toBe(0);
     await action(page, "Fechar").click();
-    await button(page, "Conta e sincronização").click();
+    await button(page, /^Conta e sincronização/).click();
     await action(page, "Sair da conta").click();
     await action(page, "Confirmar saída").click();
     await dialog(page).waitFor({ state: "hidden" });
@@ -717,7 +757,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await page.context().setOffline(true);
     await rename(page, "Rascunho em memória");
     await page.locator(".cloud-trigger.attention").waitFor();
-    await button(page, "Conta e sincronização").click();
+    await button(page, /^Conta e sincronização/).click();
     await action(page, "Sair da conta").click();
     await dialog(page).getByText(/Sair agora pode apagar sua edição/).waitFor();
     const [file] = await Promise.all([
@@ -733,7 +773,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await dialog(page).getByText(/Crie sua primeira partitura/).waitFor();
     expect(await page.getByText(/Estudo no aparelho comum|Rascunho em memória/).count()).toBe(0);
     await page.reload();
-    await button(page, "Conta e sincronização").click();
+    await button(page, /^Conta e sincronização/).click();
     await action(page, "Entrar com Google").waitFor();
     expect(await page.getByText(/Estudo no aparelho comum|Rascunho em memória/).count()).toBe(0);
   }, 75000);
@@ -762,7 +802,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     expect(project).toEqual(version5);
 
     const other = await (await newDevice()).open();
-    await button(other, "Minhas partituras").click();
+    await button(other, "Minhas partituras, SolanoMusic").click();
     await importCopy(other, bytes);
     await other.locator(".piece").filter({ hasText: "Cordas ligadas 5" }).waitFor();
     const reopened = parseProject(await other.evaluate(() =>
@@ -775,7 +815,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await login(other, owner);
     await dialog(other).getByRole("button", { name: /Cordas ligadas 5.*Revisão 5/ }).click();
     async function restore(from: number, next: number) {
-      await button(other, "Minhas partituras").click();
+      await button(other, "Minhas partituras, SolanoMusic").click();
       await action(other, "Histórico").click();
       await dialog(other).locator(".revision").filter({ hasText: "Revisão " + from + " ·" })
         .getByRole("button", { name: "Restaurar", exact: true }).click();
@@ -854,7 +894,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
       action(page, "Recuperar como nova obra").click(),
     ]);
     expect(created.status()).toBe(200);
-    await button(page, "Conta e sincronização").click();
+    await button(page, /^Conta e sincronização/).click();
     await dialog(page).getByText("Revisão 1", { exact: true }).waitFor();
     const library = await account.list();
     expect(library).toHaveLength(2);

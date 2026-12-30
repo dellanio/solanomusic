@@ -7,7 +7,7 @@ import { button, check, current, dialog, duet, scene } from "./accessible";
 test("troca a unidade de referência e indica um andamento final para a coluna inteira do dueto", () => scene(async page => {
   await duet(page);
   const before = await current(page);
-  await button(page, "Andamento").click();
+  await button(page, /^Andamento/).click();
   const panel = dialog(page, "Andamento");
   await panel.locator('select[name="scope"]').selectOption("local");
   await panel.getByLabel("Batidas por minuto").fill("80");
@@ -48,7 +48,7 @@ test("o aviso de Coda ausente leva à referência impressa e oferece a ordem lin
   await panel.getByRole("alert").filter({ hasText: "Coda" }).waitFor();
   await button(page, "Ir ao compasso 12").click();
   await panel.waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: "Ir para compasso e tempo" }).filter({ hasText: /Compasso 12/ }).waitFor();
+  await page.getByRole("button", { name: /^Ir para compasso e tempo/ }).filter({ hasText: /Compasso 12/ }).waitFor();
   await button(page, "Mixagem").click();
   await panel.getByLabel("Tocar sem saltos").check();
   await panel.getByText("Ordem de execução e velocidade", { exact: true }).click();
@@ -101,16 +101,16 @@ for (const width of [360, 1440]) test("M10 · distinguir o compasso 2 do segundo
   await page.screenshot({ path: "build/qa/salto-localizado-" + width + ".png", scale: "css" });
   await button(page, "Ir ao compasso 2").click();
   await mixer.waitFor({ state:"hidden" });
-  await button(page, "Ir para compasso e tempo").click();
+  await button(page, /^Ir para compasso e tempo/).click();
   const position = dialog(page, "Posição na partitura");
   expect(await position.locator('[name="measure"]').inputValue()).toBe("5");
   await button(page, "Cancelar").click();
   await button(page, "Exportar").first().click();
   const panel = dialog(page, "Exportar");
   expect(await panel.getByRole("alert").filter({hasText:reason}).count()).toBeGreaterThan(0);
-  expect(await button(page, "Baixar MIDI").isDisabled()).toBe(true);
+  expect(await button(page, /^Baixar MIDI,/).isDisabled()).toBe(true);
   await panel.locator("summary").filter({ hasText:/Obra inteira/ }).click();
   await panel.getByLabel("Ignorar repetições e saltos").check();
-  expect(await button(page, "Baixar MIDI").isEnabled()).toBe(true);
+  expect(await button(page, /^Baixar MIDI,/).isEnabled()).toBe(true);
   expect(await current(page)).toEqual(p);
 }, width === 360), 35000);

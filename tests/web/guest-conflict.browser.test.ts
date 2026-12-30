@@ -25,7 +25,7 @@ async function tabs(page: Page, title = "Ensaio", beforeOther?: () => Promise<vo
 }
 
 async function rename(page:Page,title:string) {
-  await button(page,"Renomear partitura").click();
+  await button(page,/^Renomear partitura/).click();
   await page.locator("dialog input[name=value]").fill(title);
   await button(page,"Confirmar").click();
 }
@@ -47,12 +47,12 @@ test("SM-24 consultar uma obra em outra aba não altera a data de edição nem g
   await button(other,"Criar partitura").click();
   await dialog(other,"Nova partitura").waitFor({state:"hidden"});
   expect((await current(other)).score.id).not.toBe(score.score.id);
-  await button(other,"Minhas partituras").click();
+  await button(other,"Minhas partituras, SolanoMusic").click();
   await other.locator(".score-link").filter({hasText:"Ensaio"}).click();
   await dialog(other,"Minhas partituras").waitFor({state:"hidden"});
   expect((await original())===before,"Ler a partitura não deve regravá-la").toBe(true);
   await reloadStored(other,score.score.id);
-  await button(other,"Minhas partituras").click();
+  await button(other,"Minhas partituras, SolanoMusic").click();
   const resume=other.locator(".score-link").filter({hasText:"Continuar"});
   await resume.waitFor();
   expect(await resume.textContent()).toContain("Ensaio");
@@ -70,7 +70,7 @@ test.each([360,1440])("SM-57 a exclusão recusada revela o aviso e atualiza a fi
   await button(page,"Criar partitura").click();
   await dialog(page,"Nova partitura").waitFor({state:"hidden"});
   await page.setViewportSize({width,height:width===360?800:960});
-  await button(page,"Minhas partituras").click();
+  await button(page,"Minhas partituras, SolanoMusic").click();
   const item=page.locator("article").filter({hasText:"Ensaio"});
   await item.getByRole("button",{name:"Ações da partitura"}).click();
   await button(page,"Mover Ensaio para a lixeira").click();
@@ -115,7 +115,7 @@ test("SM-26 uma cópia pendente não pode sumir ao criar outra obra",()=>scene(a
 
 test("SM-26 favoritar mantém o vínculo, lixeira separa a edição e preserva o original",()=>scene(async page=>{
   const {other,score} = await tabs(page);
-  await button(other,"Minhas partituras").click();
+  await button(other,"Minhas partituras, SolanoMusic").click();
   await button(other,"Adicionar aos favoritos").click();
   await button(other,"Remover dos favoritos").waitFor();
   await button(other,"Ações da partitura").click();
@@ -129,7 +129,7 @@ test("SM-26 favoritar mantém o vínculo, lixeira separa a edição e preserva o
   expect(copy.score.id).not.toBe(score.score.id);
   expect(copy.score.title).toBe("Edição A");
   await reloadStored(page,copy.score.id);
-  await button(page,"Minhas partituras").click();
+  await button(page,"Minhas partituras, SolanoMusic").click();
   await button(page,"Lixeira").click();
   await button(page,"Restaurar Ensaio").click();
   await page.locator("dialog article").filter({hasText:"Ensaio"}).waitFor();
@@ -158,7 +158,7 @@ test("SM-26 salvar a edição em tela pequena atualiza a biblioteca sem substitu
   await mkdir("build/qa",{recursive:true});
   for (const width of [360,1440]) {
     await page.setViewportSize({width,height:width===360?800:960});
-    await button(page,"Minhas partituras").click();
+    await button(page,"Minhas partituras, SolanoMusic").click();
     const action=button(page,"Salvar edição pendente");
     await action.waitFor();
     expect(await action.evaluate(el=>el.getBoundingClientRect().right<=innerWidth)).toBe(true);
@@ -205,7 +205,7 @@ test("SM-26 uma falha de cota mantém a edição na tela e permite baixar o arqu
   });
   await rename(page,"Ensaio sem espaço");
   await preventSwitch(page);
-  await button(page,"Minhas partituras").click();
+  await button(page,"Minhas partituras, SolanoMusic").click();
   await button(page,"Salvar edição pendente").click();
   await page.getByText(/Não foi possível salvar\. Libere espaço/).waitFor();
   const [download]=await Promise.all([page.waitForEvent("download"),button(page,"Baixar edição em memória").click()]);
@@ -260,7 +260,7 @@ test("SM-26 a gravação confere a revisão mesmo sem receber o evento da outra 
 test("SM-26 uma alteração não notificada durante a consulta à biblioteca impede a exclusão",()=>scene(async page=>{
   await holdNotice(page);
   const {other,score}=await tabs(page);
-  await button(page,"Minhas partituras").click();
+  await button(page,"Minhas partituras, SolanoMusic").click();
   await button(page,"Ações da partitura").click();
   await button(page,"Mover Ensaio para a lixeira").click();
   await rename(other,"Versão B");

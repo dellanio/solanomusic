@@ -67,9 +67,10 @@ export function Keyboard({input,onMessage,position}: Props) {
       {Array.from({length:octave === 9 ? 8 : 12},(_,i)=>{
         const midi=(octave+1)*12+i;
         const name=displayPitch(midi,{writtenOffset:0},"concert");
+        const spoken=name.replace(/-?\d+$/," $&");
         const dark = [1,3,6,8,10].includes(i);
         const col = [1,1,2,2,3,4,4,5,5,6,6,7][i]!;
-        return <button type="button" key={i} aria-label={name} title={name}
+        return <button type="button" key={i} aria-label={spoken} title={spoken}
           className={dark?"acc-key":""}
           style={dark ? {
             // A tecla preta ocupa o alvo inteiro. As bordas transparentes

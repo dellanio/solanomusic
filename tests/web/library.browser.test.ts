@@ -24,23 +24,23 @@ test("histórico local não substitui o original e o ZIP reabre sem rede nem log
         ? route.fulfill({ path: resolve("dist/index.html"), contentType: "text/html" })
         : route.abort(),
     );
-    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
     await page.goto(url);
     await button("Salvar").click();
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     await button("Histórico").click();
     await button("Guardar versão").click();
     await page.getByText("Versão guardada neste navegador.").waitFor();
     await button("Fechar").click();
-    await button("Renomear partitura").click();
+    await button(/^Renomear partitura/).click();
     await page.locator('[name="value"]').fill("Parte revisada");
     await button("Confirmar").click();
     await page.reload();
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     await button("Histórico").click();
     await page.getByRole("button", { name: /Restaurar como cópia/ }).click();
-    await button("Renomear partitura").getByText("Estudos de ritmo (cópia)").waitFor();
-    await button("Minhas partituras").click();
+    await button(/^Renomear partitura/).getByText("Estudos de ritmo (cópia)").waitFor();
+    await button("Minhas partituras, SolanoMusic").click();
     await page.getByRole("button", { name: /Parte revisada/ }).waitFor();
     for (const width of [320, 360, 390, 768, 921, 1024, 1240, 1440]) {
       await page.setViewportSize({ width, height: 780 });
@@ -89,7 +89,7 @@ test("histórico local não substitui o original e o ZIP reabre sem rede nem log
     expect(pdf.getTitle()).toBe(part.project.score.title);
     expect(pdf.getPageCount()).toBeGreaterThan(0);
     await page.goto(pathToFileURL(path).href);
-    await button("Minhas partituras").click();
+    await button("Minhas partituras, SolanoMusic").click();
     expect(await button("Preparar aula offline").count()).toBe(0);
     await page
       .locator('input[type="file"]')

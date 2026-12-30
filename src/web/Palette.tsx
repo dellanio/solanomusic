@@ -32,6 +32,7 @@ import {
   type Command,
 } from "./catalog";
 import { commandScope, visibleKey, type KeyConfig } from "./input/shortcuts";
+import { withVisible } from "./accessibleName";
 import { startSymbol } from "./input/symbolDrag";
 import type { Placement, Point, Workspace } from "./input/workspace";
 import "./palette.css";
@@ -580,6 +581,10 @@ export function Palette({
     const title = toolLabel(item, rest);
     const key=visibleKey(keys,item.id);
     const pressed = active.includes(item.id);
+    // Na busca, o próprio texto da linha forma o nome. Fora dela, o nome traz a
+    // ação e as letras ou os números desenhados. Os sinais musicais não entram.
+    const drawn = item.id === "action-triplet" ? "3" : item.kind === "clef" && item.value === "alto" ? "3" :
+      item.kind === "clef" && item.value === "tenor" ? "4" : toolGlyph(item, rest);
     const showIcon = !detailed || (!["action", "text", "mode"].includes(item.kind) &&
       toolGlyph(item, rest).toLowerCase() !== title.toLowerCase());
     return (
@@ -589,7 +594,7 @@ export function Palette({
         className="pa-tool"
         draggable
         aria-pressed={item.kind === "action" || item.kind === "text" ? undefined : pressed}
-        aria-label={title}
+        aria-label={detailed ? undefined : withVisible(title, drawn)}
         data-command={item.id}
         data-kind={item.kind}
         title={key?title+" · "+key:title}
@@ -614,7 +619,7 @@ export function Palette({
           {title}
           <span className="pa-scope">{commandScope(item)}{item.aliases && " · "+item.aliases}</span>
         </span>}
-        {detailed && key && <kbd>{key}</kbd>}
+        {detailed && key && <kbd aria-hidden="true">{key}</kbd>}
       </button>
     );
   }
@@ -678,7 +683,7 @@ export function Palette({
         <button
           type="button"
           className="pa-grip"
-          aria-label="Mover paleta"
+          aria-label={withVisible("Mover paleta", secondary ? "Símbolos" : "Escrita")}
           title="Mover paleta · Setas para mover, Enter confirma e Esc cancela"
           onPointerDown={pos.moveStart}
           onPointerMove={(event) => pos.move(event, false)}

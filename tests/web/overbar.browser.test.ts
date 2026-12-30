@@ -4,7 +4,7 @@ import { button, check, current, dialog, duet, scene } from "./accessible";
 
 test("SM-16 escolher compasso e tempo no celular, cancelar, confirmar e desfazer na oitava voz",()=>scene(async page=>{
   await duet(page);
-  const shortcut=button(page,"Ir para compasso e tempo");
+  const shortcut=button(page,/^Ir para compasso e tempo/);
   expect(await shortcut.count()).toBe(1);
   await shortcut.tap();
   const location=dialog(page,"Posição na partitura");

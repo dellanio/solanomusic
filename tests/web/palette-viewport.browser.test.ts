@@ -76,7 +76,7 @@ test("SM-11 · a posição da tela larga volta sem tapar o primeiro evento ao mu
   await primary(page).getByRole("tab",{name:"Notas"}).focus();
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   expect(await primary(page).getAttribute("data-side"),"A largura compacta usa a própria posição").toBe("left");
-  await button(page,"Abrir segunda paleta").click();
+  await button(page,"Abrir outra paleta").click();
   const secondaryPosition=secondary(page).getByRole("button",{name:"Posição da paleta"});
   await secondaryPosition.click();
   await secondary(page).getByRole("button",{name:"Fixar à esquerda"}).click();
@@ -95,7 +95,7 @@ test("SM-11 · a posição da tela larga volta sem tapar o primeiro evento ao mu
 
 test("SM-12 · redimensionar com foco na paleta adicional recupera a aba, a busca e o cursor",()=>scene(async page=>{
   const {p,note}=await setup(page,1024);
-  await button(page,"Abrir segunda paleta").click();
+  await button(page,"Abrir outra paleta").click();
   const text=secondary(page).getByRole("tab",{name:"Texto",exact:true});
   await text.click();
   await text.focus();

@@ -33,7 +33,7 @@ test("SM-08 a busca aceita acentos e a prévia dá o total de pautas, pulsação
   const p=await current(page);
   expect(p.layouts).toMatchObject({bpm:84,tempoUnit:[3,8]});
   expect(p.score.parts[0]!.staves![0]!.measures[0]).toMatchObject({key:"Bb",pickup:[1,8]});
-  await button(page,"Ir para compasso e tempo").filter({hasText:/Tempo 1/}).waitFor();
+  await button(page,/^Ir para compasso e tempo/).filter({hasText:/Tempo 1/}).waitFor();
 },true),35000);
 
 test("SM-08 guardar uma formação não muda a peça aberta e o modelo sobrevive à reabertura offline",()=>scene(async page=>{
