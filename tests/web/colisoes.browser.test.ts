@@ -47,7 +47,7 @@ test("SM-52 · a colocação explícita é preservada e a colisão usa o número
   await problem.first().waitFor();
   expect(await problem.first().innerText()).toMatch(/compasso 35/);
   await problem.first().click();
-  expect(await button(page,"Ir para compasso e tempo").innerText()).toMatch(/Compasso 35/);
+  expect(await button(page,/^Ir para compasso e tempo/).innerText()).toMatch(/Compasso 35/);
   expect(await current(page)).toEqual(p);
 }),30000);
 
@@ -62,15 +62,15 @@ test("SM-52 · aponta o título cortado e libera o PDF após a correção",()=>s
   const panel=dialog(page,"Exportar");
   const issue=panel.getByRole("button",{name:/texto cortado/i});
   await issue.first().waitFor();
-  expect(await button(page,"Baixar PDF").isDisabled()).toBe(true);
+  expect(await button(page,/^Baixar PDF,/).isDisabled()).toBe(true);
   await issue.first().click();
   const field=dialog(page,"Título da partitura").locator('[name="value"]');
   await field.fill("Teste de título");
   await field.press("Enter");
   await button(page,"Voltar à prova").click();
   await panel.getByText("Nenhum alerta na prova.",{exact:true}).waitFor();
-  expect(await button(page,"Baixar PDF").isEnabled()).toBe(true);
-  const [file]=await Promise.all([page.waitForEvent("download"),button(page,"Baixar PDF").click()]);
+  expect(await button(page,/^Baixar PDF,/).isEnabled()).toBe(true);
+  const [file]=await Promise.all([page.waitForEvent("download"),button(page,/^Baixar PDF,/).click()]);
   expect(await file.failure()).toBeNull();
 }),30000);
 
@@ -95,7 +95,7 @@ test("SM-52 · avisa quando a sílaba só cabe com forte condensação e conserv
   expect(scale).toBeGreaterThan(0);
   expect(scale).toBeLessThan(0.7);
   await button(page,"Aceitar avisos desta vista").click();
-  const [file]=await Promise.all([page.waitForEvent("download"),button(page,"Baixar PDF").click()]);
+  const [file]=await Promise.all([page.waitForEvent("download"),button(page,/^Baixar PDF,/).click()]);
   await mkdir("build/qa",{recursive:true});
   await writeFile("build/qa/condensacao.pdf",await readFile(await file.path()));
 }),30000);
@@ -107,7 +107,7 @@ test("SM-52 · gerar direto também detecta o título cortado dentro dos limites
   const downloads:string[]=[];
   page.on("download",file=>downloads.push(file.suggestedFilename()));
   await button(page,"Exportar").first().click();
-  await button(page,"Baixar PDF").click();
+  await button(page,/^Baixar PDF,/).click();
   await button(page,"Exportar").first().click();
   const receipt=dialog(page,"Exportar").getByRole("region",{name:"Última exportação"});
   await receipt.getByText(/Falha ao gerar|Pronto ·/).waitFor();

@@ -44,7 +44,7 @@ test("SM-50 · leitura contínua e pausas de vários compassos só na prova da p
   await check(page,"prova-pausas");
   await mkdir("build/qa",{recursive:true});
   await page.screenshot({path:"build/qa/pausas-1440.png",scale:"css"});
-  const [download]=await Promise.all([page.waitForEvent("download"),panel.getByRole("button",{name:"Baixar PDF",exact:true}).click()]);
+  const [download]=await Promise.all([page.waitForEvent("download"),panel.getByRole("button",{name:/^Baixar PDF,/,exact:true}).click()]);
   const bytes=await readFile(await download.path());
   expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
   await writeFile("build/qa/pausas.pdf",bytes);

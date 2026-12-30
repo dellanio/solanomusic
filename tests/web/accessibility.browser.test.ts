@@ -102,7 +102,7 @@ for (const cancel of [false, true]) {
   test("SM-57 escolher MIDI pelo teclado, revisar e " + (cancel ? "cancelar" : "abrir cópia"), () => scene(async page => {
     await duet(page);
     const original = await current(page);
-    await enter(page, button(page, "Minhas partituras"));
+    await enter(page, button(page, "Minhas partituras, SolanoMusic"));
     const library = dialog(page, "Minhas partituras");
     await focus(library.getByRole("button", { name: "Biblioteca", exact: true }), "Entrada na biblioteca");
     // A interceptação do seletor é assíncrona no Chromium. Registrá-la antes
@@ -139,7 +139,7 @@ for (const cancel of [false, true]) {
 test("SM-57 localizar a exportação e baixar MIDI sem ponteiro", () => scene(async page => {
   await enter(page, button(page, "Exportar"));
   const panel = dialog(page, "Exportar");
-  const midi = panel.getByRole("button", { name: "Baixar MIDI", exact: true });
+  const midi = panel.getByRole("button", { name: /^Baixar MIDI,/, exact: true });
   await tab(page, midi);
   await textContrast(panel.locator('p[data-output="mix"]'));
   await check(page, "exportacao");

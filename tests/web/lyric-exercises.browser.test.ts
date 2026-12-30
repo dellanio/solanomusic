@@ -17,7 +17,7 @@ test("SM-18 · escrever a primeira linha sem substituir a letra do exercício se
   await page.keyboard.press("Control+k");
   const palette=page.locator('[data-palette]');
   await palette.locator("input").first().fill("letra");
-  await button(page,"Letra").first().click();
+  await button(page,/^Letra /).first().click();
   const panel=dialog(page,"Letra");
   const box=panel.locator("textarea");
   await box.fill("Va-le _");

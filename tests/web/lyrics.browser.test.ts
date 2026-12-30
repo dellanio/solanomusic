@@ -25,7 +25,7 @@ async function open(page:Page,name:string) {
   await page.keyboard.press("Control+k");
   const palette = page.locator('[data-palette="primary"]');
   await palette.locator("input").first().fill(name);
-  await palette.getByRole("button",{name,exact:true}).first().click();
+  await palette.getByRole("button",{name:new RegExp("^"+name+" ")}).first().click();
   await page.locator("dialog[open]").waitFor();
 }
 async function confirm(page:Page) {

@@ -75,7 +75,7 @@ for (const width of [360,720,1440]) {
     await check(page,"teclas-" + width);
     await tab(page,button(page,"+ Oitava"));
     for (let n=0; n<12; n++) {
-      const name = displayPitch(60+n,{writtenOffset:0},"concert");
+      const name = displayPitch(60+n,{writtenOffset:0},"concert").replace(/-?\d+$/," $&");
       await page.keyboard.press("Tab");
       const key = button(page,name);
       await focus(key,name);

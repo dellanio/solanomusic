@@ -17,7 +17,7 @@ test("SM-13 · acentuar por clique ou por arraste produz a mesma revisão e solt
   const a=page.locator('[data-palette="primary"]');
   await a.getByRole("tab",{name:"Sinais",exact:true}).click();
   const accent=a.locator('[data-command="accent"]');
-  await accent.dragTo(button(page,"Minhas partituras"));
+  await accent.dragTo(button(page,"Minhas partituras, SolanoMusic"));
   expect(await current(page)).toEqual(p);
   await accent.click();
   const expected=await current(page);
@@ -36,7 +36,7 @@ test("SM-14 · as duas paletas compartilham recentes da sessão sem duplicação
   await page.setViewportSize({width:1440,height:925});
   const p=createScore("Sem histórico na obra","clarinet",1);
   await openStored(page,p);
-  await button(page,"Abrir segunda paleta").click();
+  await button(page,"Abrir outra paleta").click();
   const first=page.locator('[data-palette="primary"]');
   const other=page.locator('[data-palette="secondary"]');
   for(const id of ["duration-4","duration-2","duration-4"])await first.locator('[data-command="'+id+'"]').click();
@@ -53,7 +53,7 @@ test("SM-14 · as duas paletas compartilham recentes da sessão sem duplicação
   const search=other.getByRole("searchbox");
   await search.fill("anacruze");
   expect(await recent.count()).toBe(0);
-  const pickup=other.getByRole("button",{name:"Anacruse",exact:true});
+  const pickup=other.getByRole("button",{name:/^Anacruse /});
   expect(await pickup.innerText()).toContain("Partitura");
   await search.fill("");
   await other.getByRole("button",{name:"Limpar recentes"}).click();

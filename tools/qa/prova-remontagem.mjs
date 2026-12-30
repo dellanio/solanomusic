@@ -42,7 +42,7 @@ async function download(browser, file, expected) {
     await click("Exportar");
     await page.getByLabel(/Aceitar.*síntese/).check();
     assert.equal(hits, 0);
-    const [result] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), click("Baixar MP3")]);
+    const [result] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), click(/^Baixar MP3,/)]);
     assert.match(result.suggestedFilename(), /^Estudos de ritmo.*grade.*\.mp3$/i);
     const bytes = readFileSync(await result.path());
     const audio = await page.evaluate(async data => {

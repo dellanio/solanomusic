@@ -172,3 +172,11 @@ npx vitest run --maxWorkers=2 tests/web/{accessibility,import*,foco-musical,aces
 ```
 
 Os sete arquivos passaram nos 40 casos. A homologação com músicos e tecnologia assistiva permanece aberta.
+
+## Texto visível no nome dos botões
+
+O axe-core 4.14.1 passou a verificar por padrão se o nome lido pelo leitor de tela contém o texto que aparece no botão (WCAG 2.5.3). A versão 4.10.3 não cobrava isso, e vários comandos tinham só o nome da ação. O botão com 96 bpm, por exemplo, era anunciado apenas como Andamento, e um comando de voz com o texto visto na tela não o encontrava.
+
+Os nomes agora trazem a ação e, depois dela, o texto visível: Andamento, 96 bpm; Minhas partituras, SolanoMusic; Baixar PDF, 3 páginas; Selecionar Clarinete em Si♭, Cl. Si♭. Na busca de símbolos, o próprio texto da linha forma o nome, com a categoria e os sinônimos. O texto e o desenho dos botões não mudaram, exceto as dicas que repetem o nome. O [auxiliar](../../src/web/accessibleName.ts) acrescenta o texto somente quando falta, e o [teste](../../tests/web/accessible-name.test.ts) cobre os dois casos.
+
+A regra fica ligada nas verificações de acesso. A escuta com leitores de tela e o uso por comando de voz continuam pendentes na homologação.

@@ -14,7 +14,7 @@ async function setup(page:Page){
   return {p,target};
 }
 async function keys(page:Page) {
-  await button(page,"Minhas partituras").click();
+  await button(page,"Minhas partituras, SolanoMusic").click();
   await button(page,"Atalhos e ajuda").click();
   const panel=dialog(page,"Atalhos de escrita");
   await panel.waitFor();
@@ -67,7 +67,7 @@ test("SM-14 · rejeitar colisão, aplicar o atalho de acento e mostrá-lo na bus
   await field.press("Escape");
   await page.keyboard.press("Control+k");
   await field.fill("letra");
-  await button(page,"Letra").first().click();
+  await button(page,/^Letra /).first().click();
   const text=dialog(page,"Letra").locator('textarea[name="value"]');
   await text.fill("pa");
   await text.press("p");

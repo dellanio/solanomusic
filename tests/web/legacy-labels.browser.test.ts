@@ -19,7 +19,7 @@ for (const width of [360, 1440]) test("SM-36 · rótulos da grade antiga em " + 
   await mkdir("build/qa", { recursive: true });
   await page.screenshot({ path: "build/qa/rotulos-" + width + ".png", scale: "css" });
   expect((await labels.allTextContents()).slice(0, 4)).toEqual(["Cl. Si♭", "Sax a.", "Flauta de estudo", "P. 2"]);
-  expect(await labels.first().getAttribute("aria-label")).toBe("Selecionar Clarinete em Si♭");
+  expect(await labels.first().getAttribute("aria-label")).toBe("Selecionar Clarinete em Si♭, Cl. Si♭");
   expect(await labels.nth(1).getAttribute("title")).toBe("Sax alto em Mi♭");
   const rows = await labels.nth(2).evaluate(button => {
     const text = button.firstChild!;

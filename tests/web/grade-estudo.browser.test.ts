@@ -43,7 +43,7 @@ test("SM-50 · retirar flauta só da grade impressa e conservar as duas pautas d
   await mkdir("build/qa",{recursive:true});
   await proof.evaluate(el=>el.scrollIntoView({block:"center"}));
   await page.screenshot({path:"build/qa/grade-estudo-1440.png",scale:"css"});
-  const [file]=await Promise.all([page.waitForEvent("download"),button(page,"Baixar PDF").click()]);
+  const [file]=await Promise.all([page.waitForEvent("download"),button(page,/^Baixar PDF,/).click()]);
   const bytes=await readFile(await file.path());
   await writeFile("build/qa/grade-estudo.pdf",bytes);
   expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);

@@ -16,7 +16,7 @@ for (const [width,format] of [[360,"MXL"],[1440,"MusicXML"]] as const) {
     const downloads: string[] = [];
     page.on("download", file => downloads.push(file.suggestedFilename()));
     await button(page,"Exportar").click();
-    await button(page,"Baixar " + format).click();
+    await button(page,new RegExp("^Baixar " + format + ",")).click();
     await button(page,"Exportar").click();
     const failure = dialog(page,"Exportar").getByRole("alert").filter({hasText:"MusicXML"});
     await failure.waitFor();
@@ -27,7 +27,7 @@ for (const [width,format] of [[360,"MXL"],[1440,"MusicXML"]] as const) {
     await check(page,"limite-xml-" + width);
     await mkdir("build/qa",{recursive:true});
     await page.screenshot({path:"build/qa/limite-xml-" + width + ".png", scale:"css"});
-    const [file] = await Promise.all([page.waitForEvent("download"),button(page,"Baixar .solano").click()]);
+    const [file] = await Promise.all([page.waitForEvent("download"),button(page,/^Baixar \.solano,/).click()]);
     const copy = await readProject(await readFile(await file.path()));
     expect(copy).toMatchObject({status:"ok",project:score});
     expect(downloads).toHaveLength(1);

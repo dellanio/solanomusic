@@ -11,7 +11,7 @@ async function readSound(page:Page) {
   const panel=dialog(page,"Exportar");
   const [download]=await Promise.all([
     page.waitForEvent("download"),
-    panel.getByRole("button",{name:"Baixar MIDI",exact:true}).click(),
+    panel.getByRole("button",{name:/^Baixar MIDI,/,exact:true}).click(),
   ]);
   const data=await readFile(await download.path());
   const attacks=messages(data).slice(1).flat().filter(e=>e.status>>4===9 && e.data[1]!>0);
