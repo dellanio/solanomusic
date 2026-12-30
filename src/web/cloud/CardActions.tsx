@@ -44,6 +44,12 @@ export function CardActions(props: Actions & { close: () => void }) {
     input?.focus();
     input?.scrollIntoView({ block: "center", behavior: "instant" });
   }, [invalid]);
+  // O WebKit pode rolar a lista até o campo focado só no quadro seguinte.
+  // Mostrar o campo junto com o foco, como já ocorre ao corrigir a organização.
+  const form = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (action !== "menu") form.current?.querySelector("input")?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [action]);
   const pending = useRef<{ name: string; operationId: string } | null>(null);
 
   async function source() {
@@ -115,7 +121,7 @@ export function CardActions(props: Actions & { close: () => void }) {
     </div>
   );
   return (
-    <div className="privacy-box">
+    <div ref={form} className="privacy-box">
       {action === "rename" ? (
         <>
           <label>Nome da partitura
