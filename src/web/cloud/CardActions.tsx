@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Download, FolderInput, Pencil, Copy } from "lucide-react";
 import { writeProject, type Project } from "../../core/archive";
 import { placement, type LibraryItem, type Placement } from "../../core/library";
@@ -34,6 +34,16 @@ export function CardActions(props: Actions & { close: () => void }) {
   const [folder, setFolder] = useState(item.card.folder);
   const [tags, setTags] = useState(item.card.tags.join(", "));
   const [title, setTitle] = useState(item.title);
+  const help = useId();
+  const folderInput = useRef<HTMLInputElement>(null);
+  const tagsInput = useRef<HTMLInputElement>(null);
+  const [invalid, setInvalid] = useState<{ field: "folder" | "tags" } | null>(null);
+  useLayoutEffect(() => {
+    if (!invalid) return;
+    const input = invalid.field === "folder" ? folderInput.current : tagsInput.current;
+    input?.focus();
+    input?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [invalid]);
   const pending = useRef<{ name: string; operationId: string } | null>(null);
 
   async function source() {
@@ -53,12 +63,20 @@ export function CardActions(props: Actions & { close: () => void }) {
     check();
     load(project);
   }
-  async function move() {
-    await organizeItem(props, {
+  function move() {
+    const result = placement.safeParse({
       folder, favorite: item.card.favorite, tags: tags.split(",").map(s => s.trim()).filter(Boolean),
     });
-    notify("Organização guardada.");
-    close();
+    if (!result.success) {
+      const field = result.error.issues[0]?.path[0] === "folder" ? "folder" : "tags";
+      setInvalid({ field });
+      return;
+    }
+    void work(async () => {
+      await organizeItem(props, result.data);
+      notify("Organização guardada.");
+      close();
+    });
   }
   async function rename() {
     const next = title.trim();
@@ -74,7 +92,12 @@ export function CardActions(props: Actions & { close: () => void }) {
         base: item.revision, operationId: pending.current.operationId, project,
       });
       if (activeId === item.id) await account.sync.attach({ project, ...receipt });
-      else await account.sync.forgetConfirmed(item.id);
+      else {
+        await account.sync.forgetConfirmed(item.id);
+        // Aplicar a revisão confirmada antes de devolver o foco. A releitura
+        // da conta pode demorar e o filtro já pode excluir o novo título.
+        props.update({ ...item, title: next, ...receipt });
+      }
     } else project = renameLocal(item, next);
     if (activeId === item.id) load(project, true);
     else {
@@ -96,7 +119,7 @@ export function CardActions(props: Actions & { close: () => void }) {
       {action === "rename" ? (
         <>
           <label>Nome da partitura
-            <input maxLength={1024} value={title} onChange={e => setTitle(e.target.value)} />
+            <input autoFocus maxLength={1024} value={title} onChange={e => setTitle(e.target.value)} />
           </label>
           <button className="primary" type="button" disabled={!title.trim() || title.trim() === item.title}
             onClick={() => void work(rename)}>Guardar título</button>
@@ -104,17 +127,28 @@ export function CardActions(props: Actions & { close: () => void }) {
       ) : (
         <>
           <label>Pasta
-            <input value={folder} maxLength={64} list={"pastas-" + item.id}
-              placeholder="Deixe em branco para tirar da pasta" onChange={e => setFolder(e.target.value)} />
+            <input ref={folderInput} autoFocus value={folder} maxLength={64} list={"pastas-" + item.id}
+              aria-describedby={help} aria-invalid={invalid?.field === "folder" || undefined}
+              onChange={e => { setFolder(e.target.value); setInvalid(null); }} />
           </label>
           <datalist id={"pastas-" + item.id}>
             {props.folders.map(name => <option key={name} value={name} />)}
           </datalist>
-          <small>Digite uma nova pasta ou escolha uma existente. Só aparecem pastas com partituras.</small>
+          {invalid?.field === "folder" ? (
+            <p role="alert" id={help}>Use um nome de pasta sem barras. Evite nomes formados apenas por um ou dois pontos.</p>
+          ) : (
+            <small id={help}>Digite uma pasta ou escolha uma com partituras. Deixe em branco para tirar da pasta.</small>
+          )}
           <label>Etiquetas separadas por vírgula
-            <input value={tags} maxLength={800} onChange={e => setTags(e.target.value)} />
+            <input ref={tagsInput} value={tags} maxLength={800}
+              aria-invalid={invalid?.field === "tags" || undefined}
+              aria-describedby={invalid?.field === "tags" ? help + "-tags" : undefined}
+              onChange={e => { setTags(e.target.value); setInvalid(null); }} />
           </label>
-          <button className="primary" type="button" onClick={() => void work(move)}>Guardar organização</button>
+          {invalid?.field === "tags" && (
+            <p role="alert" id={help + "-tags"}>Use até 16 etiquetas diferentes, com até 48 caracteres cada.</p>
+          )}
+          <button className="primary" type="button" onClick={move}>Guardar organização</button>
         </>
       )}
       <button className="outline" type="button" onClick={close}>Cancelar alteração</button>
