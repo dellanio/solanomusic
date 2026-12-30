@@ -90,3 +90,62 @@ test("a compilação exige CI isolado e imagem local fixa, sem rede, token ou di
   expect(args.join(" ")).not.toMatch(/TOKEN|SECRET|\.env|--privileged|docker\.sock|--env-file/);
   expect(args.join(" ")).not.toContain(process.cwd());
 });
+
+test("SM-61 os arquivos pré-gerados de Unicode não podem entrar como fontes", () => {
+  expect(api.inputs("unicode").sort()).toEqual([
+    "babel.config.js", "package.json", "src/generate.js", "src/index.js", "yarn.lock",
+  ]);
+  for (const file of ["src/data.json", "src/trie.json", "es/index.js", "test/test.js", "../package.json"])
+    expect(() => api.verifyFile("unicode", file, Buffer.of(1))).toThrow(/seleção/);
+  expect(() => api.verifyFile("unicode", "src/index.js", Buffer.of(1))).toThrow(/diferente/);
+  expect(api.buildArgs("unicode", "/tmp/solano", "sha256:" + "1".repeat(64), true))
+    .toEqual(expect.arrayContaining(["--network=none", "--read-only", "--user=1000:1000"]));
+});
+
+test("SM-61 Unicode exige três objetos e confere o conteúdo de cada um", () => {
+  const report = api.inspect("unicode");
+  expect(report.ok).toBe(false);
+  expect(report.files.map(row => row.file)).toEqual(["es/data.json", "es/index.js", "es/trie.json"]);
+  const files = report.files.map((row: {file: string}) => [row.file, Buffer.from("x").toString("base64")]);
+  const pack = (values: string[][]) => Buffer.from(JSON.stringify(Object.fromEntries(values)));
+  for (const list of [files.slice(1), [...files, ["es/extra.js", "eA=="]], [[files[0][0], "!"], ...files.slice(1)]])
+    expect(() => api.inspect("unicode", pack(list))).toThrow(/Unicode/);
+  const changed = api.inspect("unicode", pack(files));
+  expect(changed.ok).toBe(false);
+  expect(changed.differences).toHaveLength(3);
+  expect(changed.files.every(row => !row.equal)).toBe(true);
+});
+
+test("SM-61 cada um dos 99 módulos tem correspondência direta ou prova de geração", () => {
+  const root = "docs/qa/medicoes/";
+  const read = (file: string) => JSON.parse(readFileSync(root + file, "utf8"));
+  const inventory = read("origem-52549126472/fontkit-auditoria.json").inventory.packages;
+  const entries: Array<{name: string; version: string; matched: string[]; unconfirmed: string[]}> =
+    read("origem-52264839131/objetos.json").entries;
+  const coffee = read("coffee-1.7.1.json");
+  const dfa = read("dfa-1.2.0.json");
+  const unicode = read("unicode-52601701546.json");
+  expect(unicode).toMatchObject({ isolated:true, ok:true, differences:[], revision:api.inspect("unicode").revision });
+  expect(unicode.files).toHaveLength(3);
+  const generated: Array<{name: string; version: string; file: string; actual: string}> = [
+    ...coffee,
+    {name:"dfa", version:"1.2.0", file:"index.js", actual:dfa.actual},
+    ...unicode.files.map((row: {file: string; actual: string}) => ({...row, name:unicode.package, version:unicode.version})),
+  ];
+  const seen = new Set<string>();
+  let direct = 0;
+  for (const pkg of inventory) {
+    const source = entries.find(row => row.name === pkg.name && row.version === pkg.version)!;
+    expect([...source.matched, ...source.unconfirmed].sort()).toEqual([...pkg.modules].sort());
+    direct += source.matched.length;
+    for (const file of source.unconfirmed) {
+      const key = pkg.name + "@" + pkg.version + "/" + file;
+      const candidates = generated.filter(row =>
+        row.name === pkg.name && row.version === pkg.version && row.file === file);
+      expect(candidates, key).toHaveLength(1);
+      expect(candidates[0]!.actual, key).toBe(pkg.blobs[file]);
+      seen.add(key);
+    }
+  }
+  expect([direct, seen.size, generated.length]).toEqual([77, 22, 22]);
+});
