@@ -95,3 +95,15 @@ test("mudança de versão ou de termos exige nova conferência", () => {
   expect(() => audit.verifyTerms("react", "19.3.1", "")).toThrow();
   expect(() => audit.verifyTerms("react", "19.3.1", "GPL-3.0-only")).toThrow();
 });
+
+test("SM-61 · o inventário do servidor acompanha todas as dependências de produção do lock", () => {
+  const lock = JSON.parse(readFileSync("package-lock.json", "utf8")) as {
+    packages: Record<string, { version: string; license?: string; dev?: boolean; optional?: boolean }>;
+  };
+  const expected = Object.entries(lock.packages)
+    .filter(([path, item]) => path && !item.dev)
+    .map(([path, item]) => [path, item.version, item.license ?? "sem campo", item.optional ? "sim" : "não"].join("\t"));
+  const [header, ...rows] = readFileSync("tools/qa/licenses-server.tsv", "utf8").trimEnd().split(/\r?\n/);
+  expect(header).toBe("caminho\tversao\tlicenca_no_lock\topcional");
+  expect(rows.sort()).toEqual(expected.sort());
+});

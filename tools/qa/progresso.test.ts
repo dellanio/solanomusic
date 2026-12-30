@@ -45,3 +45,16 @@ test("SM-63 cada etapa tem evidência consultável, revisão exata e pedido de r
     }
   }
 });
+
+test("SM-63 o plano de fechamento cobre todas as tarefas ainda abertas", () => {
+  const plan = f("docs/qa/fechamento.md");
+  for (const section of sections) {
+    if (!/^\*\*(BLOQUEADA|EM VALIDAÇÃO)\*\*/m.test(section)) continue;
+    const id = /^## (\d{2}) ·/.exec(section)![1];
+    expect(plan).toContain("SM-" + id);
+  }
+  for (const [, link] of plan.matchAll(/\]\(([^)#]+)(?:#[^)]*)?\)/g)) {
+    if (link!.startsWith("https://")) continue;
+    expect(readFileSync(resolve("docs/qa",link!)).length).toBeGreaterThan(0);
+  }
+});

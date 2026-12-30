@@ -177,3 +177,24 @@ test("o sincronizador não adota o conteúdo gravado por outra aba sem reabertur
   await expect(a.discard("mesma")).rejects.toBeInstanceOf(DraftConflictError);
   await expect(a.save("mesma", p, 2)).rejects.toBeInstanceOf(DraftConflictError);
 });
+
+test.each([
+  ["11111111-1111-4111-1111-111111111111", true],
+  ["11111111-1111-4111-1111-11111111111x", false],
+  ["incompleto", false],
+] as const)("SM-60 · recuperar operação histórica %s sem trocar sua identidade", async (operationId, valid) => {
+  const put = IDBObjectStore.prototype.put;
+  vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(function (this: IDBObjectStore, value) {
+    const operation = { ...value.operation, operationId };
+    delete operation.queued;
+    return put.call(this, { ...value, operation });
+  });
+  const project = work();
+  await new DraftStore("Ana", true).save("legado", project, 3);
+  const reopened = new DraftStore("Ana", true);
+  const { rows, damaged } = await reopened.inspect();
+  expect(damaged).toBe(valid ? 0 : 1);
+  if (!valid) return expect(rows).toHaveLength(0);
+  expect(rows[0]?.operation).toEqual({ operationId, project, base: 3 });
+  expect(await reopened.ack("legado", operationId, 4)).toMatchObject({ base: 4, operation: null, project });
+});

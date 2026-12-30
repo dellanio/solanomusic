@@ -82,6 +82,12 @@ const strip = z.object({
   instrument: identifier.optional(),
 }).strict();
 
+// O Zod 4 descarta a chave reservada antes de validar as chaves de record.
+// Rejeitar a entrada original evita confirmar uma mixagem diferente da enviada.
+const mixChannels = z.unknown()
+  .refine(value => value == null || !Object.hasOwn(value, "__proto__"))
+  .pipe(z.record(identifier, strip));
+
 const input = z.object({
   scoreId: identifier,
   revisionId: z.number().int().positive().safe(),
@@ -99,7 +105,7 @@ const input = z.object({
       countIn: z.boolean().optional(),
       metronome: z.boolean().optional(),
     }).strict().optional(),
-    mix: z.record(identifier.refine(key => key !== "__proto__"), strip).optional(),
+    mix: mixChannels.optional(),
     scope: z.enum(["full", "current"]).optional(),
   }).strict().default({}),
 }).strict();
