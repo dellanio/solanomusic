@@ -44,8 +44,27 @@ test("SM-44 e SM-45 exigem referências distintas da mesma versão e impedem apr
   }));
   expect(assessVersion("enc","teste",items)).toMatchObject({readyForReview:true,enabled:false});
   expect(assessVersion("enc","desconhecida",items)).toMatchObject({readyForReview:false});
+  const padded = items.map(item=>({...item}));
+  padded[19]!.control=" c0 ";
+  expect(assessVersion("enc","teste",padded)).toMatchObject({distinct:19,readyForReview:false});
+  const finale=items.map((item):Trial=>({...item,kind:"musx",
+    covered:[...item.covered.filter(tag=>tag!=="letra"),"200","201","último"]}));
+  expect(assessVersion("musx","teste",finale)).toMatchObject({missing:["letra"],readyForReview:false});
+  finale[0]!.covered.push("letra");
+  expect(assessVersion("musx","teste",finale)).toMatchObject({readyForReview:true,enabled:false});
   const omit=items.slice(0,19);
   for(const item of [items[0]!,{...items[19]!,reference:false},{...items[19]!,equal:false},
     {...items[19]!,authorized:false},{...items[19]!,reviewed:false}])
     expect(assessVersion("enc","teste",[...omit,item]).readyForReview).toBe(false);
+});
+
+test("SM-44/45 · o resumo não publica códigos privados nem aceita texto como autorização", async () => {
+  const { summarizeBatch } = await import("./acervo");
+  const record = {control:"privado", authorized:false, reference:true, reviewed:true, equal:true, covered:[]};
+  const input = {kind:"enc", version:"versão privada", controls:[record]};
+  const summary = summarizeBatch(input);
+  expect(summary).toMatchObject({distinct:1, failures:1, readyForReview:false, enabled:false});
+  expect(JSON.stringify(summary)).not.toContain("privad");
+  expect(() => summarizeBatch({...input,controls:[{...record,authorized:"false"}]})).toThrow();
+  expect(() => summarizeBatch({...input,controls:[{...record,version:"outra"}]})).toThrow();
 });

@@ -294,3 +294,12 @@ test("SM-60 · o prazo do processamento tem código próprio sem publicar a entr
   expect(await store.get(owner, order.jobId)).toMatchObject({ status: "failed", errorCode: "timeout" });
   await expect(store.download(owner, order.jobId)).rejects.toMatchObject({ status: 409 });
 });
+
+test("SM-51 · a mixagem recusa a chave reservada antes de normalizar os canais", () => {
+  const mix = JSON.parse('{"p1":{"volume":0.5},"__proto__":{}}');
+  expect(() => parseRequest({ ...request("mix"), options: { mix } }))
+    .toThrow(expect.objectContaining({ status: 422 }));
+  expect(parseRequest({ ...request("mix"), options: { mix: { p1: { volume: 0.5 } } } }).options.mix)
+    .toEqual({ p1: { volume: 0.5 } });
+  expect(parseRequest(request("simples"))).toEqual({ ...request("simples"), parts: [], options: {} });
+});

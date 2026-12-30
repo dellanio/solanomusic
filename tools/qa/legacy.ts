@@ -52,10 +52,10 @@ export function compareCopies(before:Project,after:Project) {
 const common=["curta","longa","coro","cifras","repetições","vozes","transposição","percussão"];
 export function assessVersion(kind:Kind,version:string,controls:Trial[]) {
   const rows=controls.filter(item=>item.kind===kind&&item.version===version);
-  const ids=new Set(rows.filter(r=>r.control.trim()).map(item=>item.control));
+  const ids=new Set(rows.filter(r=>r.control.trim()).map(item=>item.control.trim().normalize("NFC")));
   const invalid=rows.filter(item=>!item.authorized||!item.reference||!item.equal||!item.reviewed);
   const tags=new Set(rows.flatMap(item=>item.covered));
-  const specific=kind==="enc"?["letra","articulação","quiáltera aninhada"]:["200","201","último"];
+  const specific=kind==="enc"?["letra","articulação","quiáltera aninhada"]:["letra","200","201","último"];
   const missing=[...common,...specific].filter(name=>!tags.has(name));
   const known=!!version.trim() && !/^(?:desconhecida|ignorada|incerta|indeterminada)$/i.test(version.trim());
   return {

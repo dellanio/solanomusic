@@ -45,7 +45,9 @@ const record = z
     operation: z
       .object({
         base: revision,
-        operationId: z.string().uuid(),
+        // O armazenamento antigo aceitava o formato hexadecimal 8-4-4-4-12.
+        // Conservar a chave original para reconhecer envios já confirmados.
+        operationId: z.guid(),
         queued: z.literal(true).optional(),
         project: projectSchema,
       })
