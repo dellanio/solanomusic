@@ -13,6 +13,17 @@ A prova I11 remove um bloco de cada uma das revisões 3 e 2 no Firestore local. 
 
 O servidor vincula novas revisões aos bytes do arquivo por SHA-256. Na ausência desse resumo, a API mantém as verificações do arquivo, do identificador e do título e consulta o recibo quando há uma referência utilizável. Quando o índice de uma revisão é inválido, o histórico ignora esse registro e mantém seus blocos isolados.
 
+## Quando a confirmação se perde
+
+Se a restauração de r1 sobre r2 criou r3, a perda da resposta não exige uma nova cópia. A mesma operação recebe de volta o número e a data de r3, inclusive depois de a limpeza apagar r1. Vale também quando outra tentativa terminou durante a leitura de r1. Uma nova operação continua dependendo de uma origem disponível.
+
+- A API confere, na mesma transação, a conta, a obra, o pedido, o recibo e o índice de destino. A lixeira e o encerramento da conta continuam bloqueando a confirmação.
+- Para confirmar uma gravação ou restauração, o destino precisa continuar no histórico. Se for uma versão antiga já removida ou vencida, a API devolve 404. Se o recibo contradiz o índice, a operação falha. Reutilizar o identificador com outra intenção resulta em conflito.
+- A confirmação atesta que a gravação foi registrada. Abrir a obra ainda exige a verificação dos blocos e do conteúdo.
+- Se a limpeza encontrar um recibo sem vínculo confiável, preserva esse registro para revisão e elimina os blocos da revisão vencida cujo índice foi validado. As outras revisões continuam acessíveis. O encerramento da conta inclui os recibos remanescentes.
+
+Os [testes de reenvio](../../tests/api/privacy/retry-restore.test.ts) cobrem perda de confirmação, concorrência, retenção, corrupção e isolamento. Os [testes de histórico](../../tests/api/privacy/history.test.ts) verificam a limpeza com recibo incompleto, divergente ou órfão. O [ensaio de recuperação](../../tests/api/recovery.emulator.test.ts) avança o relógio de teste no segundo par de emuladores, confirma a remoção dos blocos de r2 e exige que o reenvio retorne r4 com a data original. O prazo real e a recuperação na infraestrutura contratada permanecem em validação.
+
 ## Conferência de recibos antigos
 
 [PR #65](https://github.com/dellanio/solanomusic/pull/65) · [Casos de API](../../tests/api/privacy/legacy-receipt.test.ts) · [Recuperação operacional](recuperacao-operacional.md)

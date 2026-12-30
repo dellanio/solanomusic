@@ -1,0 +1,56 @@
+{
+  "file": "dist/fontkit.umd.js",
+  "sha256": "d60739f02b41b636ee0cc2fb79ba589958144f9240e585dbc19e6a3b08d82825",
+  "shared": 99,
+  "added": 16,
+  "external": [],
+  "source": 114,
+  "virtual": 9,
+  "revision": "a718e4f6e5ce87b0964d8f84541d92a23263365b",
+  "package": {
+    "name": "pako",
+    "version": "1.0.11",
+    "license": "(MIT AND Zlib)",
+    "notices": [
+      "LICENSE"
+    ],
+    "modules": [
+      "index.js",
+      "lib/deflate.js",
+      "lib/inflate.js",
+      "lib/utils/common.js",
+      "lib/utils/strings.js",
+      "lib/zlib/adler32.js",
+      "lib/zlib/constants.js",
+      "lib/zlib/crc32.js",
+      "lib/zlib/deflate.js",
+      "lib/zlib/gzheader.js",
+      "lib/zlib/inffast.js",
+      "lib/zlib/inflate.js",
+      "lib/zlib/inftrees.js",
+      "lib/zlib/messages.js",
+      "lib/zlib/trees.js",
+      "lib/zlib/zstream.js"
+    ],
+    "blobs": {
+      "index.js": "cd072515213487ba4d3a32afe792e11905ddb54c",
+      "lib/deflate.js": "efeb00c7bb41989c16b4c6ed252c56160f62eac0",
+      "lib/inflate.js": "7535d15af147c347b1c46562f3876dd40354ba28",
+      "lib/utils/common.js": "58be4beb4af3e0153371608a3566e1a074437a7c",
+      "lib/utils/strings.js": "b07a732d6b18101e07eacb138dffb0761fd54d4f",
+      "lib/zlib/adler32.js": "d440a9810d1ce6dc31bcab5e704a57ab219a1d89",
+      "lib/zlib/constants.js": "569b8724175e4025e6da6f06bd58a33a4c42a899",
+      "lib/zlib/crc32.js": "6a96092462a293036c5b39efe2d0d849ab01c27f",
+      "lib/zlib/deflate.js": "314569892c5d1e4efc2ccff1651f1a29505281a1",
+      "lib/zlib/gzheader.js": "9582cba603259edf791ebf4392aecb8eeedb3f4d",
+      "lib/zlib/inffast.js": "4cc958feedcfab29a5a3a5d902d19a8f736967a9",
+      "lib/zlib/inflate.js": "6384844845c5e818b71ecb1e4179a9c96bbd7a8c",
+      "lib/zlib/inftrees.js": "ec4e4e909628877cfc7f438860d9999f99e14ebe",
+      "lib/zlib/messages.js": "426daec6b6ec21f5fddebecfc548b5609ebc7973",
+      "lib/zlib/trees.js": "aaf15dba626651e04d56e07750c1b6f514265b14",
+      "lib/zlib/zstream.js": "122acfef0f720234db175fe5b9d6a9369d310d02"
+    }
+  },
+  "isolated": true,
+  "image": "sha256:40648c60504314000e8ea37282911e97f86d6fd31a93392b02c63015465bc240"
+}

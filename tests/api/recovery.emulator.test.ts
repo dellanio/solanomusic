@@ -173,6 +173,19 @@ test.runIf(enabled)("SM-60 · revisar, isolar, reparar e restaurar o histórico 
       }
       const history = await (await call(revisionPath + "/revisions")).json();
       expect(history.revisions.map((r: { revision: number }) => r.revision)).toEqual([4, 3, 2, 1]);
+
+      // Simular uma confirmação perdida até depois da limpeza da origem.
+      const start = clock.now;
+      clock.now += 30 * 86_400_000;
+      const retained = await (await call(revisionPath + "/revisions")).json();
+      expect(retained.revisions.map((r: { revision: number }) => r.revision)).toEqual([4]);
+      expect((await chunk.get()).exists).toBe(false);
+      const retry = { from: 2, base: 3, operationId: "restaurar-2" };
+      const confirmed = await call(revisionPath + "/restore", retry);
+      expect(confirmed.status).toBe(200);
+      expect(await confirmed.json()).toMatchObject({ revision: 4, restoredFrom: 2, updated: start });
+      await check(4, copies[1]!);
+      clock.now = start;
     }
     await operationalRecovery({ folder, stage, users: [a, b], db: getFirestore(app), call, mark, clock });
     await mark("ok");

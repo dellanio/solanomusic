@@ -534,6 +534,10 @@ jobs:
       - name: Selecionar a prova
         id: mode
         run: |
+          if [ "$id" = fontkit ] && git log -1 --format=%s | grep -Eq '\[(inventariar-umd|validar-p0)\]'; then
+            echo "umd=true" >> "$GITHUB_OUTPUT"
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
           if [ "$id" = fontkit ] && git log -1 --format=%s | grep -Eq '\[(reproduzir-unicode|validar-p0)\]'; then
             echo "unicode=true" >> "$GITHUB_OUTPUT"
             echo "measure=true" >> "$GITHUB_OUTPUT"
@@ -558,6 +562,16 @@ jobs:
           node tools/qa/licenca-fontes.mjs compilar unicode "$base/fontes" "$(cat "$base/image.id")" |
             tee build/qa/origem/unicode.json
           bash tools/qa/reproduzir-geradores.sh "$base/image.id"
+      - name: Conferir os módulos retidos na saída UMD
+        if: steps.mode.outputs.umd == 'true'
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/origem-umd"
+          mkdir -p build/qa/origem
+          node tools/qa/licenca-fontes.mjs coletar fontkit "$base"
+          docker build --iidfile "$base/image.id" -f tools/qa/licenca-deps.Dockerfile "$base/deps"
+          node tools/qa/fontkit-umd.mjs "$base/fontes" "$(cat "$base/image.id")" |
+            tee build/qa/origem/fontkit-umd.json
       - name: Comparar componentes na origem
         if: steps.mode.outputs.components == 'true'
         run: |
