@@ -14,10 +14,10 @@ jobs:
     # A sequência completa já atingiu 12 minutos antes de terminar a leitura dos PDFs.
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.24.0'
           package-manager-cache: false
@@ -97,7 +97,7 @@ jobs:
                   for i in range(0,len(data),3000):
                       print("SM_IMAGE",path.stem,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: solanomusic-provas
@@ -115,7 +115,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -131,7 +131,7 @@ jobs:
           if git log -1 --format=%s | grep -Fq '[medir-audio]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true' || steps.mode.outputs.light == 'true' || steps.mode.outputs.scale == 'true'
         with:
           node-version: '24.24.0'
@@ -165,7 +165,7 @@ jobs:
           ffprobe -version | head -n 1
           npm ci --ignore-scripts --no-fund --no-audit --engine-strict
           npx tsx tools/qa/audio.ts
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && (steps.mode.outputs.measure == 'true' || steps.mode.outputs.light == 'true' || steps.mode.outputs.scale == 'true')
         with:
           name: ensaio-audio
@@ -180,7 +180,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -190,7 +190,7 @@ jobs:
           if git log -1 --format=%s | grep -Fq '[medir-servico]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -219,7 +219,7 @@ jobs:
               for i in range(0, len(data), 3000):
                   print("SM_COLETA", path.name, i, data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-audio-servico
@@ -236,7 +236,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -246,7 +246,7 @@ jobs:
           if git log -1 --format=%s | grep -Fq '[medir-tela]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -270,7 +270,7 @@ jobs:
               for start in range(0,len(data),3000):
                   print("SM_COLETA",path.name,start,data[start:start+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: resposta-${{ matrix.width }}
@@ -282,7 +282,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -292,7 +292,7 @@ jobs:
           if git log -1 --format=%s | grep -Fq '[navegadores]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -311,7 +311,7 @@ jobs:
       - name: Conferir conflitos do visitante no Chromium
         if: steps.mode.outputs.measure == 'true'
         run: npx vitest run --no-file-parallelism --reporter=verbose tests/web/guest-conflict.browser.test.ts tests/web/guest-recovery.browser.test.ts
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: outros-navegadores
@@ -323,7 +323,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -333,7 +333,7 @@ jobs:
           if git log -1 --format=%s | grep -Eq '\[(validar-xml|validar-p0)\]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -358,7 +358,7 @@ jobs:
               for i in range(0,len(data),3000):
                   print("SM_COLETA",path.name,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-interchange
@@ -370,7 +370,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -380,7 +380,7 @@ jobs:
           if git log -1 --format=%s | grep -Eq '\[(validar-imagem|validar-p0)\]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -414,7 +414,7 @@ jobs:
               for i in range(0,len(data),3000):
                   print("SM_COLETA",path.name,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-container
@@ -426,7 +426,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -436,7 +436,7 @@ jobs:
           if git log -1 --format=%s | grep -Eq '\[(medir-remoto|validar-p0)\]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -459,7 +459,7 @@ jobs:
               for i in range(0,len(data),3000):
                   print("SM_COLETA",path.name,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-remote
@@ -517,7 +517,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -536,7 +536,7 @@ jobs:
             echo "components=true" >> "$GITHUB_OUTPUT"
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -600,7 +600,7 @@ jobs:
               for i in range(0,len(data),3000):
                   print("SM_COLETA",path.name,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-origem-${{ matrix.lib }}
@@ -612,7 +612,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -622,7 +622,7 @@ jobs:
           if git log -1 --format=%s | grep -Eq '\[(validar-perfis|validar-p0)\]'; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -649,7 +649,7 @@ jobs:
               for i in range(0,len(data),3000):
                   print("SM_COLETA",path.name,i,data[i:i+3000])
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: prova-perfis-p0
@@ -662,7 +662,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -671,7 +671,7 @@ jobs:
           if git log -1 --format=%s | grep -Fq '[validar-estacoes]'; then
             echo 'measure=true' >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.mode.outputs.measure == 'true'
         with:
           node-version: '24.24.0'
@@ -698,7 +698,7 @@ jobs:
                   for pos in range(0, len(value), 3000):
                       print(f"SM_COLETA {path.name} {pos} {value[pos:pos+3000]}")
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.mode.outputs.measure == 'true'
         with:
           name: estacoes-de-audio
