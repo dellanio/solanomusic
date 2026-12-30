@@ -23,7 +23,7 @@ A comparação com [a base do PR #65](https://github.com/dellanio/solanomusic/co
 | Editor | 5.286.617 | `3c11da560e1c2b1b531a6cb10afc8f9b985cfbfcf49efc250fcbb5d0d53cc946` |
 | Impressão | 4.388.965 | `e03fb7f7b95236d93f5e10c3bd1c8f0c2eab5511e0067fd6afd604f24766f2fb` |
 
-A execução local usou Python 3.13.5, FontTools 4.57.0 e Brotli 1.1.0. Outra execução com FontTools 4.61.1 e o mesmo Brotli produziu a mesma tabela. O [ambiente preparado](../../tools/qa/requirements-pdf.txt) fixa FontTools 4.61.1 e Brotli 1.2.0. O Actions registra versões, licenças declaradas e resumos dos arquivos de licença em `leitores-fontes.json`. A revisão de distribuição permanece aberta.
+A execução local usou Python 3.13.5, FontTools 4.57.0 e Brotli 1.1.0. Outra execução com FontTools 4.61.1 e o mesmo Brotli produziu a mesma tabela. O [ambiente preparado](../../tools/qa/requirements-pdf.txt) fixa FontTools 4.61.1 e Brotli 1.2.1. A versão 1.2.1 corrige uma escrita fora dos limites no decodificador, e o texto da licença tem os mesmos bytes da 1.2.0. O Actions registra versões, licenças declaradas e resumos dos arquivos de licença em `leitores-fontes.json`. A revisão de distribuição permanece aberta.
 
 ## Conferência dos avisos dos leitores
 
@@ -35,7 +35,7 @@ No [job do editor do PR #68](https://github.com/dellanio/solanomusic/actions/run
 | --- | --- | --- |
 | FontTools 4.61.1 | [LICENSE](https://github.com/fonttools/fonttools/blob/0a6517921cb779fef919a5e2cbc1a01e77375ced/LICENSE) | Licença MIT |
 | FontTools 4.61.1 | [LICENSE.external](https://github.com/fonttools/fonttools/blob/0a6517921cb779fef919a5e2cbc1a01e77375ced/LICENSE.external) | Fontes de teste sob OFL 1.1, Adobe AGL e AGLFN sob BSD de três cláusulas, cu2qu sob Apache 2.0 e atribuições de PyFilesystem2 |
-| Brotli 1.2.0 | [LICENSE](https://github.com/google/brotli/blob/028fb5a23661f123017c060daa546b55cf4bde29/LICENSE) | Licença MIT |
+| Brotli 1.2.1 | [LICENSE](https://github.com/google/brotli/blob/db24a98aed38a16de78cc05ca15cdd8dc2a0d92d/LICENSE) | Licença MIT |
 
 A regra anterior aceitava a retirada de `LICENSE.external` quando restava a licença principal. O [controle](../../tools/qa/pdf_readers.py) confere os arquivos registrados nos metadados da instalação. Inclui todos os caminhos na pasta `licenses` e os nomes iniciados por LICENSE, LICENCE, COPYING, NOTICE ou COPYRIGHT. O programa grava a coleta em `build/qa/leitores-fontes.json` antes de compará-la à referência. Mudanças de nome, conteúdo, versão ou licença exigem nova revisão. A ausência de um pacote ou falha de leitura também interrompe a verificação.
 

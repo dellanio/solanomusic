@@ -27,7 +27,7 @@ for args in calls:
 `], { encoding: "utf-8" });
   expect(requirements).toContain("tabela depois de npm ci");
   expect(requirements).toContain("fonttools==4.61.1");
-  expect(requirements).toContain("Brotli==1.2.0");
+  expect(requirements).toContain("Brotli==1.2.1");
   expect(requirements).toContain("PyMuPDF==");
   expect(requirements).toContain("mido==1.3.3");
 });
