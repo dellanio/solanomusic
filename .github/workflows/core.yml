@@ -524,7 +524,12 @@ jobs:
       - name: Selecionar a prova
         id: mode
         run: |
+          if [ "$id" = fontkit ] && git log -1 --format=%s | grep -Eq '\[(reproduzir-unicode|validar-p0)\]'; then
+            echo "unicode=true" >> "$GITHUB_OUTPUT"
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          fi
           if git log -1 --format=%s | grep -Eq '\[(conferir-fontes|validar-p0)\]'; then
+            echo "components=true" >> "$GITHUB_OUTPUT"
             echo "measure=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -532,8 +537,19 @@ jobs:
         with:
           node-version: '24.24.0'
           package-manager-cache: false
+      - name: Conferir os três módulos de Unicode sem rede durante a geração
+        if: steps.mode.outputs.unicode == 'true'
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/origem-unicode"
+          mkdir -p build/qa/origem
+          node tools/qa/licenca-fontes.mjs coletar unicode "$base"
+          docker build --iidfile "$base/image.id" -f tools/qa/licenca-deps.Dockerfile "$base/deps"
+          node tools/qa/licenca-fontes.mjs compilar unicode "$base/fontes" "$(cat "$base/image.id")" |
+            tee build/qa/origem/unicode.json
+          bash tools/qa/reproduzir-geradores.sh "$base/image.id"
       - name: Comparar componentes na origem
-        if: steps.mode.outputs.measure == 'true'
+        if: steps.mode.outputs.components == 'true'
         run: |
           set -euo pipefail
           npm ci --ignore-scripts --no-fund --no-audit
