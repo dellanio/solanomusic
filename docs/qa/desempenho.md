@@ -1,5 +1,18 @@
 # SM-58 · Tempo de resposta
 
+## Repetição após corrigir o foco
+
+Em 29 de dezembro de 2026, o [editor revisado](https://github.com/dellanio/solanomusic/commit/f8a6756a6072e5516f1a765fb9e1b7798ab4d8b5) completou 60 pares offline no Chromium 158.0.8127.0 em Linux. As duas larguras usaram o mesmo HTML. Cada linha reúne 30 observações válidas da obra média. Os tempos são p95 em ms.
+
+| Largura | Acesso | Abertura | Inserção | Salvamento | Inserções acima do limite |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [1440 px](medicoes/foco-f8a6756a/performance-1440.json) | Inicial | 1036,4 | 73,4 | 19,6 | 1/30 |
+| [1440 px](medicoes/foco-f8a6756a/performance-1440.json) | Recarga | 923,7 | 78,6 | 25,0 | 1/30 |
+| [360 px](medicoes/foco-f8a6756a/performance-360.json) | Inicial | 869,3 | 51,1 | 18,7 | 0/30 |
+| [360 px](medicoes/foco-f8a6756a/performance-360.json) | Recarga | 804,1 | 68,5 | 22,1 | 0/30 |
+
+Os quatro grupos cumpriram as metas de p95. Em 1440 px houve duas inserções acima de 100 ms, com máximos de 138,9 ms na abertura inicial e 221,8 ms na recarga. A janela de 360 px usa emulação de toque. Continuam pendentes os aparelhos de referência e a rede de homologação.
+
 ## Recarga em origem estável
 
 [PR #72](https://github.com/dellanio/solanomusic/pull/72) · [Revisão da medição](https://github.com/dellanio/solanomusic/commit/123effbab61de16e1bfe379521d67b2ec600dc08) · [Regressões de recarga](../../tests/web/performance-open.browser.test.ts)
