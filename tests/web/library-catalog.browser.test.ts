@@ -84,7 +84,7 @@ test("a biblioteca local filtra, organiza e duplica a obra escolhida sem alterar
     await button("Minhas partituras, SolanoMusic").click();
     await tab("Favoritos").click();
     await tab("Ações da partitura").click();
-    const [file] = await Promise.all([page.waitForEvent("download"), tab(/^Baixar \.solano,/).click()]);
+    const [file] = await Promise.all([page.waitForEvent("download"), tab("Baixar .solano").click()]);
     const source = await readProject(await readFile(await file.path()));
     if (source.status !== "ok") throw new Error("Projeto incompatível.");
     expect(source.project.score.id).toBe(before.score.id);

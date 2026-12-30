@@ -129,7 +129,7 @@ test("SM-39 · soltar Dó4 não duplica a nota e a recusa de permissão mantém 
   expect(await notice.innerText()).toMatch(/teclado virtual/i);
   await attack();
   expect(await current(page)).toEqual(first);
-  await button(page, "Ré4").click();
+  await button(page, "Ré 4").click();
   const second = await current(page);
   expect(second.score.revision).toBe(2);
   expect(second.score.parts[0]!.measures[0]!.voices[0]!.events[1]).toMatchObject({midi:62,start:[1,4]});
@@ -173,7 +173,7 @@ for (const width of [360,1440]) {
     await mkdir("build/qa",{recursive:true});
     await page.screenshot({path:"build/qa/midi-aguardando-"+width+".png",scale:"css"});
     expect(await current(page)).toEqual(p);
-    await button(page,"Ré4").click();
+    await button(page,"Ré 4").click();
     await emit("chegou-midi");
     await emit("chegou-midi");
     await status.filter({hasText:/^Entrada MIDI conectada/}).waitFor();
