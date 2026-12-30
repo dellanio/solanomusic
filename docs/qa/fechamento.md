@@ -52,3 +52,17 @@ node --import tsx tools/qa/acervo.ts < "$FICHA_PRIVADA"
 ```
 
 Saída 1 indica ficha inválida, 2 indica evidência insuficiente e 0 permite encaminhar o lote para revisão humana. O resumo não inclui os códigos e nunca habilita leitura direta.
+
+## Evidências de execução em 30/12/2026
+
+[Revisão técnica](https://github.com/dellanio/solanomusic/commit/cf947cb2bad2250f394224913da672684a801db9). O contrato de mixagem e a reabertura do rascunho falharam antes das correções. Os testes agora confirmam rejeição com 422 e reconhecimento do envio antigo sem alterar sua chave. A geração de novas operações continua usando UUID aleatório.
+
+| Prova | Resultado local |
+| --- | --- |
+| TypeScript e compilação | Verificação de tipos e builds do editor e impressão aprovados. |
+| Suíte geral com Auth, Firestore e fontes do codificador | 1.253 aprovados. O único caso condicionado à etapa de recuperação passou separadamente em origem e destino isolados. |
+| Chromium 158 | 33 casos de acesso, MIDI, recuperação local, conflito e formatos legados aprovados. |
+| Conta e continuidade | 16 casos aprovados em grupos com Firebase CLI 15.40.0 e Firestore 1.22.0. Na execução conjunta houve falhas de página e de processo. As repetições finais de I02, I03 e envio MP3 usaram dependências locais do mesmo lockfile para reduzir o uso de memória temporária. A estabilidade da execução conjunta continua pendente. |
+| Pesquisa e acervos | O cálculo do piloto e a conferência de lote vazio devolveram código 2. Nenhuma entrevista, sessão ou obra autorizada foi adicionada. |
+
+A decisão de lançamento permanece inalterada. Para repetir os testes de conta usar o projeto sintético demo-solano. Conservar as provas de homologação real separadas dos resultados de emuladores.
