@@ -36,6 +36,13 @@ import { startSymbol } from "./input/symbolDrag";
 import type { Placement, Point, Workspace } from "./input/workspace";
 import "./palette.css";
 
+export type PaletteRequest = {
+  tab: string;
+  seq: number;
+  focus?: "tab" | "position";
+  term?: string;
+};
+
 type PaletteProps = {
   desk: Workspace;
   active: string[];
@@ -45,7 +52,7 @@ type PaletteProps = {
   onCommand: (item: Command) => void;
   onClose: () => void;
   searchRequest: number;
-  tabRequest?: { tab: string; seq: number; focus?: boolean; term?: string };
+  tabRequest?: PaletteRequest;
   secondary?: boolean;
 };
 
@@ -360,13 +367,24 @@ export function Palette({
   const [query, setQuery] = useState("");
   const [positionMenu, setPositionMenu] = useState(false);
   const [favorites, setFavorites] = useState(readFavorites);
+  const [favoriteMessage, setFavoriteMessage] = useState("");
   const [preview, setPreview] = useState<Command>();
+  const restoreFavorite = useRef<{ index: number; star: boolean } | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
   const pinButton = useRef<HTMLButtonElement>(null);
   const rest = active.includes("mode-rest");
+
+  useLayoutEffect(() => {
+    // Ao mudar de largura, as opções são substituídas e o pegador desaparece.
+    // A passagem da segunda paleta para a primeira fica a cargo do editor.
+    if (positionMenu) {
+      setPositionMenu(false);
+      if (!secondary) pinButton.current?.focus();
+    }
+  }, [desk.mobile]);
 
   function changeTab(next: Category) {
     setSearching(false);
@@ -405,7 +423,8 @@ export function Palette({
       input.current?.focus();
     } else {
       changeTab(next);
-      if(tabRequest?.focus) {
+      if (tabRequest?.focus === "position") pinButton.current?.focus();
+      else if (tabRequest?.focus === "tab") {
         const focusTab=()=>{
           const button=tabs.current?.querySelectorAll("button")[categories.indexOf(next)];
           button?.focus({preventScroll:true});
@@ -422,12 +441,34 @@ export function Palette({
     return () => window.removeEventListener(changeFavorites, sync);
   }, []);
 
+  function selectedTab() {
+    return tabs.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+  }
+
+  useLayoutEffect(() => {
+    // Só a paleta que iniciou a remoção deve mover o foco.
+    const target = restoreFavorite.current;
+    if (!target) return;
+    restoreFavorite.current = null;
+    const column = target.star ? ".pa-star" : ".pa-tool";
+    const list = scroll.current?.querySelectorAll<HTMLButtonElement>(column);
+    const next = list?.[Math.min(target.index, favorites.length - 1)];
+    (next ?? selectedTab())?.focus();
+  }, [favorites]);
+
   function toggleFavorite(item: Command) {
     const ids = favorites.includes(item.id)
       ? favorites.filter((x) => x !== item.id)
       : [...favorites, item.id];
+    if (!searching && tab === "Favoritos") {
+      restoreFavorite.current = {
+        index: favorites.indexOf(item.id),
+        star: !!document.activeElement?.matches(".pa-star"),
+      };
+    }
     writePreference(favoritesKey, ids);
     window.dispatchEvent(new CustomEvent(changeFavorites, { detail: ids }));
+    setFavoriteMessage((ids.includes(item.id) ? "Adicionado aos favoritos · " : "Removido dos favoritos · ") + item.label);
     if (tab === "Favoritos") setPreview(undefined);
   }
 
@@ -453,8 +494,37 @@ export function Palette({
     event.preventDefault();
     event.stopPropagation();
   }
-  function onEscape(event: KeyboardEvent) {
-    if (event.key !== "Escape") return;
+  function positionKeys(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    event.stopPropagation();
+    const options = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")];
+    const current = options.indexOf(event.target as HTMLButtonElement);
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    options[(current + step + options.length) % options.length]?.focus();
+  }
+  function panelKey(event: KeyboardEvent) {
+    // Ao voltar ao campo, a primeira tecla não apaga a consulta nem a nota.
+    if (searching && !(event.target instanceof HTMLInputElement) &&
+        (event.key === "Delete" || event.key === "Backspace")) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.current?.focus();
+      return;
+    }
+    if (event.key !== "Escape") {
+      if (!event.altKey && !event.ctrlKey && !event.metaKey && event.target instanceof Element) {
+        const erase = event.key === "Delete" || event.key === "Backspace";
+        const managing = event.target.closest(".pa-position, .pa-pin, .pa-grip, .pa-star");
+        // As figuras mantêm os atalhos de escrita após a aplicação.
+        const inFavorites = !searching && tab === "Favoritos" && event.target.closest(".pa-result, .pa-tabs");
+        if (managing || (erase && inFavorites)) {
+          if (erase || event.key.startsWith("Arrow")) event.preventDefault();
+          event.stopPropagation();
+        }
+      }
+      return;
+    }
     event.stopPropagation();
     if (pos.pending) pos.cancel();
     else if (positionMenu) {
@@ -464,12 +534,28 @@ export function Palette({
     else onClose();
   }
   function navigateResults(event: KeyboardEvent<HTMLDivElement>) {
-    if (!searching || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if ((!searching && tab !== "Favoritos") || event.nativeEvent.isComposing) return;
+    // Completar o termo sem disparar os atalhos musicais. Espaço ativa o botão.
+    if (searching && !event.altKey && !event.ctrlKey && !event.metaKey && event.key.length === 1 && event.key !== " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      const letter = event.key;
+      setQuery(previous => previous + letter);
+      return;
+    }
+    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
-    const list = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(".pa-tool")];
-    const current = list.indexOf(event.target as HTMLButtonElement);
-    if (event.key === "ArrowUp" && current <= 0) input.current?.focus();
+    const button = event.target as HTMLButtonElement;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      const column = event.key === "ArrowLeft" ? ".pa-tool" : ".pa-star";
+      button.closest(".pa-result")?.querySelector<HTMLButtonElement>(column)?.focus();
+      return;
+    }
+    const column = button.matches(".pa-star") ? ".pa-star" : ".pa-tool";
+    const list = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(column)];
+    const current = list.indexOf(button);
+    if (event.key === "ArrowUp" && current <= 0) (searching ? input.current : selectedTab())?.focus();
     else list[current + (event.key === "ArrowUp" ? -1 : 1)]?.focus();
   }
 
@@ -494,6 +580,8 @@ export function Palette({
     const title = toolLabel(item, rest);
     const key=visibleKey(keys,item.id);
     const pressed = active.includes(item.id);
+    const showIcon = !detailed || (!["action", "text", "mode"].includes(item.kind) &&
+      toolGlyph(item, rest).toLowerCase() !== title.toLowerCase());
     return (
       <button
         key={item.id}
@@ -507,13 +595,18 @@ export function Palette({
         title={key?title+" · "+key:title}
         aria-keyshortcuts={key}
         onDragStart={event => startSymbol(item,event.dataTransfer)}
+        onKeyDown={event => {
+          if (event.key !== "Enter" || !event.altKey || event.ctrlKey || event.metaKey ||
+              event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) toggleFavorite(item);
+        }}
         onClick={(event) => (event.altKey ? toggleFavorite(item) : run(item))}
         onMouseEnter={() => setPreview(item)}
         onFocus={() => setPreview(item)}
       >
-        {(!detailed || !["action", "text", "mode"].includes(item.kind)) && (
-          <ToolIcon tool={item} rest={rest} />
-        )}
+        {showIcon && <ToolIcon tool={item} rest={rest} />}
         {item.kind === "clef" && ["alto", "tenor"].includes(item.value) && (
           <small aria-hidden="true">{item.value === "alto" ? 3 : 4}</small>
         )}
@@ -545,6 +638,22 @@ export function Palette({
   const featured =
     preview ?? firstActive ?? (tab === "Favoritos" ? favoritesList[0] : groups.get(tab)?.[0]?.[1][0]);
 
+  const detail = !searching && tab !== "Favoritos" && featured && (
+    <div className="pa-detail">
+      <span>
+        {pos.pending
+          ? pos.snapping === "left"
+            ? "Encaixar à esquerda"
+            : pos.snapping === "right"
+              ? "Encaixar à direita"
+              : "Enter confirma · Esc cancela"
+          : toolLabel(featured, rest)}
+        {!pos.pending && visibleKey(keys,featured.id) && <kbd>{visibleKey(keys,featured.id)}</kbd>}
+      </span>
+      {favoriteButton(featured)}
+    </div>
+  );
+
   return (
     <aside
       ref={pos.panel}
@@ -557,9 +666,12 @@ export function Palette({
       data-moving={!!pos.pending}
       data-snap={pos.snapping}
       style={pos.style}
-      onKeyDown={onEscape}
+      onKeyDown={panelKey}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setPositionMenu(false);
+        const next = event.relatedTarget;
+        if (!event.currentTarget.contains(next) || (next && !next.closest(".pa-pin, .pa-position"))) {
+          setPositionMenu(false);
+        }
       }}
     >
       <div className="pa-header">
@@ -573,6 +685,12 @@ export function Palette({
           onPointerUp={(event) => pos.move(event, true)}
           onPointerCancel={pos.cancel}
           onKeyDown={pos.moveKey}
+          onBlur={event => {
+            pos.cancel();
+            if (!secondary && !event.relatedTarget && window.matchMedia(phone).matches) {
+              pinButton.current?.focus();
+            }
+          }}
         >
           <GripVertical size={18} />
           <span>{secondary ? "Símbolos" : "Escrita"}</span>
@@ -600,6 +718,57 @@ export function Palette({
         >
           <Pin size={18} fill={typeof pos.placement === "string" ? "currentColor" : "none"} />
         </button>
+        {positionMenu && (
+          <div className="pa-position" role="group" aria-label="Posição" onKeyDown={positionKeys}>
+            {desk.mobile ? (<>
+              <button type="button" onClick={()=>{
+                desk.toggleTray();
+                setPositionMenu(false);
+                pinButton.current?.focus();
+              }}>{desk.shortTray?"Mais espaço para os símbolos":"Mais espaço para a pauta"}</button>
+              <button type="button" onClick={()=>{
+                desk.flipTray();
+                setPositionMenu(false);
+                pinButton.current?.focus();
+              }}>{desk.above?"Abaixo da pauta":"Acima da pauta"}</button>
+            </>) : (["left", "right", "free", "reset"] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                disabled={side === "free" && typeof pos.placement !== "string"}
+                onClick={() => {
+                  if (side === "free") pos.unpin();
+                  else pos.commit(side === "reset" ? pos.home : side);
+                  setPositionMenu(false);
+                  pinButton.current?.focus();
+                }}
+              >
+                {side === "left" ? (
+                  <>
+                    <PanelLeft size={16} /> Fixar à esquerda
+                  </>
+                ) : side === "right" ? (
+                  <>
+                    <PanelRight size={16} /> Fixar à direita
+                  </>
+                ) : side === "free" ? (
+                  <>
+                    <PinOff size={16} /> Soltar paleta
+                  </>
+                ) : (
+                  <>
+                    <RotateCcw size={16} /> Restaurar posição
+                  </>
+                )}
+              </button>
+            ))}
+            <button type="button" onClick={()=>{
+              desk.reset();
+              setPositionMenu(false);
+              pinButton.current?.focus();
+            }}><RotateCcw size={16}/>Restaurar espaço de trabalho</button>
+          </div>
+        )}
         <button
           type="button"
           aria-label="Fechar paleta"
@@ -610,57 +779,6 @@ export function Palette({
           <X size={20} />
         </button>
       </div>
-      {positionMenu && (
-        <div className="pa-position" role="group" aria-label="Posição">
-          {desk.mobile ? (<>
-            <button type="button" onClick={()=>{
-              desk.toggleTray();
-              setPositionMenu(false);
-              pinButton.current?.focus();
-            }}>{desk.shortTray?"Mais espaço para os símbolos":"Mais espaço para a pauta"}</button>
-            <button type="button" onClick={()=>{
-              desk.flipTray();
-              setPositionMenu(false);
-              pinButton.current?.focus();
-            }}>{desk.above?"Abaixo da pauta":"Acima da pauta"}</button>
-          </>) : (["left", "right", "free", "reset"] as const).map((side) => (
-            <button
-              key={side}
-              type="button"
-              disabled={side === "free" && typeof pos.placement !== "string"}
-              onClick={() => {
-                if (side === "free") pos.unpin();
-                else pos.commit(side === "reset" ? pos.home : side);
-                setPositionMenu(false);
-                pinButton.current?.focus();
-              }}
-            >
-              {side === "left" ? (
-                <>
-                  <PanelLeft size={16} /> Fixar à esquerda
-                </>
-              ) : side === "right" ? (
-                <>
-                  <PanelRight size={16} /> Fixar à direita
-                </>
-              ) : side === "free" ? (
-                <>
-                  <PinOff size={16} /> Soltar paleta
-                </>
-              ) : (
-                <>
-                  <RotateCcw size={16} /> Restaurar posição
-                </>
-              )}
-            </button>
-          ))}
-          <button type="button" onClick={()=>{
-            desk.reset();
-            setPositionMenu(false);
-            pinButton.current?.focus();
-          }}><RotateCcw size={16}/>Restaurar espaço de trabalho</button>
-        </div>
-      )}
       {searching ? (
         <div className="pa-search">
           <button type="button" className="pa-icon" aria-label="Voltar às abas" onClick={closeSearch}>
@@ -672,6 +790,7 @@ export function Palette({
             placeholder="Nome ou símbolo"
             aria-label="Pesquisar símbolo"
             value={query}
+            onFocus={() => setPositionMenu(false)}
             onChange={(event) => setQuery(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && rows[0]) {
@@ -751,21 +870,8 @@ export function Palette({
           ))
         )}
       </div>
-      {!searching && tab !== "Favoritos" && featured && (
-        <div className="pa-detail">
-          <span>
-            {pos.pending
-              ? pos.snapping === "left"
-                ? "Encaixar à esquerda"
-                : pos.snapping === "right"
-                  ? "Encaixar à direita"
-                  : "Enter confirma · Esc cancela"
-              : toolLabel(featured, rest)}
-            {!pos.pending && visibleKey(keys,featured.id) && <kbd>{visibleKey(keys,featured.id)}</kbd>}
-          </span>
-          {favoriteButton(featured)}
-        </div>
-      )}
+      {detail}
+      <span className="sr-only" role="status">{favoriteMessage}</span>
     </aside>
   );
 }

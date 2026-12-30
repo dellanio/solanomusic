@@ -1,7 +1,7 @@
 import { checkPositions } from "../core/indications";
 import { LibraryView, type LibraryPage, useStatus } from "./cloud/Library";
 import type { Account } from "./cloud/session";
-import { saveCheckpoint, structureChanged } from "./cloud/checkpoints";
+import { copyTitle, saveCheckpoint, structureChanged } from "./cloud/checkpoints";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -44,7 +44,7 @@ import { ChordFields, applyChord } from "./lyrics/ChordFields";
 import { LyricFields, applyLyrics } from "./lyrics/LyricFields";
 import { addPickup, setPickup } from "../core/pickup";
 import { categories, commands, byId, type Command } from "./catalog";
-import { Palette } from "./Palette";
+import { Palette, type PaletteRequest } from "./Palette";
 import { useWorkspace } from "./input/workspace";
 import type { StaffProps } from "./Staff";
 import { staffs, partFor } from "../core/model";
@@ -67,11 +67,12 @@ import { placeIndication } from "../layout/positions";
 import { LayoutSettings, updateLayout } from "./ensemble/LayoutSettings";
 import { checkRange } from "../core/instruments/profile";
 import { canCrossStaff, setCrossStaff } from "../core/instruments/cross-staff";
-import { pagePlan, proofPlan, keyFor, applyOverride, layoutFor } from "../layout/part";
+import { keyFor, applyOverride, layoutFor } from "../layout/part";
+import { pageViews } from "./pageViews";
 import { ScoreSheet } from "./ScoreSheet";
 import { createFromPreset, modelKey, readModels } from "./library/newScore";
 import { NewScoreFields } from "./library/NewScoreFields";
-import { exercises } from "../core/exercises";
+import { exercises, renameExercise } from "../core/exercises";
 import { selectRange } from "./input/selection";
 import { KeySettings } from "./input/KeySettings";
 import { loadKeys, originalKey, resolveKey, visibleKey } from "./input/shortcuts";
@@ -86,7 +87,8 @@ import { stepInput } from "./input/midi";
 import { Polyphony } from "./ensemble/Polyphony";
 import { Exercises } from "./sheet/Exercises";
 import { instrumentFor, staffOf } from "./music";
-import { initial, library, save, prefix } from "./storage";
+import { initial, library, save } from "./storage";
+import { assertLocalRevision, LocalConflictError, localConflict } from "./cloud/local";
 import {
   allEvents,
   demo,
@@ -116,6 +118,8 @@ const titles = {
   tuplet: "Quiáltera personalizada",
   settings: "Página e exercícios",
   rename: "Título da partitura",
+  renameExercise: "Título do exercício",
+  heading: "Cabeçalho",
   tempo: "Andamento",
   transpose: "Transpor",
   rehearsal: "Marca de ensaio",
@@ -149,11 +153,22 @@ function Modal({
     const d = ref.current!;
     const trigger = document.activeElement;
     d.showModal();
-    d.querySelector<HTMLElement>(".pitch-preview, input:not([type=hidden]), textarea, select")?.focus();
-    return () => {
+    const field = d.querySelector<HTMLElement>(".pitch-preview, input:not([type=hidden]), textarea, select");
+    field?.focus();
+    const preview = field?.matches(".pitch-preview");
+    function finish() {
       d.close();
+      if (preview && document.activeElement !== document.body) return;
       if (trigger instanceof HTMLElement && trigger.isConnected && !trigger.closest("dialog"))
         trigger.focus({preventScroll:true});
+    }
+    return () => {
+      if (!preview) return finish();
+      // Fechar a prévia ainda montada força o navegador a restaurar o foco
+      // na pauta antiga. Aguarde a remoção e respeite o novo destino do cursor.
+      queueMicrotask(() => {
+        if (!d.isConnected) finish();
+      });
     };
   }, []);
   return (
@@ -244,6 +259,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
   const locked = useRef(false);
   const [libraryPage, setLibraryPage] = useState<LibraryPage>(interrupted || loginMessage ? "Conta" : "Biblioteca");
   function shelf(page: LibraryPage = "Biblioteca") {
+    checkGuest();
     setLibraryPage(page);
     open("library");
   }
@@ -281,7 +297,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
   const [palette, showPalette] = useState(true),
     [second, setSecond] = useState(false);
   const [search, setSearch] = useState(0);
-  const [requestedTab, requestTab] = useState<{tab:string;seq:number;focus?:boolean;term?:string}>({ tab: "", seq: 0 });
+  const [requestedTab, requestTab] = useState<PaletteRequest>({ tab: "", seq: 0 });
   const [continuous,setContinuous]=useState(false);
   const [printing, setPrinting] = useState(false);
   const [width, setWidth] = useState(window.innerWidth);
@@ -311,12 +327,13 @@ export function App({ account, interrupted, loginMessage = "" }: {
   const point = locate(p, pos.voiceId, pos.start);
   const voice = point.m.voices.indexOf(point.v);
   const columns = mobile ? width < 540 ? 2 : 3 : second && width < 1130 ? 2 : 4;
-  const printPages = useMemo(()=>proofPlan(display,partId),[display,partId]);
-  const pages = useMemo(()=>printing || (columns===4 && !layoutFor(display,partId).multiRest && !layoutFor(display,partId).studyParts)
-    ? printPages : pagePlan(display,columns,partId,columns<4),
-    [display,columns,printing,partId,printPages]);
+  const views = useMemo(() => pageViews(display, partId), [display, partId]);
+  const pages = useMemo(() => printing ? views.proof() : views.editor(columns), [views, columns, printing]);
+  const printPages = panel === "settings" ? views.proof() : null;
   const measureIndex=ms.indexOf(point.m);
-  const exerciseStart=useMemo(()=>exercises(p).find(g=>g.first<=measureIndex && measureIndex<g.end)!.first,[p,measureIndex]);
+  const blocks=useMemo(()=>exercises(p),[p]);
+  const exerciseIndex=blocks.findIndex(g=>g.first<=measureIndex && measureIndex<g.end);
+  const exerciseStart=blocks[exerciseIndex]!.first;
   const preceding=ms.slice(exerciseStart,measureIndex+1).reverse();
   const attributes = {
     key:keyFor(preceding.find(m=>m.key)?.key ?? "C",offset),
@@ -373,7 +390,39 @@ export function App({ account, interrupted, loginMessage = "" }: {
     if (which!=="span") setSpan(null);
     setPanel(which);
   }
-  function persist(project: Project, manual = false) {
+  function detachGuest(project: Project) {
+    const id = uid();
+    const fork = (source: Project) => ({
+      ...source, score: { ...source.score, id, title: copyTitle(source.score.title) },
+    });
+    // O primeiro comando depois do conflito pode ser o próprio desfazer.
+    // Remapear também o refazer, sem copiar as partes nem perder o cursor.
+    const remap = (snapshot: Snapshot) => ({ ...snapshot, p: fork(snapshot.p) });
+    const copy = fork(project);
+    past.current = past.current.map(remap);
+    future.current = future.current.map(remap);
+    setState(prev => prev.p.score.id === project.score.id ? { ...prev, p: copy } : prev);
+    dirtyGuest.current = true;
+    setSaved(false);
+    return copy;
+  }
+  function pendingCopy() {
+    detachGuest(p);
+    notify("Alteração em outra aba. Esta edição virou uma cópia. Salve para mantê-la.");
+  }
+  function checkGuest() {
+    if (account || !saved) return false;
+    try { assertLocalRevision(p); }
+    catch (error) {
+      if (error instanceof LocalConflictError) {
+        pendingCopy();
+        return true;
+      }
+      // A indisponibilidade do armazenamento não deve impedir o resgate por download.
+    }
+    return false;
+  }
+  function persist(project: Project, manual = false, previous = p) {
     if (account) {
       void account.sync
         .edit(project, manual)
@@ -389,25 +438,46 @@ export function App({ account, interrupted, loginMessage = "" }: {
         .catch(fail);
       return;
     }
+    let separated = false;
     try {
-      save(project);
+      try {
+        save(project, previous);
+      } catch (error) {
+        if (!(error instanceof LocalConflictError)) throw error;
+        // O evento de outra aba pode não ter chegado antes da gravação.
+        separated = true;
+        save(detachGuest(project));
+      }
       dirtyGuest.current = false;
       setSaved(true);
-      if (manual) notify("Salvo neste navegador.");
+      if (separated) notify("Alteração em outra aba. Sua edição foi salva como cópia.");
+      else if (manual) notify("Salvo neste navegador.");
     } catch {
       dirtyGuest.current = true;
       setSaved(false);
-      notify("Sem espaço local. Exporte uma cópia .solano.");
+      notify(separated ? "Cópia pendente. Baixe a edição em memória na biblioteca."
+        : "Sem espaço local. Exporte uma cópia .solano.");
     }
   }
+  function savePending() {
+    if (account || !dirtyGuest.current) return;
+    persist(p, true);
+    if (dirtyGuest.current) throw new Error("Não foi possível salvar. Libere espaço ou baixe a edição em memória na biblioteca.");
+    setIssue("");
+  }
   function load(project: Project, attached = false) {
+    // A janela pode estar aberta desde antes do conflito entre abas.
+    if (!account && (dirtyGuest.current || (!attached && checkGuest()))) {
+      setIssue("Salve a edição pendente antes de trocar de partitura.");
+      return false;
+    }
     setRecent([]);
     if (!attached) {
       try {
         account?.sync.assertSwitchable();
       } catch (e) {
         fail(e);
-        return;
+        return false;
       }
     }
     if (panel === "import" && !attached) {
@@ -439,7 +509,9 @@ export function App({ account, interrupted, loginMessage = "" }: {
     setZoom(100);
     workspace.current?.scrollTo(0, 0);
     setPage(1);
-    if (!attached) persist(project);
+    if (!attached) persist(project, false, project);
+    else if (!account) setSaved(library().some(item => item.id === project.score.id));
+    return true;
   }
   function change(fn: (project: Project) => Position | void) {
     const copy = structuredClone(p);
@@ -563,9 +635,11 @@ export function App({ account, interrupted, loginMessage = "" }: {
     }
     setSingle(Boolean(view.part));
     select({voiceId:item.voiceId,start:item.start,ids:[]});
-    open(item.title && !view.block?"rename":null);
+    const targetPanel=item.title==="heading" ? "heading" :
+      item.title==="exercise" ? "renameExercise" : item.title==="score" ? "rename" : null;
+    open(targetPanel);
     setRevisit(view);
-    if (!item.title || view.block) focusCursor.current=true;
+    if (!targetPanel) focusCursor.current=true;
   }
   function jump(staffId:string,index:number,voice:number,start:Fraction,focus=false) {
     const active=staffs(p.score).find(s=>s.id===staffId);
@@ -711,7 +785,8 @@ export function App({ account, interrupted, loginMessage = "" }: {
         const tab=other.dataset.tab ?? "Notas";
         const term=other.querySelector<HTMLInputElement>('input[type="search"]')?.value;
         showPalette(true);
-        requestTab(old=>({tab,seq:old.seq+1,focus:true,...(term!==undefined?{term}:{})}));
+        const focus = active?.closest(".pa-grip, .pa-position, .pa-pin") ? "position" : "tab";
+        requestTab(old=>({tab,seq:old.seq+1,focus,...(term!==undefined?{term}:{})}));
       }
       setWidth(window.innerWidth);
     };
@@ -767,7 +842,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
           e.preventDefault();
           showPalette(true);
           setSearch(0);
-          requestTab((prev) => ({ tab: categories[index]!, seq: prev.seq + 1, focus:true }));
+          requestTab((prev) => ({ tab: categories[index]!, seq: prev.seq + 1, focus:"tab" }));
         }
         return;
       }
@@ -859,20 +934,11 @@ export function App({ account, interrupted, loginMessage = "" }: {
   useEffect(() => {
     if (account) return;
     function conflict(ev: StorageEvent) {
-      if (ev.key !== prefix + p.score.id) return;
-      setState((prev) => ({
-        ...prev,
-        p: { ...prev.p, score: { ...prev.p.score, id: uid(), title: prev.p.score.title + " (cópia)" } },
-      }));
-      dirtyGuest.current = true;
-      setSaved(false);
-      notify("Alteração em outra aba. Esta edição virou uma cópia. Salve para mantê-la.");
-      past.current = [];
-      future.current = [];
+      if (localConflict(p.score.id, ev)) pendingCopy();
     }
     window.addEventListener("storage", conflict);
     return () => window.removeEventListener("storage", conflict);
-  }, [p.score.id, account]);
+  }, [p, account]);
   useEffect(() => {
     const beforeLeave = (e: BeforeUnloadEvent) => {
       const status = account?.sync.snapshot();
@@ -905,7 +971,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
     try {
       if (panel === "create") {
         const models=get("instrument").startsWith("personal:")?readModels(modelKey(account)):[];
-        load(createFromPreset(data,models));
+        if (!load(createFromPreset(data,models))) return;
         showPalette(true);
         setSearch(0);
         requestTab((prev) => ({ tab: "Notas", seq: prev.seq + 1 }));
@@ -955,6 +1021,12 @@ export function App({ account, interrupted, loginMessage = "" }: {
             if (pitch - offset < 0 || pitch - offset > 127 || pitch - offset === e.midi)
               throw new Error("Escolha outra altura.");
             toggleChordPitch(e, pitch - offset);
+            break;
+          case "heading":
+            applyOverride(d,partId,{heading:value});
+            break;
+          case "renameExercise":
+            renameExercise(d,exerciseIndex,value);
             break;
           case "rename":
             d.score.title = value || "Sem título";
@@ -1017,7 +1089,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
     open("addPitch");
   }
   const twoHands=canCrossStaff(p,staff.id);
-  const simpleText = panel === "text" || panel === "rename" || panel === "rehearsal";
+  const simpleText = panel === "heading" || panel === "text" || panel === "rename" || panel === "renameExercise" || panel === "rehearsal";
   const sheetButtons = [
     { label: "Instrumentos", icon: <Guitar />, run: () => open("instruments") },
     { label: "Mixagem", icon: <SlidersVertical />, run: () => open("mixer") },
@@ -1288,7 +1360,9 @@ export function App({ account, interrupted, loginMessage = "" }: {
           submit={submit}
           onEdit={()=>setIssue("")}
         >
-          {panel === "import" && source && <ImportPanel file={source} onAccept={load} onCancel={()=>open(null)}/>}
+          {panel === "import" && source && (!account && dirtyGuest.current
+            ? <p role="status">Salve a edição pendente antes de abrir o arquivo.</p>
+            : <ImportPanel file={source} onAccept={load} onCancel={()=>open(null)}/>)}
           {panel === "library" && (
             <LibraryView
               start={libraryPage}
@@ -1297,6 +1371,8 @@ export function App({ account, interrupted, loginMessage = "" }: {
               project={p}
               localSaved={saved}
               unsavedGuest={dirtyGuest.current}
+              savePending={savePending}
+              checkGuest={checkGuest}
               interrupted={interrupted}
               load={load}
               create={() => open("create")}
@@ -1381,7 +1457,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
                 open(null);
               } catch(err) { fail(err); }
             }}/>}
-          {panel === "settings" && (
+          {printPages && (
             <div className="page-settings">
               <p>
                 Folha {layoutFor(p,partId).paper??"A4"} · {printPages.length} {printPages.length === 1 ? "página" : "páginas"}
@@ -1453,6 +1529,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
                   ["Ctrl / ⌘ K", "Buscar símbolo"],
                   ["Alt + 1 a 8", "Abrir a aba pela posição"],
                   ["Alt + clique", "Adicionar ou remover favorito"],
+                  ["Alt + Enter", "Alternar favorito do símbolo em foco"],
                   ["Esc", "Selecionar"],
                   ...(visibleKey(keyConfig,"mode-note")?[[visibleKey(keyConfig,"mode-note")!, "Escrever"]]:[]),
                   ...([["duration-4","Semínima"],["mode-rest","Alternar pausa"],["dots-1","Alternar ponto de aumento"]]
@@ -1506,9 +1583,11 @@ export function App({ account, interrupted, loginMessage = "" }: {
               <input
                 name="value"
                 autoFocus
-                maxLength={80}
+                maxLength={panel === "heading" ? 120 : 80}
                 onFocus={(e) => e.target.select()}
                 defaultValue={
+                  panel === "heading" ? layoutFor(p,partId).heading :
+                  panel === "renameExercise" ? blocks[exerciseIndex]!.block.title :
                   panel === "rename"
                     ? p.score.title
                     : panel === "rehearsal"
@@ -1527,6 +1606,17 @@ export function App({ account, interrupted, loginMessage = "" }: {
               concertKey={preceding.find(m=>m.key)?.key ?? "C"} byDegree={byDegree}/>
           )}
           {issue && <p role="alert">{issue}</p>}
+          {!account && dirtyGuest.current && (panel === "create" || panel === "import") && (
+            <button type="button" className="outline" onClick={event => {
+              try {
+                savePending();
+                if (panel === "create") event.currentTarget.form?.querySelector<HTMLInputElement>("input[name=title]")?.focus();
+                else event.currentTarget.form?.querySelector<HTMLButtonElement>(".modal-heading button")?.focus();
+              } catch (error) { fail(error); }
+            }}>
+              <Save size={18} /> Salvar edição pendente
+            </button>
+          )}
           {!["export", "import", "settings", "library", "help", "midi", "measures", "span", "region", "polyphony", "events", "assignments"].includes(panel) && (
             <div className="modal-actions">
               <button type="button" onClick={() => open(null)}>

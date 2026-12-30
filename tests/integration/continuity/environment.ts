@@ -11,6 +11,9 @@ import { build } from "vite";
 import { expect } from "vitest";
 import { firebaseApi } from "../../../src/api/firebase";
 import { configuration } from "../../../src/api/http";
+import type { Format, Renderer } from "../../../src/api/jobs/contracts";
+import { printRevision } from "../../../src/api/jobs/press";
+import { serverRenderers } from "../../../src/api/jobs/render";
 import { CloudApi } from "../../../src/web/cloud/client";
 import { localDrive } from "./drive-local";
 
@@ -45,7 +48,25 @@ export async function startLocal() {
       throw new Error("Use somente os dois emuladores do projeto demo-solano.");
     const app = initializeApp({ projectId: config.projectId }, randomUUID());
     cleanup.push(() => deleteApp(app));
-    const api = await listen(firebaseApi(app, config.origins));
+    // Conte as execuções reais, inclusive se a fila repetir uma tarefa sem novo POST.
+    const renders: Format[] = [];
+    function track(render: Renderer): Renderer {
+      const counted: Renderer = (project, request, signal) => {
+        renders.push(request.format);
+        return render(project, request, signal);
+      };
+      if (render.validate) counted.validate = render.validate;
+      return counted;
+    }
+    await build({ configFile: resolve("vite.press.ts"), logLevel: "error" });
+    const api = await listen(firebaseApi(app, config.origins, {
+      renderers: {
+        ...serverRenderers,
+        midi: track(serverRenderers.midi),
+        mp3: track(serverRenderers.mp3),
+        pdf: track(printRevision),
+      },
+    }));
     const outDir = await mkdtemp(join(tmpdir(), "solano-continuidade-"));
     cleanup.push(() => rm(outDir, { recursive: true, force: true }));
     const env = {
@@ -156,7 +177,7 @@ export async function startLocal() {
         },
       };
     }
-    return { api, device, check, close };
+    return { api, device, check, close, renders };
   } catch (error) {
     await close();
     throw error;

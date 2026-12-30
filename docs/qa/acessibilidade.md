@@ -2,6 +2,41 @@
 
 **Decisão parcial em 28 de dezembro de 2026.** Os cinco caminhos da página 22 da [especificação](../solanomusic-especificacao.pdf#page=22) têm controles automatizados em Chromium. Repetir em homologação com músicos que usem leitores de tela. A equipe de qualidade e acessibilidade responde pela repetição e pelo registro de cada exceção. A conformidade WCAG 2.2 AA e a abertura do piloto continuam pendentes.
 
+## Busca e favoritos
+
+A [verificação da busca](busca-legivel.md) repete o percurso com uma nota selecionada, avalia a leitura dos 171 resultados e confere o foco na bandeja curta. Os avisos de contraste que exigem análise manual permanecem no relatório do axe.
+
+### Favoritos e posição das paletas
+
+Os [seis testes de teclado](../../tests/web/paleta-teclado.browser.test.ts) abrem uma obra sintética com um Fá selecionado no primeiro compasso. Em 360 e 1440 px, antes da correção, ↓ no primeiro favorito mudou a altura MIDI de 65 para 64 e a revisão de 0 para 1. Ao estreitar a janela com uma opção de posição em foco, Delete substituiu a nota por pausa. As provas comparam o projeto salvo por inteiro e conferem se o elemento focado tem contorno visível e centro desobstruído.
+
+| Percurso | Resultado verificado em Chromium local |
+| --- | --- |
+| Favoritos em [360 px](telas/favoritos-teclado-360.png) e [1440 px](telas/favoritos-teclado-1440.png) | Setas percorrem itens e estrelas. Espaço e Alt + Enter removem itens mantendo a coluna. Enter no comando aplica o acento. Ctrl + Z restaura a obra. Backspace ainda edita a busca e Delete volta a funcionar após sair dela. |
+| Duas paletas em 1024 px | A remoção aparece nas duas listas. O foco permanece na segunda paleta até a lista esvaziar e volta à aba dela. |
+| Posição em 1440 px | Tab alcança a primeira posição, ↓ passa à seguinte e Esc retorna ao alfinete. Shift + A e Delete no menu preservam a obra. Tab cancela o movimento sem confirmação. |
+| 1440 → 360 → 1440 px e segunda paleta em 1440 → 768 → 1440 px | Ao trocar o conjunto de opções, o menu fecha e o alfinete visível recebe o foco. A seleção sobrevive a Delete. Ao ocultar o pegador da primeira paleta, Backspace também preserva a nota. |
+
+As capturas usam janelas do Chromium com densidade 2 e escala CSS. O recorte no alto da folha em 360 px decorre da rolagem até a seleção. A validação com leitores de tela e dispositivos físicos continua pendente.
+
+## Foco da figura selecionada com mouse e teclado
+
+**29 de dezembro de 2026 · [PR #67](https://github.com/dellanio/solanomusic/pull/67)** · [Reprodução](https://github.com/dellanio/solanomusic/commit/da4425d75e23f1418f46035db985c7f57cd1c34e) · [Correção](https://github.com/dellanio/solanomusic/commit/8ddc488088ea80ff85bb36228b704bf3cd0bf201)
+
+Na paleta **Notas**, vá com Tab até a semínima ativa. Deixe o ponteiro sobre a figura, avance com Tab e volte com Shift+Tab. O contorno branco de 2 px ficava sobre o fundo claro de passagem do mouse. A regra de seleção agora mantém o verde da figura ativa mesmo com o ponteiro parado. O símbolo continua branco.
+
+| Estado com foco de teclado | Fundo | Contraste do contorno branco |
+| --- | --- | ---: |
+| Sem o ponteiro | `#00695E` | 6,60 para 1 |
+| Com o ponteiro antes da correção | `#EEF7F4` | 1,09 para 1 |
+| Com o ponteiro após a correção | `#00695E` | 6,60 para 1 |
+
+O [teste de rotação e acesso](../../tests/web/acesso-rotacao.browser.test.ts) reproduziu a falha nas cinco larguras de 360, 720, 768, 1024 e 1440 px. Os cinco casos passaram após a correção. O cálculo usa as cores computadas no Chromium. O teste também verifica foco visível, centro descoberto, ponteiro sobre o botão, espessura do foco e contraste do símbolo.
+
+[Captura em 360 px](telas/foco-ponteiro-360.png) · [Captura em 1440 px](telas/foco-ponteiro-1440.png) · [Foco após a correção do título](foco-impressao.md)
+
+As capturas mostram uma obra de demonstração. As áreas de navegador estreitas usam ponteiro e teclado para este ensaio. A conferência com tecnologia assistiva e aparelhos físicos permanece pendente.
+
 ## Rodada local de teclado e toque
 
 Base `9271e67`, revisão testada `707990d`. A rodada usou Chromium 158.0.8127.0 com interface em português do Brasil e axe-core 4.10.3. As obras de teste foram criadas para essa conferência. A importação usa um único ataque MIDI sintético. O navegador trabalhou sem acesso à rede após abrir o editor local, sem credenciais ou arquivos de contas.

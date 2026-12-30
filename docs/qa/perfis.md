@@ -82,6 +82,16 @@ npx vitest run tests/qa/perfis.browser.test.ts
 .venv/bin/python tests/qa/perfis.py
 ```
 
+## MusicXML e MXL dos 66 perfis
+
+Em 29/12/2026, a [prova de intercâmbio](../../tests/workers/xml/profiles.test.ts) passou nos 66 perfis e nos dois formatos. O teste usa as [mesmas fichas e a edição nativa](../../tests/qa/perfis-controle.ts) do ensaio de tela. Confere nome, clave, linhas, transposição cromática e diatônica, programa melódico, início, duração, som real, cabeça e posição na TAB, por pauta e voz. Para repetir, rode `npx vitest run tests/workers/xml/profiles.test.ts`.
+
+- Na primeira execução, 44 fichas produziram zero negativo na transposição lida. O sinal se perdia na gravação em JSON, sem diferença de altura. A importação agora normaliza o zero antes de comparar ou persistir.
+- Os três sintetizadores têm MIDI 0 no limite inferior. A altura escrita Dó−1 não cabe nas oitavas 0 a 9 do MusicXML 4.0. A prova exige a recusa com instrumento, compasso, pauta, voz e altura, preservando o projeto. Apenas na cópia de teste, troca-se o primeiro ataque por MIDI 12 e repetem-se os dois formatos, mantendo inclusive o MIDI 127.
+- Os outros 63 perfis usam os extremos das fichas sem ajustes. Não houve mudança no catálogo ou na extensão dos sintetizadores. Para preservar toda a extensão, entregue o arquivo .solano.
+
+Este ensaio técnico é independente dos pareceres dos instrumentistas e das [diferenças de reprodução em leitores externos](musicxml.md).
+
 ## Conferências complementares
 
 O roteiro segue as seções **Letra, cifras e notação instrumental**, **Como oferecer qualquer instrumento** e **O que muda ao trocar de tonalidade** da [especificação editável](../../tools/documentacao/conteudo.txt). Para aprovar o fluxo de ponta a ponta, confira também os seguintes comportamentos na integração.

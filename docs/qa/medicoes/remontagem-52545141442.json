@@ -1,0 +1,85 @@
+{
+  "run": 52545141442,
+  "job": 162572786420,
+  "collection": {
+    "library": "lamejs",
+    "revision": "1fb0ef5fa177413107e2e107d054a9b994e3f79c",
+    "checked": 40
+  },
+  "compiler": {
+    "library": "lamejs",
+    "package": "@breezystack/lamejs",
+    "version": "1.2.7",
+    "sourceVersion": "1.2.7",
+    "revision": "1fb0ef5fa177413107e2e107d054a9b994e3f79c",
+    "module": "dist/lamejs.js",
+    "inputs": 40,
+    "expectedSha256": "1c5f944911ccf2f6e29ab36c2e568363210ab16f50c0d76077060f40ecf91d28",
+    "size": 259508,
+    "candidateSha256": "1c5f944911ccf2f6e29ab36c2e568363210ab16f50c0d76077060f40ecf91d28",
+    "candidateSize": 259508,
+    "equal": true,
+    "differences": [],
+    "ok": true,
+    "image": "sha256:7ed1035e56bcb9f2d5ed521e2a6ea80e8a5366ab4071473219dfe374a836c9f3",
+    "isolated": true
+  },
+  "assembly": {
+    "revision": "0289046173d60e7c830619b2963883c94b500730",
+    "editorFiles": 235,
+    "codecFiles": 40,
+    "codecRevision": "1fb0ef5fa177413107e2e107d054a9b994e3f79c",
+    "manifestSha256": "1ada82b0537d74f27af3f370f272faf8498a0ef3c92b35679ffe63ae9e96db9b"
+  },
+  "check": {
+    "revision": "0289046173d60e7c830619b2963883c94b500730",
+    "editorFiles": 235,
+    "codecFiles": 40,
+    "codecRevision": "1fb0ef5fa177413107e2e107d054a9b994e3f79c",
+    "manifestSha256": "1ada82b0537d74f27af3f370f272faf8498a0ef3c92b35679ffe63ae9e96db9b"
+  },
+  "ci": {
+    "ok": true,
+    "local": false,
+    "browser": "158.0.8127.88",
+    "codecSha256": "1c5f944911ccf2f6e29ab36c2e568363210ab16f50c0d76077060f40ecf91d28",
+    "editorSha256": [
+      "9cf82b6e5a4d4f52f01bd9fd423941bcfae9d045de97ad7d9cb00682d210bfdf",
+      "08408599099586e9f29664538d909abfd36fdd6f1624eda62affff35483adec2"
+    ],
+    "noticesSha256": "b43770b83060b8d7c788ada24863f7316c68f7190eb95a5a77e5ae50fe33d3b7",
+    "markerHits": [
+      0,
+      1
+    ],
+    "mp3Sha256": "28e7556ccf475f5783d467389fe620d0d105bbb91b6e6967a99d1e2d4cc5295b",
+    "mp3Bytes": 774896,
+    "seconds": 32.287346938775514,
+    "peaks": [
+      0.08046326041221619,
+      0.08046326041221619
+    ]
+  },
+  "local": {
+    "ok": true,
+    "local": true,
+    "browser": "158.0.8127.0",
+    "codecSha256": "1c5f944911ccf2f6e29ab36c2e568363210ab16f50c0d76077060f40ecf91d28",
+    "editorSha256": [
+      "9cf82b6e5a4d4f52f01bd9fd423941bcfae9d045de97ad7d9cb00682d210bfdf",
+      "6794868a46cd857fd2530b368abe1e56213618e57df116c0cb018a82eb9ca5df"
+    ],
+    "noticesSha256": "b43770b83060b8d7c788ada24863f7316c68f7190eb95a5a77e5ae50fe33d3b7",
+    "markerHits": [
+      0,
+      1
+    ],
+    "mp3Sha256": "28e7556ccf475f5783d467389fe620d0d105bbb91b6e6967a99d1e2d4cc5295b",
+    "mp3Bytes": 774896,
+    "seconds": 32.287346938775514,
+    "peaks": [
+      0.08046326041221619,
+      0.08046326041221619
+    ]
+  }
+}

@@ -99,7 +99,7 @@ function PlayerEditor({p,id,onOpen,onMove,onSelect,owner}: Props) {
     {chosen ? <p className="helper">{chosen.family && chosen.family+" · "}{soundFallback(chosen)}
       {chosen.low !== undefined && chosen.high !== undefined && <> · Extensão {displayPitch(chosen.low,chosen,"concert")} a {displayPitch(chosen.high,chosen,"concert")}</>}</p> :
       <div className="form-grid" ref={fields} onChange={readCustom}>
-        <label className="wide">Nome<input name="custom" maxLength={80} required defaultValue={query}/></label>
+        <CustomName query={query}/>
         <label>Abreviação<input name="abbr" maxLength={20}/></label>
         <label>Família<input name="family" maxLength={60}/></label>
         <label>Clave<select name="clef">
@@ -134,15 +134,35 @@ function PlayerEditor({p,id,onOpen,onMove,onSelect,owner}: Props) {
   </>;
 }
 
+const nameLimit=80;
+
+function CustomName({query}:{query:string}) {
+  // Acompanhar a busca até a primeira edição, inclusive se o nome for apagado.
+  // Sair do cadastro descarta esse estado junto com os demais campos.
+  const [name,setName]=useState<string>();
+  const value=name??query;
+  const tooLong=value.length>nameLimit;
+  return <div className="wide">
+    <label>Nome
+      <input name="custom" maxLength={nameLimit} required value={value}
+        aria-invalid={tooLong} aria-describedby={tooLong?"custom-name-limit":undefined}
+        onChange={e=>setName(e.target.value)}/>
+    </label>
+    {tooLong && <p role="alert" id="custom-name-limit">Use até {nameLimit} caracteres no nome do instrumento.</p>}
+  </div>;
+}
+
 function custom(data: FormData) {
   const get = (key:string) => String(data.get(key)??"").trim();
+  const name=get("custom");
+  if (name.length>nameLimit) throw new Error("Use até "+nameLimit+" caracteres no nome do instrumento.");
   const lines = Number(get("lines"));
   if (!Number.isInteger(lines) || lines < 1 || lines > 5) {
     throw new Error("Escolha de 1 a 5 linhas para o novo instrumento.");
   }
   const strings = get("strings") ? get("strings").split(/[,\s]+/).map(Number) : undefined;
   return validateProfile({
-    id:uid(),name:get("custom"),abbr:get("abbr")||get("custom").slice(0,6),
+    id:uid(),name,abbr:get("abbr")||Array.from(name).slice(0,6).join(""),
     family:get("family")||"Personalizado",clef:get("clef"),version:1,
     percussion:get("clef")==="percussion",grand:data.has("grand"),
     writtenOffset:Number(get("offset")),lines,low:Number(get("low")),high:Number(get("high")),

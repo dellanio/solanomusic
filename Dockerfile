@@ -1,13 +1,25 @@
-FROM node:24.24.0-bookworm-slim AS press
+FROM node:24.24.0-bookworm-slim AS deps
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --engine-strict --no-fund --no-audit
+
+FROM python:3.12-slim-bookworm AS metrics
+WORKDIR /build
+COPY tools/qa/requirements-pdf.txt ./tools/qa/
+RUN python -m pip install --no-cache-dir --only-binary=:all: --no-deps -r tools/qa/requirements-pdf.txt
+COPY tools/qa/pdf_table.py tools/qa/pdf-reference.json ./tools/qa/
+COPY tools/documentacao/fontes ./tools/documentacao/fontes
+COPY --from=deps /build/node_modules/vexflow/build/esm/src/fonts/bravura.js ./node_modules/vexflow/build/esm/src/fonts/
+RUN python tools/qa/pdf_table.py
+
+FROM deps AS press
+COPY --from=metrics /build/build/fontes/tabela-pdf.json ./build/fontes/
 COPY tsconfig.json vite.press.ts LICENSE ./
 COPY tools/qa/licenses.ts tools/qa/pdf-fonts.ts ./tools/qa/
 COPY tools/qa/licenses ./tools/qa/licenses
 COPY src ./src
 COPY tools/documentacao/fontes ./tools/documentacao/fontes
-RUN npm run build:press
+RUN SM61_TABELA_PDF=build/fontes/tabela-pdf.json npm run build:press
 
 FROM node:24.24.0-bookworm-slim
 WORKDIR /app

@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 import { timing } from "../../../src/core/play/timeline";
 import { partView } from "../../../src/layout/part";
 import { createScore } from "../../../src/web/music";
-import { writeXml } from "../../../src/workers/export/xml";
+import { writeXml, writeXmlBlocks } from "../../../src/workers/export/xml";
+import { XmlError } from "../../../src/workers/import/xml-nodes";
 import { readXml } from "../../../src/workers/import/xml";
 import { attributes, measure, rest, score } from "./samples";
 
@@ -58,4 +59,21 @@ test("o XML da folha avisa quando as divisões de exercício viram apenas quebra
   const p = createScore("Folha", "clarinet", 2);
   p.layouts.breaks.push(p.score.parts[0]!.measures[1]!.id);
   expect(writeXml(p).warnings.join(" ")).toMatch(/exercício.*pausa/i);
+});
+
+test.each(["musicxml","mxl"] as const)("SM-49 · localiza a falha no exercício correto da folha em %s", format => {
+  const first = createScore("Folha", "synth-bass", 1);
+  const second = structuredClone(first);
+  second.score.parts[0]!.measures[0]!.voices[0]!.events = [
+    {id:"grave", kind:"note", midi:0, start:[0,1], duration:[1,1]},
+  ];
+  const original = structuredClone(second);
+  let failure: unknown;
+  try { writeXmlBlocks([first,second],format); } catch (error) { failure = error; }
+  expect(failure).toBeInstanceOf(XmlError);
+  expect(failure).toMatchObject({
+    status:422,
+    message:expect.stringContaining("Exercício 2 · Baixo sintetizado, c. 1, pauta 1, voz 1 — MIDI 0"),
+  });
+  expect(second).toEqual(original);
 });
