@@ -3,6 +3,32 @@ import { expect, test } from "vitest";
 import type { Locator } from "playwright-core";
 import { scene, check, button, dialog, current, focus, tab, enter, duet } from "./accessible";
 
+// Apenas superfícies sólidas. Não tratar transparência como preto.
+async function textContrast(target: Locator) {
+  const ratio = await target.evaluate(el => {
+    function luminance(color: string) {
+      const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+      if (!match) throw new Error("Cor sem cobertura sólida: " + color);
+      const [r, g, b] = match.slice(1).map(value => {
+        const c = Number(value) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    }
+    const ink = luminance(getComputedStyle(el).color);
+    for (let node: Element | null = el; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.backgroundImage !== "none" || style.opacity !== "1")
+        throw new Error("Revisar a composição do fundo");
+      if (style.backgroundColor === "rgba(0, 0, 0, 0)") continue;
+      const paper = luminance(style.backgroundColor);
+      return (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
+    }
+    throw new Error("Fundo não identificado");
+  });
+  expect(ratio, String(target)).toBeGreaterThanOrEqual(4.5);
+}
+
 test("SM-57 criar dueto e conferir pelo teclado a altura escrita e o som real", () => scene(async page => {
   await duet(page);
   const part = page.getByRole("button", { name: /Selecionar Clarinete/ }).first();
@@ -24,9 +50,14 @@ test("SM-57 criar dueto e conferir pelo teclado a altura escrita e o som real", 
 
 test("SM-57 alterar e desfazer um acento por toque, sem arraste, a 200%", () => scene(async page => {
   async function tap(control: Locator) {
-    const box = await control.boundingBox();
-    expect(box?.width, String(control)).toBeGreaterThanOrEqual(44);
-    expect(box?.height, String(control)).toBeGreaterThanOrEqual(44);
+    // Obter as medidas em pixels CSS no DOM. No Firefox a conversão de
+    // coordenadas do protocolo retornou 43,999996 para uma caixa de 44 px.
+    const box = await control.evaluate(element => {
+      const { width, height } = element.getBoundingClientRect();
+      return { width, height };
+    });
+    expect(box.width, String(control)).toBeGreaterThanOrEqual(44);
+    expect(box.height, String(control)).toBeGreaterThanOrEqual(44);
     await control.tap();
   }
   await tap(button(page, "Página"));
@@ -39,6 +70,7 @@ test("SM-57 alterar e desfazer um acento por toque, sem arraste, a 200%", () => 
   const accent = button(page, "Acento");
   await tap(accent);
   expect(await accent.getAttribute("aria-pressed")).toBe("true");
+  await textContrast(accent);
   await check(page, "paleta");
   await tap(button(page, "Desfazer"));
   expect(await accent.getAttribute("aria-pressed")).toBe("false");
@@ -54,6 +86,7 @@ test("SM-57 isolar o clarinete e devolver o foco ao fechar a mixagem", () => sce
   await tab(page, solo);
   await page.keyboard.press("Space");
   expect(await solo.isChecked()).toBe(true);
+  await textContrast(solo.locator("xpath=ancestor::label[1]"));
   await check(page, "mixagem");
   await enter(page, button(page, "Confirmar"));
   await panel.waitFor({ state: "hidden" });
@@ -65,39 +98,54 @@ test("SM-57 isolar o clarinete e devolver o foco ao fechar a mixagem", () => sce
   await focus(mixer, "Retorno após cancelar a mixagem");
 }), 35000);
 
-test("SM-57 escolher MIDI pelo teclado, mudar a quantização e revisar antes de abrir", () => scene(async page => {
-  await enter(page, button(page, "Minhas partituras"));
-  const library = dialog(page, "Minhas partituras");
-  // A interceptação do seletor é assíncrona no Chromium. Registrá-la antes
-  // de percorrer os controles garante que Enter seja o único acionamento.
-  const pending = page.waitForEvent("filechooser", { timeout: 15000 });
-  const [choose] = await Promise.all([pending, enter(page, library.getByRole("button", { name: /Importar MusicXML/ }))]);
-  const data = Buffer.from([77,84,104,100,0,0,0,6,0,0,0,1,0,96,77,84,114,107,0,0,0,12,
-    0,0x90,60,77,32,0x80,60,0,0,0xff,47,0]);
-  await choose.setFiles({ name: "nota.mid", mimeType: "audio/midi", buffer: data });
-  const panel = dialog(page, "Importar partitura");
-  const preview = panel.getByRole("region", { name: "Prévia da importação" });
-  const grid = preview.getByRole("combobox", { name: "Quantização MIDI" });
-  await tab(page, grid);
-  await page.keyboard.press("ArrowUp");
-  await preview.getByText(/Nenhum ataque ou fim/).waitFor();
-  expect(await grid.inputValue()).toBe("12");
-  await focus(grid, "Revisão da quantização com a nova grade");
-  expect(await preview.getByRole("img", { name: /compasso 1.*Dó4/ }).count()).toBe(1);
-  await check(page, "importacao");
-  await enter(page, button(page, "Abrir cópia"));
-  await panel.waitFor({ state: "hidden" });
-  expect((await current(page)).score.parts[0]!.measures[0]!.voices[0]!.events[0]).toMatchObject({ duration: [1, 12] });
-}), 35000);
+for (const cancel of [false, true]) {
+  test("SM-57 escolher MIDI pelo teclado, revisar e " + (cancel ? "cancelar" : "abrir cópia"), () => scene(async page => {
+    await duet(page);
+    const original = await current(page);
+    await enter(page, button(page, "Minhas partituras"));
+    const library = dialog(page, "Minhas partituras");
+    await focus(library.getByRole("button", { name: "Biblioteca", exact: true }), "Entrada na biblioteca");
+    // A interceptação do seletor é assíncrona no Chromium. Registrá-la antes
+    // de percorrer os controles garante que Enter seja o único acionamento.
+    const pending = page.waitForEvent("filechooser", { timeout: 15000 });
+    const [choose] = await Promise.all([pending, enter(page, library.getByRole("button", { name: /Importar MusicXML/ }))]);
+    const data = Buffer.from([77,84,104,100,0,0,0,6,0,0,0,1,0,96,77,84,114,107,0,0,0,12,
+      0,0x90,60,77,32,0x80,60,0,0,0xff,47,0]);
+    await choose.setFiles({ name: "nota.mid", mimeType: "audio/midi", buffer: data });
+    const panel = dialog(page, "Importar partitura");
+    const preview = panel.getByRole("region", { name: "Prévia da importação" });
+    const grid = preview.getByRole("combobox", { name: "Quantização MIDI" });
+    await tab(page, grid);
+    await page.keyboard.press("ArrowUp");
+    await preview.getByText(/Nenhum ataque ou fim/).waitFor();
+    expect(await grid.inputValue()).toBe("12");
+    await focus(grid, "Revisão da quantização com a nova grade");
+    expect(await preview.getByRole("img", { name: /compasso 1.*Dó4/ }).count()).toBe(1);
+    if (cancel) {
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "hidden" });
+      expect(await current(page)).toEqual(original);
+      await focus(page.locator(".staff:has(.staff-selection line)"), "Pauta original após cancelar");
+      return;
+    }
+    await check(page, "importacao");
+    await enter(page, button(page, "Abrir cópia"));
+    await panel.waitFor({ state: "hidden" });
+    expect((await current(page)).score.parts[0]!.measures[0]!.voices[0]!.events[0]).toMatchObject({ duration: [1, 12] });
+    await focus(page.locator(".staff:has(.staff-selection line)"),"Primeiro compasso da cópia importada");
+  }), 35000);
+}
 
 test("SM-57 localizar a exportação e baixar MIDI sem ponteiro", () => scene(async page => {
   await enter(page, button(page, "Exportar"));
   const panel = dialog(page, "Exportar");
   const midi = panel.getByRole("button", { name: "Baixar MIDI", exact: true });
   await tab(page, midi);
+  await textContrast(panel.locator('p[data-output="mix"]'));
   await check(page, "exportacao");
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
   const file = await readFile(await download.path());
   expect(file.subarray(0, 4).toString()).toBe("MThd");
   expect(download.suggestedFilename()).toMatch(/\.mid$/i);
+  await focus(button(page,"Exportar"),"Retorno após baixar MIDI");
 }), 35000);

@@ -1,0 +1,182 @@
+[
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "index.js",
+    "input": "restructure/index.coffee",
+    "source": "ebfbafcb69377c1ab8e6039274a53b6b114f6af9",
+    "bare": false,
+    "expected": "b77e07487cf6b49bccffbf140d242cc00a8476ba",
+    "actual": "b77e07487cf6b49bccffbf140d242cc00a8476ba"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/Array.js",
+    "input": "restructure/src/Array.coffee",
+    "source": "5ff7161c9b51c96d264e02402f12834c991d5848",
+    "bare": false,
+    "expected": "5f3500be9f1f4f438a24b0df16448b61c4946f42",
+    "actual": "5f3500be9f1f4f438a24b0df16448b61c4946f42"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/Bitfield.js",
+    "input": "restructure/src/Bitfield.coffee",
+    "source": "01f2acee4b4cbbccad93aececb6fd291108461e7",
+    "bare": false,
+    "expected": "31364f3ed575e35e643aa37d779e3aeed355d241",
+    "actual": "31364f3ed575e35e643aa37d779e3aeed355d241"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/Boolean.js",
+    "input": "restructure/src/Boolean.coffee",
+    "source": "6262c3f26d18eb60f9e94d259e40cf09d35faed5",
+    "bare": false,
+    "expected": "5458ad9fd273dcbd05ece6f2c9e72dbdad43a7c1",
+    "actual": "5458ad9fd273dcbd05ece6f2c9e72dbdad43a7c1"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/Buffer.js",
+    "input": "restructure/src/Buffer.coffee",
+    "source": "8c7e0788e29eef81cdadd50c6056f5dd2e4adae2",
+    "bare": false,
+    "expected": "7c5205d63f3b5f37614f89a8102af5d946bd390f",
+    "actual": "7c5205d63f3b5f37614f89a8102af5d946bd390f"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/DecodeStream.js",
+    "input": "restructure/src/DecodeStream.coffee",
+    "source": "15bf836b37f8b6d8aea599c0e4c9133303b28a7a",
+    "bare": false,
+    "expected": "7c12fe7ec0c5288e19c8ee7ddf08f61fd23bb10e",
+    "actual": "7c12fe7ec0c5288e19c8ee7ddf08f61fd23bb10e"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/EncodeStream.js",
+    "input": "restructure/src/EncodeStream.coffee",
+    "source": "f0e004808f0cab9dc91b510832bdb123044b64d2",
+    "bare": false,
+    "expected": "bfba8f6aa465675dd286b66aa645a0f7ef3792e4",
+    "actual": "bfba8f6aa465675dd286b66aa645a0f7ef3792e4"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/Enum.js",
+    "input": "restructure/src/Enum.coffee",
+    "source": "408895b1b04d609bf03553c76eacd415db7ecba2",
+    "bare": false,
+    "expected": "2de08d6e51e4a1ab94ce5fddeadfe9eed0805a6a",
+    "actual": "2de08d6e51e4a1ab94ce5fddeadfe9eed0805a6a"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/LazyArray.js",
+    "input": "restructure/src/LazyArray.coffee",
+    "source": "35d4bc685386bdafa8260c1499dc68a4dd561fec",
+    "bare": false,
+    "expected": "5d5bfd84e3b54d0e2e4951808cc68c78a9e5633e",
+    "actual": "5d5bfd84e3b54d0e2e4951808cc68c78a9e5633e"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/Number.js",
+    "input": "restructure/src/Number.coffee",
+    "source": "61b7b58a29c71fb70586ce91aa5e719659a04adc",
+    "bare": false,
+    "expected": "216a90866b749f8c29e7ddc1556b62ff0ab7724c",
+    "actual": "216a90866b749f8c29e7ddc1556b62ff0ab7724c"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/Optional.js",
+    "input": "restructure/src/Optional.coffee",
+    "source": "0ad3c9216a7e45e1215c02f1c1906175af18a9f1",
+    "bare": false,
+    "expected": "58f4d41d278b9d89c63d4fd3cdc7e2bd7dba91b4",
+    "actual": "58f4d41d278b9d89c63d4fd3cdc7e2bd7dba91b4"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/Pointer.js",
+    "input": "restructure/src/Pointer.coffee",
+    "source": "35338ea570cdc640ff73941acb2b711d6b9e6f4d",
+    "bare": false,
+    "expected": "4914dbaebbab0bf66d99e28ff4c37ed9745d21a6",
+    "actual": "4914dbaebbab0bf66d99e28ff4c37ed9745d21a6"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/Reserved.js",
+    "input": "restructure/src/Reserved.coffee",
+    "source": "62429af69f0c36527495ca82a3126df2979037c1",
+    "bare": false,
+    "expected": "c71eb3b4715b2f72c894cf8a2ef181d1d075428e",
+    "actual": "c71eb3b4715b2f72c894cf8a2ef181d1d075428e"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/String.js",
+    "input": "restructure/src/String.coffee",
+    "source": "7502f202c756ba86d1f275f63b2f44be7c583bdc",
+    "bare": false,
+    "expected": "b8b2570dcdcc7fccdac5077076c2fdebf0ea7baf",
+    "actual": "b8b2570dcdcc7fccdac5077076c2fdebf0ea7baf"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/Struct.js",
+    "input": "restructure/src/Struct.coffee",
+    "source": "da901cbd8c1ed776d045ba1af6015239df3d80e6",
+    "bare": false,
+    "expected": "83aeffd38b31c3c28785d33af08a6a0f4727da91",
+    "actual": "83aeffd38b31c3c28785d33af08a6a0f4727da91"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/VersionedStruct.js",
+    "input": "restructure/src/VersionedStruct.coffee",
+    "source": "f2c8ba18a4c68fc2c8d4e8cecb5c065868144598",
+    "bare": false,
+    "expected": "ba0c581bea67397c96c490f32cc2352562cbbfc3",
+    "actual": "ba0c581bea67397c96c490f32cc2352562cbbfc3"
+  },
+  {
+    "name": "@pdf-lib/restructure",
+    "version": "0.0.1",
+    "file": "src/utils.js",
+    "input": "restructure/src/utils.coffee",
+    "source": "3946663f030c1d599577d18a37fe5efd49023435",
+    "bare": false,
+    "expected": "1f14e03e6a122ecfd7defd619ba08513cedc8eac",
+    "actual": "1f14e03e6a122ecfd7defd619ba08513cedc8eac"
+  },
+  {
+    "name": "unicode-trie",
+    "version": "0.3.1",
+    "file": "index.js",
+    "input": "unicode-trie/index.coffee",
+    "source": "7c6f84c0d7210c69cba8dc4063a45bf57a562640",
+    "bare": true,
+    "expected": "fd70aca7b4ea8b1aab5feb9266dcb892e508e60f",
+    "actual": "fd70aca7b4ea8b1aab5feb9266dcb892e508e60f"
+  }
+]

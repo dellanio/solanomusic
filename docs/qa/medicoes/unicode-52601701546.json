@@ -1,0 +1,35 @@
+{
+  "package": "@pdf-lib/unicode-properties",
+  "version": "0.0.1",
+  "revision": "6d5bf7baeb9ab501706fac329058d7f75a323e55",
+  "files": [
+    {
+      "file": "es/data.json",
+      "expected": "ca633a4aacb9db06e2057e91f0c73246812faf38",
+      "actual": "ca633a4aacb9db06e2057e91f0c73246812faf38",
+      "size": 1462,
+      "sha256": "6b13fbf048686f027cd1aa6122ea4d019a01a579e95277f989cf52fb72957304",
+      "equal": true
+    },
+    {
+      "file": "es/index.js",
+      "expected": "b6c0b059333d4fadc566d10b904ba24806cec362",
+      "actual": "b6c0b059333d4fadc566d10b904ba24806cec362",
+      "size": 4719,
+      "sha256": "170b484086cac239b0259c1e15f73a00716132c05ad9c34cbb2f9dc9f91803ca",
+      "equal": true
+    },
+    {
+      "file": "es/trie.json",
+      "expected": "9c06365b8a9eee2e5583b909b2c25dbf22c127e2",
+      "actual": "9c06365b8a9eee2e5583b909b2c25dbf22c127e2",
+      "size": 11286,
+      "sha256": "376d5b2d1583e420b58b04f2c36f6a54345369216e153e8538bf8ac16c4f4a8d",
+      "equal": true
+    }
+  ],
+  "differences": [],
+  "ok": true,
+  "image": "sha256:d9af8c72df8dcbc8d705517d46489e4e0ca577cdb4bed06ec773a243740f2ca7",
+  "isolated": true
+}

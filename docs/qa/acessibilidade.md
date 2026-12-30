@@ -1,6 +1,52 @@
 # SM-57 · Acessibilidade, toque e teclado
 
-**Decisão parcial em 28 de dezembro de 2026.** Os cinco caminhos da página 22 da [especificação](../solanomusic-especificacao.pdf#page=22) têm controles automatizados em Chromium. Repetir em homologação com músicos que usem leitores de tela. A equipe de qualidade e acessibilidade responde pela repetição e pelo registro de cada exceção. A conformidade WCAG 2.2 AA e a abertura do piloto continuam pendentes.
+**Decisão parcial em 29 de dezembro de 2026.** Os cinco caminhos da página 22 da [especificação](../solanomusic-especificacao.pdf#page=22) têm controles automatizados em Chromium, Firefox e WebKit. Repetir em homologação com músicos que usem leitores de tela. A equipe de qualidade e acessibilidade responde pela repetição e pelo registro de cada exceção. A conformidade WCAG 2.2 AA e a abertura do piloto continuam pendentes.
+
+## Busca e organização da biblioteca
+
+Em 29 de dezembro de 2026, a orientação no campo “Buscar partituras” ocupava 298 px na fonte Inter de 17 px no Chromium local. A largura interna, já descontado o preenchimento, era de 224 px em uma janela de 320 px e de 262 px em 360 px. A orientação agora fica abaixo do campo, aceita quebra de linha e continua associada à busca por `aria-describedby` durante a digitação.
+
+| Contraste com o fundo do campo | Antes | Depois | Mínimo do teste |
+| --- | ---: | ---: | ---: |
+| Texto de exemplo | 4,43:1 | 6,51:1 | 4,5:1 |
+| Borda | 1,97:1 | 4,07:1 | 3:1 |
+
+Os valores usam luminância relativa das cores RGB computadas no Chromium, com fundo `#f8fbfa`. A prova verifica também o contorno do foco e o ajuste do texto em 320, 360, 768, 1024 e 1440 px. As capturas mostram uma obra de demonstração no Chromium, com densidade 2 e larguras expressas em pixels CSS.
+
+| Situação | Celular | Computador |
+| --- | --- | --- |
+| Filtrar por instrumento | [360 px](telas/biblioteca-busca-360.png) | [1440 px](telas/biblioteca-busca-1440.png) |
+| Corrigir a pasta sem apagar as etiquetas | [360 px](telas/biblioteca-pasta-360.png) | [1440 px](telas/biblioteca-pasta-1440.png) |
+
+### Retorno do foco
+
+- Limpar os filtros permite escrever imediatamente outra consulta. No [ensaio inicial em WebKit](https://github.com/dellanio/solanomusic/actions/runs/52611354221/job/162802124400), o campo já tinha foco, mas o centro continuava encoberto em 320 × 480 px. A rolagem agora ocorre após a atualização da lista.
+- Renomear e organizar começam no primeiro campo. Cancelar ou guardar devolve o foco à ficha da obra, inclusive quando o título de outra partitura muda de revisão. Se a ficha sair da pasta filtrada, o foco volta à busca. Ao retirar a última obra dos favoritos com o filtro ativo, o foco volta ao botão Favoritos.
+- Uma pasta inválida ou uma etiqueta repetida recebe o foco e a descrição do erro. O teste de armazenamento interrompe uma gravação da ficha com `QuotaExceededError` num contexto descartável. O alerta recebe o foco e uma nova tentativa preserva o texto. Essa injeção de falha não mede a capacidade física do aparelho.
+
+A [repetição em Firefox e WebKit](https://github.com/dellanio/solanomusic/actions/runs/52611993915/job/162804327584) passou nos cinco percursos e nos doze controles da biblioteca em cada motor. Os [testes da biblioteca](../../tests/web/library-focus.browser.test.ts) exercitam a edição de visitante. A comprovação do uso com serviços remotos, leitores de tela e pessoas do piloto continua pendente.
+
+## Foco inicial da biblioteca
+
+Em 29 de dezembro de 2026, o [ensaio anterior](https://github.com/dellanio/solanomusic/actions/runs/52606435669/job/162785242360) mostrou que o foco inicial em “Buscar partituras” deixava a importação para trás. No Firefox, depois do último botão, Tab voltava ao campo de busca. A abertura de “Minhas partituras” agora deixa o foco em “Biblioteca”. A sequência passa por Importar antes da busca. Escape devolve o foco ao controle de origem.
+
+[Captura em 360 px](telas/biblioteca-foco-360.png) · [Captura em 1440 px](telas/biblioteca-foco-1440.png) · [Teste de entrada e retorno](../../tests/web/library-focus.browser.test.ts)
+
+### Cinco percursos por motor
+
+A [execução após a correção](https://github.com/dellanio/solanomusic/actions/runs/52607236879/job/162788034817) usou Playwright no Linux e o [editor da branch](https://github.com/dellanio/solanomusic/commit/be7d5df4e4624ff1ce4433abb08aeb8933cd3d08). Tanto o Firefox 162.0.1 quanto o WebKit 27.2 completaram os cinco percursos. Os números abaixo contam regras aprovadas pelo axe em cada estado. Nenhum dos dez estados teve violação automática. O contraste ainda precisa de revisão manual em oito.
+
+| Percurso | Firefox | WebKit | Revisão de contraste nos dois motores |
+| --- | ---: | ---: | --- |
+| Criar dueto e inserir Ré4 escrito no clarinete | 25 | 25 | Sim |
+| Aplicar e desfazer acento por toque | 23 | 23 | Sim |
+| Isolar o clarinete e retornar da mixagem | 18 | 18 | Sim |
+| Importar MIDI pelo teclado e alterar a quantização | 25 | 25 | Não indicada pelo axe |
+| Baixar MIDI pelo teclado | 21 | 21 | Sim |
+
+Os testes usam janela de 720 × 540 px com densidade 2 para teclado e 360 × 800 px com toque e zoom da partitura em 200%. A medida de alvo usa as dimensões do DOM sem arredondamento, com mínimo de 44 px nos dois eixos. A medição anterior pelo protocolo do Firefox retornou 43,999996 px para Desfazer. O HTML é servido por interceptação local no Firefox e no WebKit. O teste bloqueia requisições HTTP externas e permite arquivos locais em `blob:`. O Chromium conserva a abertura por arquivo com o contexto desconectado.
+
+Para repetir, inserir `[navegadores]` no assunto do commit. O trabalho “Outros navegadores” mantém os relatórios separados por motor em `build/qa/`. Na primeira coleta, o campo de revisão indicou o merge de teste do GitHub, embora o checkout usasse a ponta da branch. A identificação passou a usar `git rev-parse HEAD` no trabalho de navegadores. A nova rodada inclui também o foco e o retorno em 360 e 1440 px nos dois motores. WebKit no Linux não certifica Safari no iOS. Permanecem pendentes as verificações em aparelhos físicos e com leitores de tela.
 
 ## Busca e favoritos
 
@@ -110,3 +156,19 @@ O roteiro de teclado usa Tab e Enter reais no navegador, com área de 720 × 540
 Repetir os cinco percursos em Chrome, Edge, Firefox e Safari, estável e anterior, Chrome Android e Safari iOS. Abrir com NVDA, VoiceOver e TalkBack com a participação de músicos que usam essas tecnologias. Para cada percurso registrar navegador, versão, leitor, dispositivo, foco inicial, anúncio de compasso/tempo/voz/altura, aviso de alteração, foco no cancelamento e possibilidade de concluir sem arraste. Incluir as duas paletas, busca, favoritos, alteração de parte, mudança de zoom, recuperação de erro e fila. Bloquear qualquer fluxo com controle indispensável inacessível, armadilha de foco ou perda de conteúdo.
 
 Para reproduzir os controles, executar `npm run build` e `npm run test:web`. A pasta `build/qa` recebe os relatórios completos de verificações aprovadas, inconclusivas e reprovadas.
+
+## Retorno à pauta após importar
+
+Em 29 de dezembro de 2026, no Chromium 158.0.8127.0 em Linux, a prova anterior à correção mostrou o primeiro compasso descoberto, mas sem foco ativo nem contorno visível após abrir a cópia MIDI. O botão que iniciou a importação desaparece quando a biblioteca fecha. O editor agora aguarda o fechamento da revisão e usa a seleção musical como destino.
+
+O [teste de acessibilidade](../../tests/web/accessibility.browser.test.ts) cria um dueto e abre a revisão pelo teclado. Depois de mudar a quantização, testa separadamente a abertura da cópia e o cancelamento por Esc. A cópia deve conter a duração revista e o cancelamento deve conservar a obra inteira. Nos dois casos a pauta selecionada deve receber foco visível e ter o centro desobstruído. O download MIDI também precisa devolver o foco a Exportar.
+
+Nos cinco estados, o axe registrou zero violações automáticas. Dueto, paleta, mixagem e exportação ainda exigem revisão de contraste. A verificação adicional exige relação mínima de 4,5 para 1 entre as cores CSS do texto e do fundo sólido em Acento selecionado, no rótulo Solo 2 e no resumo de partes audíveis. Ela não avalia a pintura de glifos, camadas sobrepostas ou a fala de leitores de tela.
+
+Para reproduzir após a compilação, configure CHROME_PATH e execute o comando abaixo.
+
+```sh
+npx vitest run --maxWorkers=2 tests/web/{accessibility,import*,foco-musical,acesso-aula}.browser.test.ts tools/qa/progresso.test.ts
+```
+
+Os sete arquivos passaram nos 40 casos. A homologação com músicos e tecnologia assistiva permanece aberta.

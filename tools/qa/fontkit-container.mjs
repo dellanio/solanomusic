@@ -35,8 +35,8 @@ function identify(root, paths) {
   };
 }
 
-function inventory() {
-  const graph = json(work + "/retidos.json");
+function inventory(format) {
+  const graph = json(work + "/retidos-" + format + ".json");
   const packages = new Map();
   let virtual = 0, source = 0;
   for (const id of graph.ids) {
@@ -100,7 +100,7 @@ try {
   }
 
   // Um observador de saída do Rollup registra somente os módulos retidos
-  // na entrada ES usada pelo editor. Nenhuma saída JavaScript é executada.
+  // em ES e UMD separadamente. Nenhuma saída JavaScript é executada.
   writeFileSync(work + "/observado.config.js", [
     'import original from "./rollup.config.js";',
     'import { writeFileSync } from "fs";',
@@ -109,7 +109,7 @@ try {
     '  if (chunks.length !== 1) throw new Error();',
     '  const { modules, imports } = chunks[0];',
     '  const ids = Object.keys(modules).filter(id => modules[id].renderedLength > 0);',
-    '  writeFileSync("retidos.json", JSON.stringify({ ids, imports }));',
+    '  writeFileSync("retidos-" + process.env.MODULE_TYPE + ".json", JSON.stringify({ ids, imports }));',
     '} };',
     'export default { ...original, plugins: [...original.plugins, observer] };',
   ].join("\n"));
@@ -119,7 +119,7 @@ try {
     for (const min of [false, true]) {
       stage = format + (min ? "-min" : "");
       const file = "dist/fontkit." + format + (min ? ".min" : "") + ".js";
-      const config = stage === "es" ? "observado.config.js" : "rollup.config.js";
+      const config = min ? "rollup.config.js" : "observado.config.js";
       run("rollup/dist/bin/rollup", ["-c", config, "-o", file],
         { MODULE_TYPE: format === "es" ? "esm" : format, UGLIFY: String(min) });
       outputs[file] = readFileSync(join(work, file)).toString("base64");
@@ -131,7 +131,7 @@ try {
     outputs[file] = readFileSync(join(work, file)).toString("base64");
   }
   stage = "inventario";
-  process.stdout.write(JSON.stringify({ outputs, inventory: inventory() }));
+  process.stdout.write(JSON.stringify({ outputs, inventory: inventory("esm"), umd: inventory("umd") }));
 } catch {
   console.error("SM61-ETAPA " + stage);
   process.exitCode = 1;

@@ -153,7 +153,10 @@ function Modal({
     const d = ref.current!;
     const trigger = document.activeElement;
     d.showModal();
-    const field = d.querySelector<HTMLElement>(".pitch-preview, input:not([type=hidden]), textarea, select");
+    // A busca fica depois das ações de arquivo. Começar nela pode deixar
+    // a importação fora do ciclo de Tab quando o navegador retoma o diálogo.
+    const field = d.querySelector<HTMLElement>("[data-initial-focus]") ??
+      d.querySelector<HTMLElement>(".pitch-preview, input:not([type=hidden]), textarea, select");
     field?.focus();
     const preview = field?.matches(".pitch-preview");
     function finish() {
@@ -963,6 +966,9 @@ export function App({ account, interrupted, loginMessage = "" }: {
   function importScore(file: File) {
     stop();
     setSource(file);
+    // A biblioteca sai da tela. Ao fechar a revisão, focar a seleção
+    // da cópia aberta ou da obra original em caso de cancelamento.
+    focusCursor.current = true;
     open("import");
   }
   function submit(data: FormData) {

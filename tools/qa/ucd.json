@@ -1,0 +1,45 @@
+{
+  "repository": "unicode-org/unicodetools",
+  "revision": "243a758f24ad7d9a900235c580d3ac97de8668e8",
+  "license": "d7e7973c2fd6f2586a8999a69dc21e39af26be0f",
+  "releases": {
+    "1.2.1": {
+      "revision": "d34dd5abd44d9e201ed2a2737293388cc5b6713f",
+      "unicode": "8.0.0",
+      "files": {
+        "data/ArabicShaping.txt": "b0e5b5b7af7909146e2512c3136ed8e8d3c03e25",
+        "data/Blocks.txt": "0a4a58076355e656868c0270074ead1cd87fcd63",
+        "data/CaseFolding.txt": "0197a6c40fb7e84c2c5b1a3a385447b94d4183d3",
+        "data/CompositionExclusions.txt": "a4324b8ce82876a74a7b4c8b50b72265cdc3fb30",
+        "data/DerivedNormalizationProps.txt": "6492493da3889d24b14da66b1236dd1a104e79ea",
+        "data/EastAsianWidth.txt": "b72970e17138719a3d55771ed101f35b62eca6dd",
+        "data/IndicPositionalCategory.txt": "92cca55851c8aa10b2c8224bd791865c3601c440",
+        "data/IndicSyllabicCategory.txt": "d7834f30fe7c36e0ba3e33a3425820af00efa2d4",
+        "data/PropertyValueAliases.txt": "595744668b00ba8d7763d53cc6380f8033a61ee1",
+        "data/Scripts.txt": "7e42740407c4323a2fb174a30bfc16653374d1c2",
+        "data/SpecialCasing.txt": "8de6462f18cdc74a1921db96cfd046dd23c62e5b",
+        "data/UnicodeData.txt": "aa0e914f843ce3decc4d00bb015ef08a4d032c95",
+        "data/extracted/DerivedNumericValues.txt": "4c749b2c236465c3f4b47a5254e676e6b6152550"
+      }
+    },
+    "1.3.0": {
+      "revision": "9004b7fa6d806891aec4e0c1a06ce3c912e86fd2",
+      "unicode": "12.0.0",
+      "files": {
+        "data/ArabicShaping.txt": "c73694279788e1fcb29bfdf923da239283ddf46f",
+        "data/Blocks.txt": "7216614be65b8de609b6ed8ed26ba755d87dc3c4",
+        "data/CaseFolding.txt": "47949f0f9952060c889bae9ff253f43fda837886",
+        "data/CompositionExclusions.txt": "925e5c18b87d595a7583c78916dc01c79fd07f68",
+        "data/DerivedNormalizationProps.txt": "75e7a65f269a5e2049e0edd52b3d6aae32f4aaad",
+        "data/EastAsianWidth.txt": "424735913b7c41c2de95dda6b8dba39a67bee830",
+        "data/IndicPositionalCategory.txt": "d4224a80d3578f413a8032144de1fd6e25dec6fe",
+        "data/IndicSyllabicCategory.txt": "723a6694b99759688f0b7d8ed379245ec12fd67b",
+        "data/PropertyValueAliases.txt": "1a76ea0a79ca422889a7169ce9f6e8f109ea644b",
+        "data/Scripts.txt": "6872ce0bd528dcbcbe60308c2e75d1ecd9cdf0a4",
+        "data/SpecialCasing.txt": "7db2e31ab0bd2245424fc585fcc864e1b12014e5",
+        "data/UnicodeData.txt": "d88a60135f4c66bf9c443cb9657382a44a5971d1",
+        "data/extracted/DerivedNumericValues.txt": "51954ddbd53008be4d858ca9b9356a0b7ad1a9d1"
+      }
+    }
+  }
+}
