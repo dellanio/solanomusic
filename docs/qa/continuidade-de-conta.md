@@ -18,7 +18,7 @@ npx vitest run tests/web/drive/project-integrity.test.ts tests/web/storage/conti
 ```
 
 Sem os dois emuladores ativos, o Vitest ignora a suíte de continuidade.
-Confirme se os oito cenários rodaram. O comando mais amplo
+Confira se os 16 cenários de continuidade rodaram, incluindo os três formatos em I04. O comando mais amplo
 `npm run test:emulators` também executa os roteiros anteriores da API e da
 janela de login. Esse último roteiro usa o carregador público de scripts
 `gapi.iframes`. Para a verificação isolada, execute apenas os comandos acima.
@@ -32,6 +32,16 @@ janela de login. Esse último roteiro usa o carregador público de scripts
 | I05 | Deixar um rascunho pendente em aparelho confiável, sair e entrar com outra conta. Voltar à página anterior pelo histórico do navegador. Conferir tela, lista, revisão, recibo e tarefa com download pronto. A conta inicial ainda deve conseguir retomar seu rascunho. Em aparelho de uso comum, conferir o aviso de perda, baixar a edição em memória e verificar a saída após recarregar. |
 | I11 | Abrir o arquivo nativo em outro aparelho. Comparar vozes, ligaduras, TAB, partes, instrumentos e quebras. Restaurar a revisão 2 na 6 e a 5 na 7, mantendo a sequência anterior acessível. |
 
+## Limpeza na presença de outra aba
+
+O controle adicional de I03 usa um navegador com duas abas e uma identidade sintética. A segunda aba vê a opção **Retomar** enquanto a primeira está sem rede. Só depois da confirmação da revisão 2 na primeira aba é que a segunda abre o rascunho. Assim, as duas passam a usar a mesma cópia de trabalho.
+
+1. Interromper a conexão e mudar o título na segunda aba. Aguardar a gravação local.
+2. Na primeira aba, usar **Conta e sincronização** e **Limpar cópias confirmadas**. Confirmar a limpeza e editar o título.
+3. Fechar ambas e reabrir ainda sem rede. As duas edições devem oferecer **Retomar**. O histórico da conta deve continuar nas revisões 2 e 1.
+
+A limpeza confere se a cópia ainda corresponde à edição aberta. Quando a outra aba já gravou, a próxima edição ganha um identificador local próprio. A obra e a revisão de base continuam as mesmas. O [teste de armazenamento](../../tests/web/storage/continuity.test.ts) compara o conteúdo e o identificador do pedido da outra aba, inclusive quando a resposta de um envio se perdeu. A [prova com emuladores](../../tests/integration/continuity.browser.test.ts) cobre a reabertura pelo editor.
+
 ## Como distinguir uma nova revisão de um reenvio
 
 - Uma operação que ainda está na fila reúne as edições do aparelho. A primeira
@@ -41,6 +51,12 @@ janela de login. Esse último roteiro usa o carregador público de scripts
   identificador, a base e o conteúdo já enviados. Uma edição posterior só segue
   depois do recibo. O editor aplica esse cuidado também a registros antigos
   sem a indicação de que o pedido ainda estava na fila.
+- Na gravação, na renomeação e nas restaurações de histórico e do Drive, o
+  cliente exige a revisão imediatamente posterior à base do pedido. Se o
+  servidor indicar uma revisão de origem, o número deve coincidir com a
+  restauração solicitada no histórico. Recibos antigos podem omitir esse
+  campo. Os [testes de conta](../../tests/web/account.test.ts) verificam as
+  respostas incompatíveis sem utilizar uma conta do Google.
 - Para confirmar um arquivo reencontrado, o cliente confere a reserva conhecida,
   o projeto, a revisão, o pedido, o tamanho e o resumo SHA-256 dos bytes locais.
   Se o Drive não informar o resumo, o cliente lê o conteúdo com limite igual ao

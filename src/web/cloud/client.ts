@@ -81,6 +81,18 @@ export class ApiFailure extends Error {
     );
   }
 }
+const writeReceipt = receipt.extend({ restoredFrom: revision.shape.restoredFrom });
+
+// A renomeação e as restaurações também recebem confirmações fora da fila
+// de rascunhos. Os recibos antigos de restauração não indicavam a origem.
+function confirmWrite(value: unknown, base: number, from?: number) {
+  const result = writeReceipt.safeParse(value);
+  if (!result.success || result.data.revision !== base + 1 ||
+      (result.data.restoredFrom !== undefined && result.data.restoredFrom !== from))
+    throw new ApiFailure(502);
+  return { revision: result.data.revision, updated: result.data.updated };
+}
+
 const damage = z.object({ code: z.literal("revision_damaged"), revision: z.number().int().positive().safe() });
 export class DamagedRevision extends ApiFailure {
   readonly code = "revision_damaged";
@@ -343,19 +355,17 @@ export class CloudApi {
     return result;
   }
   async append({ project, operationId, base }: Write) {
-    return receipt.parse(
-      await this.request(path(project.score.id) + "/revisions", { project, base, operationId }),
+    return confirmWrite(
+      await this.request(path(project.score.id) + "/revisions", { project, base, operationId }), base,
     );
   }
   async restoreDrive({ project, base, operationId }: Write) {
-    const result = receipt.parse(await this.request(path(project.score.id) + "/revisions", {
+    return confirmWrite(await this.request(path(project.score.id) + "/revisions", {
       project, base, operationId, origin: "drive",
-    }));
-    if (result.revision !== base + 1) throw new ApiFailure(502);
-    return result;
+    }), base);
   }
   async restore(id: string, from: number, base: number, operationId: string) {
-    return receipt.parse(await this.request(path(id) + "/restore", { from, base, operationId }));
+    return confirmWrite(await this.request(path(id) + "/restore", { from, base, operationId }), base, from);
   }
 }
 
