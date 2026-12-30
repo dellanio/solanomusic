@@ -15,9 +15,9 @@ const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const maxSource = 512 * 1024;
 
 function origin(id) {
-  if (id !== "fontkit" && id !== "lamejs") throw new Error("Escolha lamejs ou fontkit.");
+  if (!["fontkit", "lamejs", "unicode"].includes(id)) throw new Error("Escolha lamejs, fontkit ou unicode.");
   const spec = origins[id];
-  if (!/^(?:gideonstele\/lamejs|Hopding\/fontkit)$/.test(spec.repository) ||
+  if (!/^(?:gideonstele\/lamejs|Hopding\/fontkit|Hopding\/unicode-properties)$/.test(spec.repository) ||
       !/^[a-f0-9]{40}$/.test(spec.revision)) throw new Error("Origem sem revisão fixada.");
   return spec;
 }
@@ -46,9 +46,37 @@ export function verifyFile(id, file, bytes) {
   }
 }
 
+// Esta dependência é indireta. Os objetos de referência vêm da coleta dos
+// módulos efetivamente incluídos no fontkit, sem executar os arquivos gerados.
+function inspectUnicode(spec, candidate) {
+  const snapshot = json(join(project, "docs/qa/medicoes/origem-52549126472/fontkit-auditoria.json"));
+  const matches = snapshot.inventory.packages.filter(p => p.name === spec.package && p.version === spec.version);
+  const names = ["es/data.json", "es/index.js", "es/trie.json"];
+  if (matches.length !== 1 || names.some(key => !/^[0-9a-f]{40}$/.test(matches[0].blobs[key])))
+    throw new Error("Inventário de Unicode incompleto.");
+  const data = candidate === undefined ? null : JSON.parse(candidate.toString("utf8"));
+  if (candidate !== undefined && (!data || Object.keys(data).length !== names.length ||
+      names.some(key => !Object.hasOwn(data, key)))) throw new Error("Saídas de Unicode incorretas.");
+  const files = names.map(file => {
+    const expected = matches[0].blobs[file];
+    if (!data) return {file, expected, equal: false};
+    const value = data[file];
+    if (typeof value !== "string" || !value.length || value.length > maxSource)
+      throw new Error("Tamanho inválido em Unicode.");
+    const bytes = Buffer.from(value, "base64");
+    if (bytes.toString("base64") !== value) throw new Error("Codificação inválida em Unicode.");
+    const actual = createHash("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex");
+    return {file, expected, actual, size: bytes.length, sha256: digest(bytes), equal: expected === actual};
+  });
+  const differences = data ? files.filter(row => !row.equal).map(row => row.file) : ["sem-resultado"];
+  return {package: spec.package, version: spec.version, revision: spec.revision, files, differences,
+    ok: !differences.length};
+}
+
 /** Compara somente dados. A igualdade isolada de duas cópias não prova que houve compilação. */
 export function inspect(id, candidate) {
   const spec = origin(id);
+  if (id === "unicode") return inspectUnicode(spec, candidate);
   const path = "node_modules/" + spec.package;
   const locked = json(join(project, "package-lock.json")).packages[path];
   const checked = json(join(here, "licenses/packages.json"))[spec.package];

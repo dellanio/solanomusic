@@ -1,17 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type CDPSession, type Page } from "playwright-core";
 import { medium } from "./medium";
 import { openFixture } from "./performance-open";
 import { observer } from "./performance-observer";
 import { summarize, type Trial } from "./performance-stats";
 
-const html = resolve("dist/index.html");
-const url = pathToFileURL(html).href;
-const artifact = createHash("sha256").update(readFileSync(html)).digest("hex");
+const html = readFileSync("dist/index.html");
+const artifact = createHash("sha256").update(html).digest("hex");
 const entry = JSON.stringify({ project: medium(true), updated: 0 });
 // Um contexto isolado por par. A primeira abertura recebe dados sintéticos
 // antes do script do editor. A reabertura depende unicamente do salvamento real.
@@ -40,7 +37,7 @@ async function measure(page: Page, cdp: CDPSession, width: number, run: number, 
   if (previous) {
     await page.reload({ waitUntil: "load" });
   } else {
-    await openFixture(page, url, entry);
+    await openFixture(page, entry, html);
   }
   const seeded = await page.evaluate("typeof window.fixtureMs === 'number'");
   assert.equal(seeded, !previous, "A obra deve ser preparada somente antes da primeira abertura.");
@@ -91,7 +88,7 @@ async function audit(browser: Browser, width: number) {
       viewport, headless: true, browser: browser.version(), offline: true, artifact, fixtureBytes: Buffer.byteLength(entry),
       project: { staves: 12, measures: 120, events: 10000 },
       method: {
-        openMs: "Navegação local até o primeiro compasso visível com fontes prontas em dois quadros. Exclui a semeadura medida.",
+        openMs: "Navegação em origem HTTPS interceptada localmente pelo Playwright até o primeiro compasso visível com fontes prontas em dois quadros. Exclui a semeadura medida.",
         noteMs: "Enter de confirmação até o segundo quadro com o mesmo novo glifo à vista, confirmado pelo ID da nota gravada.",
         saveMs: "Enter até o retorno de localStorage.setItem da obra. Conferência do valor após a pintura e da primeira edição após recarga.",
         memory: "Heap JS usado em bytes e contagem DOM por CDP. Coleta forçada apenas após editar e medir.",
