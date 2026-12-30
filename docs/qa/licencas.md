@@ -21,7 +21,7 @@ O [inventário conferido](../../tools/qa/licenses/packages.json) registra nome, 
 | Código próprio | SolanoMusic 0.3.0 | [MIT do projeto](../../LICENSE) |
 | Interface | React e React DOM 19.3.1, scheduler 0.28.0 | [MIT](https://github.com/react/react/blob/main/LICENSE) |
 | Ícones | lucide-react 1.96.0 | [ISC com atribuições MIT dos ícones derivados de Feather](https://github.com/lucide-icons/lucide/blob/main/LICENSE) |
-| Validação e arquivos ZIP | zod 3.25.76, fflate 0.8.3 | [MIT do Zod](https://github.com/colinhacks/zod/blob/v3.25.76/LICENSE) e [MIT do fflate](https://github.com/101arrowz/fflate/blob/master/LICENSE) |
+| Validação e arquivos ZIP | zod 4.6.7, fflate 0.8.3 | [MIT do Zod](https://github.com/colinhacks/zod/blob/v4.6.7/LICENSE) e [MIT do fflate](https://github.com/101arrowz/fflate/blob/master/LICENSE) |
 | Notação musical | vexflow 5.12.0, structured-clone-es 1.0.0 | [MIT do VexFlow](https://github.com/vexflow/vexflow/blob/5.12.0/LICENSE) e [ISC do auxiliar](https://github.com/vexflow/vexflow/blob/5.12.0/licenses/structured-clone-es.md) |
 | Fontes do editor | @fontsource-variable/inter e @fontsource/lora 6.0.1 | [OFL 1.1](https://openfontlicense.org/open-font-license-official-text/), avisos de cada pacote |
 | XML e MXL | saxes 6.0.0, xmlchars 2.2.0 | [ISC e créditos adicionais do saxes](https://github.com/lddubeau/saxes/blob/v6.0.0/LICENSE) e [MIT do xmlchars](https://github.com/lddubeau/xmlchars/blob/v2.2.0/LICENSE) |
