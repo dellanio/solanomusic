@@ -963,6 +963,9 @@ export function App({ account, interrupted, loginMessage = "" }: {
   function importScore(file: File) {
     stop();
     setSource(file);
+    // A biblioteca sai da tela. Ao fechar a revisão, focar a seleção
+    // da cópia aberta ou da obra original em caso de cancelamento.
+    focusCursor.current = true;
     open("import");
   }
   function submit(data: FormData) {

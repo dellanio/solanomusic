@@ -110,3 +110,19 @@ O roteiro de teclado usa Tab e Enter reais no navegador, com área de 720 × 540
 Repetir os cinco percursos em Chrome, Edge, Firefox e Safari, estável e anterior, Chrome Android e Safari iOS. Abrir com NVDA, VoiceOver e TalkBack com a participação de músicos que usam essas tecnologias. Para cada percurso registrar navegador, versão, leitor, dispositivo, foco inicial, anúncio de compasso/tempo/voz/altura, aviso de alteração, foco no cancelamento e possibilidade de concluir sem arraste. Incluir as duas paletas, busca, favoritos, alteração de parte, mudança de zoom, recuperação de erro e fila. Bloquear qualquer fluxo com controle indispensável inacessível, armadilha de foco ou perda de conteúdo.
 
 Para reproduzir os controles, executar `npm run build` e `npm run test:web`. A pasta `build/qa` recebe os relatórios completos de verificações aprovadas, inconclusivas e reprovadas.
+
+## Retorno à pauta após importar
+
+Em 29 de dezembro de 2026, no Chromium 158.0.8127.0 em Linux, a prova anterior à correção mostrou o primeiro compasso descoberto, mas sem foco ativo nem contorno visível após abrir a cópia MIDI. O botão que iniciou a importação desaparece quando a biblioteca fecha. O editor agora aguarda o fechamento da revisão e usa a seleção musical como destino.
+
+O [teste de acessibilidade](../../tests/web/accessibility.browser.test.ts) cria um dueto e abre a revisão pelo teclado. Depois de mudar a quantização, testa separadamente a abertura da cópia e o cancelamento por Esc. A cópia deve conter a duração revista e o cancelamento deve conservar a obra inteira. Nos dois casos a pauta selecionada deve receber foco visível e ter o centro desobstruído. O download MIDI também precisa devolver o foco a Exportar.
+
+Nos cinco estados, o axe registrou zero violações automáticas. Dueto, paleta, mixagem e exportação ainda exigem revisão de contraste. A verificação adicional exige relação mínima de 4,5 para 1 entre as cores CSS do texto e do fundo sólido em Acento selecionado, no rótulo Solo 2 e no resumo de partes audíveis. Ela não avalia a pintura de glifos, camadas sobrepostas ou a fala de leitores de tela.
+
+Para reproduzir após a compilação, configure CHROME_PATH e execute o comando abaixo.
+
+```sh
+npx vitest run --maxWorkers=2 tests/web/{accessibility,import*,foco-musical,acesso-aula}.browser.test.ts tools/qa/progresso.test.ts
+```
+
+Os sete arquivos passaram nos 40 casos. A homologação com músicos e tecnologia assistiva permanece aberta.
