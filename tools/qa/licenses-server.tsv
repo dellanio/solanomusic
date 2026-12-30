@@ -271,7 +271,7 @@ node_modules/safe-buffer	5.2.1	MIT	não
 node_modules/saxes	6.0.0	ISC	não
 node_modules/scheduler	0.28.0	MIT	não
 node_modules/semver	7.8.6	ISC	não
-node_modules/source-map-js	1.2.1	BSD-3-Clause	não
+node_modules/source-map-js	1.2.4	BSD-3-Clause	não
 node_modules/stream-events	1.0.5	MIT	sim
 node_modules/stream-shift	1.0.3	MIT	sim
 node_modules/string-width	4.2.3	MIT	não
