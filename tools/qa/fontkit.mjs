@@ -15,7 +15,7 @@ import { buildArgs, inputs, inspect, verifyFile } from "./licenca-fontes.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const project = resolve(here, "../..");
 const dependency = "node_modules/@pdf-lib/fontkit";
-const directory = join(project, dependency);
+const directory = join(here, "historico", dependency);
 const json = path => JSON.parse(readFileSync(path, "utf8"));
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const blob = bytes => createHash("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex");
@@ -74,7 +74,7 @@ function coverage(inventory) {
 }
 
 export function inspectEdition({ source, registry, outputs, inventory }) {
-  const lock = json(join(project, "package-lock.json")).packages[dependency];
+  const lock = json(join(here, "historico/package-lock.json")).packages[dependency];
   if (!lock.integrity || lock.integrity !== registry["dist.integrity"] || registry.version !== lock.version)
     throw new Error("Versão ou integridade do registro npm divergente.");
   const installed = json(join(directory, "package.json"));

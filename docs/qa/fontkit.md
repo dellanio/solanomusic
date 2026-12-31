@@ -1,5 +1,7 @@
 # SM-61 · Origem do motor de fontes de PDF
 
+**31/12/2026 · Atualização** — O editor e a impressão usam a tabela verificada de FontTools em todas as instalações, inclusive somente com Node. O histórico abaixo descreve revisões anteriores. O pacote reprovado foi separado em [ambiente próprio de auditoria](../../tools/qa/historico/README.md), com instalação obrigatória antes das provas históricas e da leitura independente dos dois HTMLs.
+
 **28 de dezembro de 2026 · Distribuição pública pendente.** O código público que declara a versão 1.1.0 recompõe os quatro arquivos JavaScript de `@pdf-lib/fontkit@1.1.1` byte a byte. A auditoria do pacote completo [terminou com código 2](https://github.com/dellanio/solanomusic/actions/runs/52264839131/job/161627248346). Oito tabelas avulsas, o manifesto e a declaração de tipos diferem. Seguem em aberto a revisão exata usada para publicar o pacote e os avisos de terceiros.
 
 A [revisão medida](https://github.com/dellanio/solanomusic/commit/585f8f12fc64324966fb7579c7427e5326f633bf) complementa o [levantamento anterior](licencas.md). Preserva a regra de divergência de versão, o arquivo de dependências e as bibliotecas usadas pelo editor na coleta.

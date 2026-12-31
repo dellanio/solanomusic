@@ -10,7 +10,8 @@ export type Pcm = {
   seconds: number;
   musicSeconds: number;
   partIds: string[];
-  blocks: () => Generator<PcmBlock>;
+  // Com true, consumir as amostras antes do próximo passo do gerador.
+  blocks: (reuse?: boolean) => Generator<PcmBlock>;
 };
 
 const rate = 44100;
@@ -125,17 +126,21 @@ export function renderPcm(project: Project, options: PlaybackOptions = {}): Pcm 
   const seconds = plan.seconds + tailSeconds;
   const frames = Math.ceil(seconds * rate);
 
-  function* blocks(): Generator<PcmBlock> {
+  function* blocks(reuse = false): Generator<PcmBlock> {
+    const pair = reuse ? { left: new Int16Array(blockSize), right: new Int16Array(blockSize) } : null;
     const sumL = new Float64Array(blockSize);
     const sumR = new Float64Array(blockSize);
-    let active: ReturnType<typeof oscillator>[] = [];
+    const active: ReturnType<typeof oscillator>[] = [];
     const clicks = plan.clicks();
     let beat = clicks.next().value;
     let heardMusic = !beat;
     let next = 0;
     for (let offset = 0; offset < frames; offset += blockSize) {
       const length = Math.min(blockSize, frames - offset);
-      active = active.filter(voice => voice.end > offset);
+      // Compactar em ordem para preservar a soma e evitar um array por quadro.
+      let retained = 0;
+      for (const voice of active) if (voice.end > offset) active[retained++] = voice;
+      active.length = retained;
       while (next < plan.notes.length && Math.round(plan.notes[next]!.start * rate) < offset + length) {
         active.push(oscillator(plan.notes[next++]!, plan.seconds));
       }
@@ -151,13 +156,15 @@ export function renderPcm(project: Project, options: PlaybackOptions = {}): Pcm 
         if (!mixClick(beat, offset, length, sumL, sumR)) break;
         beat = clicks.next().value;
       }
-      const left = new Int16Array(length);
-      const right = new Int16Array(length);
+      const left = pair?.left ?? new Int16Array(length);
+      const right = pair?.right ?? new Int16Array(length);
       for (let i = 0; i < length; i++) {
         left[i] = sample(sumL[i]!);
         right[i] = sample(sumR[i]!);
       }
-      yield { left, right };
+      yield pair && length < blockSize
+        ? { left: left.subarray(0, length), right: right.subarray(0, length) }
+        : pair ?? { left, right };
     }
     if (!heardMusic) throw new Error("A música ficou em silêncio. Confira os volumes das partes.");
   }

@@ -93,7 +93,7 @@ test("Uma resposta de rede anterior jamais confirma a edição que falhou por fa
   await sync.edit(p);
   const sending = sync.flush();
   await started;
-  vi.spyOn(store, "save").mockRejectedValueOnce(new Error("Sem espaço"));
+  vi.spyOn(store, "saveReceipt").mockRejectedValueOnce(new Error("Sem espaço"));
   await sync.edit({ ...p, score: { ...p.score, title: "Segunda" } });
   reject(new ApiFailure(0));
   await sending;

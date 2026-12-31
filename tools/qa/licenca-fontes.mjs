@@ -78,15 +78,16 @@ export function inspect(id, candidate) {
   const spec = origin(id);
   if (id === "unicode") return inspectUnicode(spec, candidate);
   const path = "node_modules/" + spec.package;
-  const locked = json(join(project, "package-lock.json")).packages[path];
-  const checked = json(join(here, "licenses/packages.json"))[spec.package];
-  const installed = json(join(project, path, "package.json"));
+  const root = id === "fontkit" ? join(here, "historico") : project;
+  const locked = json(join(root, "package-lock.json")).packages[path];
+  const checked = json(join(here, id === "fontkit" ? "historico/inventario.json" : "licenses/packages.json"))[spec.package];
+  const installed = json(join(root, path, "package.json"));
   if (!locked || !checked || installed.name !== spec.package || installed.module !== spec.entry ||
       installed.version !== spec.version || locked.version !== spec.version ||
       locked.integrity !== checked.integrity || checked.version !== spec.version) {
     throw new Error("Dependência instalada ou declarada fora da revisão conferida.");
   }
-  const bytes = readFileSync(join(project, path, spec.entry));
+  const bytes = readFileSync(join(root, path, spec.entry));
   if (!bytes.length) throw new Error("Módulo instalado vazio.");
   const equal = candidate !== undefined && bytes.equals(candidate);
   const differences = [];

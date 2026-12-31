@@ -36,6 +36,10 @@ jobs:
           export PATH="$JAVA_HOME_21_X64/bin:$PATH"
           node --import tsx tools/qa/midi.ts
           .venv/bin/python tools/qa/midi.py
+      - name: Auditar a edição histórica em árvore independente
+        run: |
+          npm ci --prefix tools/qa/historico --ignore-scripts --no-audit --no-fund
+          npm run test:historico
       - run: npm run check
       - name: Registrar falhas funcionais quando houver erro de tipagem
         if: failure()
@@ -551,6 +555,9 @@ jobs:
         with:
           node-version: '24.24.0'
           package-manager-cache: false
+      - name: Preparar somente a amostra histórica para comparação
+        if: steps.mode.outputs.measure == 'true' && matrix.lib == 'fontkit'
+        run: npm ci --prefix tools/qa/historico --ignore-scripts --no-audit --no-fund
       - name: Conferir os três módulos de Unicode sem rede durante a geração
         if: steps.mode.outputs.unicode == 'true'
         run: |
@@ -596,6 +603,11 @@ jobs:
             echo "::warning::O componente $id exige revisão de procedência antes de distribuir."
             echo "### Distribuição de $id bloqueada por divergência" >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [ "$id" = fontkit ] && [ "$status" = 2 ] && [ "$audit" = 2 ]; then
+            node tools/qa/historico/conferir.mjs || exit 1
+            exit 0
+          fi
+          if [ "$id" = fontkit ]; then exit 1; fi
           if [ "$status" != 0 ] && [ "$status" != 2 ]; then exit "$status"; fi
           if [ "$audit" != 0 ]; then exit "$audit"; fi
           exit "$status"

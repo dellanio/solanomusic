@@ -6,8 +6,8 @@ import { verifyUmd } from "./fontkit-umd.mjs";
 
 const pkg = "node_modules/pako/";
 const graph = JSON.parse(readFileSync("docs/qa/medicoes/origem-52264839131/fontkit-auditoria.json", "utf8")).inventory;
-const esm = readFileSync("node_modules/@pdf-lib/fontkit/dist/fontkit.es.js");
-const bundle = readFileSync("node_modules/@pdf-lib/fontkit/dist/fontkit.umd.js");
+const esm = readFileSync("tools/qa/historico/node_modules/@pdf-lib/fontkit/dist/fontkit.es.js");
+const bundle = readFileSync("tools/qa/historico/node_modules/@pdf-lib/fontkit/dist/fontkit.umd.js");
 const blob = (bytes: Buffer) => createHash("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex");
 
 // Controle local de comparação. O observador real é exercitado só no contêiner.

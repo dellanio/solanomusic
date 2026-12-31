@@ -31,7 +31,7 @@ export function reviewModule(id: string) {
     const name = packages.map(p => p.split("/").slice(0, p.startsWith("@") ? 2 : 1).join("/"))
       .join("/node_modules/");
     if (name === "@pdf-lib/fontkit")
-      throw new Error("O analisador de fontes é exclusivo do desenvolvimento. Retire-o da distribuição.");
+      throw new Error("O analisador de fontes é exclusivo da auditoria histórica. Retire-o da distribuição.");
     if (!Object.hasOwn(approved, name)) throw new Error("Pacote sem licença no inventário: " + name);
   }
   if (/\.(?:otf|ttf|ttc|eot|woff2?|sf[23z]|midi?|mxl|musicxml|wav|ogg|opus|mp3|m4a|aac|aiff?|flac)$/i.test(path) &&
@@ -79,8 +79,6 @@ export function notices() {
         !recorded.integrity || locked.integrity !== recorded.integrity) {
       throw new Error("O pacote diverge do inventário conferido: " + entry);
     }
-    // Manter a conferência histórica da ferramenta de desenvolvimento.
-    if (entry === "@pdf-lib/fontkit") continue;
     const label = info.name + "@" + info.version;
     credits.push(label + " · " + info.license);
     const files = readdirSync(path).filter(file =>

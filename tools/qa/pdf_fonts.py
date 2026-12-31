@@ -61,7 +61,7 @@ def check_build(path):
     # Verificação adicional ao bloqueio de módulos no Vite. Procurar
     # sequências de dados que sobreviveriam à minificação do analisador.
     for entry in ("es", "umd"):
-        module = Path(f"node_modules/@pdf-lib/fontkit/dist/fontkit.{entry}.js").read_bytes()
+        module = Path(f"tools/qa/historico/node_modules/@pdf-lib/fontkit/dist/fontkit.{entry}.js").read_bytes()
         markers = {match.group()[:128] for match in re.finditer(rb"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{512,}", module)
                    if len(set(match.group()[:128])) > 30}
         assert markers, entry

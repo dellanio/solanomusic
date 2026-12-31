@@ -15,8 +15,10 @@ const file = join(directory, "ensaio.mp3");
 mkdirSync(directory, { recursive: true });
 const project = reference();
 const timesMs: number[] = [];
+const cpuMs: number[] = [];
 let proof: Uint8Array | undefined;
 for (let i = 0; i < 30; i++) {
+  const cpu = process.cpuUsage();
   const start = performance.now();
   const pcm = renderPcm(project, { mix: { p1: { solo: true } } });
   assert.equal(pcm.musicSeconds, 180);
@@ -24,6 +26,8 @@ for (let i = 0; i < 30; i++) {
   assert.equal(pcm.partIds.length, 6);
   const bytes = encodeMp3(pcm);
   timesMs.push(Math.round(performance.now() - start));
+  const used = process.cpuUsage(cpu);
+  cpuMs.push(Math.round((used.user + used.system) / 1000));
   if (!proof) {
     proof = bytes;
     writeFileSync(file, bytes);
@@ -89,6 +93,7 @@ try {
   const result = {
     probe, musicSeconds: 180, tailSeconds: 0.25, decodedSeconds, errorMs,
     peak, rms, intro, tail, repetitions: timesMs.length, p50Ms, p95Ms, timesMs,
+    cpuMs, p95CpuMs: [...cpuMs].sort((a,b) => a-b)[Math.ceil(cpuMs.length * 0.95) - 1],
     scope: "Síntese e codificação locais, sem tempo de espera em fila.",
   };
   writeFileSync(join(directory, "audio.json"), JSON.stringify(result, null, 2) + "\n");

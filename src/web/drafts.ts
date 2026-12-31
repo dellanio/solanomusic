@@ -204,7 +204,7 @@ export class DraftStore {
     });
   }
 
-  private change(copyId: string, apply?: Change, requireCurrent = false): Promise<Draft | undefined> {
+  private change(copyId: string, apply?: Change, requireCurrent = false, receiptOnly = false): Promise<Draft | undefined> {
     return this.enqueue(async () => {
       if (!copyId) throw new Error("Escolha o rascunho.");
       const update: Change | undefined =
@@ -226,18 +226,18 @@ export class DraftStore {
         draft = update ? update(previous) : previous;
         if (draft) this.memory.set(copyId, draft);
         else this.memory.delete(copyId);
-        draft = structuredClone(draft);
+        if (!receiptOnly) draft = structuredClone(draft);
       }
       if (requireCurrent && draft?.updated !== this.observed.get(copyId)) throw new DraftConflictError();
       if (draft) {
         this.observed.set(copyId, draft.updated);
-        detach(draft);
+        if (!receiptOnly) detach(draft);
       } else this.observed.delete(copyId);
       return draft;
     });
   }
 
-  private async write(copyId: string, input: Project, base: number, cached: boolean): Promise<Draft> {
+  private async write(copyId: string, input: Project, base: number, cached: boolean, receiptOnly = false): Promise<Draft> {
     if (!copyId || !Number.isSafeInteger(base) || base < 0)
       throw new Error("Referência de rascunho inválida.");
     const project = parseProject(input);
@@ -254,12 +254,19 @@ export class DraftStore {
         updated: Date.now(),
         operation: cached ? null : (current?.operation ?? operation(project, revision)),
       };
-    });
+    }, false, receiptOnly);
     return result!;
   }
 
   save(copyId: string, project: Project, base: number): Promise<Draft> {
     return this.write(copyId, project, base, false);
+  }
+
+  // A edição só precisa do recibo. O registro não sai da classe, portanto
+  // não é preciso duplicar a grade para separar a operação do projeto.
+  async saveReceipt(copyId: string, project: Project, base: number) {
+    const row = await this.write(copyId, project, base, false, true);
+    return { base: row.base, updated: row.updated, pending: !!row.operation };
   }
 
   cache(copyId: string, project: Project, revision: number): Promise<Draft> {

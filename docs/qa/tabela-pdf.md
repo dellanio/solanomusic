@@ -1,5 +1,7 @@
 # SM-61 · Fontes da edição e impressão
 
+**31/12/2026 · Atualização** — O editor e a impressão usam a tabela verificada de FontTools em todas as instalações, inclusive somente com Node. O histórico abaixo descreve revisões anteriores. O pacote reprovado foi separado em [ambiente próprio de auditoria](../../tools/qa/historico/README.md), com instalação obrigatória antes das provas históricas e da leitura independente dos dois HTMLs.
+
 **29 de dezembro de 2026 · [PR #66](https://github.com/dellanio/solanomusic/pull/66)** · [Testes](https://github.com/dellanio/solanomusic/commit/1a78df606811cbd468466f3a6db556359079dea7) · [Implementação](https://github.com/dellanio/solanomusic/commit/865a29ffc2e97730db9a922b750b33d645c112c6) · [Automação](https://github.com/dellanio/solanomusic/commit/e9e7ce2b74f169ebe7e4b496daa0f556ec4ba5eb) · [Verificações](https://github.com/dellanio/solanomusic/actions/runs/52581792255)
 
 ## Caminhos de compilação
