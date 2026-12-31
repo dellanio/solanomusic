@@ -68,7 +68,10 @@ def assemble():
             table.append(f"|{code} · {name}|{deps.replace(' ', ', ')}|{action} {expected}")
             md += checklist(*row)
         table.append(f"^{gate}|{evidence}")
-        groups.append("\n".join(table))
+        # As tabelas do PDF e do protótipo reproduzem a especificação 2.0.
+        # Adendos posteriores integram os dois planos executáveis em Markdown.
+        if not title.startswith("Adendo · "):
+            groups.append("\n".join(table))
         md += f"**{gate}** — {evidence}\n\n"
 
     md += ("## Anexo · regressões obrigatórias\n\nExecutar em homologação e anexar evidências à decisão 63. "

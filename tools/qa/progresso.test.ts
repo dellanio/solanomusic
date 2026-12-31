@@ -9,8 +9,8 @@ const sections=body.split(/(?=^## \d\d · )/m);
 const header=sections.shift()!;
 const statuses=["PENDENTE","EM EXECUÇÃO","IMPLEMENTADA","EM VALIDAÇÃO","CONCLUÍDA","BLOQUEADA"];
 
-test("SM-63 acompanha as 63 tarefas aprovadas sem omitir dependências ou alterar o aceite",()=>{
-  expect(entries).toHaveLength(63);
+test("SM-63 acompanha as 64 tarefas aprovadas sem omitir dependências ou alterar o aceite",()=>{
+  expect(entries).toHaveLength(64);
   expect(sections).toHaveLength(entries.length);
   const counts=new Map<string,number>();
   for(const [i,line] of entries.entries()){
@@ -57,4 +57,15 @@ test("SM-63 o plano de fechamento cobre todas as tarefas ainda abertas", () => {
     if (link!.startsWith("https://")) continue;
     expect(readFileSync(resolve("docs/qa",link!)).length).toBeGreaterThan(0);
   }
+});
+
+test("SM-64 o plano publicado e a matriz de execução incluem o adendo e as dez fases", () => {
+  const plan = f("docs/solanomusic-plano.md");
+  const phases = f("docs/qa/execucao-autonoma.md");
+  expect([...plan.matchAll(/^### (\d\d) · (.+)$/gm)].map(([, id, name]) => [id, name]))
+    .toEqual(entries.map(line => line.split("|").slice(0, 2)));
+  expect([...phases.matchAll(/^\| (\d+) · /gm)].map(([, id]) => Number(id)))
+    .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  expect([...phases.matchAll(/^\| 64\.(\d+) · /gm)].map(([, id]) => Number(id)))
+    .toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
 });

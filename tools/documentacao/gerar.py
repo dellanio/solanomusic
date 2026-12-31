@@ -68,7 +68,7 @@ def main():
 
     md = (OUTPUT / PLAN).read_text(encoding="utf-8")
     sp = (OUTPUT / "solanomusic-tarefas.md").read_text(encoding="utf-8")
-    ids = [f"{n:02}" for n in range(1, 64)]
+    ids = [f"{n:02}" for n in range(1, 65)]
     assert re.findall(r"^### (\d+) · ", md, re.M) == ids
     assert re.findall(r"^### Task (\d+) · ", sp, re.M) == ids
     assert re.findall(r"^- \[ \] \*\*([MI]\d+)\*\*", md, re.M) == [
@@ -80,7 +80,7 @@ def main():
         verify_pdf(doc)
         if args.conferir:
             verify_published(doc)
-        print(f"PDF com {len(doc)} páginas. Plano com 63 tarefas e 22 testes de aceitação propostos.")
+        print(f"PDF com {len(doc)} páginas. Plano com 64 tarefas e 22 testes de aceitação propostos.")
 
 
 if __name__ == "__main__":

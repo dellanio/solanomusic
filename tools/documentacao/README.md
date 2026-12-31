@@ -17,7 +17,9 @@ No Windows, use `py -3.12 -m venv .venv` e `.venv\Scripts\Activate.ps1` no Power
 
 O comando com `--conferir` exige igualdade de bytes no Markdown e no HTML. Para o PDF, verifica páginas, dimensões, texto, links e renderização a 72 dpi. Metadados e credenciais de conteúdo podem mudar o arquivo binário sem mudar a página. Se a edição estiver sendo alterada, execute `python tools/documentacao/gerar.py` para gerar uma prévia sem compará-la à publicação anterior.
 
-Para gerar apenas o plano, use `python tools/documentacao/plano.py`. O arquivo `solanomusic-plano.md` preserva os títulos em português. O arquivo adicional `solanomusic-tarefas.md` incorpora o prefixo `Task` exigido pelo leitor do Superpowers, por exemplo `### Task 03 · Inserir no tempo 3`. Use o número com dois dígitos. O anexo após a tarefa 63 reúne as regressões da entrega.
+Para gerar apenas o plano, use `python tools/documentacao/plano.py`. O arquivo `solanomusic-plano.md` preserva os títulos em português. O arquivo adicional `solanomusic-tarefas.md` incorpora o prefixo `Task` exigido pelo leitor do Superpowers, por exemplo `### Task 03 · Inserir no tempo 3`. Use o número com dois dígitos. O anexo após a tarefa 64 reúne as regressões da entrega.
+
+Os grupos iniciados com `@Adendo · ` em `tarefas.txt` integram o plano atual e a cópia de execução. O PDF e o protótipo em HTML preservam as 63 tarefas da especificação 2.0. Para atualizar o plano publicado, copie apenas `build/documentacao/solanomusic-plano.md` para `docs/` e rode os dois verificadores.
 
 ## Onde editar
 

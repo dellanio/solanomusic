@@ -6,7 +6,7 @@ import { downloadFile, produce, verifyLocal } from "./deliver";
 import { exportFromAccount } from "../cloud/exports";
 
 export type Destination = "download" | "drive";
-type Task = { frozen:Frozen; destination:Destination; remote:boolean; folder?:DriveFolder|null };
+type Task = { frozen:Frozen; destination:Destination; remote:boolean; folder?:DriveFolder|null; autoExports?:boolean };
 type Status = {
   task:Task;
   stage:string;
@@ -49,7 +49,7 @@ export function useDelivery(account:Account|null, notice:(text:string)=>void) {
       if (!account?.drive) throw new Error("O Drive não está configurado nesta conta.");
       await account.drive.connect();
       signal.throwIfAborted();
-      await account.drive.saveArtifact(file,task.folder ?? null);
+      await account.drive.saveArtifact(file,task.folder ?? null, !!task.autoExports);
       if (signal.aborted) return;
       setStatus({task,file,busy:false,stage:"Salvo no Drive"});
       notice("Arquivo salvo no Drive · r"+file.revision);
@@ -65,7 +65,7 @@ export function useDelivery(account:Account|null, notice:(text:string)=>void) {
     // A ausência de escolha também é uma decisão. Uma nova tentativa do
     // mesmo arquivo não deve tomar a pasta aberta depois no painel.
     if (task.destination==="drive" && task.folder===undefined)
-      task={...task,folder:account?.drive?.folder ?? null};
+      task={...task,folder:account?.drive?.folder ?? null,autoExports:!!account?.drive?.autoExports};
     controller.current?.abort();
     controller.current=new AbortController();
     const signal=controller.current.signal;

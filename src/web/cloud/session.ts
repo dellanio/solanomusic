@@ -1,3 +1,4 @@
+import {AutoDrive} from "../drive/autosave";
 import { SuspendedDrafts } from "./recovery";
 import { initializeApp } from "firebase/app";
 import {
@@ -157,6 +158,7 @@ export class DamagedDraftsError extends Error {
 
 export class Account {
   readonly sync: Sync;
+  readonly auto: AutoDrive | null;
   readonly api: CloudApi;
   readonly drive: DriveClient | null;
   readonly email: string;
@@ -180,8 +182,10 @@ export class Account {
         throw new ApiFailure(navigator.onLine ? 401 : 0);
       }
     });
-    this.sync = new Sync(recovered ?? new DraftStore(user.uid, this.trusted), this.api);
     this.drive = config?.driveId && google ? new DriveClient(config.driveId, google.uid, this.email, config.picker) : null;
+    this.auto = this.drive ? new AutoDrive(this.id, this.trusted, this.drive, id => this.api.read(id)) : null;
+    this.sync = new Sync(recovered ?? new DraftStore(user.uid, this.trusted), this.api,
+      (id,revision) => this.auto?.enqueue(id,revision));
   }
   private async checkClosing(discardDamaged: boolean) {
     this.sync.assertSwitchable();
@@ -219,6 +223,8 @@ export class Account {
     // eraseOwner remove também os cadastros do navegador, uma vez por conta.
     this.finish();
     let failed = false;
+    try { this.auto?.dispose(true); } catch { failed=true; }
+    try { await this.drive?.eraseAutoReservations(); } catch { failed=true; }
     try {
       await store.eraseOwner();
     } catch {
@@ -271,12 +277,14 @@ export class Account {
     return copy;
   }
   disconnect() {
+    if (!this.closed) this.auto?.disable();
     this.drive?.disconnect();
     this.driveCopies.clear();
     this.#driveRequests.clear();
   }
   private finish() {
     this.closed = true;
+    this.auto?.dispose();
     this.sync.dispose();
     this.api.dispose();
     this.disconnect();

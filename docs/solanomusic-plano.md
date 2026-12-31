@@ -1,4 +1,4 @@
-# SolanoMusic · Plano de implementação 2.0
+# SolanoMusic · Plano de implementação 2.0 com adendo SM-64
 
 **Objetivo** — Preparar uma folha de aula e um conjunto de ensaio no navegador, recuperar a revisão e entregar partes, PDF, MP3, MIDI, MusicXML e projeto editável. A primeira hipótese são professores que adaptam repertório. O acervo legado tem prova de viabilidade própria.
 
@@ -6,7 +6,7 @@
 
 **Tecnologias propostas** — TypeScript, SVG e Web Audio. VexFlow em avaliação, OpenSheetMusicDisplay para leitura de referência. Firebase Auth, API em Cloud Run, Firestore para metadados, Cloud Storage privado, Google Identity Services e Drive API. Validadores music21 e Mido. Prova de áudio com FluidSynth e FFmpeg. Verificar licenças antes de incorporar recursos.
 
-Versão de planejamento de 27/12/2026. Os caminhos se referem a um repositório futuro. Não foram criados serviços, executados os testes do produto ou lançada uma aplicação. A especificação e as fontes completas estão em `solanomusic-especificacao.pdf` e `solanomusic-interativo.html`. Roteiro baseado no projeto público [obra/superpowers](https://github.com/obra/superpowers), seus guias de [definição](https://github.com/obra/superpowers/blob/main/skills/brainstorming/SKILL.md), [planos](https://github.com/obra/superpowers/blob/main/skills/writing-plans/SKILL.md) e [testes](https://github.com/obra/superpowers/blob/main/skills/test-driven-development/SKILL.md).
+Base de 27/12/2026, ampliada em 31/12/2026 para 64 tarefas. Os caminhos propostos são históricos. Consulte o [progresso atual](qa/progresso.md) e a [execução da SM-64](qa/execucao-autonoma.md). A edição 2.0 original descreve as primeiras 63 tarefas. A especificação e as fontes completas estão em `solanomusic-especificacao.pdf` e `solanomusic-interativo.html`. Roteiro baseado no projeto público [obra/superpowers](https://github.com/obra/superpowers), seus guias de [definição](https://github.com/obra/superpowers/blob/main/skills/brainstorming/SKILL.md), [planos](https://github.com/obra/superpowers/blob/main/skills/writing-plans/SKILL.md) e [testes](https://github.com/obra/superpowers/blob/main/skills/test-driven-development/SKILL.md).
 
 ## Organização da execução
 
@@ -718,6 +718,21 @@ Pesquisa, qualidade, segurança e produto. Os relatórios são produtos de teste
 - [ ] Documentar os resultados, as limitações, o responsável e a decisão de avançar ou repetir. Revisar e registrar em `docs/qa/decisao.md`.
 
 **Liberação proposta** — Aprovar após M01 a M11, I01 a I11 e as metas acordadas. Bloquear em caso de perda silenciosa, exposição indevida, transposição errada ou abertura impossível da cópia. P1 e P2 têm decisões próprias.
+
+## Adendo · Google Drive
+
+Ativação por escolha da pessoa. Preservar o histórico da conta e a edição local.
+
+### 64 · Salvar automaticamente no Google Drive
+
+**Pré-requisitos** — 24, 25, 26, 28, 29, 31, 32, 33, 34. **Registro** — `docs/qa/execucao-autonoma.md` · sincronização opcional por conta, pasta e obra.
+
+- [ ] Preparar a coleta com amostras autorizadas e registrar a condição inicial.
+- [ ] Ativar, criar, editar offline, reabrir e reconectar. Testar conflito, revogação, troca de conta e desativação.
+- [ ] **Critério de decisão** — Confirmar a revisão no mesmo arquivo sem duplicar, preservar edições externas e informar o estado e a hora da última confirmação. Manter a opção local.
+- [ ] Documentar os resultados, as limitações, o responsável e a decisão de avançar ou repetir. Revisar e registrar em `docs/qa/execucao-autonoma.md`.
+
+**Condição de entrega** — Homologar em dois aparelhos e repetir I01–I05 e I11. A decisão 63 permanece vinculada às evidências do serviço.
 
 ## Anexo · regressões obrigatórias
 

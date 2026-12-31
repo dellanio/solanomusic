@@ -1,3 +1,4 @@
+import {AutoPanel} from "../drive/AutoPanel";
 import { useEffect, useLayoutEffect, useMemo, useState, useRef, useSyncExternalStore, type ReactNode } from "react";
 import {
   BookOpen,
@@ -873,6 +874,7 @@ export function LibraryView({
                   {drive.connected && account ? <DriveDestination key={account.id} drive={drive} email={account.email}
                     disabled={busy} onChange={again} onChoosing={setChoosing} /> :
                     <p className="drive-project-name">{account?.email} · <bdi>{drive.folder?.name ?? "Meu Drive"}</bdi></p>}
+                  {account && <AutoPanel account={account} id={id} busy={busy || choosing} />}
                   {!drive.connected ? (
                     <>
                       <p>
@@ -885,6 +887,7 @@ export function LibraryView({
                         run={() =>
                           void work(async () => {
                             await drive.connect();
+                            account?.auto?.resume();
                             again();
                           })
                         }

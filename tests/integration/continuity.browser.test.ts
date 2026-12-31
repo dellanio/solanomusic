@@ -119,6 +119,83 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     return new URL(r.url()).pathname.split("/")[2]!;
   }
 
+  test("SM-64 salva uma vez, atualiza após reconectar e preserva a cópia em conflito", async () => {
+    const owner = randomUUID();
+    const device = await newDevice();
+    const page = await device.open();
+    await login(page, owner);
+    const id = await create(page, "Estudo de flauta");
+    const { account } = await local.check(owner);
+    const openDrive = async () => {
+      await button(page, "Minhas partituras, SolanoMusic").click();
+      await action(page, "Drive").click();
+    };
+    await openDrive();
+    const connect = action(page, "Conectar Google Drive");
+    await connect.click();
+    await dialog(page).getByText(/Autorização do Drive cancelada/).waitFor();
+    await connect.click();
+    const panel = dialog(page).getByRole("region", {name:"Sincronização automática"});
+    const enable = panel.getByRole("checkbox", {name:"Salvar automaticamente no Drive"});
+    await enable.waitFor();
+    expect(await enable.isChecked()).toBe(false);
+    expect(await page.evaluate(() => window.driveTest.saved)).toEqual({});
+    await enable.check();
+    const saved = panel.getByText("Salvo no Google Drive", {exact:true});
+    await saved.waitFor();
+    await panel.getByText(/Última confirmação · r1/).waitFor();
+    const first = await page.evaluate(() => window.driveTest);
+    const fileId = Object.keys(first.saved)[0]!;
+    expect(first.actions.filter(step=>step.startsWith("auto "))).toEqual(["auto POST"]);
+    expect(first.actions.filter(step=>step.startsWith("pasta "))).toEqual(["pasta SolanoMusic", "pasta Minhas partituras"]);
+    expect(await readProject(new Uint8Array(first.saved[fileId]!))).toEqual({status:"ok",project:(await account.read(id)).project});
+
+    await mkdir("build/qa", {recursive:true});
+    for (const [width, height] of [[360,800],[390,844],[768,1024],[1024,768],[1366,768],[1440,900],[1920,1080]] as const) {
+      await page.setViewportSize({width, height});
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      await panel.evaluate(el => el.scrollIntoView({block:"center", behavior:"instant"}));
+      expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({
+        path:"build/qa/sm64-" + width + ".png", animations:"disabled", caret:"hide",
+        mask:[dialog(page).getByText(owner + "@example.test", {exact:true})],
+      });
+    }
+    await page.setViewportSize({width:1440,height:900});
+    await action(page, "Fechar").click();
+    await device.setOffline(true);
+    await page.waitForFunction(() => !navigator.onLine);
+    await rename(page, "Estudo sem rede");
+    await page.locator(".cloud-trigger").getByText("Trabalhando offline").waitFor({state:"attached"});
+    expect(await page.evaluate(() => window.driveTest.saved)).toEqual(first.saved);
+    await device.setOffline(false);
+    await revision(page, 2);
+    await openDrive();
+    await panel.getByText(/Última confirmação · r2/).waitFor();
+    const second = await page.evaluate(() => window.driveTest);
+    expect(Object.keys(second.saved)).toEqual([fileId]);
+    expect(second.actions.filter(step=>step.startsWith("auto "))).toEqual(["auto POST", "auto PATCH"]);
+    expect(await readProject(new Uint8Array(second.saved[fileId]!))).toEqual({status:"ok",project:(await account.read(id)).project});
+
+    await action(page, "Fechar").click();
+    await page.evaluate(() => {window.driveTest.externalEdit = true;});
+    await rename(page, "Estudo final");
+    await revision(page, 3);
+    await openDrive();
+    await panel.getByText("Conflito encontrado", {exact:true}).waitFor();
+    expect(await page.evaluate(() => window.driveTest.saved)).toEqual(second.saved);
+    await panel.getByRole("button",{name:"Salvar nova cópia automática"}).click();
+    await panel.getByText(/Última confirmação · r3/).waitFor();
+    const copies = await page.evaluate(() => window.driveTest.saved);
+    expect(copies[fileId]).toEqual(second.saved[fileId]);
+    expect(Object.keys(copies)).toHaveLength(2);
+    const newId = Object.keys(copies).find(key => key !== fileId)!;
+    expect(await readProject(new Uint8Array(copies[newId]!))).toEqual({status:"ok",project:(await account.read(id)).project});
+    await enable.uncheck();
+    expect(await enable.isChecked()).toBe(false);
+    expect(await panel.getByRole("status").count()).toBe(0);
+  }, 90000);
+
   test("SM-29 espera encerrada libera a edição e uma nova tentativa por gesto", async () => {
     const page = await (await newDevice()).open();
     await login(page, randomUUID());

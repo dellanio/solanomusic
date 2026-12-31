@@ -1,12 +1,16 @@
 # SM-63 · Decisão sobre o piloto
 
-**29 de dezembro de 2026 · 0.6.0-alpha.1 · NÃO LIBERAR o piloto.** A autorização para integrar o código na main permite consolidar o trabalho no repositório. A abertura do serviço continua suspensa. Faltam provas de uso por pessoas, do serviço Google em domínio autorizado e das condições de distribuição.
+**31 de dezembro de 2026 · 0.6.0-alpha.1 · NÃO LIBERAR o piloto.** A autorização para integrar o código na main permite consolidar o trabalho no repositório. A abertura do serviço continua suspensa. Faltam provas de uso por pessoas, do serviço Google em domínio autorizado e das condições de distribuição.
 
 ## Base da avaliação
 
-O [relatório do PR #41](integracao-p0.md) detalha as 22 regressões, resultados por plataforma e falhas conhecidas. O [registro de tarefas](progresso.md) separa 44 aceites técnicos, 15 tarefas em validação e 4 bloqueadas. SM-63 registra esta decisão. Atingir uma meta de laboratório não encerra as provas de campo.
+O [relatório do PR #41](integracao-p0.md) detalha as 22 regressões, resultados por plataforma e falhas conhecidas. O [registro de tarefas](progresso.md) separa 44 aceites técnicos, 16 tarefas em validação e 4 bloqueadas. SM-63 registra esta decisão. Atingir uma meta de laboratório não encerra as provas de campo.
 
 O [ensaio ampliado](https://github.com/dellanio/solanomusic/actions/runs/52504123679) reproduziu uma queda do servidor sem credencial, corrigida e [retestada na imagem](https://github.com/dellanio/solanomusic/actions/runs/52504646877/job/162435039680). A [auditoria do motor de fontes](https://github.com/dellanio/solanomusic/actions/runs/52504123679/job/162433263176) mantém o resultado negativo da origem completa da dependência de compilação. A revisão de direitos é obrigatória antes da distribuição.
+
+## Revisão de 31/12/2026
+
+A [SM-64](execucao-autonoma.md) introduz o salvamento automático opcional no Drive. Antes de liberar, conferir consentimento, arquivos em dois aparelhos, conflitos, isolamento por conta, retomada e confirmação de conteúdo. A decisão de adiar os testes com pessoas preserva os critérios de aceite. A versão continua em prévia técnica. As [provas externas](pendencias-externas.md) impedem a declaração de estabilidade e a distribuição pública.
 
 ## Revisão de 29/12/2026
 

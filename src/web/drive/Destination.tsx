@@ -7,11 +7,12 @@ type Props = {
   drive: DriveClient;
   email: string;
   disabled?: boolean;
+  automaticExports?: boolean;
   onChange?: () => void;
   onChoosing: (value: boolean) => void;
 };
 
-export function DriveDestination({ drive, email, disabled, onChange, onChoosing }: Props) {
+export function DriveDestination({ drive, email, disabled, onChange, onChoosing, automaticExports }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
@@ -60,10 +61,11 @@ export function DriveDestination({ drive, email, disabled, onChange, onChoosing 
     }
   }
   const folder = drive.folder;
+  const fallback = automaticExports ? "SolanoMusic / Exportações" : "Meu Drive";
   return <div className="drive-destination" role="group" aria-label="Destino no Drive">
     <div className="drive-account"><span>Conta</span><bdi>{email}</bdi></div>
     <div className="drive-current"><FolderOpen size={19} aria-hidden="true" />
-      <strong aria-live="polite"><bdi>{folder?.name ?? "Meu Drive"}</bdi></strong>
+      <strong aria-live="polite"><bdi>{folder?.name ?? fallback}</bdi></strong>
     </div>
     <div className="drive-choices">
       {drive.canPickFolder && <button type="button" ref={trigger} className="outline"
@@ -72,11 +74,11 @@ export function DriveDestination({ drive, email, disabled, onChange, onChoosing 
       {folder && !busy && <button type="button" className="outline" disabled={disabled}
         onClick={() => {
           drive.useRoot();
-          setMessage("Destino alterado para Meu Drive.");
+          setMessage("Destino alterado para " + fallback + ".");
           setError(false);
           onChange?.();
           trigger.current?.focus({ preventScroll: true });
-        }}>Usar Meu Drive</button>}
+        }}>Usar {fallback}</button>}
     </div>
     {!drive.canPickFolder && <small>O seletor de pastas ainda não está configurado neste endereço.</small>}
     <small>O arquivo pode herdar as permissões da pasta. Confira quem tem acesso antes de enviar.</small>

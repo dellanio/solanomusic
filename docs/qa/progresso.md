@@ -1,16 +1,20 @@
-# SolanoMusic · Progresso das 63 tarefas
+# SolanoMusic · Progresso das 64 tarefas
 
 [Plano aprovado](../solanomusic-plano.md) · [Especificação](../solanomusic-especificacao.pdf) · [Regressões](../solanomusic-plano.md#anexo--regressões-obrigatórias)
 
-BLOQUEADA 4 · CONCLUÍDA 44 · EM VALIDAÇÃO 15
+BLOQUEADA 4 · CONCLUÍDA 44 · EM VALIDAÇÃO 16
 
-[Plano de fechamento das 19 tarefas em aberto](fechamento.md) · [Decisão vigente](decisao.md)
+[Plano de fechamento das 20 tarefas em aberto](fechamento.md) · [Decisão vigente](decisao.md)
 
-**30 de dezembro de 2026 · Prévia 0.6.0-alpha.1** · [Integração no PR #41](https://github.com/dellanio/solanomusic/pull/41) · [22 regressões e medições](integracao-p0.md) · [Decisão do piloto](decisao.md) · [Intercâmbio e acessibilidade no PR #53](https://github.com/dellanio/solanomusic/pull/53) · [Retomada no PR #54](https://github.com/dellanio/solanomusic/pull/54) · [Remontagem no PR #55](https://github.com/dellanio/solanomusic/pull/55) · [Bandeja no PR #56](https://github.com/dellanio/solanomusic/pull/56) · [Grade e ensaio integrado](grade-integrada.md)
+**31 de dezembro de 2026 · Prévia 0.6.0-alpha.1** · [Integração no PR #41](https://github.com/dellanio/solanomusic/pull/41) · [22 regressões e medições](integracao-p0.md) · [Decisão do piloto](decisao.md) · [Intercâmbio e acessibilidade no PR #53](https://github.com/dellanio/solanomusic/pull/53) · [Retomada no PR #54](https://github.com/dellanio/solanomusic/pull/54) · [Remontagem no PR #55](https://github.com/dellanio/solanomusic/pull/55) · [Bandeja no PR #56](https://github.com/dellanio/solanomusic/pull/56) · [Grade e ensaio integrado](grade-integrada.md)
 
 CONCLUÍDA indica que o caso descrito no aceite técnico tem evidência reproduzível ou, em SM-63, que a decisão foi registrada. EM VALIDAÇÃO reserva o aceite que exige nova prova. BLOQUEADA depende de participantes ou acervo autorizado. As pendências indicam também limites para aplicação em ambiente real. Os ensaios de navegador, Drive de controle e emuladores não certificam dispositivos ou serviços externos.
 
 Cada linha preserva a entrega de origem e aponta verificações complementares quando disponíveis. Para retomar, confira a ponta da main e o Actions correspondente. Reabra a tarefa se o teste regredir. A integração do código mantém a distribuição e o piloto suspensos.
+
+[Matriz das dez fases](execucao-autonoma.md) · [Pendências externas](pendencias-externas.md) · [Guia da prévia](../entrega.md)
+
+A SM-64 amplia a especificação 2.0. Entrevistas, piloto e ensaios com pessoas ficam adiados por decisão de produto. As tarefas SM-01 e SM-62 continuam bloqueadas e não foram contabilizadas como aprovadas.
 
 ## 01 · Entrevistar os três perfis
 
@@ -21,7 +25,7 @@ Cada linha preserva a entrega de origem e aponta verificações complementares q
 - **Resultado** — 0/12 entrevistas. Exigir quatro pessoas de cada perfil e uso semanal por pelo menos três dos quatro docentes.
 - **Evidências, commit e PR** — [Registro](../research/segmentos.md) · commit [d93ea4a2](https://github.com/dellanio/solanomusic/commit/d93ea4a2dd9d025a9faafdea7a91f5afbd0ae03b) · [PR #1](https://github.com/dellanio/solanomusic/pull/1)
 - **Pendências** — Participantes com consentimento.
-- **Próxima ação** — Recrutar 4 pessoas por recorte, obter consentimento e anonimizar.
+- **Próxima ação** — Em rodada futura, recrutar 4 pessoas por recorte, obter consentimento e anonimizar.
 
 ## 02 · Somar durações exatas
 
@@ -710,3 +714,14 @@ Cada linha preserva a entrega de origem e aponta verificações complementares q
 - **Evidências, commit e PR** — [Registro](decisao.md) · commit [4105602d](https://github.com/dellanio/solanomusic/commit/4105602dba0f8524a09b77eb2a937c7a266e9d40) · [PR #5](https://github.com/dellanio/solanomusic/pull/5) · [integracao-p0](integracao-p0.md) · [cacb7e6d](https://github.com/dellanio/solanomusic/commit/cacb7e6da460f8394d5405d551f5f95fab49c7f2) · [PR #41](https://github.com/dellanio/solanomusic/pull/41) · [Remontagem](remontagem.md) · [02890461](https://github.com/dellanio/solanomusic/commit/0289046173d60e7c830619b2963883c94b500730) · [CI 52545141442](https://github.com/dellanio/solanomusic/actions/runs/52545141442) · [PR #55](https://github.com/dellanio/solanomusic/pull/55) · [Conferência dos avisos](fontkit.md#resultado-da-nova-coleta) · [9a5eda8e](https://github.com/dellanio/solanomusic/commit/9a5eda8eaddd7b111fefe028ed0d19eec544b727) · [PR #57](https://github.com/dellanio/solanomusic/pull/57) · [Auditoria com divergências](https://github.com/dellanio/solanomusic/actions/runs/52549126472/job/162586530655) · [Grade e ensaio integrado](grade-integrada.md) · [2e4744bf](https://github.com/dellanio/solanomusic/commit/2e4744bf705dd2f8bab8734d9b5e2277d16cbfab) · [PR #59](https://github.com/dellanio/solanomusic/pull/59)
 - **Pendências** — Homologação de conta, provas instrumentais e de acessibilidade, distribuição, recuperação operacional e pilotos pendentes.
 - **Próxima ação** — Reabrir a decisão quando houver novas evidências para as condições de [lançamento](decisao.md).
+
+## 64 · Salvar automaticamente no Google Drive
+
+**EM VALIDAÇÃO** · Dependências 24 25 26 28 29 31 32 33 34
+
+- **Aceite** — Ativar, criar, editar offline, reabrir e reconectar. Testar conflito, revogação, troca de conta e desativação. Confirmar a revisão no mesmo arquivo sem duplicar, preservar edições externas e informar o estado e a hora da última confirmação. Manter a opção local.
+- **Testes** — [Fila](../../tests/web/drive/autosave.test.ts) e [destino remoto](../../tests/web/drive/remote.test.ts). Validar a fila por titular e obra, permissão, pasta, revisão, edição concorrente e recuperação. Repetir I01–I05 e I11 no ambiente autorizado.
+- **Resultado** — Adendo registrado. A aceitação de ponta a ponta depende da confirmação de conteúdo, pasta e versão no serviço real.
+- **Evidências, commit e PR** — [Registro](execucao-autonoma.md) · Base anterior ao adendo [dcdac5f](https://github.com/dellanio/solanomusic/commit/dcdac5ff962f0637e355408f0848df1e8f9ec084) · [PR #82](https://github.com/dellanio/solanomusic/pull/82)
+- **Pendências** — OAuth, Picker e Drive em domínio autorizado, quota insuficiente, suspensão de acesso, conflito externo e reabertura em dois aparelhos.
+- **Próxima ação** — Em homologação isolada, confrontar o arquivo baixado com a revisão confirmada antes e depois de uma interrupção e verificar isolamento ao sair da conta.
