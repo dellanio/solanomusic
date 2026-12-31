@@ -158,7 +158,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
       expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       await page.screenshot({
         path:"build/qa/sm64-" + width + ".png", animations:"disabled", caret:"hide",
-        mask:[dialog(page).getByText(owner + "@example.test", {exact:true})],
+        style:".drive-account bdi { visibility: hidden !important }",
       });
     }
     await page.setViewportSize({width:1440,height:900});
@@ -169,7 +169,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await page.locator(".cloud-trigger").getByText("Trabalhando offline").waitFor({state:"attached"});
     expect(await page.evaluate(() => window.driveTest.saved)).toEqual(first.saved);
     await device.setOffline(false);
-    await revision(page, 2);
+    await button(page, /^Conta e sincronização.*Rev\. 2\b/).waitFor();
     await openDrive();
     await panel.getByText(/Última confirmação · r2/).waitFor();
     const second = await page.evaluate(() => window.driveTest);
@@ -180,7 +180,7 @@ describe.runIf(emulators)("Continuidade entre aparelhos em rede local", () => {
     await action(page, "Fechar").click();
     await page.evaluate(() => {window.driveTest.externalEdit = true;});
     await rename(page, "Estudo final");
-    await revision(page, 3);
+    await button(page, /^Conta e sincronização.*Rev\. 3\b/).waitFor();
     await openDrive();
     await panel.getByText("Conflito encontrado", {exact:true}).waitFor();
     expect(await page.evaluate(() => window.driveTest.saved)).toEqual(second.saved);
