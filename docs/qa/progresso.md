@@ -12,7 +12,7 @@ CONCLUÍDA indica que o caso descrito no aceite técnico tem evidência reproduz
 
 Cada linha preserva a entrega de origem e aponta verificações complementares quando disponíveis. Para retomar, confira a ponta da main e o Actions correspondente. Reabra a tarefa se o teste regredir. A integração do código mantém a distribuição e o piloto suspensos.
 
-[Matriz das dez fases](execucao-autonoma.md) · [Pendências externas](pendencias-externas.md) · [Guia da prévia](../entrega.md)
+[Resultados da rodada](evidencias-finais.md) · [Matriz das dez fases](execucao-autonoma.md) · [Pendências externas](pendencias-externas.md) · [Guia da prévia](../entrega.md)
 
 A SM-64 amplia a especificação 2.0. Entrevistas, piloto e ensaios com pessoas ficam adiados por decisão de produto. As tarefas SM-01 e SM-62 continuam bloqueadas e não foram contabilizadas como aprovadas.
 
