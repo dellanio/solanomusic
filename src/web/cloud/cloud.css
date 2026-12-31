@@ -423,3 +423,28 @@ dialog:has(.library-panel) form {
   .lib-body .privacy-box { padding: 9px; }
   .lib-body .privacy-box input { padding-inline: 8px; }
 }
+
+.drive-auto {
+  display:grid;
+  gap:6px;
+  padding:12px;
+  background:#eef7f4;
+  color:#123536;
+  border:1px solid #a3c9bf;
+  border-radius:12px;
+  overflow-wrap:anywhere;
+}
+.drive-auto label {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:44px;
+  font-weight:650;
+  cursor:pointer;
+}
+.drive-auto input[type=checkbox] { width:21px; height:21px; flex:none; accent-color:var(--accent); }
+.drive-auto input:focus-visible { outline:3px solid #005fcc; outline-offset:3px; }
+.drive-auto small { color:#294e4c; }
+.drive-auto div { display:flex; flex-wrap:wrap; gap:8px; }
+.drive-auto button { min-height:44px; white-space:normal; }
+.cloud-trigger .auto-hint { display:block; font-size:12px; max-width:13em; overflow:hidden; text-overflow:ellipsis; }

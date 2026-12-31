@@ -31,3 +31,17 @@ Códigos são posições independentes em cada rodada. Nunca cruzar as duas list
 O cálculo requer quatro entrevistas por perfil e quatro sessões por grupo. A hipótese docente exige uso semanal em pelo menos 3/4 docentes na segmentação e redução de tempo em pelo menos 3/4 no piloto. Pelo menos 10/12 devem criar, editar e exportar sem ajuda. A meta da primeira nota é até 90 s sem ajuda. Como a especificação não define uma tolerância de falhas para a primeira nota, o relatório sinaliza para revisão qualquer iniciante acima do limite ou sem medição.
 
 A saída 1 indica dados recusados, 2 indica amostra ou metas pendentes e 0 permite submeter os resultados de uso à [decisão de lançamento](../qa/decisao.md). A liberação ainda exige as demais provas. Os [testes de cálculo](../../tools/qa/piloto.test.ts) usam exclusivamente casos artificiais de fronteira.
+
+## Folha de campo para a próxima rodada
+
+**Coleta adiada em 31/12/2026.** Usar somente após autorização e consentimento. Conservar as notas abaixo separadas do JSON de apuração, em armazenamento privado. A ferramenta aceita apenas os campos definidos na tabela de apuração.
+
+| Momento | Registro reservado |
+| --- | --- |
+| Antes | Código da rodada, versão do editor, aparelho, navegador e meio de entrada. Confirmar consentimento fora da ficha. |
+| Criação | Início após login, instante da primeira nota confirmada, ajuda anterior à nota e interrupção eventual. |
+| Edição e entrega | Etapa alcançada, intervenção do moderador e verificação no arquivo reaberto. |
+| Comparação docente | Ordem dos métodos, duração em segundos até conferir a entrega, falha ou abandono em cada método. |
+| Encerramento | Onde houve hesitação, qual resultado a pessoa esperava e qual recurso permitiu continuar. Sem nomes ou material do participante. |
+
+Para verificar a instalação sem cadastrar pessoas, rode `printf '%s' '{"interviews":[],"sessions":[]}' | node --import tsx tools/qa/piloto.ts`. A resposta esperada é `eligible: false` e código 2. Não registrar esse ensaio como piloto.

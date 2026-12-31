@@ -26,7 +26,7 @@ jobs:
         run: |
           .venv/bin/python tools/qa/test_pdf_readers.py
           .venv/bin/python tools/qa/pdf_readers.py
-      - name: Conferir documentação e plano de 63 tarefas
+      - name: Conferir documentação e plano de 64 tarefas
         run: |
           python3 tools/documentacao/plano.py
           python3 tools/documentacao/verificar_plano.py

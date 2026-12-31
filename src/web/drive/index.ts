@@ -1,3 +1,4 @@
+import { categories, ensureFolder, lookup, RemoteIds, type DriveCategory } from "./remote";
 import { z } from "zod";
 import { readProject, writeProject, type Project } from "../../core/archive";
 import { identifier } from "../../core/model";
@@ -335,6 +336,7 @@ export class DriveClient {
     this.#grant = undefined;
     this.#reservations.clear();
     this.#artifacts.clear();
+    this.#autoIds.clear();
   }
 
   private session() {
@@ -370,6 +372,7 @@ export class DriveClient {
       throw expired();
     }
     if (response.status === 404) throw new Missing("Arquivo do Drive removido ou indisponível.");
+    if (response.status === 412) throw new DriveChangedError();
     if (response.status === 409) throw new AlreadyExists("O Drive já recebeu este pedido.");
     if (response.status === 403) {
       const body = await response.json().catch(() => undefined);
@@ -503,7 +506,7 @@ export class DriveClient {
   }
 
   /** Envia a revisão pronta. A reautorização só ocorre em connect(), por gesto do usuário. */
-  async saveArtifact(input: DriveArtifact, folder = this.#folder): Promise<DriveItem> {
+  async saveArtifact(input: DriveArtifact, folder = this.#folder, auto = this.autoExports): Promise<DriveItem> {
     const grant = this.sendingSession();
     const { requestId, scoreId, revision, name, mime } = input;
     const suffix = extensions.get(mime);
@@ -524,6 +527,10 @@ export class DriveClient {
     const digest = await checksum(data);
     grant.signal.throwIfAborted();
     if (folder && !this.#known.has(folder)) throw folderChanged();
+    if (!folder && auto) {
+      folder = await bounded(grant, transferTime, op => this.automaticDestination(op, "exports", false));
+      grant.signal.throwIfAborted();
+    }
     let slot = this.#artifacts.get(requestId);
     if (slot && slot.folder?.id !== folder?.id) throw folderChanged();
     if (!slot) {
@@ -637,6 +644,135 @@ export class DriveClient {
       const current = await this.request(grant, base + "/files/" + slot.id + "?supportsAllDrives=true&fields=" + fields);
       return confirm(await current.json(), "conflict");
     }
+  }
+
+  autoExports = false;
+  readonly #autoIds = new RemoteIds();
+
+  async eraseAutoReservations() {
+    this.#autoIds.scope(await this.autoKey("owner"));
+    this.#autoIds.erase();
+  }
+
+  private async autoKey(...segments: string[]) {
+    return checksum(new TextEncoder().encode(JSON.stringify([this.#googleId, ...segments])));
+  }
+
+  private async automaticDestination(grant: Grant, category: DriveCategory, trusted: boolean) {
+    const send = (url: string, init?: RequestInit) => this.request(grant, url, init);
+    if (trusted) this.#autoIds.scope(await this.autoKey("owner"));
+    const make = async (key: string, name: string, parent: string) => ensureFolder(
+      send, this.#autoIds, trusted, await this.autoKey("folder", key), name, parent,
+      e => e instanceof Missing, e => e instanceof AlreadyExists,
+    );
+    const prepare = async () => {
+      const root = z.object({id:fileId}).parse(await (await send(base + "/files/root?fields=id")).json());
+      const app = await make("home", "SolanoMusic", root.id);
+      const result = await make(category, categories[category], app.id);
+      grant.signal.throwIfAborted();
+      this.#known.add(result);
+      return result;
+    };
+    return globalThis.navigator?.locks
+      ? navigator.locks.request("solano:auto-folders", {signal:grant.signal}, prepare) : prepare();
+  }
+
+  async autoFolder(category: DriveCategory, trusted = false) {
+    return bounded(this.sendingSession(), transferTime, op => this.automaticDestination(op, category, trusted));
+  }
+
+  async autosave(
+    project: Project, revision: number, requestId: string, previous?: DriveItem,
+    category: Exclude<DriveCategory, "exports"> = "scores", signal?: AbortSignal,
+    copyId = "original", trusted = false, destination: DriveFolder | null = this.#folder,
+  ): Promise<DriveItem> {
+    const grant = this.sendingSession();
+    if (!Number.isSafeInteger(revision) || revision < 1 || !requestKey.safeParse(requestId).success)
+      throw new Error("Confirme a revisão antes de sincronizar.");
+    const {id:scoreId, title} = project.score;
+    const data = await writeProject(project);
+    const digest = await checksum(data);
+    const key = await this.autoKey("score", scoreId, copyId);
+    if (trusted) this.#autoIds.scope(await this.autoKey("owner"));
+    const parent = signal ? AbortSignal.any([signal, grant.signal]) : grant.signal;
+    return bounded(grant, transferTime, async op => {
+      const send = (url: string, init?: RequestInit) => this.request(op, url, init);
+      const sync = async () => {
+        const folder = destination
+          ? await this.readFolder(op, fileId.parse(destination.id))
+          : await this.automaticDestination(op, category, trusted);
+        if (destination && folder.name !== destination.name) throw new DriveChangedError("folder");
+        const stored = this.#autoIds.get(key, trusted);
+        if (previous && (previous.scoreId !== scoreId || (stored && stored.id !== previous.id)))
+          throw new DriveChangedError();
+        const match = previous?.id ?? stored?.id ?? await lookup(send, key);
+        const id = match ? fileId.parse(match) : await this.#autoIds.reserve(key, trusted, send);
+        const read = () => send(base + "/files/" + id + "?supportsAllDrives=true&fields=" + fields);
+        const validate = (raw: unknown) => {
+          const parsed = file.extend({appProperties:file.shape.appProperties.extend({
+            solanoAuto:z.literal(key),
+          })}).safeParse(raw);
+          if (!parsed.success || parsed.data.id !== id || toItem(parsed.data).scoreId !== scoreId)
+            throw new DriveChangedError();
+          if (parsed.data.parents?.length !== 1 || parsed.data.parents[0] !== folder.id)
+            throw new DriveChangedError("folder");
+          return parsed.data;
+        };
+        const confirm = async (metadata: z.infer<typeof file>) => {
+          if (metadata.appProperties.checksum !== digest || metadata.appProperties.revision !== revision ||
+              metadata.size !== data.length) throw new DriveChangedError();
+          await this.verifyContent(op, metadata, digest);
+          op.signal.throwIfAborted();
+          this.#autoIds.keep(key, trusted, id, true);
+          return toItem(metadata);
+        };
+        let existing: Response | undefined;
+        if (match) {
+          try { existing = await read(); }
+          catch (error) {
+            if (!(error instanceof Missing)) throw error;
+            if (previous || !stored || stored.confirmed) throw new DriveChangedError();
+          }
+        }
+        const headers = new Headers();
+        if (existing) {
+          const current = validate(await existing.json());
+          if (current.appProperties.revision === revision) return confirm(current);
+          if (!previous || previous.version !== current.version || previous.revision !== current.appProperties.revision ||
+              current.appProperties.revision > revision || previous.requestId !== current.appProperties.requestId)
+            throw new DriveChangedError();
+          await this.verifyContent(op, current, current.appProperties.checksum);
+          const etag = existing.headers.get("ETag");
+          if (!etag || !/^"[^"]+"$/.test(etag)) throw new DriveChangedError();
+          headers.set("If-Match", etag);
+        }
+        const name = copyName(title, revision, 1).replace(/ · r\d+\.solano$/, ".solano");
+        const metadata = {
+          name, mimeType:mime, ...(!existing ? {id, parents:[folder.id]} : {}),
+          appProperties:{solano:"1", solanoAuto:key, checksum:digest, requestId, revision:String(revision),
+            scoreId:scoreId.slice(0,100), ...(scoreId.length > 100 ? {scoreEnd:scoreId.slice(100)} : {})},
+        };
+        const boundary = "solano-" + crypto.randomUUID();
+        headers.set("Content-Type", "multipart/related; boundary=" + boundary);
+        const body = new Blob([
+          "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n",
+          JSON.stringify(metadata), "\r\n--" + boundary + "\r\nContent-Type: " + mime + "\r\n\r\n",
+          new Uint8Array(data), "\r\n--" + boundary + "--\r\n",
+        ]);
+        const url = origin + uploadPath + (existing ? "/" + id : "") +
+          "?uploadType=multipart&supportsAllDrives=true&fields=" + fields;
+        let reply: Response;
+        try { reply = await send(url, {method:existing ? "PATCH" : "POST", headers, body}); }
+        catch (error) {
+          if (error instanceof Missing) throw new DriveChangedError();
+          if (!(error instanceof AlreadyExists)) throw error;
+          reply = await read();
+        }
+        return confirm(validate(await reply.json()));
+      };
+      return globalThis.navigator?.locks
+        ? navigator.locks.request("solano:auto-file:" + key, {signal:op.signal}, sync) : sync();
+    }, parent);
   }
 
   async save(

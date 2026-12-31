@@ -1,3 +1,4 @@
+import {driveLabel, useAuto} from "./drive/AutoPanel";
 import { checkPositions } from "../core/indications";
 import { LibraryView, type LibraryPage, useStatus } from "./cloud/Library";
 import type { Account } from "./cloud/session";
@@ -260,6 +261,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
   account: Account | null; interrupted: boolean; loginMessage?: string;
 }) {
   const sync = useStatus(account);
+  const auto = useAuto(account);
   const locked = useRef(false);
   const [libraryPage, setLibraryPage] = useState<LibraryPage>(interrupted || loginMessage ? "Conta" : "Biblioteca");
   function shelf(page: LibraryPage = "Biblioteca") {
@@ -433,6 +435,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
         .then(async () => {
           if (!manual) return;
           await account.sync.flush();
+          void account.auto?.flush();
           const current = account.sync.snapshot();
           notify(
             current.error ||
@@ -1131,6 +1134,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
   );
   // O texto visível destes botões muda com a obra e também entra no nome acessível.
   const exportText = delivery.status?.busy ? "Gerando…" : revisit ? "Voltar à prova" : "Exportar";
+  const driveStatus = auto?.enabled ? driveLabel(auto,p.score.id,!!sync?.pending) : "";
   const accountText = sync?.error ? "Revisar" : sync?.pending ? "Pendente" : sync?.base ? "Rev. " + sync.base : "Conta";
   const pageText = continuous ? "Leitura contínua" : "Página "+Math.min(page,pages.length)+" de "+pages.length;
   const placeText = ["Compasso "+shown.number,"Tempo "+shown.beat,shown.voice,
@@ -1179,13 +1183,13 @@ export function App({ account, interrupted, loginMessage = "" }: {
             <Download size={18} /> {exportText} <ChevronDown size={15} />
           </Tool>
           <Tool
-            name={withVisible("Conta e sincronização", accountText)}
+            name={withVisible("Conta e sincronização", accountText) + (driveStatus ? " · "+driveStatus : "")}
             cls={"cloud-trigger" + (sync?.error ? " attention" : sync?.pending ? " pending" : "")}
-            click={() => shelf("Conta")}
+            click={() => shelf(driveStatus ? "Drive" : "Conta")}
           >
             <Cloud size={21} />
             <span aria-live="polite">
-              {accountText}
+              {accountText}{driveStatus && <small className="auto-hint">{driveStatus}</small>}
             </span>
           </Tool>
         </div>

@@ -54,7 +54,7 @@ function Receipt({delivery}:{delivery:Delivery}) {
   return <section className="receipt" aria-label="Última exportação">
     <strong role="status">{item.stage} · r{task.frozen.revision}</strong>
     <small>{file?file.name+" · "+readable(file.bytes.length):task.frozen.project.score.title+" · "+labels[task.frozen.options.format]}</small>
-    {task.destination==="drive" && <small className="drive-receipt">Destino desta entrega · <bdi>{task.folder?.name ?? "Meu Drive"}</bdi></small>}
+    {task.destination==="drive" && <small className="drive-receipt">Destino desta entrega · <bdi>{task.folder?.name ?? (task.autoExports ? "SolanoMusic / Exportações" : "Meu Drive")}</bdi></small>}
     {item.error && <p role="alert">{item.error}</p>}
     {file && file.warnings.length>0 && <details><summary>Avisos da exportação ({file.warnings.length})</summary>
       <ul>{file.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul>
@@ -208,7 +208,7 @@ export function ExportPanel({p:full,nativeProject=full,partId:initial,mix,accoun
         }}>Google Drive</button>
       </div>
     </div>
-    {toDrive && (account?.drive ? <DriveDestination key={account.id} drive={account.drive}
+    {toDrive && (account?.drive ? <DriveDestination key={account.id} drive={account.drive} automaticExports={account.drive.autoExports}
       email={account.email} disabled={busy} onChoosing={setChoosing}
       onChange={()=>setFolder(account.drive?.folder)} /> :
       <button type="button" className="outline" onClick={drive}>Configurar Google Drive</button>)}

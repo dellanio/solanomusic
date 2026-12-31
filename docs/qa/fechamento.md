@@ -1,8 +1,8 @@
 # SolanoMusic · Plano de fechamento
 
-Base revisada em 30/12/2026 · [2004266](https://github.com/dellanio/solanomusic/commit/2004266d7cef110d85d3ef6e64174bdc5000e58e) · [63 aceites originais](progresso.md) · [Decisão do piloto](decisao.md)
+Base revisada em 31/12/2026 · [dcdac5f](https://github.com/dellanio/solanomusic/commit/dcdac5ff962f0637e355408f0848df1e8f9ec084) · [64 tarefas](progresso.md) · [Decisão do piloto](decisao.md)
 
-Há quatro tarefas bloqueadas e quinze em validação. A pesquisa de segmentação pode começar imediatamente com consentimento. A coleta de acervos é independente. O piloto de uso depende das provas de conta, recuperação e acessibilidade e da revisão das condições de distribuição. As funções abaixo indicam quem deve validar cada resultado.
+Há quatro tarefas bloqueadas e dezesseis em validação. Entrevistas e testes com pessoas foram adiados. As etapas que envolvem participantes são instruções para uma rodada futura. A coleta de acervos é independente. O piloto de uso depende das provas de conta, recuperação e acessibilidade e da revisão das condições de distribuição. As funções abaixo indicam quem deve validar cada resultado.
 
 ## 1. Iniciar as coletas em paralelo
 
@@ -20,6 +20,7 @@ Usar dois titulares de teste, dois aparelhos e uma pasta autorizada do Drive. Re
 | --- | --- | --- |
 | SM-22, SM-29 | QA de conta | Cancelar o primeiro login, concluir o segundo e verificar a biblioteca sem permissão Drive. Negar o Drive, salvar na conta, baixar localmente e reconectar apenas com drive.file. |
 | SM-31, SM-32, SM-33, SM-56 | QA de entrega | Reabrir o .solano em outro aparelho e comparar IDs e partes. Expirar o acesso após envio, retomar sem duplicar, preservar edição externa. Conferir PDF, MIDI e MP3 da mesma revisão sem renderizar novamente. [Roteiro](drive-retomada.md). |
+| SM-64 | Engenharia e QA | [Verificar o salvamento opcional](execucao-autonoma.md) com e sem rede, pasta removida, token expirado, conflito e troca de titular. Confirmar ausência de duplicação no Drive real. |
 | SM-60 | Operação e QA | Executar I01 a I05 e I11 com interrupção de rede. Restaurar em ambiente separado com referência por titular. Registrar retenção, perda e duração observadas frente às metas acordadas. [Recuperação](recuperacao-operacional.md). |
 
 ## 3. Validar música, acesso e infraestrutura

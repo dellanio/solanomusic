@@ -9,7 +9,8 @@ type Copy = {
   name: string;
   mimeType: string;
   parents?: string[];
-  appProperties: { revision: string; requestId: string; scoreId: string; checksum: string };
+  version?: string;
+  appProperties: { solanoAuto?: string; revision: string; requestId: string; scoreId: string; checksum: string };
 };
 type Audit = {
   scopes: string[];
@@ -23,6 +24,7 @@ type Audit = {
   pauseFolder?: boolean;
   validating?: boolean;
   omitChecksum?: boolean;
+  externalEdit?: boolean;
 };
 declare global {
   interface Window { driveTest: Audit }
@@ -99,6 +101,7 @@ export function localDrive() {
 
   let pending: Copy | undefined;
   const files = new Map<string, Copy>();
+  const folders = new Map<string, {id:string; name:string; appProperties:{solanoAuto:string}}>();
   const nativeFetch = window.fetch.bind(window);
   const interceptDrive: typeof fetch = async (input, init) => {
     const address = input instanceof Request ? input.url : String(input);
@@ -121,9 +124,49 @@ export function localDrive() {
       return Response.json({ id, name: id === "longa" ? "Acompanhamentos " + "A".repeat(90) : "Pasta de " + id, trashed: false,
         mimeType: "application/vnd.google-apps.folder", capabilities: { canAddChildren: true } });
     }
+    const target = url.pathname.split("/").at(-1)!;
+    if (url.pathname === "/drive/v3/files/root") return Response.json({ id:"root-ID" });
+    if (request.method === "GET" && folders.has(target)) return Response.json(folders.get(target));
+    if (url.pathname === "/drive/v3/files" && request.method === "POST") {
+      const folder = { ...await request.json(), trashed:false, capabilities:{canAddChildren:true} };
+      if (folders.has(folder.id)) return new Response(null, { status:409 });
+      folders.set(folder.id, folder);
+      audit.actions.push("pasta " + folder.name);
+      return Response.json(folder);
+    }
+    if (url.searchParams.get("uploadType") === "multipart") {
+      const old = files.get(target);
+      if (request.method === "PATCH" && (!old || request.headers.get("If-Match") !== '"' + old.version + '"'))
+        return new Response(null, {status:412});
+      const payload = new Uint8Array(await request.arrayBuffer());
+      const boundary = request.headers.get("Content-Type")!.split("boundary=")[1]!;
+      // As fronteiras são ASCII. Só o JSON é decodificado, mantendo o ZIP byte a byte.
+      const separator = (from:number) => {
+        for (let i=from; i<payload.length-3; i++)
+          if (payload[i]===13 && payload[i+1]===10 && payload[i+2]===13 && payload[i+3]===10) return i+4;
+        throw new Error("Separador multipart ausente.");
+      };
+      const start = separator(0);
+      const meta = JSON.parse(new TextDecoder().decode(payload.subarray(start, payload.indexOf(13,start))));
+      const bytes = payload.slice(separator(start), -("\r\n--" + boundary + "--\r\n").length);
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      const sha256Checksum = Array.from(digest, b => b.toString(16).padStart(2,"0")).join("");
+      const file = {...old, ...meta, size:bytes.length, trashed:false, sha256Checksum,
+        version:String(Number(old?.version ?? "0")+1)};
+      if (!old && files.has(file.id)) return new Response(null,{status:409});
+      files.set(file.id,file);
+      audit.saved[file.id] = Array.from(bytes);
+      audit.names[file.id] = file.name;
+      audit.parents[file.id] = file.parents;
+      audit.actions.push("auto " + request.method);
+      return Response.json(file);
+    }
     if (url.pathname === "/drive/v3/files") {
       const q = url.searchParams.get("q") ?? "";
       const id = /key='requestId' and value='([^']+)'/.exec(q)?.[1];
+      const marker = /key='solanoAuto' and value='([^']+)'/.exec(q)?.[1];
+      if (marker) return Response.json({files:[...folders.values(),...files.values()]
+        .filter(item => item.appProperties.solanoAuto === marker)});
       const root = q.includes("'root' in parents");
       if (id) audit.actions.push((root ? "raiz " : "consulta ") + id);
       if (audit.delayedIndex) return Response.json({ files: [] });
@@ -135,7 +178,7 @@ export function localDrive() {
     }
     if (url.pathname === "/drive/v3/files/generateIds") {
       audit.actions.push("reserva");
-      return Response.json({ ids: ["local-" + (files.size + 1)] });
+      return Response.json({ ids: ["local-" + (files.size + folders.size + 1)] });
     }
     if (url.pathname === "/upload/drive/v3/files" && request.method === "POST") {
       const metadata = await request.json() as Copy;
@@ -161,7 +204,8 @@ export function localDrive() {
     if (request.method === "GET" && stored)
       return url.searchParams.get("alt") === "media"
         ? new Response(new Uint8Array(audit.saved[stored.id]!))
-        : Response.json(audit.omitChecksum ? { ...stored, version: "2", sha256Checksum: undefined } : stored);
+        : Response.json(audit.externalEdit ? {...stored, version:"99"} : audit.omitChecksum ? { ...stored, version: "2", sha256Checksum: undefined } : stored,
+            {headers:{ETag:'"' + stored.version + '"'}});
     return new Response(null, { status: 404 });
   };
 }

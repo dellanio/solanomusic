@@ -1,0 +1,435 @@
+{
+  "browser": "158.0.8127.0",
+  "offline": true,
+  "staves": 12,
+  "measures": 120,
+  "events": 10000,
+  "seconds": 300,
+  "cursors": 834,
+  "metrics": {
+    "starts": 10000,
+    "stops": 10000,
+    "cursors": 834,
+    "late": 0,
+    "duplicateStops": 0,
+    "minimumLeadMs": 104.68253968253968,
+    "maximumLateMs": 0,
+    "clockSeconds": 300.00742630385486,
+    "elapsedMs": 330161.4000000004,
+    "finished": true,
+    "error": ""
+  },
+  "errors": [],
+  "jsHeap": {
+    "baseline": {
+      "usedBytes": 5009760,
+      "totalBytes": 5840896,
+      "backingBytes": 251159
+    },
+    "peakBytes": 9233328,
+    "after": {
+      "usedBytes": 5853352,
+      "totalBytes": 6438912,
+      "backingBytes": 251237
+    },
+    "samples": [
+      {
+        "ms": 436,
+        "usedBytes": 8841184,
+        "totalBytes": 17711104,
+        "backingBytes": 251706
+      },
+      {
+        "ms": 5446,
+        "usedBytes": 8940516,
+        "totalBytes": 17711104,
+        "backingBytes": 251712
+      },
+      {
+        "ms": 10467,
+        "usedBytes": 9018880,
+        "totalBytes": 17711104,
+        "backingBytes": 251712
+      },
+      {
+        "ms": 15477,
+        "usedBytes": 9113516,
+        "totalBytes": 17711104,
+        "backingBytes": 251712
+      },
+      {
+        "ms": 20504,
+        "usedBytes": 9189272,
+        "totalBytes": 17711104,
+        "backingBytes": 251712
+      },
+      {
+        "ms": 25745,
+        "usedBytes": 9233328,
+        "totalBytes": 17711104,
+        "backingBytes": 251712
+      },
+      {
+        "ms": 30776,
+        "usedBytes": 7212452,
+        "totalBytes": 8011776,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 35821,
+        "usedBytes": 7259668,
+        "totalBytes": 8011776,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 40879,
+        "usedBytes": 7306708,
+        "totalBytes": 8011776,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 45957,
+        "usedBytes": 7342596,
+        "totalBytes": 8011776,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 50983,
+        "usedBytes": 7378012,
+        "totalBytes": 8011776,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 56169,
+        "usedBytes": 7419968,
+        "totalBytes": 8011776,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 61182,
+        "usedBytes": 7459936,
+        "totalBytes": 8011776,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 66188,
+        "usedBytes": 7502060,
+        "totalBytes": 8273920,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 71201,
+        "usedBytes": 7544108,
+        "totalBytes": 8273920,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 76218,
+        "usedBytes": 7588932,
+        "totalBytes": 8273920,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 81244,
+        "usedBytes": 7631092,
+        "totalBytes": 8273920,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 86264,
+        "usedBytes": 7673128,
+        "totalBytes": 8273920,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 91438,
+        "usedBytes": 7716224,
+        "totalBytes": 8273920,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 96658,
+        "usedBytes": 7758028,
+        "totalBytes": 8536064,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 101676,
+        "usedBytes": 7799852,
+        "totalBytes": 8536064,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 106686,
+        "usedBytes": 7838484,
+        "totalBytes": 8536064,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 111732,
+        "usedBytes": 7880440,
+        "totalBytes": 8536064,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 116744,
+        "usedBytes": 7919492,
+        "totalBytes": 8536064,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 121881,
+        "usedBytes": 7962508,
+        "totalBytes": 8536064,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 126926,
+        "usedBytes": 7998484,
+        "totalBytes": 8798208,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 131935,
+        "usedBytes": 8040312,
+        "totalBytes": 8798208,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 136947,
+        "usedBytes": 7316832,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 142034,
+        "usedBytes": 7358796,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 147051,
+        "usedBytes": 7400764,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 152065,
+        "usedBytes": 7443760,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 157080,
+        "usedBytes": 7488520,
+        "totalBytes": 9322496,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 162097,
+        "usedBytes": 7533480,
+        "totalBytes": 9322496,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 167108,
+        "usedBytes": 7575396,
+        "totalBytes": 9322496,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 172233,
+        "usedBytes": 7617412,
+        "totalBytes": 9322496,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 177257,
+        "usedBytes": 7662352,
+        "totalBytes": 9322496,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 182285,
+        "usedBytes": 7708340,
+        "totalBytes": 9322496,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 187305,
+        "usedBytes": 7753308,
+        "totalBytes": 9584640,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 192315,
+        "usedBytes": 7795204,
+        "totalBytes": 9584640,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 197355,
+        "usedBytes": 7840124,
+        "totalBytes": 9584640,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 202472,
+        "usedBytes": 7882100,
+        "totalBytes": 9584640,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 207502,
+        "usedBytes": 7924652,
+        "totalBytes": 9584640,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 212527,
+        "usedBytes": 7967728,
+        "totalBytes": 9584640,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 217558,
+        "usedBytes": 8009608,
+        "totalBytes": 9846784,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 222755,
+        "usedBytes": 8051536,
+        "totalBytes": 9846784,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 227781,
+        "usedBytes": 7413504,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 232816,
+        "usedBytes": 7449544,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 237836,
+        "usedBytes": 7494240,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 242925,
+        "usedBytes": 7534540,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 248026,
+        "usedBytes": 7579044,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 253077,
+        "usedBytes": 7620968,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 258100,
+        "usedBytes": 7659940,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 263174,
+        "usedBytes": 7698600,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 268184,
+        "usedBytes": 7740508,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 273242,
+        "usedBytes": 7783544,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 278366,
+        "usedBytes": 7828460,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 283387,
+        "usedBytes": 7867756,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 288492,
+        "usedBytes": 7909572,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 293504,
+        "usedBytes": 7948432,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 298518,
+        "usedBytes": 7993352,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 303581,
+        "usedBytes": 8036532,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 308611,
+        "usedBytes": 8078668,
+        "totalBytes": 9060352,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 313700,
+        "usedBytes": 7439056,
+        "totalBytes": 8273920,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 318727,
+        "usedBytes": 7484016,
+        "totalBytes": 8273920,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 323760,
+        "usedBytes": 7528996,
+        "totalBytes": 8273920,
+        "backingBytes": 251598
+      },
+      {
+        "ms": 328778,
+        "usedBytes": 7099460,
+        "totalBytes": 8273920,
+        "backingBytes": 251237
+      }
+    ]
+  },
+  "scope": "Agendamento Web Audio e heap JavaScript em Chromium headless. Escuta e aparelho físico não avaliados."
+}

@@ -1,6 +1,6 @@
 # SM-01 · Entrevistas de segmentação
 
-**Situação inicial** — 0 de 12 entrevistas realizadas. A prioridade docente é uma hipótese.
+**Coleta adiada em 31/12/2026** — 0 de 12 entrevistas realizadas. A prioridade docente é uma hipótese.
 
 ## Recrutamento
 

@@ -1,4 +1,4 @@
-# SolanoMusic · Plano de implementação 2.0
+# SolanoMusic · Plano de implementação 2.0 com adendo SM-64
 
 **Objetivo** — Preparar uma folha de aula e um conjunto de ensaio no navegador, recuperar a revisão e entregar partes, PDF, MP3, MIDI, MusicXML e projeto editável. A primeira hipótese são professores que adaptam repertório. O acervo legado tem prova de viabilidade própria.
 
@@ -6,7 +6,7 @@
 
 **Tecnologias propostas** — TypeScript, SVG e Web Audio. VexFlow em avaliação, OpenSheetMusicDisplay para leitura de referência. Firebase Auth, API em Cloud Run, Firestore para metadados, Cloud Storage privado, Google Identity Services e Drive API. Validadores music21 e Mido. Prova de áudio com FluidSynth e FFmpeg. Verificar licenças antes de incorporar recursos.
 
-Versão de planejamento de 27/12/2026. Os caminhos se referem a um repositório futuro. Não foram criados serviços, executados os testes do produto ou lançada uma aplicação. A especificação e as fontes completas estão em `solanomusic-especificacao.pdf` e `solanomusic-interativo.html`. Roteiro baseado no projeto público [obra/superpowers](https://github.com/obra/superpowers), seus guias de [definição](https://github.com/obra/superpowers/blob/main/skills/brainstorming/SKILL.md), [planos](https://github.com/obra/superpowers/blob/main/skills/writing-plans/SKILL.md) e [testes](https://github.com/obra/superpowers/blob/main/skills/test-driven-development/SKILL.md).
+Base de 27/12/2026, ampliada em 31/12/2026 para 64 tarefas. Os caminhos propostos são históricos. Consulte o [progresso atual](qa/progresso.md) e a [execução da SM-64](qa/execucao-autonoma.md). A edição 2.0 original descreve as primeiras 63 tarefas. A especificação e as fontes completas estão em `solanomusic-especificacao.pdf` e `solanomusic-interativo.html`. Roteiro baseado no projeto público [obra/superpowers](https://github.com/obra/superpowers), seus guias de [definição](https://github.com/obra/superpowers/blob/main/skills/brainstorming/SKILL.md), [planos](https://github.com/obra/superpowers/blob/main/skills/writing-plans/SKILL.md) e [testes](https://github.com/obra/superpowers/blob/main/skills/test-driven-development/SKILL.md).
 
 ## Organização da execução
 

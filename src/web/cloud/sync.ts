@@ -26,6 +26,7 @@ export class Sync {
   constructor(
     public readonly store: DraftStore,
     private api: Pick<CloudApi, "append" | "read">,
+    private confirmed?: (id:string, revision:number)=>void,
   ) {}
   snapshot = () => this.state;
   confirmedRevision(scoreId: string): number | undefined {
@@ -181,6 +182,7 @@ export class Sync {
         const op = draft.operation;
         const receipt = await this.api.append(op);
         if (this.disposed) return;
+        this.confirmed?.(op.project.score.id, receipt.revision);
         const next = await this.store.ack(key, op.operationId, receipt.revision);
         if (!next || this.disposed) return;
         this.patch({ base: next.base });

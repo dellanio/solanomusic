@@ -15,7 +15,8 @@ Com Node.js 24.24.0 e npm, execute `npm ci --ignore-scripts` e `npm run dev`. Pa
 Clique em **SolanoMusic → Histórico** para guardar uma versão e restaurá-la como cópia. A opção **Preparar aula offline** na biblioteca da versão web compilada baixa o editor e a partitura em um ZIP. O ícone de nuvem abre a situação da conta e do Drive.
 
 - [Como rever a grade, exportar arquivos e retomar uma edição](docs/qa/integracao-p0.md)
-- [Estado de cada uma das 63 tarefas](docs/qa/progresso.md)
+- [Guias para músicos e professores, migração, instalação e reversão](docs/entrega.md)
+- [Estado de cada uma das 64 tarefas](docs/qa/progresso.md)
 - [Biblioteca, histórico, cópia offline e configuração do Firebase](docs/conta.md)
 - [Testes da fase 3 e pendências de homologação](docs/qa/fase-3.md)
 - [Guia das duas paletas, das oito abas e dos atalhos](docs/editor.md)
@@ -28,7 +29,7 @@ Clique em **SolanoMusic → Histórico** para guardar uma versão e restaurá-la
 | Material | O que consultar |
 | --- | --- |
 | [Especificação em PDF](docs/solanomusic-especificacao.pdf) | Pesquisa, concorrentes, requisitos musicais, arquitetura e critérios de validação. |
-| [Plano de implementação](docs/solanomusic-plano.md) | Seis etapas, 63 tarefas e 22 casos de aceitação. |
+| [Plano de implementação](docs/solanomusic-plano.md) | Seis etapas e adendo SM-64, 64 tarefas e 22 casos de aceitação. |
 | [Protótipo interativo em HTML](docs/solanomusic-interativo.html) | Paleta móvel, escrita e som real do clarinete, simulação de exportação e busca no relatório. |
 
 ## Como experimentar o protótipo da especificação
