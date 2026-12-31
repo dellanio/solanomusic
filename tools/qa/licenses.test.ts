@@ -18,7 +18,6 @@ const packages = [
   "@fontsource-variable/inter",
   "@breezystack/lamejs",
   "pdf-lib",
-  "@pdf-lib/fontkit",
   "@pdf-lib/standard-fonts",
   "@pdf-lib/upng",
   "saxes",
@@ -56,7 +55,7 @@ test("editor e impressão incluem o mesmo inventário, inclusive nos workers", (
 
 test("nenhuma versão embarcada fica sem crédito, inclusive as duas versões de tslib", () => {
   const text = audit.notices();
-  for (const entry of packages.filter(name => name !== "@pdf-lib/fontkit")) {
+  for (const entry of packages) {
     const p = JSON.parse(readFileSync(join("node_modules", entry, "package.json"), "utf8"));
     expect(text, entry).toContain(p.name + "@" + p.version);
   }

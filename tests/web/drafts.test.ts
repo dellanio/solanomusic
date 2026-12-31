@@ -198,3 +198,18 @@ test.each([
   expect(rows[0]?.operation).toEqual({ operationId, project, base: 3 });
   expect(await reopened.ack("legado", operationId, 4)).toMatchObject({ base: 4, operation: null, project });
 });
+
+test.each([true, false])("SM-58 recibo local sem expor o projeto ou a operação, confiável = %s", async trusted => {
+  const store = new DraftStore("Ana", trusted);
+  const p = work();
+  const pending = store.saveReceipt("pauta", p, 3);
+  p.score.title = "Alteração posterior";
+  expect(await pending).toEqual({ base: 3, updated: expect.any(Number), pending: true });
+  const row = (await store.beginSend("pauta"))!;
+  expect(row.operation!.project.score.title).toBe("Exercício");
+  row.project.score.title = "Alteração externa";
+  expect(row.operation!.project.score.title).toBe("Exercício");
+  const last = (await store.ack("pauta", row.operation!.operationId, 4))!;
+  expect(await store.saveReceipt("pauta", last.project, 4))
+    .toEqual({ base: 4, updated: last.updated, pending: false });
+});

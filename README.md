@@ -66,7 +66,7 @@ O [script de configuração](tools/orca_setup.py) prepara a documentação e os 
 | macOS, Linux e WSL | `python3 tools/orca_setup.py` |
 | Windows com o inicializador Python | `py -3.12 tools/orca_setup.py` |
 
-Depois de instalar o VexFlow, o Orca usa FontTools e Brotli para preparar as [fontes de impressão](docs/qa/tabela-pdf.md) em `build/fontes/tabela-pdf.json`. A compilação verifica o arquivo antes de usá-lo. Se a verificação falhar, confira as dependências e as fontes originais e repita a preparação. A instalação só com npm continua funcionando em uma cópia limpa.
+Depois de instalar o VexFlow, o Orca usa FontTools e Brotli para preparar as [fontes de impressão](docs/qa/tabela-pdf.md) em `build/fontes/tabela-pdf.json`. A compilação verifica o arquivo antes de usá-lo. Se a verificação falhar, confira as dependências e as fontes originais e repita a preparação. A instalação só com npm usa a mesma tabela compactada em tools/qa/tabela-pdf.br. A [auditoria histórica](tools/qa/historico/README.md) tem instalação e testes próprios.
 
 Se `python3` não estiver disponível no Windows, selecione **Local only** no Orca e cole o comando de Windows no campo de script local. Mantenha `.venv` e `node_modules` separados em cada worktree.
 

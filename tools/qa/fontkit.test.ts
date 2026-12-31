@@ -2,12 +2,13 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
+import { inspect } from "./licenca-fontes.mjs";
 import { inspectEdition } from "./fontkit.mjs";
 
 const directory = "node_modules/@pdf-lib/fontkit";
-const read = (name: string) => readFileSync(join(directory, name));
+const read = (name: string) => readFileSync(join("tools/qa/historico", directory, name));
 const installed = JSON.parse(read("package.json").toString("utf8"));
-const locked = JSON.parse(readFileSync("package-lock.json", "utf8")).packages[directory];
+const locked = JSON.parse(readFileSync("tools/qa/historico/package-lock.json", "utf8")).packages[directory];
 const bundles = ["es", "es.min", "umd", "umd.min"].map(id => "dist/fontkit." + id + ".js");
 
 const tables = ["indic", "trie", "trieIndic", "trieUse", "use"].map(key => "opentype/shapers/" + key + ".json");
@@ -35,7 +36,7 @@ function control() {
 
 test("SM-61 o controle confere quatro distribuições, tipos e manual e conserva a divergência de origem", () => {
   const sample = control();
-  const released = readdirSync(directory, { recursive: true, withFileTypes: true })
+  const released = readdirSync(join("tools/qa/historico", directory), { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile()).map(entry => {
       const bytes = readFileSync(join(entry.parentPath, entry.name));
       const blob = createHash("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex");
@@ -219,4 +220,13 @@ test("SM-61 a ficha liga os sete cabeçalhos às declarações preservadas", () 
   }
   const util = "https://github.com/calvinmetcalf/rollup-plugin-node-builtins/blob/385b27079d74dff17eaaff87215078b407f44946/src/es6/util.js";
   expect(notes.includes(util + "#L1-L20")).toBe(true);
+});
+
+test("mesmos bytes de fontkit não apagam a divergência entre a versão publicada e a de origem", () => {
+  const pdf = read("dist/fontkit.es.js");
+  const result = inspect("fontkit", pdf);
+  expect(inspect("fontkit")).toMatchObject({size:pdf.length,expectedSha256:createHash("sha256").update(pdf).digest("hex")});
+  expect(result).toMatchObject({ revision: "72b8e42bd6a398d496a63a6d483eabeed43861fb", sourceVersion: "1.1.0",
+    version: "1.1.1", equal: true, ok: false });
+  expect(result.differences).toContain("versao-divergente");
 });

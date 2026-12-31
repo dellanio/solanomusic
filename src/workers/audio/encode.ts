@@ -28,7 +28,9 @@ export function encodeMp3(pcm: Pcm, Encoder: EncoderConstructor = Mp3Encoder): U
   }
 
   try {
-    for (const { left, right } of pcm.blocks()) {
+    // O codificador integrado consome as duas entradas de forma síncrona.
+    // Preservar a posse dos blocos para implementações externas.
+    for (const { left, right } of pcm.blocks(Encoder === Mp3Encoder)) {
       if (!left.length || left.length > 1152 || left.length !== right.length ||
           frames + left.length > pcm.frames) throw new Error("Bloco de áudio inválido.");
       for (let i = 0; i < left.length; i++) {

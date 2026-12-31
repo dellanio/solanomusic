@@ -17,7 +17,7 @@ const required = new Set([
   "vite.config.ts", "vite.press.ts", "src/layout/printable.json",
   "tests/workers/audio/encode.test.ts", "tests/workers/audio/sample.ts", "tests/fixtures/ensemble.json",
   "tools/qa/pdf_table.py", "tools/qa/pdf-reference.json", "tools/qa/requirements-pdf.txt",
-  "tools/qa/pdf-fonts.ts", "tools/qa/licenses.ts",
+  "tools/qa/pdf-fonts.ts", "tools/qa/tabela-pdf.br", "tools/qa/licenses.ts",
   ...["packages.json", "LGPL-3.0.txt", "firebase.txt", "fontkit.txt", "unicode.txt", "saxes-6.0.0.txt"]
     .map(name => "tools/qa/licenses/" + name),
   ...["inter/OFL.txt", "inter/Inter_400Regular.ttf", "lora/OFL.txt", "lora/Lora_400Regular.ttf",

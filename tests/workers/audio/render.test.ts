@@ -54,3 +54,29 @@ test("a parte sem timbre bloqueia a saída completa mesmo com solo no ensaio", a
   await expect(pcm(p, { mix, scope: "current" })).resolves.toMatchObject({ partIds: ["p1"] });
   await expect(pcm(p, { mix })).rejects.toThrow(/Flauta/);
 });
+
+test("SM-59 o fluxo síncrono reutiliza dois buffers e conserva todas as amostras inclusive a cauda", () => {
+  const signal = renderPcm(reference(1));
+  const plain = signal.blocks();
+  const borrowed = signal.blocks(true);
+  let first: Int16Array | undefined;
+  let previous: Int16Array | undefined;
+  let count = 0;
+  for (const owned of plain) {
+    const step = borrowed.next();
+    if (step.done) throw new Error("PCM incompleto");
+    const frame = step.value;
+    first ??= frame.left;
+    expect(frame.left.buffer).toBe(first.buffer);
+    expect(frame.right.buffer).not.toBe(first.buffer);
+    expect(owned.left.buffer).not.toBe(previous?.buffer);
+    previous = owned.left;
+    for (const side of ["left","right"] as const) {
+      expect(frame[side].length).toBe(owned[side].length);
+      expect(frame[side].every((v, i) => v === owned[side][i])).toBe(true);
+    }
+    count += frame.left.length;
+  }
+  expect(borrowed.next().done).toBe(true);
+  expect(count).toBe(signal.frames);
+});

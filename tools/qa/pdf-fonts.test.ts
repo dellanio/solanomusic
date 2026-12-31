@@ -35,13 +35,13 @@ function sample(): PageProof {
   };
 }
 
-test("SM-61 a instalação de produção exclui o analisador e o lock mantém a ferramenta de auditoria", () => {
+test("SM-61 a instalação e o lock do editor excluem o analisador inclusive no desenvolvimento", () => {
   const lock = JSON.parse(read("package-lock.json")).packages;
   for (const pkg of [JSON.parse(read("package.json")), lock[""]]) {
     expect(pkg.dependencies["@pdf-lib/fontkit"]).toBeUndefined();
-    expect(pkg.devDependencies["@pdf-lib/fontkit"]).toBe("1.1.1");
+    expect(pkg.devDependencies["@pdf-lib/fontkit"]).toBeUndefined();
   }
-  expect(lock["node_modules/@pdf-lib/fontkit"].dev).toBe(true);
+  expect(Object.keys(lock).filter(k => k.endsWith("node_modules/@pdf-lib/fontkit"))).toEqual([]);
   expect(read("tools/qa/licenses-server.tsv")).not.toContain("node_modules/@pdf-lib/fontkit\t");
 });
 

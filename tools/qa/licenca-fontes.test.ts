@@ -6,11 +6,11 @@ import { createHash } from "node:crypto";
 import * as api from "./licenca-fontes.mjs";
 
 const encoder = readFileSync("node_modules/@breezystack/lamejs/dist/lamejs.js");
-const pdf = readFileSync("node_modules/@pdf-lib/fontkit/dist/fontkit.es.js");
+
 
 test("SM-61 o levantamento registra as versões npm e os módulos realmente usados", () => {
   for (const [id, name, bytes, version] of [
-    ["lamejs", "@breezystack/lamejs", encoder, "1.2.7"], ["fontkit", "@pdf-lib/fontkit", pdf, "1.1.1"],
+    ["lamejs", "@breezystack/lamejs", encoder, "1.2.7"],
   ] as const) {
     const current = api.inspect(id);
     expect(current).toMatchObject({ library: id, package: name, version, ok: false, equal: false, size: bytes.length,
@@ -70,13 +70,6 @@ test("SM-61 · reservar só o JS conferido para a troca e nunca sobrescrever uma
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test("mesmos bytes de fontkit não apagam a divergência entre a versão publicada e a de origem", () => {
-  const result = api.inspect("fontkit", pdf);
-  expect(result).toMatchObject({ revision: "72b8e42bd6a398d496a63a6d483eabeed43861fb", sourceVersion: "1.1.0",
-    version: "1.1.1", equal: true, ok: false });
-  expect(result.differences).toContain("versao-divergente");
 });
 
 test("a compilação exige CI isolado e imagem local fixa, sem rede, token ou diretório do projeto", () => {

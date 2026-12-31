@@ -129,17 +129,17 @@ export class Sync {
     const { base } = this.state;
     this.patch({ pending: true, localTime: 0 });
     this.saving = this.store
-      .save(key, project, base)
+      .saveReceipt(key, project, base)
       .then((d) => {
         if (key !== this.copyId || serial !== this.serial) return;
         this.patch({
           base: d.base,
           localTime: d.updated,
-          pending: !!d.operation,
+          pending: d.pending,
           localError: false,
           ...(this.state.localError ? { error: "" } : {}),
         });
-        if (d.operation && !this.state.conflict) this.schedule(manual ? 0 : 850);
+        if (d.pending && !this.state.conflict) this.schedule(manual ? 0 : 850);
       })
       .catch((error) => {
         if (key !== this.copyId || serial !== this.serial) return;
