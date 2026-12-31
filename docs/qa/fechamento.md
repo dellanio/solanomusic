@@ -4,6 +4,8 @@ Base revisada em 31/12/2026 · [dcdac5f](https://github.com/dellanio/solanomusic
 
 Há quatro tarefas bloqueadas e dezesseis em validação. Entrevistas e testes com pessoas foram adiados. As etapas que envolvem participantes são instruções para uma rodada futura. A coleta de acervos é independente. O piloto de uso depende das provas de conta, recuperação e acessibilidade e da revisão das condições de distribuição. As funções abaixo indicam quem deve validar cada resultado.
 
+[Medições do PR #84](verificacao-84.md) atualizam SM-58, SM-59 e SM-61. As três tarefas permanecem em validação pelas condições externas.
+
 ## 1. Iniciar as coletas em paralelo
 
 | Tarefas | Responsável | Evidência para encerrar |
