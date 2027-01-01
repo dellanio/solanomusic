@@ -1,3 +1,4 @@
+import { Studio } from "./Studio";
 import {driveLabel, useAuto} from "./drive/AutoPanel";
 import { checkPositions } from "../core/indications";
 import { LibraryView, type LibraryPage, useStatus } from "./cloud/Library";
@@ -315,6 +316,16 @@ export function App({ account, interrupted, loginMessage = "" }: {
   const dirtyGuest = useRef(false);
   const [saved, setSaved] = useState(() => !account && library().some((item) => item.id === p.score.id));
   const [source,setSource] = useState<File | null>(null);
+  const [studio,setStudio]=useState(false);
+  function openStudio(){
+    if(!account && dirtyGuest.current) {
+      shelf();
+      return;
+    }
+    stop();
+    open(null);
+    setStudio(true);
+  }
   const openFile = useRef<HTMLInputElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const focusCursor = useRef(false);
@@ -833,7 +844,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
-        panel ||
+        panel || document.querySelector("dialog.studio-window[open]") ||
         e.defaultPrevented || e.isComposing ||
         e.target instanceof HTMLElement && e.target.isContentEditable ||
         e.target instanceof HTMLInputElement ||
@@ -1254,6 +1265,9 @@ export function App({ account, interrupted, loginMessage = "" }: {
           </Tool>
         ))}
         <div className="extra-tools">
+          <Tool name="Studio 2 · Transcrever MP3" click={openStudio}>
+            <Music2/> Studio MP3
+          </Tool>
           <Tool name="Entrada MIDI" click={()=>open("midi")}>
             <Keyboard/> MIDI
           </Tool>
@@ -1346,6 +1360,10 @@ export function App({ account, interrupted, loginMessage = "" }: {
           </Tool>
         </div>
       </footer>
+      {studio && <Studio close={()=>setStudio(false)} receive={file=>{
+        setStudio(false);
+        importScore(file);
+      }}/>}
       <input
         ref={openFile}
         type="file"
@@ -1388,6 +1406,7 @@ export function App({ account, interrupted, loginMessage = "" }: {
               interrupted={interrupted}
               load={load}
               create={() => open("create")}
+              studio={openStudio}
               importFile={() => openFile.current?.click()}
               help={() => open("help")}
               onLock={(value) => {

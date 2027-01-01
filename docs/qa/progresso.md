@@ -12,6 +12,8 @@ CONCLUÍDA indica que o caso descrito no aceite técnico tem evidência reproduz
 
 Cada linha preserva a entrega de origem e aponta verificações complementares quando disponíveis. Para retomar, confira a ponta da main e o Actions correspondente. Reabra a tarefa se o teste regredir. A integração do código mantém a distribuição e o piloto suspensos.
 
+**1 de janeiro de 2027 · Studio 2 em validação técnica** — [Guia de transcrição](../../studio/README.md) · [Medições em três estudos](../../studio/ESTUDO.md). A integração acrescenta o layout de painéis, a transcrição no navegador e a revisão no editor. A separação via Demucs exige servidor local. A avaliação com pessoas continua adiada. Esta frente adicional preserva a contagem das 64 tarefas de origem.
+
 [Fontes, MP3 e persistência](verificacao-84.md) · [Rodada anterior](evidencias-finais.md) · [Matriz das dez fases](execucao-autonoma.md) · [Pendências externas](pendencias-externas.md) · [Guia da prévia](../entrega.md)
 
 A SM-64 amplia a especificação 2.0. Entrevistas, piloto e ensaios com pessoas ficam adiados por decisão de produto. As tarefas SM-01 e SM-62 continuam bloqueadas e não foram contabilizadas como aprovadas.

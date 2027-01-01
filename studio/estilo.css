@@ -1,0 +1,293 @@
+.explore,
+.pad {
+  padding: 15px;
+}
+.part,
+.docname {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px;
+  gap: 10px;
+  text-align: left;
+  font-size: 13px;
+  min-height: 40px;
+}
+.docname {
+  font-weight: 650;
+  font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.part .grow {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.part small {
+  color: #64768a;
+  font-size: 12px;
+}
+.chosen {
+  color: #076761;
+  background: #d8eeea;
+  font-weight: 650;
+}
+.caption {
+  color: #637180;
+  font-weight: 650;
+  font-size: 11px;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 13px 7px 6px;
+  margin-top: 12px;
+}
+.wide {
+  width: 100%;
+  margin-top: 8px;
+}
+.tip {
+  padding: 14px;
+  background: #fff8e8;
+  border: 1px solid #eadcb7;
+  border-radius: 8px;
+  margin-top: 19px;
+  color: #684c1a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tip b,
+.selection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tip svg,
+.selection svg {
+  width: 17px;
+  height: 17px;
+}
+.tip button {
+  white-space: normal;
+  font-size: 12px;
+}
+.selection {
+  padding: 19px 16px;
+  font-weight: 600;
+}
+.selection span + span,
+.sub {
+  font-size: 12px;
+  color: #536677;
+  line-height: 1.5;
+}
+.line > input,
+.line > select {
+  width: 53%;
+  max-width: 155px;
+}
+.line button {
+  white-space: normal;
+  max-width: 65%;
+}
+.line {
+  min-height: 32px;
+}
+.bar {
+  margin: 0 auto;
+}
+.bar button {
+  flex-shrink: 0;
+}
+.bar .white {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.player {
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+}
+.transport small {
+  white-space: nowrap;
+}
+article {
+  padding: 5cqw 3cqw;
+  min-height: 90%;
+  overflow-wrap: anywhere;
+}
+article h1,
+article h2 {
+  text-align: center;
+  font-family: Georgia, serif;
+  margin: 0;
+  color: #131a1e;
+}
+article h1 {
+  font-size: 5.6cqw;
+}
+article h2 {
+  font-size: 3.2cqw;
+  font-style: italic;
+  font-weight: 400;
+  margin: 1cqw auto 4cqw;
+}
+.sys {
+  margin-bottom: 4cqw;
+  break-inside: avoid;
+}
+.picked,
+.abcjs-note:hover {
+  fill: #087b70;
+  color: #087b70;
+  filter: drop-shadow(0 0 6px #0f9e8b99);
+}
+.sounding {
+  fill: #ca7211;
+  color: #ca7211;
+}
+.empty {
+  text-align: center;
+  line-height: 1.6;
+}
+.choice {
+  display: flex;
+  padding: 12px 8px;
+  gap: 10px;
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+}
+.choice p {
+  margin: 4px 0;
+  color: #536778;
+}
+.choice input {
+  accent-color: var(--teal);
+}
+#notice {
+  color: var(--teal);
+}
+#file {
+  width: 100%;
+}
+#timeline {
+  display: flex;
+  gap: 17px;
+  align-items: center;
+  background: white;
+  border-top: 1px solid var(--line);
+  padding: 6px 16px;
+  font-size: 12px;
+  color: #435767;
+}
+#wave {
+  height: 46px;
+  position: relative;
+  cursor: crosshair;
+  flex: 1;
+}
+#wave svg {
+  width: 100%;
+  height: 100%;
+  fill: #67ada5;
+}
+#cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #064e4a;
+}
+#time {
+  font-variant-numeric: tabular-nums;
+}
+.mix input {
+  width: 100%;
+}
+@media (max-width: 1100px) {
+  .saved {
+    display: none;
+  }
+  .actions .save {
+    display: none;
+  }
+  .transport small {
+    font-size: 10px;
+  }
+  .bar {
+    margin: 0;
+  }
+  article {
+    padding: 26px 12px;
+  }
+}
+@media (max-width: 820px) {
+  .transport small {
+    display: none;
+  }
+  #timeline {
+    padding: 2px;
+    gap: 5px;
+  }
+  #wave {
+    height: 34px;
+  }
+  #time {
+    font-size: 10px;
+  }
+  article h1 {
+    font-size: 6cqw;
+  }
+  .transport {
+    width: 100%;
+  }
+  footer {
+    font-size: 10px;
+  }
+  .doc {
+    overflow: hidden;
+  }
+  .transportHost .row {
+    flex-wrap: nowrap;
+  }
+}
+@media print {
+  #timeline {
+    display: none;
+  }
+  article {
+    width: 100% !important;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+  }
+  .picked,
+  .sounding {
+    fill: black;
+    filter: none;
+    color: black;
+  }
+}
+.mobileImport {
+  display: none;
+}
+@media (max-width: 1250px) {
+  .mobileImport {
+    display: flex;
+  }
+}
+@media (max-width: 820px) {
+  .doc {
+    justify-content: flex-start;
+  }
+  .bar .mobileImport {
+    background: #deeeea;
+    color: #076761;
+  }
+  .actions .exp {
+    background: var(--teal);
+  }
+}

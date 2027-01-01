@@ -89,6 +89,7 @@ export function LibraryView({
   interrupted,
   load,
   create,
+  studio,
   importFile,
   help,
   onLock,
@@ -104,6 +105,7 @@ export function LibraryView({
   interrupted: boolean;
   load: (p: Project, attached?: boolean) => void;
   create: () => void;
+  studio: () => void;
   importFile: () => void;
   help: () => void;
   onLock: (locked: boolean) => void;
@@ -482,6 +484,9 @@ export function LibraryView({
               </div>
               <Action run={importFile}>
                 <FileMusic />Importar MusicXML, MXL ou MIDI
+              </Action>
+              <Action run={studio} disabled={!account && unsavedGuest}>
+                <FileMusic />Studio 2 · Transcrever MP3
               </Action>
               {account && !account.trusted && error && (
                 <Action run={rescue}><Download size={18} />Baixar edição em memória</Action>

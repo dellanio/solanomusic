@@ -1,0 +1,176 @@
+{
+  "notas": {
+    "piano": {
+      "ref": 16,
+      "det": 29,
+      "tp": 11,
+      "precision": 0.3793,
+      "recall": 0.6875,
+      "f1": 0.4889
+    },
+    "guitar": {
+      "ref": 8,
+      "det": 23,
+      "tp": 8,
+      "precision": 0.3478,
+      "recall": 1.0,
+      "f1": 0.5161
+    },
+    "bass": {
+      "ref": 8,
+      "det": 13,
+      "tp": 8,
+      "precision": 0.6154,
+      "recall": 1.0,
+      "f1": 0.7619
+    },
+    "drums": {
+      "ref": 16,
+      "det": 16,
+      "tp": 16,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "ignorar_instrumento": {
+      "ref": 32,
+      "det": 116,
+      "tp": 32,
+      "precision": 0.2759,
+      "recall": 1.0,
+      "f1": 0.4324
+    },
+    "com_duracao_sem_instrumento": {
+      "ref": 32,
+      "det": 116,
+      "tp": 27,
+      "precision": 0.2328,
+      "recall": 0.8438,
+      "f1": 0.3649
+    },
+    "com_instrumento": {
+      "ref": 32,
+      "det": 116,
+      "tp": 27,
+      "precision": 0.23275862068965517,
+      "recall": 0.84375,
+      "f1": 0.36486486486486486
+    }
+  },
+  "filtrado": {
+    "piano": {
+      "ref": 16,
+      "det": 0,
+      "tp": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "guitar": {
+      "ref": 8,
+      "det": 9,
+      "tp": 8,
+      "precision": 0.8889,
+      "recall": 1.0,
+      "f1": 0.9412
+    },
+    "bass": {
+      "ref": 8,
+      "det": 8,
+      "tp": 8,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "drums": {
+      "ref": 16,
+      "det": 16,
+      "tp": 16,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "ignorar_instrumento": {
+      "ref": 32,
+      "det": 33,
+      "tp": 32,
+      "precision": 0.9697,
+      "recall": 1.0,
+      "f1": 0.9846
+    },
+    "com_duracao_sem_instrumento": {
+      "ref": 32,
+      "det": 33,
+      "tp": 19,
+      "precision": 0.5758,
+      "recall": 0.5938,
+      "f1": 0.5846
+    },
+    "com_instrumento": {
+      "ref": 32,
+      "det": 33,
+      "tp": 16,
+      "precision": 0.48484848484848486,
+      "recall": 0.5,
+      "f1": 0.49230769230769234
+    }
+  },
+  "revisado": {
+    "piano": {
+      "ref": 16,
+      "det": 16,
+      "tp": 16,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "guitar": {
+      "ref": 8,
+      "det": 9,
+      "tp": 8,
+      "precision": 0.8889,
+      "recall": 1.0,
+      "f1": 0.9412
+    },
+    "bass": {
+      "ref": 8,
+      "det": 8,
+      "tp": 8,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "drums": {
+      "ref": 16,
+      "det": 16,
+      "tp": 16,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "ignorar_instrumento": {
+      "ref": 32,
+      "det": 33,
+      "tp": 32,
+      "precision": 0.9697,
+      "recall": 1.0,
+      "f1": 0.9846
+    },
+    "com_duracao_sem_instrumento": {
+      "ref": 32,
+      "det": 33,
+      "tp": 19,
+      "precision": 0.5758,
+      "recall": 0.5938,
+      "f1": 0.5846
+    },
+    "com_instrumento": {
+      "ref": 32,
+      "det": 33,
+      "tp": 32,
+      "precision": 0.9696969696969697,
+      "recall": 1.0,
+      "f1": 0.9846153846153847
+    }
+  }
+}

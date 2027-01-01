@@ -275,7 +275,7 @@ node_modules/source-map-js	1.2.4	BSD-3-Clause	não
 node_modules/stream-events	1.0.5	MIT	sim
 node_modules/stream-shift	1.0.3	MIT	sim
 node_modules/string-width	4.2.3	MIT	não
-node_modules/string_decoder	1.4.0	MIT	sim
+node_modules/string_decoder	1.4.0	MIT	não
 node_modules/strip-ansi	6.0.1	MIT	não
 node_modules/strnum	2.5.1	MIT	sim
 node_modules/stubs	3.0.0	MIT	sim

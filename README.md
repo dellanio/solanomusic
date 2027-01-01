@@ -2,6 +2,12 @@
 
 Editor de partituras em português brasileiro para escrever, preparar aulas e ensaiar com um conjunto. A obra abre localmente no navegador. A biblioteca online usa uma API autenticada e o acesso ao Google Drive é opcional.
 
+## Studio 2 · Transcrição de MP3
+
+Em **Biblioteca → Studio 2 · Transcrever MP3**, abra um dos três exemplos ou importe até 60 segundos de áudio. Arraste as abas para organizar o explorador, as propriedades, a revisão e o mixer. Use **Revisar no editor** para conferir a grade ou a parte selecionada antes de abrir uma cópia. O áudio fica no Studio. Para guardá-lo, use **Salvar** antes de sair.
+
+O build gera `dist/index.html` e `dist/studio.html`. Mantenha os dois juntos para usar o Studio a partir do editor. O modo de uma parte usa Basic Pitch no navegador. A separação em seis categorias para novas gravações exige o [servidor local do Studio](studio/README.md). Veja os [resultados e limites dos testes](studio/ESTUDO.md).
+
 ## Editor web · 0.6.0-alpha.1
 
 **Prévia para validação.** A [decisão de lançamento](docs/qa/decisao.md) separa os testes técnicos das provas que dependem de professores, músicos, dispositivos e contas reais. A integração do código na branch principal mantém o piloto fechado.
